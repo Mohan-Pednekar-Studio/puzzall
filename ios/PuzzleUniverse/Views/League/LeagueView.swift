@@ -789,6 +789,9 @@ private struct LadderStrip: View {
     @State private var dragStart: Double?
     @State private var magnetic = false
     @State private var settleID = UUID()
+    @State private var isSettling = false
+    @State private var settledOwned = false
+    @State private var blockedDrag = false
     let state: LeagueState
     let inspect: (League) -> Void
 
@@ -822,11 +825,17 @@ private struct LadderStrip: View {
                             .onChanged { value in
                                 let dx = value.translation.width
                                 guard abs(dx) > abs(value.translation.height) * 1.15 else { return }
+                                // A gesture beginning in an automatic transition cannot
+                                // pick up the model's already-final (but not yet rendered)
+                                // focus or acquire its magnetic detent mid-gesture.
+                                if isSettling { blockedDrag = true; return }
+                                guard !blockedDrag else { return }
                                 if dragStart == nil {
                                     guard LeagueOrbitGeometry.canDepart(from: position, drag: Double(dx)) else { return }
                                     settleID = UUID()
                                     dragStart = position
-                                    magnetic = state.hasJoined && abs(position - ownIndex) < 0.001 && pull > 0.99
+                                    magnetic = settledOwned
+                                    settledOwned = false
                                     if magnetic { Haptics.shared.play(.toggle, playsSound: false) }
                                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) { pull = 0 }
                                 }
@@ -835,6 +844,7 @@ private struct LadderStrip: View {
                                     width: Double(proxy.size.width), magnetic: magnetic)
                             }
                             .onEnded { value in
+                                if blockedDrag { blockedDrag = false; return }
                                 guard let start = dragStart else { return }
                                 let target = LeagueOrbitGeometry.focus(from: start,
                                     drag: Double(value.predictedEndTranslation.width),
@@ -849,8 +859,10 @@ private struct LadderStrip: View {
                     .font(.headline.weight(.semibold))
                     .frame(maxWidth: .infinity, minHeight: 30)
                     .accessibilityLabel("Inspected league, \(order[Int(position.rounded())].displayName)")
+                    .accessibilityValue(isSettling || dragStart != nil ? "Moving" : "Settled")
                     .accessibilityIdentifier("league-orbit-focus")
                     .accessibilityAdjustableAction { direction in
+                        guard !isSettling, dragStart == nil else { return }
                         switch direction {
                         case .increment: settle(position.rounded() + 1)
                         case .decrement: settle(position.rounded() - 1)
@@ -878,22 +890,35 @@ private struct LadderStrip: View {
 
     private func settle(_ target: Double) {
         let value = LeagueOrbitGeometry.bounded(target)
+        guard dragStart != nil || value != position else { return }
         let id = UUID()
         settleID = id
         dragStart = nil; magnetic = false
         let ownsTarget = state.hasJoined && value == ownIndex
+        settledOwned = false
         if reduceMotion {
             focus = value
             pull = ownsTarget ? 1 : 0
+            isSettling = false
+            settledOwned = ownsTarget
         } else {
-            // Finish rotation before drawing the owned sphere forward. A
-            // new drag or departure invalidates this completion.
+            isSettling = true
+            // Finish rotation before drawing the owned sphere forward.
+            // Animation model values jump immediately to their targets; the
+            // completed visual state alone enables the owned detent.
             withAnimation(.easeOut(duration: 0.34), completionCriteria: .logicallyComplete) {
                 focus = value
                 pull = 0
             } completion: {
-                guard settleID == id, dragStart == nil, focus == value, ownsTarget else { return }
-                withAnimation(.easeOut(duration: 0.26)) { pull = 1 }
+                guard settleID == id, dragStart == nil, focus == value else { return }
+                guard ownsTarget else { isSettling = false; return }
+                withAnimation(.easeOut(duration: 0.26), completionCriteria: .logicallyComplete) {
+                    pull = 1
+                } completion: {
+                    guard settleID == id, dragStart == nil, focus == value else { return }
+                    isSettling = false
+                    settledOwned = true
+                }
             }
         }
     }
@@ -901,7 +926,9 @@ private struct LadderStrip: View {
     private func reset() {
         settleID = UUID()
         dragStart = nil; magnetic = false; focus = nil
+        isSettling = false; blockedDrag = false
         pull = state.hasJoined ? 1 : 0
+        settledOwned = state.hasJoined
     }
 }
 

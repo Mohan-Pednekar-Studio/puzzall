@@ -592,6 +592,7 @@ test('real local weekly League practice releases five slots, offers retries and 
   const locked=nodes.and(page.locator('[data-state=locked]')).first()
   await locked.click()
   await expect(locked).toHaveAttribute('aria-pressed','true')
+  await expect(page.locator('#leagueTiles [aria-pressed=true]')).not.toBeFocused()
   await expect(page.locator('#practiceDetail')).toContainText('Opens')
   await expect(page.locator('#practiceDetail').getByRole('button')).toHaveCount(0)
   await page.getByRole('button',{name:'Inspect Sudoku'}).click()
@@ -1358,9 +1359,11 @@ test('native-style navigation, Daily orbit, Atlas planets and compact wallet use
   await tierOrbit.getByRole('button',{name:'Comet',exact:true}).click()
   const comet=tierOrbit.getByRole('button',{name:'Comet',exact:true})
   await expect(comet).toHaveAttribute('aria-pressed','true')
-  await comet.focus();await comet.press('End')
+  await expect(comet).toBeFocused()
+  await comet.press('End')
   const singular=tierOrbit.getByRole('button',{name:'Singularity',exact:true})
   await expect(singular).toHaveAttribute('aria-pressed','true')
+  await expect(singular).toBeFocused()
   await singular.press('ArrowRight')
   await expect(singular).toHaveAttribute('aria-pressed','true')
   await expect(tierOrbit.getByRole('button',{name:'Quasar',exact:true})).toBeVisible()
@@ -1517,9 +1520,22 @@ for(const width of [320,430,1024]){
     await expect(selected()).toHaveAccessibleName('Asteroid')
     const center=await selected().boundingBox(),bounds=await orbit.boundingBox()
     expect(Math.abs(center.x+center.width/2-bounds.x-bounds.width/2)).toBeLessThan(2)
-    const geometry=await tiles.evaluateAll(buttons=>buttons.map(b=>({name:b.getAttribute('aria-label'),body:b.querySelector('.league-body').getBoundingClientRect().width,front:b.dataset.front})))
+    const geometry=await tiles.evaluateAll(buttons=>buttons.map(b=>{
+      const rect=b.querySelector('.league-body').getBoundingClientRect()
+      return {name:b.getAttribute('aria-label'),x:rect.x+rect.width/2,y:rect.y+rect.height/2,body:rect.width,height:rect.height,front:b.dataset.front}
+    }))
     expect(geometry.filter(b=>b.front==='false').length).toBeGreaterThan(2)
     expect(geometry.find(b=>b.name==='Asteroid').body).toBeGreaterThan(geometry.find(b=>b.name==='Hypergiant').body)
+    // Test screen pixels, not custom property values: all three dimensions use
+    // the same projection scale at every responsive width, including compact.
+    const tilt=7.8*Math.PI/180,scale=bounds.width/7
+    for(let i=0;i<geometry.length;i++){
+      const theta=i*Math.PI/5,depth=2.4*Math.cos(theta)*Math.cos(tilt),distance=5.9-depth,p=5.9/distance
+      expect(Math.abs(geometry[i].x-(bounds.x+bounds.width/2+p*2.4*Math.sin(theta)*scale))).toBeLessThan(2)
+      expect(Math.abs(geometry[i].y-(bounds.y+bounds.height*.46+p*2.4*Math.cos(theta)*Math.sin(tilt)*scale))).toBeLessThan(2)
+      expect(Math.abs(geometry[i].body-(2*5.9*.31/Math.sqrt(distance*distance-.31*.31)*scale))).toBeLessThan(2)
+      expect(Math.abs(geometry[i].height-geometry[i].body)).toBeLessThan(1)
+    }
     const deadline=page.getByRole('button',{name:'League deadline'})
     await expect(deadline).toContainText('6d')
     // Drag the actual exposed orbit surface; keep DOM/engine selection real.

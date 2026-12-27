@@ -555,14 +555,20 @@ function leagueProjection(index,focus){
     radius:D*r/Math.sqrt(distance*distance-r*r),depth}
 }
 function drawLeagueOrbit(focus,current){
-  const tiles=$('leagueTiles')
-  const point=p=>[50+p.x/7*100,46+p.y/2.3*100]
+  const tiles=$('leagueTiles'),width=tiles.clientWidth,height=tiles.clientHeight
+  if(width<=0||height<=0)return
+  const scale=width/7
+  // One world-unit is the same number of screen pixels in x, y and radius.
+  // Reproject on layout changes rather than stretching the orbit ellipse.
+  const point=p=>[width/2+p.x*scale,height*.46+p.y*scale]
   const path=Array.from({length:121},(_,i)=>point(leagueProjection(focus+i/12,focus)).join(',')).join(' ')
-  $('leagueTrack').setAttribute('points',path)
+  const track=$('leagueTrack')
+  track.ownerSVGElement.setAttribute('viewBox',`0 0 ${width} ${height}`)
+  track.setAttribute('points',path)
   for(const b of tiles.querySelectorAll('.league-tile')){
     const index=Number(b.dataset.index),p=leagueProjection(index,focus),[x,y]=point(p)
-    b.style.setProperty('--orbit-x',x+'%');b.style.setProperty('--orbit-y',y+'%')
-    b.style.setProperty('--orbit-diameter',(2*p.radius/7*100)+'cqw')
+    b.style.setProperty('--orbit-x',x+'px');b.style.setProperty('--orbit-y',y+'px')
+    b.style.setProperty('--orbit-diameter',(2*p.radius*scale)+'px')
     b.style.setProperty('--orbit-depth',String(Math.round((p.depth+3)*100)))
     const delta=Math.abs(index-focus),front=p.depth>=0
     b.dataset.front=String(front)
@@ -571,6 +577,11 @@ function drawLeagueOrbit(focus,current){
     b.tabIndex=index===current?0:-1
   }
 }
+new ResizeObserver(()=>{
+  if(!model?.practice||$('practicePanel').hidden)return
+  const current=model.practice.leagues.findIndex(l=>l.id===model.practice.league)
+  drawLeagueOrbit(practiceDrag?.dragging?practiceDrag.focus:current,current)
+}).observe($('leagueTiles'))
 function renderPractice(){
   const p=model.practice
   if($('practicePanel').hidden||!p)return
@@ -580,6 +591,7 @@ function renderPractice(){
   const selected=p.challenges.find(c=>c.slot===practiceSelection)??p.challenges.find(c=>c.active)??p.challenges[0]
   practiceSelection=selected?.slot??null
   const current=p.leagues.findIndex(l=>l.id===p.league)
+  const restoreFocus=$('leagueTiles').contains(document.activeElement)
   $('leagueTiles').replaceChildren(...p.leagues.map((league,index)=>{
     const b=card('',league.name,()=>{if(!suppressPracticeClick&&index!==current)practiceChoose(index)},stale||busy)
     b.className='league-tile';b.dataset.index=String(index);b.dataset.league=String(league.id)
@@ -588,6 +600,7 @@ function renderPractice(){
   }))
   $('practiceTierName').textContent=p.leagues[current].name
   drawLeagueOrbit(current,current)
+  if(restoreFocus)$('leagueTiles').querySelector('[aria-pressed="true"]')?.focus({preventScroll:true})
   const l=p.leagues[current]
   $('practiceRules').replaceChildren(...[[l.slots,'Weekly puzzles'],[l.attempts,'Attempts per puzzle'],['×'+l.undoMultiplier,'Undo penalty'],['—','Hints / checks']].map(([value,label])=>metric(value,label)))
   const score=$('practiceScore')

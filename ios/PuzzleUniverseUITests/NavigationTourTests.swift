@@ -577,6 +577,8 @@ final class NavigationTourTests: XCTestCase {
         let names = ["Asteroid": 1, "Comet": 2, "Moon": 3, "Planet": 4, "Protostar": 9,
                      "Hypergiant": 10, "Supernova": 6, "Pulsar": 5, "Quasar": 7, "Singularity": 8]
         func swipeTowardHigherTier() {
+            let settled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Settled"), object: focus)
+            wait(for: [settled], timeout: 6)
             let name = focus.label.replacingOccurrences(of: "Inspected league, ", with: "")
             guard let id = names[name] else { XCTFail("No visible orbit focus: \(focus.label)"); return }
             let sphere = app.buttons["league-ladder-\(id)"]
@@ -589,6 +591,7 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(locked.isHittable && locked.label.contains("not yet reached"))
         swipeTowardHigherTier()
         XCTAssertTrue(focus.label.contains("Singularity"), "Orbit never wraps to Asteroid")
+        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Settled"), object: focus)], timeout: 6)
         let play = app.buttons["league-play"]
         XCTAssertTrue(play.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(play.frame.minY, locked.frame.maxY, "The current puzzle is below the league emblems")
