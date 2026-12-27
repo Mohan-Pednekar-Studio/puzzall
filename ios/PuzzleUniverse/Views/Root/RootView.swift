@@ -246,37 +246,48 @@ private struct AppTabs: View {
                                                                     liquidGlassAvailable: GameNavigationStyle.liquidGlassAvailable)
         let canOfferResume = !isPlaying && store.gameToContinue != nil && (authority?.mayMutate ?? true)
         let showsNativeAccessory = hasNativeAccessory && canOfferResume
-        return withNativeAccessory(tabs(hidesBar: !nativeBar || isPlaying), enabled: showsNativeAccessory)
-        .environment(\.adaptiveNavigation, navigation)
-        .environment(\.usesRootResumeAccessory, hasNativeAccessory || hasClassicAccessory)
-        .environment(\.nativeResumeAccessoryClearance,
-                     showsNativeAccessory ? max(72, nativeResumeHeight + 20) : 0)
-        .safeAreaInset(edge: navigation.edge, spacing: 0) {
-            if !isPlaying && !nativeBar {
-                if navigation.isSide {
-                    CosmicTabBar(selection: tab, level: store.currentDailyTier(today),
-                                 leagueNews: store.league.unseenResult != nil, vertical: true,
-                                 journeyChapter: store.journeyChapter) { choose($0) }
-                } else {
-                    VStack(spacing: 0) {
-                        if hasClassicAccessory, canOfferResume, let session = store.gameToContinue {
-                            resumeAccessory(session, native: false)
-                                .padding(.horizontal, 20)
-                                .padding(.bottom, 8)
-                                .frame(maxWidth: 720)
-                        }
-                        // The original dome rises above its 56pt console.
-                        // Reserve that entire silhouette here, once, rather
-                        // than adding padding in every individual page.
+        // A UIKit-backed TabView with its system bar hidden does not reliably
+        // honor a bottom safeAreaInset: its page can extend underneath the
+        // Classic console while the console is laid out near mid-screen.
+        // Keep the SAME TabView as the first child for every presentation.
+        // The compact Classic footer is a separate, intrinsically sized
+        // sibling, so the page receives only the space above it.
+        return VStack(spacing: 0) {
+            withNativeAccessory(tabs(hidesBar: !nativeBar || isPlaying), enabled: showsNativeAccessory)
+                .environment(\.adaptiveNavigation, navigation)
+                .environment(\.usesRootResumeAccessory, hasNativeAccessory || hasClassicAccessory)
+                .environment(\.nativeResumeAccessoryClearance,
+                             showsNativeAccessory ? max(72, nativeResumeHeight + 20) : 0)
+                .safeAreaInset(edge: navigation.edge, spacing: 0) {
+                    if !isPlaying && navigation.isSide {
                         CosmicTabBar(selection: tab, level: store.currentDailyTier(today),
-                                     leagueNews: store.league.unseenResult != nil,
+                                     leagueNews: store.league.unseenResult != nil, vertical: true,
                                      journeyChapter: store.journeyChapter) { choose($0) }
-                            .padding(.top, CosmicTabBar.rise)
                     }
-                    .frame(maxWidth: .infinity)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if !isPlaying && !nativeBar && !navigation.isSide {
+                VStack(spacing: 0) {
+                    if hasClassicAccessory, canOfferResume, let session = store.gameToContinue {
+                        resumeAccessory(session, native: false)
+                            .padding(.horizontal, 20)
+                            .padding(.bottom, 8)
+                            .frame(maxWidth: 720)
+                    }
+                    // The 56pt console and 24pt Today dome occupy exactly
+                    // their real silhouette. Only the background extends
+                    // through the home indicator, not the buttons.
+                    CosmicTabBar(selection: tab, level: store.currentDailyTier(today),
+                                 leagueNews: store.league.unseenResult != nil,
+                                 journeyChapter: store.journeyChapter) { choose($0) }
+                        .padding(.top, CosmicTabBar.rise)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .top) {
             if let authority, !isPlaying {
                 if authority.phase == .saving || authority.phase == .synchronizing {
