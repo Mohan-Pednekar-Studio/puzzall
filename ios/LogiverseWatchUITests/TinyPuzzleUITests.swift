@@ -42,11 +42,21 @@ final class TinyPuzzleUITests: XCTestCase {
         // The selected tile stays in place; rotating the physical Crown changes only that tile.
         let otherCells = cells.filter { $0.identifier != editable.identifier }
         let beforeCrown = otherCells.map { ($0.value as? String)?.components(separatedBy: ",").first }
-        for _ in 0..<5 where editable.value as? String == "Empty" {
-            XCUIDevice.shared.rotateDigitalCrown(delta: 0.1)
+        XCTAssertTrue(editable.isSelected, "Undo must keep the edited tile selected for Crown input")
+        let framesBeforeCrown = cells.map(\.frame)
+        // XCTest's delta is a fraction of a full physical rotation, not a
+        // symbol index. Exercise small turns and then a longer turn if needed.
+        // Wait for actual AX entry updates instead of immediately resampling.
+        for delta in [CGFloat(0.1), 0.1, 0.1, 0.2, 0.35] where editable.value as? String == "Empty" {
+            XCUIDevice.shared.rotateDigitalCrown(delta: delta)
+            let changed = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "value != %@", "Empty"), object: editable)
+            if XCTWaiter.wait(for: [changed], timeout: 2) == .completed { break }
         }
-        XCTAssertNotEqual(editable.value as? String, "Empty", "Crown must edit the selected tile")
+        let crownEntry = (editable.value as? String)?.components(separatedBy: ",").first
+        XCTAssertTrue(["1", "2", "3"].contains(crownEntry ?? ""), "Crown must edit the selected tile")
         XCTAssertEqual(otherCells.map { ($0.value as? String)?.components(separatedBy: ",").first }, beforeCrown)
+        XCTAssertEqual(cells.map(\.frame), framesBeforeCrown, "The Crown edits, it does not scroll the board")
         capture(app, named: "05-watch-crown-selection")
         for _ in 0..<20 where editable.value as? String != "Empty" {
             bar(app, "tiny-undo").tap()

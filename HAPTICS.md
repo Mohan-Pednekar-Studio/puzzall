@@ -182,7 +182,7 @@ The Watch boards (Tiny Latin Square, Binary Puzzle, Magic Square and Five Queens
 
 - **Verdicts wait for the player to stop.** Taps and the Digital Crown both step a cell through up to nine values. Each step clicks; a broken rule or a finished line is felt 0.35 s after the last one. A solve is felt at once.
 - **A running clock clicks once a second**, only while the board is on screen and the clock counts.
-- **The crown clicks by itself**, with the system's own detents, so turning it adds no `place` or `clear` on top.
+- **The crown clicks by itself**, with the system's own detents, so turning it adds no `place` or `clear` on top. Its local-board position persists between detents and is resynchronized by taps and Undo; moving focus back to the board adds no haptic.
 - Menus, rules, saving and resuming don't vibrate. The on-watch switch silences feedback and the crown's detents together.
 
 The replayable World collection archive menu is silent navigation. Existing confirm, reward, unlock, and packFinished events apply; token payment controls use the same confirmation haptic on accepted entry.
