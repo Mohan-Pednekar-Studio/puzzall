@@ -77,9 +77,17 @@ struct TurnRaceScreen: View {
                     }
                 }
             }
-            .confirmationDialog("Give up?", isPresented: $confirmGiveUp, titleVisibility: .visible) {
-                Button("Give up", role: .destructive) { end(solved: false) }
-                Button("Keep playing", role: .cancel) {}
+            .sheet(isPresented: $confirmGiveUp) {
+                GameDialogPanel(title: "Give up?", symbol: "flag.slash", tint: .orange,
+                                identifier: "friend-give-up-dialog", close: { confirmGiveUp = false }) {
+                    Text("This run ends without a solve.").font(.subheadline)
+                    GameDialogAction(title: "Give up", symbol: "flag.slash", tint: .orange) {
+                        confirmGiveUp = false
+                        guard result == nil, session != nil else { return }
+                        end(solved: false)
+                    }
+                    GameDialogAction(title: "Keep playing", primary: false) { confirmGiveUp = false }
+                }
             }
             .interactiveDismissDisabled(session != nil && !sent)
             .task { restore() }

@@ -56,6 +56,9 @@ final class GameModel: SaveWriter {
     private let store: ProgressStore
     @ObservationIgnored private let authority: CanonicalSoloAuthority?
     @ObservationIgnored private let canonicalPayment: AttemptPayment
+    @ObservationIgnored private let canonicalAdmissionAllowed: () -> Bool
+    @ObservationIgnored private let canonicalExpectedPhotonCost: Int?
+    @ObservationIgnored private let canonicalExpectedAdmissionDay: DayKey?
     private(set) var onlinePending = false {
         didSet { if onlinePending && mazeGestureID != nil { invalidateMazeGesture() } }
     }
@@ -217,11 +220,15 @@ final class GameModel: SaveWriter {
 
     init(route: GameRoute, store: ProgressStore, haptics: Haptics? = nil, clockStart: ClockStart = .solo,
          authorizeNewAttempt: ((GameSession) -> Bool)? = nil, authority: CanonicalSoloAuthority? = nil, canonicalPayment: AttemptPayment = .tokens,
+          canonicalAdmissionAllowed: @escaping () -> Bool = { true }, canonicalExpectedPhotonCost: Int? = nil, canonicalExpectedAdmissionDay: DayKey? = nil,
          sleep: @escaping @MainActor (Duration) async -> Void = { duration in _ = try? await Task.sleep(for: duration) }) {
         self.route = route
         self.store = store
         self.authority = authority
         self.canonicalPayment = canonicalPayment
+        self.canonicalAdmissionAllowed = canonicalAdmissionAllowed
+        self.canonicalExpectedPhotonCost = canonicalExpectedPhotonCost
+        self.canonicalExpectedAdmissionDay = canonicalExpectedAdmissionDay
         self.haptics = haptics ?? .shared
         saveGeneration = store.saveGeneration
         self.clockStart = clockStart
@@ -345,7 +352,10 @@ final class GameModel: SaveWriter {
                     return
                 }
                 let firstMeeting = !resumed && (route.kind.map { store.isFirstMeeting($0) } ?? false)
-                if !resumed { try await authority.start(route, payment: canonicalPayment) }
+                if !resumed {
+                    guard canonicalAdmissionAllowed() else { attemptRejected = true; return }
+                    try await authority.start(route, payment: canonicalPayment, expectedPhotonCost: canonicalExpectedPhotonCost, expectedAdmissionDay: canonicalExpectedAdmissionDay)
+                }
                 try publishCanonical()
                 if firstMeeting { rulesDue = true }
                 if resumed, let session {

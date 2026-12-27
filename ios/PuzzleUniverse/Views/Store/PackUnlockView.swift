@@ -50,128 +50,126 @@ enum AttemptPayment { case tokens, streakAttempt, streakKey }
 
 struct AdUnlockView: View {
     @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
-    let difficulty: Difficulty
-    let tokenCost: Int
-    let allowVoucher: Bool
-    let allowKey: Bool
-    let onUnlock: (AttemptPayment) -> Void
+    let evidence: GameAdmissionEvidence
+    let isCurrent: () -> Bool
+    let onUnlock: (AttemptPayment, GameAdmissionEvidence) -> Bool
     @Environment(ProgressStore.self) private var store
     @Environment(Purchases.self) private var purchases
-    @State private var showAd = false
-    @State private var showPlus = false
-    @State private var showPhotons = false
-    @State private var generation: Int?
-    @State private var mockAdID: UUID?
+    @Environment(\.dismiss) private var dismiss
+    @State private var adPresentation: AdmissionAdFlight?
+    @State private var adGate = GameDialogFlightGate()
+    @State private var pending = false
+    @State private var failed = false
+
+    private struct AdmissionAdFlight: Identifiable {
+        let id = UUID()
+        let evidence: GameAdmissionEvidence
+        let canonical: Bool
+    }
+    private var difficulty: Difficulty { evidence.difficulty }
+    private var tokenCost: Int { evidence.tokenCost }
+    private var allowVoucher: Bool { evidence.allowVoucher }
+    private var allowKey: Bool { evidence.allowKey }
+    private var ready: Bool { purchases.hasLoaded && store.walletReady }
+    private var offerCurrent: Bool { isCurrent() && evidence.generation == store.saveGeneration && ready }
+    private var mayAct: Bool { offerCurrent && !pending && !adGate.busy && (authority?.mayMutate ?? true) }
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { _ in
+        TimelineView(.periodic(from: .now, by: 15)) { _ in
             let bank = store.tokensNow
-            let tokens = bank.stored
-            let cost = tokenCost
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Start \(difficulty.displayName)")
-                    .font(.title2.bold()).padding(.trailing, 36)
+            let refill = min(bank.reserve, max(0, bank.capacity - bank.stored))
+            GameDialogPanel(title: "Start \(difficulty.displayName)", symbol: "sun.max.fill", tint: .yellow,
+                            identifier: "attempt-photon-dialog", pending: pending || adGate.busy, close: { dismiss() }) {
+                PhotonBalanceCards(bank: bank, now: store.now(), ready: ready,
+                                   coreID: "ad-unlock-charges", nextID: "ad-unlock-next")
                 if allowVoucher {
-                    unlockButton("Use a streak attempt", tint: .orange, id: "ad-unlock-free") { onUnlock(.streakAttempt) }
+                    GameDialogAction(title: "Use a streak attempt", tint: .orange, enabled: mayAct, identifier: "ad-unlock-free") { unlock(.streakAttempt) }
                 }
                 if allowKey {
-                    unlockButton("Use a streak key", tint: .orange, id: "ad-unlock-key") { onUnlock(.streakKey) }
+                    GameDialogAction(title: "Use a streak key", tint: .orange, enabled: mayAct, identifier: "ad-unlock-key") { unlock(.streakKey) }
                 }
-                unlockButton(tokens >= cost ? "Play for \(cost) photon\(cost == 1 ? "" : "s")" : "Need \(cost) photon\(cost == 1 ? "" : "s")",
-                             tint: Theme.difficultyTint, enabled: tokens >= cost && store.walletReady, id: "ad-unlock-tokens") { onUnlock(.tokens) }
-                Label("\(tokens) / \(bank.capacity) Core", systemImage: "sun.max.fill")
-                    .font(.headline.monospacedDigit()).accessibilityIdentifier("ad-unlock-charges")
-                if !store.walletReady {
-                    Text("Settling this week’s League result…").font(.caption).foregroundStyle(.white.opacity(0.7))
-                } else if let next = bank.nextRefill(at: store.now()) {
-                    Text("One more comes back \(next.formatted(.relative(presentation: .named))).")
-                        .font(.caption).foregroundStyle(.white.opacity(0.6)).accessibilityIdentifier("ad-unlock-next")
+                if ready && bank.stored >= tokenCost {
+                    GameDialogAction(title: "Play for \(tokenCost) photon\(tokenCost == 1 ? "" : "s")", symbol: "play.fill",
+                                     enabled: mayAct, identifier: "ad-unlock-tokens") { unlock(.tokens) }
+                } else {
+                    Text(ready ? "Need \(tokenCost) photon\(tokenCost == 1 ? "" : "s")" : "Photon balance unavailable.")
+                        .font(.subheadline)
                 }
-                if bank.reserve > 0 {
-                    Text("\(bank.reserve) Photons in Vault")
-                        .font(.caption).foregroundStyle(.white.opacity(0.75))
-                    let refill = min(bank.reserve, max(0, bank.capacity - tokens))
-                    if refill > 0 && store.walletReady {
-                        unlockButton("Refill \(refill) from Vault", tint: .cyan, id: "photon-refill") {
-                            if let authority {
-                                Task { if await authority.perform(.refillVault, in: store) { Haptics.shared.play(.confirm) } }
-                            } else if store.refillFromReserve() { Haptics.shared.play(.confirm) }
-                        }
-                    }
-                }
-                if tokens < cost && !purchases.hasPlus && store.walletReady, (authority == nil || authority?.mayMockCommerce == true), bank.canOfferAd(for: cost, at: store.now()) {
-                    Button {
-                        guard !purchases.hasPlus, store.walletReady, store.tokensNow.canOfferAd(for: cost, at: store.now()) else { return }
-                        if let authority {
-                            let id = UUID()
-                            Task {
-                                guard await authority.perform(.mockAdStart(id: id, cost: cost), in: store) else { return }
-                                mockAdID = id
-                                showAd = true
-                            }
-                        } else {
-                            generation = store.saveGeneration
-                            showAd = true
-                        }
-                    } label: {
-                        Label("Watch an ad for \(TokenBank.perAd) photons and play", systemImage: "play.rectangle.fill")
-                            .font(.footnote.weight(.semibold))
-                    }.accessibilityIdentifier("ad-unlock-watch")
-                }
-                if purchases.sellsPhotons {
-                    Button { showPhotons = true } label: {
-                        Label("Get Photons", systemImage: "sun.max.fill").font(.footnote.weight(.semibold))
-                    }.accessibilityIdentifier("ad-unlock-shop")
-                }
-                if !purchases.hasPlus {
-                    Button { showPlus = true } label: {
-                        Label("More photons and no ads with Logiverse Infinity", systemImage: "sparkles")
-                            .font(.footnote.weight(.semibold))
-                    }.accessibilityIdentifier("ad-unlock-plus")
-                }
-            }.padding(24)
-        }
-        .overlay(alignment: .topTrailing) { SheetCloseButton() }
-        .fullScreenCover(isPresented: $showAd) {
-            HintAdView(message: "\(TokenBank.perAd) photons are on their way.", waiting: "Play in", reward: "Play now") { earned in
-                showAd = false
-                if let authority {
-                    let id = mockAdID
-                    mockAdID = nil
-                    if earned, let id {
+                if ready && refill > 0 {
+                    GameDialogAction(title: "Refill \(refill) from Vault", symbol: "arrow.down.to.line", tint: .cyan,
+                                     enabled: mayAct, identifier: "photon-refill") {
+                        guard mayAct else { return }
+                        pending = true; failed = false
                         Task {
-                            if await authority.perform(.mockAdFinish(id: id), in: store) {
-                                Haptics.shared.play(.reward)
-                                onUnlock(.tokens)
-                            }
+                            let confirmed: Bool
+                            if let authority { confirmed = await authority.perform(.refillVault, in: store) }
+                            else { confirmed = store.refillFromReserve() }
+                            pending = false
+                            guard offerCurrent else { return }
+                            if confirmed { Haptics.shared.play(.confirm) } else { failed = true }
                         }
                     }
-                } else if earned, let previous = generation, previous == store.saveGeneration && !purchases.hasPlus {
-                    generation = nil
-                    Task {
-                        guard await store.creditCompletedAd(generation: previous), previous == store.saveGeneration else { return }
-                        onUnlock(.tokens)
-                    }
                 }
+                if ready && !purchases.hasPlus && (authority == nil || authority?.mayMockCommerce == true)
+                    && bank.canOfferAd(for: tokenCost, at: store.now()) {
+                    GameDialogAction(title: "Watch ad · +\(TokenBank.perAd) Photons and play", symbol: "play.rectangle.fill",
+                                     enabled: mayAct, identifier: "ad-unlock-watch") { startAd() }
+                }
+                if failed { Text("Action not confirmed. Try again when available.").font(.caption) }
+                GameDialogAction(title: "Back", primary: false, enabled: !pending && !adGate.busy) { dismiss() }
             }
         }
-        .sheet(isPresented: $showPlus) { PlusView() }
-        .sheet(isPresented: $showPhotons) { PhotonShopView() }
+        .fullScreenCover(item: $adPresentation) { flight in
+            HintAdView(message: "\(TokenBank.perAd) Photons if the ad completes.", waiting: "Play in", reward: "Play now") { earned in
+                finishAd(flight, earned: earned)
+            }
+        }
     }
 
-    private func unlockButton(_ title: String, tint: Color, enabled: Bool = true, id: String,
-                              action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(tint.opacity(enabled ? 0.9 : 0.25), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .foregroundStyle(enabled ? .black : .white)
+    private func unlock(_ payment: AttemptPayment) {
+        guard mayAct, evidence.allows(payment) else { return }
+        pending = true
+        failed = !onUnlock(payment, evidence)
+        pending = false
+    }
+
+    private func validFlight(_ flight: AdmissionAdFlight) -> Bool {
+        adGate.owns(flight.id) && flight.evidence == evidence && offerCurrent &&
+            flight.canonical == (authority != nil) && !purchases.hasPlus
+    }
+
+    private func startAd() {
+        guard mayAct, !purchases.hasPlus,
+              store.tokensNow.canOfferAd(for: tokenCost, at: store.now()) else { return }
+        let flight = AdmissionAdFlight(evidence: evidence, canonical: authority != nil)
+        guard adGate.begin(flight.id) else { return }
+        if let authority {
+            Task {
+                guard validFlight(flight) else { adGate.end(flight.id); return }
+                let accepted = await authority.perform(.mockAdStart(id: flight.id, cost: flight.evidence.tokenCost), in: store)
+                guard validFlight(flight), accepted else { adGate.end(flight.id); failed = true; return }
+                adPresentation = flight
+            }
+        } else { adPresentation = flight }
+    }
+
+    private func finishAd(_ flight: AdmissionAdFlight, earned: Bool) {
+        guard adGate.beginFinish(flight.id) else { return }
+        adPresentation = nil
+        guard earned, validFlight(flight) else { adGate.end(flight.id); return }
+        Task {
+            defer { adGate.end(flight.id) }
+            guard validFlight(flight) else { return }
+            let credited: Bool
+            if let authority, flight.canonical {
+                credited = await authority.perform(.mockAdFinish(id: flight.id), in: store)
+            } else if !flight.canonical {
+                credited = await store.creditCompletedAd(generation: flight.evidence.generation)
+            } else { credited = false }
+            guard credited, validFlight(flight) else { failed = true; return }
+            let accepted = onUnlock(.tokens, flight.evidence)
+            if accepted { Haptics.shared.play(.reward) } else { failed = true }
         }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .accessibilityIdentifier(id)
     }
 }
 

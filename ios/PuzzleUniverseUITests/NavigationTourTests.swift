@@ -238,11 +238,22 @@ final class NavigationTourTests: XCTestCase {
         let total = app.descendants(matching: .any)["league-week-points"]
         XCTAssertTrue(total.waitForExistence(timeout: 10))
         let first = app.buttons["league-slot-1"], second = app.buttons["league-slot-2"]
+        // The native pentagon presents each weekday as its own button with a
+        // unique ID. Assert the actual first/second released slots before using
+        // the selected detail card below (not hidden legacy cards).
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        XCTAssertTrue(second.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons.matching(identifier: "league-slot-1").count, 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "league-slot-2").count, 1)
+        XCTAssertTrue(first.label.contains("Released") && second.label.contains("Released"))
         app.assertReachable(second, "Second weekly challenge")
         second.tap()
         XCTAssertTrue(second.isSelected)
         XCTAssertFalse(app.buttons["league-score-open-1"].exists)
         XCTAssertFalse(app.buttons["league-event-horizon"].exists)
+        let secondOpen = app.buttons["league-score-open-2"]
+        app.assertReachable(secondOpen, "Selected second challenge's real Open card")
+        app.scrollToTop()
         app.assertReachable(first, "First weekly challenge")
         first.tap()
         XCTAssertTrue(first.isSelected)
@@ -392,7 +403,7 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "token-bank").count, 1)
         attachScreenshot(app, "ui-compact-game")
         restart.tap()
-        let alert = app.alerts["Restart puzzle?"]
+        let alert = app.scrollViews["game-restart-dialog"]
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
         let cancel = alert.buttons["Cancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
@@ -551,13 +562,18 @@ final class NavigationTourTests: XCTestCase {
         let current = app.buttons["league-ladder-4"], locked = app.buttons["league-ladder-8"]
         XCTAssertTrue(current.waitForExistence(timeout: 10))
         XCTAssertTrue(current.isHittable && current.isSelected)
+        XCTAssertEqual(app.buttons.matching(identifier: "league-ladder-4").count, 1)
+        XCTAssertTrue(current.label.contains("Planet"))
         let deadline = app.buttons["league-deadline"]
         XCTAssertTrue(deadline.waitForExistence(timeout: 5) && deadline.isHittable)
         deadline.tap()
         XCTAssertTrue(app.staticTexts["League week closes"].waitForExistence(timeout: 5))
         app.buttons["Done"].tap()
-        let next = app.buttons["league-next"]
-        XCTAssertTrue(next.isHittable)
+        let next = app.buttons["league-next"], previous = app.buttons["league-previous"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5) && next.isHittable)
+        XCTAssertTrue(previous.exists && previous.isHittable)
+        XCTAssertEqual(app.buttons.matching(identifier: "league-next").count, 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "league-previous").count, 1)
         for _ in 0..<6 {
             if locked.exists && locked.isHittable { break }
             next.tap()
@@ -701,6 +717,10 @@ final class NavigationTourTests: XCTestCase {
         let refill = app.buttons["photon-refill"]
         XCTAssertTrue(refill.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["ad-unlock-watch"].exists)
+        XCTAssertFalse(app.buttons["ad-unlock-shop"].exists)
+        XCTAssertFalse(app.buttons["ad-unlock-plus"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["shortfall-vault"].exists)
+        attachScreenshot(app, "ui-photon-admission-reserve")
         refill.tap()
         let play = app.buttons["ad-unlock-tokens"]
         XCTAssertTrue(play.isEnabled)
@@ -747,9 +767,28 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(ad.waitForExistence(timeout: 10))
         XCTAssertEqual(watchButtons.count, 1, "only a single visible ad action")
         XCTAssertTrue(ad.isHittable)
+        XCTAssertTrue(app.descendants(matching: .any)["shortfall-core"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["shortfall-next"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["shortfall-vault"].exists)
+        XCTAssertFalse(app.buttons["game-photon-shop"].exists)
+        XCTAssertTrue(app.buttons["game-photon-wait"].isHittable)
+        attachScreenshot(app, "ui-game-shortfall")
+        ad.tap()
+        let cancelAd = app.buttons["hint-ad-cancel"]
+        XCTAssertTrue(cancelAd.waitForExistence(timeout: 10))
+        cancelAd.tap()
+        XCTAssertTrue(cancelAd.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(core.label.contains("0 of 10"), "Cancelled flight never credits")
+        let resume = app.buttons["Resume"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 10))
+        resume.tap()
+        XCTAssertTrue(hint.isHittable)
+        hint.tap()
+        XCTAssertTrue(ad.waitForExistence(timeout: 10))
         ad.tap()
         let done = app.buttons["hint-ad-done"]
         XCTAssertTrue(done.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["hint-ad-plus"].exists)
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: done)], timeout: 12)
         XCTAssertTrue(done.isHittable)
         done.tap()
@@ -820,8 +859,10 @@ final class NavigationTourTests: XCTestCase {
         let medium = app.buttons["daily-level-medium"]
         XCTAssertTrue(medium.waitForExistence(timeout: 10) && medium.isHittable)
         medium.tap()
-        let daily = app.buttons["daily-maze"]
+        XCTAssertTrue(medium.isSelected, "The real Stellar daily tier is selected")
+        let daily = app.buttons["daily-medium-maze"]
         XCTAssertTrue(daily.waitForExistence(timeout: 10) && daily.isHittable)
+        XCTAssertTrue(daily.label.contains("Maze") && daily.label.contains("Stellar"))
         daily.tap()
         let cells = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "maze-cell-"))
         XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 30))

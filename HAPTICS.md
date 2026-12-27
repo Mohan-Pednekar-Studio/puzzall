@@ -207,3 +207,7 @@ Reduce Motion keeps the original reduced haptic and a short cross-fade.
 Friend play reuses the game's events: a board command plays the input event it would in a solo game, a live race counts down with `countdownTick` and `countdownGo` and ticks with `clockTick`, a turn race plays `countdownGo` on Start and `solved` at the end, sending a puzzle or a hint plays `confirm`, and a SharePlay group solve plays the input events and `solved`. Nothing plays when another player's move arrives.
 
 League carousel browsing, tier-rule inspection, selecting a weekly orbit planet and viewing the local deadline are navigation only: no haptic. Opening/starting, resuming, abandoning and real settlement retain their existing semantic events.
+
+## Game-owned dialogs (#228)
+
+Presentation or cancellation is silent. A successful explicit Vault refill retains existing `.confirm`, a confirmed ad credit retains `.reward`, restart keeps the existing destructive event, and Check/mistake removal keeps its existing model feedback. No extra vibration for merely opening a shortage or purchase decision; existing independent sound/haptics settings and provider boundaries remain unchanged.

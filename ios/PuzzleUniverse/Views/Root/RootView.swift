@@ -236,10 +236,11 @@ private struct AppTabs: View {
         let isPlaying = !games[tab, default: []].isEmpty
         let musicRoute = games[tab]?.last
         let hasNativeAccessory = NativeResumeAccessory.supported(navigation: navigation, typeSize: typeSize)
-        return withNativeAccessory(tabs(navigation: navigation, isPlaying: isPlaying),
-                                   enabled: hasNativeAccessory && !isPlaying && store.gameToContinue != nil && (authority?.mayMutate ?? true))
+        let showsNativeAccessory = hasNativeAccessory && !isPlaying && store.gameToContinue != nil && (authority?.mayMutate ?? true)
+        return withNativeAccessory(tabs(navigation: navigation, isPlaying: isPlaying), enabled: showsNativeAccessory)
         .environment(\.adaptiveNavigation, navigation)
         .environment(\.usesNativeResumeAccessory, hasNativeAccessory)
+        .environment(\.nativeResumeAccessoryVisible, showsNativeAccessory)
         .safeAreaInset(edge: navigation.edge, spacing: 0) {
             if navigation.isSide && !isPlaying {
                 CosmicTabBar(selection: tab, level: store.currentDailyTier(today),
@@ -432,7 +433,7 @@ struct GameStack<Content: View>: View {
     @Environment(\.shoulderTabActive) private var activeTab
     /// A route the player can't open yet, and what would open it.
     @State private var locked: LockedRoute?
-    @State private var paymentRoute: LockedRoute?
+    @State private var paymentRoute: PresentedAdmission?
     @State private var pendingAttempts: [GameRoute: PendingAttempt] = [:]
     @State private var routeOwners: [GameRoute: UUID] = [:]
     private let content: Content
@@ -452,7 +453,10 @@ struct GameStack<Content: View>: View {
                     GameView(route: route, store: store, authorizeNewAttempt: { session in
                         guard let ticket else { return false }
                         return authorize(route, ticket: ticket, session: session)
-                    }, authority: authority, canonicalPayment: ticket?.payment ?? .tokens, isRouteCurrent: { owner != nil && routeOwners[route] == owner && path.last == route }) { next in
+                    }, authority: authority, canonicalPayment: ticket?.payment ?? .tokens,
+                              canonicalAdmissionAllowed: { ticket == nil || (pendingAttempts[route]?.id == ticket?.id &&
+                                  ticket?.evidence == admissionEvidence(route) && store.walletReady && purchases.hasLoaded &&
+                                  path.last == route && access(route).isPlayable) }, canonicalExpectedPhotonCost: ticket.map { $0.evidence.photonDebit(for: $0.payment) }, canonicalExpectedAdmissionDay: ticket?.evidence.day, isRouteCurrent: { owner != nil && routeOwners[route] == owner && path.last == route }) { next in
                         // "Next puzzle" from the completion screen replaces the current game.
                         if !path.isEmpty { path.removeLast() }
                         if let next {
@@ -492,29 +496,41 @@ struct GameStack<Content: View>: View {
                 .presentationBackground(.ultraThinMaterial)
         }
         .sheet(item: $paymentRoute) { item in
-            let generation = store.saveGeneration
-            AdUnlockView(difficulty: item.route.attemptDifficulty, tokenCost: cost(item.route), allowVoucher: canVoucher(item.route), allowKey: canKey(item.route)) { payment in
-                guard generation == store.saveGeneration, paymentRoute?.id == item.id,
-                      access(item.route).isPlayable, purchases.hasLoaded, store.walletReady, path.last != item.route else { return }
+            AdUnlockView(evidence: item.evidence, isCurrent: { paymentRoute?.id == item.id &&
+                admissionEvidence(item.route) == item.evidence && access(item.route).isPlayable &&
+                purchases.hasLoaded && store.walletReady && path.last != item.route }) { payment, confirmed in
+                guard paymentRoute?.id == item.id, confirmed == item.evidence,
+                      confirmed == admissionEvidence(item.route), confirmed.allows(payment),
+                      access(item.route).isPlayable, purchases.hasLoaded, store.walletReady,
+                      path.last != item.route, authority?.mayMutate ?? true else { return false }
                 let affordable: Bool
                 switch payment {
-                case .tokens: affordable = store.tokensNow.stored >= cost(item.route)
+                case .tokens: affordable = store.tokensNow.stored >= confirmed.tokenCost
                 case .streakAttempt: affordable = canVoucher(item.route)
                 case .streakKey: affordable = canKey(item.route)
                 }
-                guard affordable else { return }
+                guard affordable else { return false }
                 paymentRoute = nil
-                if let authority {
-                    guard authority.mayMutate else { return }
-                    enqueue(item.route, payment: payment)
-                } else {
-                    enqueue(item.route, payment: payment)
+                enqueue(item.route, payment: payment, confirmed: confirmed)
+                if authority == nil {
                     Haptics.shared.play(.confirm, soundTheme: item.route.soundTheme(in: store))
                 }
+                return true
             }
-            .presentationDragIndicator(.visible)
-            .presentationBackground(.ultraThinMaterial)
         }
+    }
+
+    private func admissionEvidence(_ route: GameRoute) -> GameAdmissionEvidence? {
+        guard let entry = attempt(route) else { return nil }
+        return GameAdmissionEvidence(route: route, generation: store.saveGeneration,
+                                     day: store.currentGameDay, difficulty: entry.difficulty,
+                                     retry: entry.retry, attemptKey: entry.key, tokenCost: cost(route),
+                                     allowVoucher: canVoucher(route), allowKey: canKey(route))
+    }
+
+    private func presentPayment(_ route: GameRoute) {
+        guard let evidence = admissionEvidence(route) else { return }
+        paymentRoute = PresentedAdmission(evidence: evidence)
     }
 
     private func attempt(_ route: GameRoute) -> (difficulty: Difficulty, retry: Bool, key: String?)? {
@@ -547,7 +563,7 @@ struct GameStack<Content: View>: View {
                 return false
             }
             if attempt(route) != nil, (canVoucher(route) || canKey(route) || store.tokensNow.stored < cost(route)) {
-                paymentRoute = LockedRoute(lock: .difficulty, route: route)
+                presentPayment(route)
                 return false
             }
             // Canonical admission performs the debit and generates the board. No legacy
@@ -569,7 +585,7 @@ struct GameStack<Content: View>: View {
         if purchases.hasLoaded { store.setTokenPlan(purchases.hasPlus ? .infinity : .standard) }
         let tokenCost = cost(route)
         if canVoucher(route) || canKey(route) || store.tokensNow.stored < tokenCost {
-            paymentRoute = LockedRoute(lock: .difficulty, route: route)
+            presentPayment(route)
             return false
         }
         enqueue(route, payment: .tokens)
@@ -578,9 +594,9 @@ struct GameStack<Content: View>: View {
 
     /// Debit only once a valid board is actually generated. The ticket is unique even when
     /// a fixed route is closed and then reopened while its first generation is still running.
-    private func enqueue(_ route: GameRoute, payment: AttemptPayment) {
-        if attempt(route) != nil {
-            pendingAttempts[route] = PendingAttempt(payment: payment, generation: store.saveGeneration)
+    private func enqueue(_ route: GameRoute, payment: AttemptPayment, confirmed: GameAdmissionEvidence? = nil) {
+        if let evidence = confirmed ?? admissionEvidence(route) {
+            pendingAttempts[route] = PendingAttempt(payment: payment, evidence: evidence)
         }
         routeOwners[route] = UUID()
         path.append(route)
@@ -588,10 +604,12 @@ struct GameStack<Content: View>: View {
 
     private func authorize(_ route: GameRoute, ticket: PendingAttempt, session: GameSession) -> Bool {
         guard pendingAttempts[route]?.id == ticket.id, path.last == route,
-              ticket.generation == store.saveGeneration, purchases.hasLoaded, store.walletReady, access(route).isPlayable,
+              ticket.evidence.generation == store.saveGeneration, purchases.hasLoaded, store.walletReady, access(route).isPlayable,
+              ticket.evidence == admissionEvidence(route), ticket.evidence.allows(ticket.payment),
               let entry = attempt(route) else { return false }
         store.setTokenPlan(purchases.hasPlus ? .infinity : .standard)
         let tokenCost = purchases.policy(for: store).attemptCost(entry.difficulty, retry: entry.retry)
+        guard tokenCost == ticket.evidence.tokenCost else { return false }
         let paid: Bool
         switch ticket.payment {
         case .tokens: paid = store.spendTokens(tokenCost)
@@ -632,9 +650,43 @@ private extension GameRoute {
     }
 }
 
+/// Immutable terms shown for a single admission, also carried to the local debit.
+struct GameAdmissionEvidence: Equatable {
+    let route: GameRoute
+    let generation: Int
+    let day: DayKey
+    let difficulty: Difficulty
+    let retry: Bool
+    let attemptKey: String?
+    let tokenCost: Int
+    let allowVoucher: Bool
+    let allowKey: Bool
+
+    func photonDebit(for payment: AttemptPayment) -> Int {
+        switch payment {
+        case .tokens: tokenCost
+        case .streakAttempt, .streakKey: 0
+        }
+    }
+
+    func allows(_ payment: AttemptPayment) -> Bool {
+        switch payment {
+        case .tokens: tokenCost >= 0
+        case .streakAttempt: allowVoucher
+        case .streakKey: allowKey
+        }
+    }
+}
+
+private struct PresentedAdmission: Identifiable {
+    let evidence: GameAdmissionEvidence
+    var route: GameRoute { evidence.route }
+    let id = UUID()
+}
+
 private struct PendingAttempt {
     let payment: AttemptPayment
-    let generation: Int
+    let evidence: GameAdmissionEvidence
     let id = UUID()
 }
 
@@ -642,6 +694,19 @@ private struct LockedRoute: Identifiable {
     let lock: Lock
     let route: GameRoute
     let id = UUID()
+}
+
+/// The actual native Resume accessory visibility, as opposed to OS support.
+/// Scrollable catalogue content uses this to expose its final card above it.
+private struct VisibleNativeResumeAccessoryKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var nativeResumeAccessoryVisible: Bool {
+        get { self[VisibleNativeResumeAccessoryKey.self] }
+        set { self[VisibleNativeResumeAccessoryKey.self] = newValue }
+    }
 }
 
 /// A tab's root screen: a compact header and its content. It scrolls when the content is longer

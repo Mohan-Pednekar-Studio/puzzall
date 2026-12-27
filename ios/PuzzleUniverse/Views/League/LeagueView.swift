@@ -833,7 +833,8 @@ private struct LadderStrip: View {
             }
         }
         .onChange(of: state.league) { _, _ in focus = nil }
-        .accessibilityIdentifier("league-ladder")
+        // Keep individual emblems and arrows individually accessible; an identifier on
+        // this layout container propagates to every child on iOS 26.
     }
 
     private func select(_ league: League) {
@@ -877,6 +878,18 @@ private struct LadderStrip: View {
     }
 }
 
+/// An abandonment is only valid for the exact still-open occurrence/attempt and save.
+struct LeagueAbandonOffer: Identifiable {
+    let attempt: LeagueAttempt
+    let generation: Int
+    let id = UUID()
+
+    func matches(generation currentGeneration: Int, current: LeagueAttempt?, day: DayKey) -> Bool {
+        generation == currentGeneration && current == attempt &&
+            attempt.scored?.weekly?.week.contains(day) == true
+    }
+}
+
 /// Isolated score-only gameplay preview. The real provider is not activated by this view.
 private struct ScoredLeagueScreen: View {
     @Environment(\.timeZone) private var timeZone
@@ -884,7 +897,7 @@ private struct ScoredLeagueScreen: View {
     @Environment(ProgressStore.self) private var store
     @Environment(\.playGame) private var play
     @State private var inspected: League?
-    @State private var abandoning: LeagueAttempt?
+    @State private var abandoning: LeagueAbandonOffer?
     @State private var selectedSlot: Int?
     @State private var tick = 0
 
@@ -913,7 +926,7 @@ private struct ScoredLeagueScreen: View {
                     WeeklyLeagueOrbit(ledger: ledger, entry: entry, today: today, selected: selection?.number, choose: { selectedSlot = $0 })
                     if let selection {
                         WeeklySlotCard(ledger: ledger, entry: entry, slot: selection, today: today,
-                            play: { play(.league($0)) }, abandon: { abandoning = $0 })
+                            play: { play(.league($0)) }, abandon: { abandoning = LeagueAbandonOffer(attempt: $0, generation: store.saveGeneration) })
                             .id("\(ledger.week.monday)|\(ledger.league.rawValue)|\(selection.number)|\(ledger.attempts[selection.number] ?? 0)|\(ledger.openAttempt?.identity ?? "")")
                     }
                     // The sixth node is absent until all five real Cosmic solves are complete.
@@ -951,16 +964,27 @@ private struct ScoredLeagueScreen: View {
             LeagueRulesSheet(league: league, version: .weeklyScored, canonical: true, practiceOnly: false, current: state.league == league, reached: state.hasReached(league))
                 .presentationDragIndicator(.visible)
         }
-        .confirmationDialog("Abandon this puzzle?", isPresented: Binding(get: { abandoning != nil }, set: { if !$0 { abandoning = nil } }), titleVisibility: .visible) {
-            Button("Abandon attempt", role: .destructive) {
-                if let attempt = abandoning {
-                    if let authority, let weekly = attempt.scored?.weekly {
-                        Task { _ = await authority.perform(.abandonWeeklyLeague(weekly), in: store) }
-                    } else { store.abandonScoredLeagueAttempt(attempt) }
+        .sheet(isPresented: Binding(get: { abandoning != nil }, set: { if !$0 { abandoning = nil } })) {
+            if let offer = abandoning {
+                GameDialogPanel(title: "Abandon this puzzle?", symbol: "flag.slash", tint: .orange,
+                                identifier: "league-abandon-dialog", close: { abandoning = nil }) {
+                    Text("This attempt still counts toward your weekly limit.").font(.subheadline).multilineTextAlignment(.center)
+                    GameDialogAction(title: "Abandon attempt", symbol: "flag.slash", tint: .orange) {
+                        guard abandoning?.id == offer.id else { return }
+                        abandoning = nil
+                        let current = store.league.weeklyLedger?.openAttempt.map { LeagueAttempt(scored: .init(weekly: $0)) }
+                        guard offer.matches(generation: store.saveGeneration, current: current, day: store.currentLeagueDay) else { return }
+                        if let authority, let weekly = offer.attempt.scored?.weekly {
+                            Task {
+                                let latest = store.league.weeklyLedger?.openAttempt.map { LeagueAttempt(scored: .init(weekly: $0)) }
+                                guard offer.matches(generation: store.saveGeneration, current: latest, day: store.currentLeagueDay) else { return }
+                                _ = await authority.perform(.abandonWeeklyLeague(weekly), in: store)
+                            }
+                        } else { store.abandonScoredLeagueAttempt(offer.attempt) }
+                    }
+                    GameDialogAction(title: "Cancel", primary: false) { abandoning = nil }
                 }
-                abandoning = nil
             }
-            Button("Cancel", role: .cancel) { abandoning = nil }
         }
         .task(id: today) {
             if let authority { _ = await authority.perform(.refresh, in: store) }
@@ -1047,7 +1071,7 @@ private struct WeeklyLeagueOrbit: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .accessibilityIdentifier("league-week-orbit")
+        // Child slot buttons and the score already own unique accessibility identifiers.
     }
 
     private func position(_ index: Int) -> CGPoint {

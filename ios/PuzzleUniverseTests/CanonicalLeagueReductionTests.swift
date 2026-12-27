@@ -62,6 +62,14 @@ final class CanonicalLeagueReductionTests: XCTestCase {
         let reopened = try JSONDecoder().decode(SaveData.self, from: result.snapshot)
         XCTAssertEqual(reopened.league?.weeklyEntry?.firstWeek, week)
         XCTAssertEqual(reopened.league?.weeklyLedger?.openAttempt, attempt)
+        let abandonOffer = LeagueAbandonOffer(attempt: wrapped, generation: 11)
+        let openWrapped = reopened.league?.weeklyLedger?.openAttempt.map { LeagueAttempt(scored: .init(weekly: $0)) }
+        XCTAssertTrue(abandonOffer.matches(generation: 11, current: openWrapped, day: week.monday))
+        XCTAssertFalse(abandonOffer.matches(generation: 12, current: openWrapped, day: week.monday))
+        XCTAssertFalse(abandonOffer.matches(generation: 11, current: nil, day: week.monday))
+        XCTAssertFalse(abandonOffer.matches(generation: 11, current: openWrapped, day: week.next.monday))
+        XCTAssertFalse(abandonOffer.matches(generation: 11,
+            current: LeagueAttempt(day: week.monday, number: 2, league: .asteroid), day: week.monday))
         XCTAssertThrowsError(try ProgressStore.reduceCanonicalSolo(snapshot: result.snapshot, command: .start(.league(wrapped), seed: 0),
             operationID: UUID(), trustedDate: nextDay, authorityScope: scope, confirmedEvents: events, weeklyBoards: map))
         result = try ProgressStore.reduceCanonicalSolo(snapshot: result.snapshot,

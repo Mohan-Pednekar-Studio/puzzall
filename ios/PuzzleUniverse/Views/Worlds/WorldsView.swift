@@ -14,6 +14,7 @@ struct WorldsView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.shoulderHUD) private var shoulderHUD
     @Environment(\.adaptiveNavigation) private var navigation
+    @Environment(\.nativeResumeAccessoryVisible) private var nativeResumeAccessoryVisible
     @State private var openPack: PuzzlePack?
     @State private var selectedLevel: PackLevelRef?
 
@@ -54,6 +55,11 @@ struct WorldsView: View {
                         }
                     }
                 }
+                // The floating native Resume accessory can overlap the final
+                // card by ~13pt at the scroll limit (actual iPhone regression).
+                // Reserve only a small terminal clearance while it is shown;
+                // the grid itself and its normal/rail layout remain unchanged.
+                .padding(.bottom, nativeResumeAccessoryVisible ? 20 : 0)
             }
         }
         .shoulderReadout(ShoulderReadout(text: "\(complete)", symbol: "rosette", label: "\(complete) collections complete"))

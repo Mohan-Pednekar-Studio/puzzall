@@ -218,9 +218,60 @@ function updateRefill(){
  $('nextRefillLabel').hidden=false;$('nextRefill').textContent=minutes+'m'
  $('walletOpen').setAttribute('aria-description',balance+'; next Photon in '+minutes+' minute'+(minutes===1?'':'s'))
 }
-function updateClock() { updateRefill(); const practice=model?.mode==='practice'&&model.size; const duration=practice?model.elapsed+(model.completed?0:Math.max(0,now()-practiceClockAt)):seconds(); const n=Math.floor(duration+(model?.undoPenalty??0)); $('clock').textContent=`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}` }
+function updateClock() { updateRefill(); renderShortfall(); const practice=model?.mode==='practice'&&model.size; const duration=practice?model.elapsed+(model.completed?0:Math.max(0,now()-practiceClockAt)):seconds(); const n=Math.floor(duration+(model?.undoPenalty??0)); $('clock').textContent=`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}` }
 function cost() { return model?.size && !model.completed ? 1 : difficultyCosts[model?.mode==='today'?dailyTier:quickDifficulty] ?? 1 }
-function eligible() { return !!model && model.core+model.vault<cost() }
+let shortfall=null, gameAction=null
+function dialogScope() {
+ return JSON.stringify([model?.puzzleID,model?.mode,model?.activeDay,model?.entries,model?.notes,model?.mazeEdges,model?.completed,model?.started,mazeGestureGeneration])
+}
+function eligible() { return !!model && model.core+model.vault<(shortfall?.cost??cost()) && (!shortfall||shortfall.scope===dialogScope()) }
+function renderShortfall() {
+ if(!shortfall||!model)return
+ const full=model.nextRefill==null
+ $('shortfallCore').textContent=model.core+'/'+model.capacity
+ $('shortfallVault').textContent=model.vault
+ $('shortfallPips').replaceChildren(...Array.from({length:Math.min(10,model.capacity)},(_,i)=>node('span',i<model.core?'filled':'')))
+ $('shortfallPips').hidden=model.capacity>10
+ $('shortfallProgress').hidden=full
+ const remaining=full?0:Math.max(0,model.nextRefill-now())
+ $('shortfallProgress').value=full?1:Math.min(1,Math.max(0,1-remaining/model.refillInterval))
+ $('shortfallNext').textContent=full?'Full':'+1 in '+Math.ceil(remaining/60)+'m'
+ $('shortfallMessage').textContent=stale||shortfall.scope!==dialogScope()?'This puzzle changed. Close and try again.':model.core>=shortfall.cost?'Your Core is ready.':`Need ${shortfall.cost} Photon${shortfall.cost===1?'':'s'} for this action.`
+ $('shortfallBack').disabled=busy;$('shortfallClose').disabled=busy
+}
+function openShortfall(required){
+ if(!Number.isSafeInteger(required)||required<1||!model||model.mode==='practice'||stale||busy)return
+ persistPaused()
+ shortfall={cost:required,scope:dialogScope()}
+ $('shortfallControls').append($('walletActions'))
+ $('shortfallBack').textContent=model.size?'Back to puzzle':'Back'
+ if(!$('shortfallDialog').open)$('shortfallDialog').showModal()
+ renderHUD()
+}
+function closeShortfall(){if(!busy)$('shortfallDialog').close()}
+$('shortfallClose').onclick=closeShortfall;$('shortfallBack').onclick=closeShortfall
+$('shortfallDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault()})
+$('shortfallDialog').addEventListener('close',()=>{
+ shortfall=null
+ $('gameBottomControls').append($('walletActions'))
+ renderHUD()
+})
+function confirmGameAction({title,message,symbol,action,cancel='Cancel',perform}){
+ cancelMazeStroke()
+ gameAction={scope:dialogScope(),perform}
+ $('gameActionTitle').textContent=title;$('gameActionMessage').textContent=message
+ $('gameActionSymbol').textContent=symbol;$('gameActionConfirm').textContent=action
+ $('gameActionCancel').textContent=cancel
+ $('gameActionDialog').showModal()
+}
+$('gameActionConfirm').onclick=()=>{
+ const pending=gameAction;gameAction=null
+ $('gameActionDialog').close()
+ if(pending&&!stale&&!busy&&pending.scope===dialogScope())pending.perform()
+}
+$('gameActionCancel').onclick=$('gameActionClose').onclick=()=>{gameAction=null;$('gameActionDialog').close()}
+$('gameActionDialog').addEventListener('cancel',()=>{gameAction=null})
+
 function command(type, extra={}, paint=true) {
   if (!api || stale) return false
   try {
@@ -263,6 +314,7 @@ function command(type, extra={}, paint=true) {
       render()
     }
     else renderHUD()
+    if(result.error==="Not enough Core Photons"&&result.requiredPhotons!=null)openShortfall(result.requiredPhotons)
     return !result.error
   } catch(e) { status(String(e.message??e)); return false }
 }
@@ -278,6 +330,11 @@ function renderHUD() {
   $('refill').disabled=stale||busy||$('refill').hidden
   $('ad').hidden=!eligible()||typeof h5Test!=='function'
   $('ad').disabled=stale||busy||placementLocked||$('ad').hidden
+  if(shortfall){
+    $('refill').textContent='Refill '+Math.min(model.vault,Math.max(0,model.capacity-model.core))+' from Vault'
+    $('refill').disabled=$('refill').disabled||shortfall.scope!==dialogScope()
+    renderShortfall()
+  }else $('refill').textContent='Refill Core from Vault'
   $('walletActions').hidden=$('refill').hidden&&$('ad').hidden
   $('ad').textContent=placementLocked?'Waiting for ad to close…':'Watch a test ad · 5 Photons'
 }
@@ -909,7 +966,7 @@ $('leagueDeadline').onclick=()=>{
   $('leagueDeadlineDialog').showModal()
 }
 $('leagueDeadlineClose').onclick=()=>$('leagueDeadlineDialog').close()
-$('abandonPractice').onclick=()=>{if(confirm('Abandon this weekly practice attempt? It still counts toward this week’s attempt limit.')){stop();command('abandonPractice')}}
+$('abandonPractice').onclick=()=>{confirmGameAction({title:'Abandon this puzzle?',message:'This attempt still counts toward your weekly limit.',symbol:'⚑',action:'Abandon attempt',perform:()=>{stop();command('abandonPractice')}})}
 $('leave').onclick=()=>{stop();command('leave')}
 let dailySwipe=null,dailySwiped=false
 $('dailyCards').addEventListener('pointerdown',e=>{if(e.pointerType==='touch')dailySwipe={x:e.clientX,y:e.clientY}})
@@ -936,22 +993,22 @@ function showRules(){
   localStorage.setItem(rulesSeenKey(),'1')
 }
 $('rulesButton').onclick=showRules
-$('restartPuzzle').onclick=()=>{persistPaused();render();$('restartDialog').showModal()}
-$('restartCancel').onclick=()=>$('restartDialog').close()
-$('restartConfirm').onclick=()=>{if(command('restart'))$('restartDialog').close();else {$('restartDialog').close();render()}}
+$('restartPuzzle').onclick=()=>{persistPaused();render();confirmGameAction({title:'Restart puzzle?',message:'Current progress and time will be lost.',symbol:'↻',action:'Restart · 1 Photon',perform:()=>command('restart')})}
 $('rulesClose').onclick=()=>$('rules').close()
 $('check').onclick=()=>{
   // Check only reports. Taking the mistakes out is the player's choice.
   if (!command('check')||!model.checkCount) return
-  const what=model.kind==='maze'?`${model.checkCount} wrong edge${model.checkCount===1?'':'s'}`:model.checkCount===1?'1 mistake':`${model.checkCount} mistakes`
-  const cost=model.checkSeconds?`adds ${model.checkSeconds}s`:'adds no time'
-  const action=model.kind==='maze'?'Remove':'Undo'
-  if (confirm(`${what}. ${action==='Remove'?'Removing':'Undoing'} ${model.checkCount===1?'it':'them'} ${cost}. ${action}?`)) command('fix')
+  const what=model.moveBased?"This can't be finished from here":model.kind==='maze'?`${model.checkCount} wrong edge${model.checkCount===1?'':'s'}`:model.checkCount===1?'1 mistake':`${model.checkCount} mistakes`
+  const cost=model.checkSeconds?`adds ${model.checkSeconds} seconds`:'adds no time'
+  const action=model.moveBased?'Step back':model.kind==='maze'?'Remove':'Undo'
+  const message=model.moveBased?`Stepping back ${model.checkCount} moves ${cost}.`:`${action==='Remove'?'Removing':'Undoing'} ${model.checkCount===1?'it':'them'} ${cost}.`
+  confirmGameAction({title:what,message,symbol:'✓',action,cancel:'Leave it',perform:()=>command('fix')})
+
 }
-$('refill').onclick=()=>command('refill')
+$('refill').onclick=()=>{if(!busy&&!stale&&(!shortfall||shortfall.scope===dialogScope()))command('refill')}
 document.addEventListener('keydown',e=>{
   // How to play holds the game: no board edits behind it.
-  if($('freePlayDialog').open || $('quickGameDialog').open || $('archiveDialog').open || $('walletDialog').open || $('rules').open || $('streakDialog').open || $('restartDialog').open || e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement || e.defaultPrevented) return
+  if(document.querySelector('dialog[open]') || e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement || e.defaultPrevented) return
   if(model?.kind==='maze'&&model.size&&!model.completed&&!stale&&!busy&&(!model.timed||!model.started||running)&&board.contains(e.target)){
     const i=Number(e.target.closest('button[data-cell]')?.dataset.cell)
     const directions={ArrowUp:[-model.size,1],ArrowRight:[1,2],ArrowDown:[model.size,4],ArrowLeft:[-1,8]}
@@ -992,7 +1049,7 @@ const showReward=createRewardedFlow({
 })
 $('ad').onclick=()=>{
   if(stale||busy||placementLocked||!eligible()||typeof h5Test!=='function') return
-  const requestCost=cost()
+  const requestCost=shortfall?.cost??cost()
   adID=crypto.randomUUID()
   if(!command('adAuthorize',{cost:requestCost,adID},false)){adID=null;render();return}
   busy=true;render()
