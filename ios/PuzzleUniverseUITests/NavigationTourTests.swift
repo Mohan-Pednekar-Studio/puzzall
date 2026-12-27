@@ -900,12 +900,19 @@ final class NavigationTourTests: XCTestCase {
             window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: (p.midX+q.midX)/2-window.frame.minX,
                                                                                   dy: (p.midY+q.midY)/2-window.frame.minY)).tap()
         }
-        let undo = app.buttons["game-tool-undo"]
+        let undo = app.buttons["game-tool-undo"], clock = app.buttons["game-clock"]
+        XCTAssertTrue(clock.waitForExistence(timeout: 5) && clock.isHittable)
+        let idle = clock.label
+        XCTAssertTrue(idle.contains("0:00") && idle.contains("first move"), "The untouched puzzle clock waits at zero")
         tapEdge(joint,c)
         XCTAssertFalse(undo.isEnabled)
-        XCTAssertTrue(app.buttons["game-clock"].label.contains("0:00"))
+        XCTAssertEqual(clock.label, idle, "Tapping the empty edge is a genuine no-op, including the idle clock")
+        XCTAssertTrue(clock.label.contains("0:00") && clock.label.contains("first move"))
         swipe(a,b)
         XCTAssertTrue(undo.isEnabled)
+        let running = NSPredicate(format: "label BEGINSWITH %@ AND NOT (label CONTAINS %@)", "Pause,", "first move")
+        wait(for: [XCTNSPredicateExpectation(predicate: running, object: clock)], timeout: 5)
+        XCTAssertFalse(clock.label.contains("first move"), "A real drawn edge starts the clock")
         let drawn = cell(joint).label
         XCTAssertTrue(drawn.contains("drawn " + (vertical ? "north, south" : "east, west")))
         swipe(b,a)

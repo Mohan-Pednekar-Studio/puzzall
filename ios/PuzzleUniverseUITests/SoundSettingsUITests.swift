@@ -14,11 +14,15 @@ final class SoundSettingsUITests: XCTestCase {
         XCTAssertTrue(haptics.exists)
         let originalSound = sounds.value as? String
         let originalHaptic = haptics.value as? String
-        sounds.flip()
+        XCTAssertTrue(sounds.isHittable)
+        sounds.tap()
+        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", originalSound ?? ""), object: sounds)], timeout: 5)
         XCTAssertNotEqual(sounds.value as? String, originalSound)
         XCTAssertEqual(haptics.value as? String, originalHaptic)
         let switchedSound = sounds.value as? String
-        haptics.flip()
+        XCTAssertTrue(haptics.isHittable)
+        haptics.tap()
+        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", originalHaptic ?? ""), object: haptics)], timeout: 5)
         XCTAssertNotEqual(haptics.value as? String, originalHaptic)
         XCTAssertEqual(sounds.value as? String, switchedSound)
     }
@@ -38,7 +42,9 @@ final class SoundSettingsUITests: XCTestCase {
         let sound = sounds.value as? String
         let haptic = haptics.value as? String
         XCTAssertEqual(before, "0")
-        music.flip()
+        XCTAssertTrue(music.isHittable)
+        music.tap()
+        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: music)], timeout: 5)
         XCTAssertNotEqual(music.value as? String, before)
         XCTAssertEqual(sounds.value as? String, sound)
         XCTAssertEqual(haptics.value as? String, haptic)
@@ -49,7 +55,11 @@ final class SoundSettingsUITests: XCTestCase {
         XCTAssertNotEqual(slider.value as? String, oldVolume)
         app.scrollToTop()
         app.assertReachable(music, "music toggle again")
-        music.flip()
+        XCTAssertTrue(music.isHittable)
+        music.tap()
+        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: music)], timeout: 5)
         XCTAssertEqual(music.value as? String, "0")
+        XCTAssertEqual(sounds.value as? String, sound)
+        XCTAssertEqual(haptics.value as? String, haptic)
     }
 }

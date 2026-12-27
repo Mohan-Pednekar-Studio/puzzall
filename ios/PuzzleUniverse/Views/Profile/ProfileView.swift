@@ -354,17 +354,15 @@ struct SettingsView: View {
             Section("Gameplay") {
                 Toggle("Highlight rule conflicts", isOn: $store.settings.highlightConflicts)
                 Toggle("Highlight row, column & box", isOn: $store.settings.highlightPeers)
-                Toggle("Haptic feedback", isOn: $store.settings.haptics)
+                AudioPreferenceSwitch("Haptic feedback", isOn: $store.settings.haptics)
                     // Turning haptics on gives a taste of them; turning them off stays silent.
                     .onChange(of: store.settings.haptics) { _, isOn in if isOn { Haptics.shared.play(.toggle, playsSound: false) } }
-                Toggle("Sound effects", isOn: $store.settings.sounds)
-                    .accessibilityIdentifier("settings-sounds")
+                AudioPreferenceSwitch("Sound effects", isOn: $store.settings.sounds, identifier: "settings-sounds")
                     .onChange(of: store.settings.sounds) { _, enabled in
                         if enabled { GameSounds.shared.play(.toggle) }
                         else { GameSounds.shared.stopAll() }
                     }
-                Toggle("Music", isOn: $store.settings.music)
-                    .accessibilityIdentifier("settings-music")
+                AudioPreferenceSwitch("Music", isOn: $store.settings.music, identifier: "settings-music")
                 HStack {
                     Text("Music volume")
                     Slider(value: $store.settings.ambientVolume, in: 0...1)
@@ -423,6 +421,35 @@ struct SettingsView: View {
                 guard authority == nil else { return }
                 store.resetAll()
             }
+        }
+    }
+}
+
+/// Keep the visible label distinct from the native switch's real touch
+/// target. iOS 26 may otherwise expose a full Form row containing a second
+/// switch whose center tap does not toggle (observed after scrolling back).
+private struct AudioPreferenceSwitch: View {
+    let title: String
+    @Binding var isOn: Bool
+    var identifier: String
+
+    init(_ title: String, isOn: Binding<Bool>, identifier: String? = nil) {
+        self.title = title
+        self._isOn = isOn
+        self.identifier = identifier ?? title
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title).accessibilityHidden(true)
+            Spacer(minLength: 0)
+            Toggle(title, isOn: $isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(minWidth: 44, minHeight: 44)
+                .accessibilityLabel(title)
+                .accessibilityIdentifier(identifier)
         }
     }
 }

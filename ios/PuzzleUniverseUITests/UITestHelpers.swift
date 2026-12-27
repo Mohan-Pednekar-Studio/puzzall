@@ -40,19 +40,36 @@ extension XCUIApplication {
             abs(first.frame.midY - last.frame.midY) > 40
     }
 
-    private var tabBarTop: CGFloat? {
-        let side = tabButton("Atlas")
-        // iPad compact windows can place the real native bar at the top.
-        return side.exists && !hasVerticalTabRail && side.frame.midY > windows.firstMatch.frame.midY ? side.frame.minY : nil
+    /// Snapshot the real visible navigation geometry once per assertion.
+    /// Repeated XCUI queries of each tab/frame are especially costly on the
+    /// hosted simulator (all three catalogue tours inspect every puzzle).
+    private struct NavigationBounds {
+        let window: CGRect
+        let rail: CGRect?
+        let tabBarTop: CGFloat?
+        let resume: CGRect?
+
+        func contentBottom(identifier: String, frame: CGRect) -> CGFloat? {
+            guard let resume, identifier != "today-continue" else { return tabBarTop }
+            if rail != nil && (frame.maxX <= resume.minX || frame.minX >= resume.maxX) { return nil }
+            return resume.minY
+        }
     }
 
-    /// Where a page's own content must end: at the tab bar, or at Today's Continue bar when that
-    /// is on show above it.
-    private func contentBottom(for element: XCUIElement) -> CGFloat? {
-        let bar = buttons["today-continue"]
-        guard bar.exists, bar.isHittable, element.identifier != bar.identifier else { return tabBarTop }
-        if hasVerticalTabRail && (element.frame.maxX <= bar.frame.minX || element.frame.minX >= bar.frame.maxX) { return nil }
-        return bar.frame.minY
+    private func navigationBounds() -> NavigationBounds {
+        let first = tabButton("Atlas"), last = tabButton("Profile")
+        let firstFrame = first.exists ? first.frame : nil
+        let lastFrame = last.exists ? last.frame : nil
+        let window = windows.firstMatch.frame
+        let rail: CGRect?
+        if let firstFrame, let lastFrame,
+           abs(firstFrame.midX - lastFrame.midX) < 8 && abs(firstFrame.midY - lastFrame.midY) > 40 {
+            rail = firstFrame
+        } else { rail = nil }
+        let tabTop = firstFrame.flatMap { rail == nil && $0.midY > window.midY ? $0.minY : nil }
+        let accessory = buttons["today-continue"]
+        let resume = accessory.exists && accessory.isHittable ? accessory.frame : nil
+        return NavigationBounds(window: window, rail: rail, tabBarTop: tabTop, resume: resume)
     }
 
     @MainActor
@@ -170,11 +187,31 @@ extension XCUIApplication {
     /// Scrolls down (never up) until `element` sits fully on screen above the tab bar, then checks it
     /// as `assertOnScreen` does. Lists that grow with the puzzle types scroll; walk them top to bottom.
     func assertReachable(_ element: XCUIElement, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
-        // Lazy grids only create a tile once it scrolls near the screen, so scroll before waiting.
-        let top = element.exists ? contentBottom(for: element) : tabBarTop
-        // Worlds lists every pack, so its last one is twenty-odd slow swipes away.
+        // Lazy grids only create a tile once it scrolls near the screen.
+        // Keep the full 40-gesture search for an off-screen target, but if a
+        // visible target repeatedly stays at the exact same clipped position,
+        // the scroll has reached its limit. Stop and preserve the final
+        // strict geometry failure instead of wasting 37 identical swipes.
+        var bounds: NavigationBounds?
+        var previousFrame: CGRect?
+        var stationary = 0
         for _ in 0..<40 {
-            if element.exists && element.isHittable && element.frame.maxY <= (top ?? .infinity) + 1 { break }
+            if element.exists && element.isHittable {
+                let frame = element.frame
+                if bounds == nil { bounds = navigationBounds() }
+                let top = bounds?.contentBottom(identifier: element.identifier, frame: frame)
+                if frame.maxY <= (top ?? .infinity) + 1 { break }
+                if frame.height > 0, let previousFrame, abs(previousFrame.minY - frame.minY) < 1 &&
+                    abs(previousFrame.maxY - frame.maxY) < 1 {
+                    stationary += 1
+                } else { stationary = 0 }
+                previousFrame = frame
+                if stationary >= 3 {
+                    // Re-read the actual native accessory before the final
+                    // assertion; it can settle while the last scroll ends.
+                    break
+                }
+            } else { previousFrame = nil; stationary = 0; bounds = nil }
             swipeUp(velocity: .slow)
         }
         assertOnScreen(element, what, file: file, line: line)
@@ -186,23 +223,26 @@ extension XCUIApplication {
     }
 
     func assertOnScreen(_ element: XCUIElement, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(what) exists", file: file, line: line)
+        guard element.waitForExistence(timeout: 10) else {
+            XCTFail("\(what) exists", file: file, line: line)
+            return
+        }
         XCTAssertTrue(element.isHittable, "\(what) is on screen", file: file, line: line)
-        if hasVerticalTabRail && !element.identifier.hasPrefix("tab-") {
-            let rail = tabButton("Atlas").frame
-            let window = windows.firstMatch.frame
-            if rail.midX < window.midX {
-                XCTAssertGreaterThanOrEqual(element.frame.minX + 1, rail.maxX, "\(what) clears leading rail", file: file, line: line)
+        let identifier = element.identifier, frame = element.frame
+        let bounds = navigationBounds()
+        if let rail = bounds.rail, !identifier.hasPrefix("tab-") {
+            if rail.midX < bounds.window.midX {
+                XCTAssertGreaterThanOrEqual(frame.minX + 1, rail.maxX, "\(what) clears leading rail", file: file, line: line)
             } else {
-                XCTAssertLessThanOrEqual(element.frame.maxX, rail.minX + 1, "\(what) clears trailing rail", file: file, line: line)
+                XCTAssertLessThanOrEqual(frame.maxX, rail.minX + 1, "\(what) clears trailing rail", file: file, line: line)
             }
         }
-        let top = contentBottom(for: element)
-        if let top {
-            XCTAssertLessThanOrEqual(element.frame.maxY, top + 1,
-                                     "\(what) ends above the bars at the bottom (\(element.frame) vs \(top))", file: file, line: line)
+        if let top = bounds.contentBottom(identifier: identifier, frame: frame) {
+            XCTAssertLessThanOrEqual(frame.maxY, top + 1,
+                                     "\(what) ends above the bars at the bottom (\(frame) vs \(top))", file: file, line: line)
         }
     }
+
 }
 
 extension XCTestCase {

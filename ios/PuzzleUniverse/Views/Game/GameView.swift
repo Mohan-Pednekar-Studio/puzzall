@@ -721,7 +721,7 @@ struct GameView: View {
         if model.isPaused { return "Resume, \(model.shownElapsed.clockString)" }
         if model.leagueAwaitingStart { return "The clock starts when you tap Start" }
         if model.countdown != nil { return "Pause, the clock starts after the countdown" }
-        if !model.clockRunning { return "Pause, the clock starts with your first move" }
+        if !model.clockRunning { return "Pause, \(model.shownElapsed.clockString), the clock starts with your first move" }
         return "Pause, \(model.shownElapsed.clockString)"
     }
 
