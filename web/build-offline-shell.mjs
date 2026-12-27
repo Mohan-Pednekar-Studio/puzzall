@@ -43,7 +43,10 @@ const prefix='logiverse-preview-'+scope+'-'
 const key=prefix+VERSION
 const pathsByURL=new Map(FILES.map(path=>[new URL(path,scope).pathname,path]))
 async function verifiedResponse(path){
-  // Pages serves a directory index at its trailing-slash URL and redirects\n  // index.html to it. The hash still covers the staged index.html bytes.\n  const url=path==='./index.html'?scope:new URL(path,scope)\n  const request=new Request(url,{cache:'reload',redirect:'error'})
+  // Pages serves a directory index at its trailing-slash URL and redirects
+  // index.html to it. The hash still covers the staged index.html bytes.
+  const url=path==='./index.html'?scope:new URL(path,scope)
+  const request=new Request(url,{cache:'reload',redirect:'error'})
   const response=await fetch(request)
   if(!response.ok)throw Error('Offline asset unavailable')
   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',await response.clone().arrayBuffer()))

@@ -101,6 +101,8 @@ test('exact nested /web/ runtime respects production CSP, installs and preserves
   expect(offlineResponse.fromServiceWorker()).toBe(true)
   expect(offlineResponse.request().redirectedFrom()).toBeNull()
   expect(offlineResponse.headers()['content-security-policy']).toBe(csp)
+  for(const header of ['x-content-type-options','referrer-policy','permissions-policy','cache-control'])
+    expect(offlineResponse.headers()[header]).toBe(response.headers()[header])
   await expect(page.getByRole('button',{name:'Resume',exact:true})).toBeEnabled({timeout:60000})
   await page.getByRole('button',{name:'Resume',exact:true}).click()
   await expect(board.getByRole('button',{name:label.replace('empty','1'),exact:true})).toBeVisible()
@@ -135,4 +137,60 @@ test('corrupted same-size compressed engine bytes fail closed through the actual
   await expect(page.locator('#status')).toContainText('Web preview unavailable',{timeout:60000})
   await expect(page.getByRole('button',{name:'Atlas',exact:true})).toBeDisabled()
   expect(intercepted).toBe(true)
+})
+
+test('installed legacy redirected shell upgrades after closing its client without losing a real saved puzzle',async({page,context})=>{
+  test.setTimeout(240000)
+  const testCookie={name:'logiverse-test-worker',value:'legacy',url:'http://127.0.0.1:4173'}
+  await context.addCookies([testCookie])
+  await page.goto('/web/?seed=42')
+  await expect(page.getByRole('button',{name:'Atlas',exact:true})).toBeEnabled({timeout:60000})
+  await expect.poll(()=>page.evaluate(()=>navigator.serviceWorker.controller?.scriptURL??''),{timeout:60000}).toContain('/web/service-worker.js')
+  // Prove the previous installed worker actually cached the 308-followed
+  // Response, not a simulated error or a manually edited game save.
+  const oldKey=await page.evaluate(async()=>{
+    const registration=await navigator.serviceWorker.getRegistration()
+    const prefix='logiverse-preview-'+registration.scope+'-'
+    const keys=(await caches.keys()).filter(key=>key.startsWith(prefix))
+    if(keys.length!==1)return null
+    const cached=await (await caches.open(keys[0])).match(new URL('index.html',registration.scope).href)
+    return cached?.redirected?keys[0]:null
+  })
+  expect(oldKey).toBeTruthy()
+  await page.getByRole('button',{name:'Atlas',exact:true}).click()
+  await page.getByRole('button',{name:'Sudoku planet',exact:true}).click()
+  await page.getByRole('dialog',{name:'Sudoku',exact:true}).getByRole('button',{name:'Lunar',exact:true}).click()
+  await page.getByRole('button',{name:'Got it',exact:true}).click()
+  const first=page.getByRole('group',{name:'Sudoku board'}).getByRole('button',{name:/^Row \d+, column \d+, empty$/}).first()
+  const label=await first.getAttribute('aria-label')
+  await first.click()
+  await page.getByRole('button',{name:'Enter 1',exact:true}).click()
+  await expect(page.getByLabel('Photon Core')).toHaveText('9/10')
+  const probe=await context.newPage()
+  await probe.goto('/upgrade-probe')
+  // Simulate the new deployment, at the identical worker URL and scope.
+  await context.addCookies([{...testCookie,value:'current'}])
+  await page.evaluate(async()=>{const reg=await navigator.serviceWorker.getRegistration();await reg.update()})
+  await expect.poll(()=>page.evaluate(async()=>{const reg=await navigator.serviceWorker.getRegistration();return reg?.waiting?.state??null}),{timeout:90000}).toBe('installed')
+  // No skipWaiting, unregister, or site-data clearing: close the old client as
+  // a player would, and wait outside the scope for ordinary activation.
+  await page.close()
+  await expect.poll(()=>probe.evaluate(async old=>{
+    const registration=await navigator.serviceWorker.getRegistration('/web/')
+    if(!registration||registration.waiting||registration.active?.state!=='activated')return false
+    const keys=(await caches.keys()).filter(key=>key.startsWith('logiverse-preview-'+registration.scope+'-'))
+    if(keys.length!==1||keys[0]===old)return false
+    const cached=await (await caches.open(keys[0])).match(new URL('index.html',registration.scope).href)
+    return cached?.redirected===false
+  },oldKey),{timeout:90000}).toBe(true)
+  // Reopen via the installed start URL; an offline launch establishes that
+  // the fixed worker, not the network alone, has recovered the old save.
+  await context.setOffline(true)
+  const response=await probe.goto('/web/')
+  expect(response.status()).toBe(200)
+  expect(response.request().redirectedFrom()).toBeNull()
+  await expect(probe.getByRole('button',{name:'Resume',exact:true})).toBeEnabled({timeout:60000})
+  await probe.getByRole('button',{name:'Resume',exact:true}).click()
+  await expect(probe.getByRole('group',{name:'Sudoku board'}).getByRole('button',{name:label.replace('empty','1'),exact:true})).toBeVisible()
+  await expect(probe.getByLabel('Photon Core')).toHaveText('9/10')
 })

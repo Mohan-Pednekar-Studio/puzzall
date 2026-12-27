@@ -95,6 +95,7 @@ test('stages the exact runtime and worker, root header detaches and live copy on
   assert.match(privacy,/new online-save system is not enabled in the public beta/)
   assert.match(privacy,/Apple Game Center and sharing/)
   assert.match(privacy,/optional Sky sharing through Apple CloudKit/)
+  assert.match(privacy,/public CloudKit database under a record keyed by your persistent Game Center player identifier/)
   assert.match(privacy,/Live purchases and live advertising are not enabled in the public beta/)
   assert.match(privacy,/Apple TestFlight may provide beta feedback, crash diagnostics and device information/)
   assert.match(privacy,/Apple’s privacy policy/)
