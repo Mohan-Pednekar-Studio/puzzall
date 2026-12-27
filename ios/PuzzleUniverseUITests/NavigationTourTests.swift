@@ -238,11 +238,22 @@ final class NavigationTourTests: XCTestCase {
         let total = app.descendants(matching: .any)["league-week-points"]
         XCTAssertTrue(total.waitForExistence(timeout: 10))
         let first = app.buttons["league-slot-1"], second = app.buttons["league-slot-2"]
+        // The native pentagon presents each weekday as its own button with a
+        // unique ID. Assert the actual first/second released slots before using
+        // the selected detail card below (not hidden legacy cards).
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        XCTAssertTrue(second.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons.matching(identifier: "league-slot-1").count, 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "league-slot-2").count, 1)
+        XCTAssertTrue(first.label.contains("Released") && second.label.contains("Released"))
         app.assertReachable(second, "Second weekly challenge")
         second.tap()
         XCTAssertTrue(second.isSelected)
         XCTAssertFalse(app.buttons["league-score-open-1"].exists)
         XCTAssertFalse(app.buttons["league-event-horizon"].exists)
+        let secondOpen = app.buttons["league-score-open-2"]
+        app.assertReachable(secondOpen, "Selected second challenge's real Open card")
+        app.scrollToTop()
         app.assertReachable(first, "First weekly challenge")
         first.tap()
         XCTAssertTrue(first.isSelected)
@@ -551,13 +562,18 @@ final class NavigationTourTests: XCTestCase {
         let current = app.buttons["league-ladder-4"], locked = app.buttons["league-ladder-8"]
         XCTAssertTrue(current.waitForExistence(timeout: 10))
         XCTAssertTrue(current.isHittable && current.isSelected)
+        XCTAssertEqual(app.buttons.matching(identifier: "league-ladder-4").count, 1)
+        XCTAssertTrue(current.label.contains("Planet"))
         let deadline = app.buttons["league-deadline"]
         XCTAssertTrue(deadline.waitForExistence(timeout: 5) && deadline.isHittable)
         deadline.tap()
         XCTAssertTrue(app.staticTexts["League week closes"].waitForExistence(timeout: 5))
         app.buttons["Done"].tap()
-        let next = app.buttons["league-next"]
-        XCTAssertTrue(next.isHittable)
+        let next = app.buttons["league-next"], previous = app.buttons["league-previous"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5) && next.isHittable)
+        XCTAssertTrue(previous.exists && previous.isHittable)
+        XCTAssertEqual(app.buttons.matching(identifier: "league-next").count, 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "league-previous").count, 1)
         for _ in 0..<6 {
             if locked.exists && locked.isHittable { break }
             next.tap()
@@ -843,8 +859,10 @@ final class NavigationTourTests: XCTestCase {
         let medium = app.buttons["daily-level-medium"]
         XCTAssertTrue(medium.waitForExistence(timeout: 10) && medium.isHittable)
         medium.tap()
-        let daily = app.buttons["daily-maze"]
+        XCTAssertTrue(medium.isSelected, "The real Stellar daily tier is selected")
+        let daily = app.buttons["daily-medium-maze"]
         XCTAssertTrue(daily.waitForExistence(timeout: 10) && daily.isHittable)
+        XCTAssertTrue(daily.label.contains("Maze") && daily.label.contains("Stellar"))
         daily.tap()
         let cells = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "maze-cell-"))
         XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 30))

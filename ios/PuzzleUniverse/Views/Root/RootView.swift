@@ -236,10 +236,11 @@ private struct AppTabs: View {
         let isPlaying = !games[tab, default: []].isEmpty
         let musicRoute = games[tab]?.last
         let hasNativeAccessory = NativeResumeAccessory.supported(navigation: navigation, typeSize: typeSize)
-        return withNativeAccessory(tabs(navigation: navigation, isPlaying: isPlaying),
-                                   enabled: hasNativeAccessory && !isPlaying && store.gameToContinue != nil && (authority?.mayMutate ?? true))
+        let showsNativeAccessory = hasNativeAccessory && !isPlaying && store.gameToContinue != nil && (authority?.mayMutate ?? true)
+        return withNativeAccessory(tabs(navigation: navigation, isPlaying: isPlaying), enabled: showsNativeAccessory)
         .environment(\.adaptiveNavigation, navigation)
         .environment(\.usesNativeResumeAccessory, hasNativeAccessory)
+        .environment(\.nativeResumeAccessoryVisible, showsNativeAccessory)
         .safeAreaInset(edge: navigation.edge, spacing: 0) {
             if navigation.isSide && !isPlaying {
                 CosmicTabBar(selection: tab, level: store.currentDailyTier(today),
@@ -693,6 +694,19 @@ private struct LockedRoute: Identifiable {
     let lock: Lock
     let route: GameRoute
     let id = UUID()
+}
+
+/// The actual native Resume accessory visibility, as opposed to OS support.
+/// Scrollable catalogue content uses this to expose its final card above it.
+private struct VisibleNativeResumeAccessoryKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var nativeResumeAccessoryVisible: Bool {
+        get { self[VisibleNativeResumeAccessoryKey.self] }
+        set { self[VisibleNativeResumeAccessoryKey.self] = newValue }
+    }
 }
 
 /// A tab's root screen: a compact header and its content. It scrolls when the content is longer

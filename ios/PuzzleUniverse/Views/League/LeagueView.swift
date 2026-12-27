@@ -833,7 +833,8 @@ private struct LadderStrip: View {
             }
         }
         .onChange(of: state.league) { _, _ in focus = nil }
-        .accessibilityIdentifier("league-ladder")
+        // Keep individual emblems and arrows individually accessible; an identifier on
+        // this layout container propagates to every child on iOS 26.
     }
 
     private func select(_ league: League) {
@@ -1070,7 +1071,7 @@ private struct WeeklyLeagueOrbit: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .accessibilityIdentifier("league-week-orbit")
+        // Child slot buttons and the score already own unique accessibility identifiers.
     }
 
     private func position(_ index: Int) -> CGPoint {
