@@ -355,15 +355,15 @@ struct SettingsView: View {
             Section("Gameplay") {
                 Toggle("Highlight rule conflicts", isOn: $store.settings.highlightConflicts)
                 Toggle("Highlight row, column & box", isOn: $store.settings.highlightPeers)
-                AudioPreferenceSwitch("Haptic feedback", isOn: $store.settings.haptics)
+                GamePreferenceSwitch("Haptic feedback", isOn: $store.settings.haptics)
                     // Turning haptics on gives a taste of them; turning them off stays silent.
                     .onChange(of: store.settings.haptics) { _, isOn in if isOn { Haptics.shared.play(.toggle, playsSound: false) } }
-                AudioPreferenceSwitch("Sound effects", isOn: $store.settings.sounds, identifier: "settings-sounds")
+                GamePreferenceSwitch("Sound effects", isOn: $store.settings.sounds, identifier: "settings-sounds")
                     .onChange(of: store.settings.sounds) { _, enabled in
                         if enabled { GameSounds.shared.play(.toggle) }
                         else { GameSounds.shared.stopAll() }
                     }
-                AudioPreferenceSwitch("Music", isOn: $store.settings.music, identifier: "settings-music")
+                GamePreferenceSwitch("Music", isOn: $store.settings.music, identifier: "settings-music")
                 HStack {
                     Text("Music volume")
                     Slider(value: $store.settings.ambientVolume, in: 0...1)
@@ -460,7 +460,8 @@ struct SettingsView: View {
 /// One real, full-width action. A nested native Toggle in a Form can expose
 /// an accessibility hit point that misses its switch (also after scrolling).
 /// The visual track is decorative; the Button alone owns the interaction.
-private struct AudioPreferenceSwitch: View {
+/// The Dev dock uses this same reliable row, without changing its save gate.
+struct GamePreferenceSwitch: View {
     let title: String
     @Binding var isOn: Bool
     var identifier: String

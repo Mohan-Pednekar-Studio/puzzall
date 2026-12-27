@@ -13,9 +13,9 @@ final class SlidingTilesUITests: XCTestCase {
         let dev = app.buttons["dev-mode-button"]
         XCTAssertTrue(dev.waitForExistence(timeout: 5) && dev.isHittable)
         dev.tap()
-        let toggle = app.switches["dev-save-toggle"]
+        let toggle = app.buttons["dev-save-toggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5) && toggle.isHittable)
-        if app.staticTexts["dev-save-active"].exists { toggle.tap() }
+        app.setVisibleDevSave(false)
         XCTAssertTrue(app.staticTexts["dev-save-normal"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["dev-save-active"].exists)
         app.buttons["dev-panel-close"].tap()
@@ -33,9 +33,8 @@ final class SlidingTilesUITests: XCTestCase {
         dev.tap()
         XCTAssertTrue(toggle.waitForExistence(timeout: 5) && toggle.isHittable)
         XCTAssertTrue(app.staticTexts["dev-save-normal"].exists)
-        // This ID identifies the actual visible native switch, not a nested
-        // row or label. Require the real save marker to change.
-        toggle.tap()
+        // The full visible row owns one action. Require the real save marker to change.
+        app.setVisibleDevSave(true)
         XCTAssertTrue(app.staticTexts["dev-save-active"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["dev-save-normal"].exists)
         app.buttons["dev-panel-close"].tap()
@@ -72,7 +71,7 @@ final class SlidingTilesUITests: XCTestCase {
         dev.tap()
         XCTAssertTrue(toggle.waitForExistence(timeout: 5) && toggle.isHittable)
         XCTAssertTrue(app.staticTexts["dev-save-active"].exists)
-        toggle.tap()
+        app.setVisibleDevSave(false)
         XCTAssertTrue(app.staticTexts["dev-save-normal"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["dev-save-active"].exists)
         app.buttons["dev-panel-close"].tap()

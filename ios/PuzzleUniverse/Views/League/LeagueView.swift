@@ -792,6 +792,7 @@ private struct LadderStrip: View {
     @State private var isSettling = false
     @State private var settledOwned = false
     @State private var blockedDrag = false
+    @GestureState private var orbitGestureActive = false
     let state: LeagueState
     let inspect: (League) -> Void
 
@@ -822,6 +823,7 @@ private struct LadderStrip: View {
                     LeagueOrbitScene(focus: position, pull: pull, state: state, inspect: inspect)
                         .contentShape(Rectangle())
                         .simultaneousGesture(DragGesture(minimumDistance: 12)
+                            .updating($orbitGestureActive) { _, active, _ in active = true }
                             .onChanged { value in
                                 let dx = value.translation.width
                                 guard abs(dx) > abs(value.translation.height) * 1.15 else { return }
@@ -869,6 +871,18 @@ private struct LadderStrip: View {
                         @unknown default: break
                         }
                     }
+            }
+        }
+        .onChange(of: orbitGestureActive) { _, active in
+            guard !active else { return }
+            // SwiftUI resets GestureState even when another scroll gesture
+            // cancels this one. Give normal onEnded its turn first; do not
+            // leave a cancelled drag stuck in the Moving state.
+            Task { @MainActor in
+                await Task.yield()
+                guard !orbitGestureActive else { return }
+                blockedDrag = false
+                if dragStart != nil { settle(position.rounded()) }
             }
         }
         .onAppear { reset() }
@@ -932,6 +946,29 @@ private struct LadderStrip: View {
     }
 }
 
+/// Place actual measured button bounds at projected centers. Using .position
+/// on each node instead expands a SwiftUI layout wrapper to the entire orbit,
+/// which can make overlapping AX/hit regions swallow the real centered sphere.
+private struct LeagueOrbitLocation: LayoutValueKey {
+    static let defaultValue = CGPoint.zero
+}
+
+private struct LeagueOrbitPlacement: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions(by: CGSize(width: 320, height: 130))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let unit = bounds.width / 6.6
+        for subview in subviews {
+            let point = subview[LeagueOrbitLocation.self]
+            subview.place(at: CGPoint(x: bounds.midX + point.x * unit,
+                                      y: bounds.minY + (1.02 + point.y) * unit),
+                          anchor: .center, proposal: .unspecified)
+        }
+    }
+}
+
 /// Animatable inputs preserve perspective during inertial settle instead of
 /// interpolating each sphere along unrelated straight lines.
 private struct LeagueOrbitScene: View, Animatable {
@@ -940,9 +977,26 @@ private struct LeagueOrbitScene: View, Animatable {
     let state: LeagueState
     let inspect: (League) -> Void
 
+    private struct Node: Identifiable {
+        let index: Int
+        let league: League
+        let point: LeagueOrbitGeometry.Point
+        var id: League { league }
+    }
+
     var animatableData: AnimatablePair<Double, Double> {
         get { .init(focus, pull) }
         set { focus = newValue.first; pull = newValue.second }
+    }
+
+    private var nodes: [Node] {
+        League.allCases.enumerated().map { index, league in
+            Node(index: index, league: league,
+                 point: LeagueOrbitGeometry.project(index: Double(index), focus: focus, pull: pull,
+                    ownsFront: league == state.league && state.hasJoined))
+        }.sorted {
+            $0.point.depth == $1.point.depth ? $0.index < $1.index : $0.point.depth < $1.point.depth
+        }
     }
 
     var body: some View {
@@ -961,53 +1015,63 @@ private struct LeagueOrbitScene: View, Animatable {
                     path.closeSubpath()
                 }.stroke(.white.opacity(0.32), lineWidth: 1)
                     .accessibilityHidden(true).allowsHitTesting(false)
-                ForEach(Array(League.allCases.enumerated()), id: \.element) { index, league in
-                    let here = league == state.league
-                    let available = state.rulesVersion.order.contains(league)
-                    let reached = available && state.hasReached(league)
-                    let point = LeagueOrbitGeometry.project(index: Double(index), focus: focus, pull: pull,
-                        ownsFront: here && state.hasJoined)
-                    let diameter = CGFloat(point.radius * 2) * unit
-                    let tint = here ? 1.0 : reached ? 0.45 : 0
-                    let fade = point.depth < 0 ? 0.56 : 1.0
-                    let opacity = (here ? 1.0 : reached ? 0.85 : 0.66) * fade
-                    let exactFront = abs(Double(index) - focus) < 0.01
-                    Button { inspect(league) } label: {
-                        ZStack {
-                            Circle().fill(Color(red: 0.06, green: 0.08, blue: 0.14))
-                            LeagueBody(league: league, size: diameter * 0.96, glow: 0.7)
-                                .saturation(tint).opacity(opacity)
-                            Circle().strokeBorder(.white.opacity(here ? 0.48 : 0.16), lineWidth: here ? 1.5 : 0.8)
-                        }
-                        .frame(width: diameter, height: diameter)
-                        .clipShape(Circle())
-                        .frame(width: max(44, diameter), height: max(44, diameter))
-                        .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(league.displayName), " + (!available ? "unavailable this week" :
-                        here ? (state.hasJoined ? "your league" : "entry league") : reached ? "reached" : "not yet reached"))
-                    .accessibilityHint("Shows league rules")
-                    .accessibilityAddTraits(here && state.hasJoined ? .isSelected : [])
-                    .accessibilityIdentifier("league-ladder-\(league.rawValue)")
-                    .position(x: center.x + CGFloat(point.x) * unit, y: center.y + CGFloat(point.y) * unit)
-                    .zIndex(point.depth)
-                    // The exact opposite sphere is eclipsed only while own
-                    // league settles; move it forward with a swipe or adjustable focus.
-                    .accessibilityHidden(pull > 0.99 && point.depth < 0 && abs(point.x) < 0.01)
-                    if !exactFront && (point.depth > 0 || proxy.size.width > 500) {
-                        Text(league.displayName)
-                            .font(.caption2.weight(.medium)).lineLimit(1)
-                            .minimumScaleFactor(0.7).foregroundStyle(.white.opacity(opacity))
-                            .frame(width: max(52, diameter + 12))
-                            .position(x: center.x + CGFloat(point.x) * unit,
-                                      y: center.y + CGFloat(point.y) * unit + (point.depth < 0 ? -diameter / 2 - 9 : diameter / 2 + 9))
-                            .zIndex(point.depth - 0.1)
-                            .accessibilityHidden(true).allowsHitTesting(false)
+                // One real button per node. Depth order applies to both
+                // artwork and its actual touch target, not to full-screen wrappers.
+                LeagueOrbitPlacement {
+                    ForEach(nodes) { node in
+                        sphere(node, unit: unit, showRearNames: proxy.size.width > 500)
+                            .layoutValue(key: LeagueOrbitLocation.self,
+                                         value: CGPoint(x: CGFloat(node.point.x), y: CGFloat(node.point.y)))
+                            .zIndex(node.point.depth)
                     }
                 }
             }
         }
+    }
+
+    private func sphere(_ node: Node, unit: CGFloat, showRearNames: Bool) -> some View {
+        let league = node.league
+        let point = node.point
+        let here = league == state.league
+        let available = state.rulesVersion.order.contains(league)
+        let reached = available && state.hasReached(league)
+        let diameter = CGFloat(point.radius * 2) * unit
+        let tint = here ? 1.0 : reached ? 0.45 : 0
+        let fade = point.depth < 0 ? 0.56 : 1.0
+        let opacity = (here ? 1.0 : reached ? 0.85 : 0.66) * fade
+        let exactFront = abs(Double(node.index) - focus) < 0.01
+        return Button { inspect(league) } label: {
+            ZStack {
+                Circle().fill(Color(red: 0.06, green: 0.08, blue: 0.14))
+                LeagueBody(league: league, size: diameter * 0.96, glow: 0.7)
+                    .saturation(tint).opacity(opacity)
+                Circle().strokeBorder(.white.opacity(here ? 0.48 : 0.16), lineWidth: here ? 1.5 : 0.8)
+            }
+            .frame(width: diameter, height: diameter)
+            .clipShape(Circle())
+            .frame(width: max(44, diameter), height: max(44, diameter))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .overlay {
+            if !exactFront && (point.depth > 0 || showRearNames) {
+                Text(league.displayName)
+                    .font(.caption2.weight(.medium)).lineLimit(1)
+                    .minimumScaleFactor(0.7).foregroundStyle(.white.opacity(opacity))
+                    .frame(width: max(52, diameter + 12))
+                    .fixedSize(horizontal: true, vertical: false)
+                    .offset(y: point.depth < 0 ? -diameter / 2 - 9 : diameter / 2 + 9)
+                    .accessibilityHidden(true).allowsHitTesting(false)
+            }
+        }
+        .accessibilityLabel("\(league.displayName), " + (!available ? "unavailable this week" :
+            here ? (state.hasJoined ? "your league" : "entry league") : reached ? "reached" : "not yet reached"))
+        .accessibilityHint("Shows league rules")
+        .accessibilityAddTraits(here && state.hasJoined ? .isSelected : [])
+        .accessibilityIdentifier("league-ladder-\(league.rawValue)")
+        // The exact opposite sphere is eclipsed only at the settled own
+        // tier; all other nodes remain reachable when brought forward.
+        .accessibilityHidden(pull > 0.99 && point.depth < 0 && abs(point.x) < 0.01)
     }
 }
 
