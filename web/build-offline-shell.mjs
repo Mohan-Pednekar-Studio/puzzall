@@ -43,7 +43,10 @@ const prefix='logiverse-preview-'+scope+'-'
 const key=prefix+VERSION
 const pathsByURL=new Map(FILES.map(path=>[new URL(path,scope).pathname,path]))
 async function verifiedResponse(path){
-  const request=new Request(new URL(path,scope),{cache:'reload'})
+  // Pages serves a directory index at its trailing-slash URL and redirects
+  // index.html to it. The hash still covers the staged index.html bytes.
+  const url=path==='./index.html'?scope:new URL(path,scope)
+  const request=new Request(url,{cache:'reload',redirect:'error'})
   const response=await fetch(request)
   if(!response.ok)throw Error('Offline asset unavailable')
   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',await response.clone().arrayBuffer()))
@@ -64,6 +67,17 @@ async function verifiedAsset(path){
     try{await cache.put(url,response.clone())}catch{/* Verified bytes remain safe if storage is full. */}
     return response
   }catch{return unavailable()}
+}
+async function navigationResponse(){
+  const response=await verifiedAsset('./index.html')
+  if(!response.ok)return response
+  // Safari rejects a redirected Fetch Response for a navigation request even
+  // after a successful follow. Return a fresh response without a URL list,
+  // keeping the verified body and exact security headers. The body is already
+  // decoded, so transport encoding/length headers must not be propagated.
+  const headers=new Headers(response.headers)
+  for(const name of ['content-encoding','content-length','transfer-encoding'])headers.delete(name)
+  return new Response(response.body,{status:response.status,statusText:response.statusText,headers})
 }
 self.addEventListener('install', e=>e.waitUntil((async()=>{
   const cache=await caches.open(key)
@@ -87,7 +101,7 @@ self.addEventListener('fetch', e=>{
     // While this worker is active, navigation and assets use one coherent,
     // complete version. Updates activate after old clients close.
     if(url.pathname===new URL(scope).pathname||url.pathname===new URL('index.html',scope).pathname){
-      e.respondWith(verifiedAsset('./index.html'))
+      e.respondWith(navigationResponse())
     }
     return
   }
