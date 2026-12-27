@@ -1237,6 +1237,15 @@ final class NavigationTourTests: XCTestCase {
                 XCTAssertTrue(positions == positions.sorted() || positions == positions.sorted(by: >),
                               "The four main Classic tabs precede League (mirrored for RTL)")
                 XCTAssertEqual(today.frame.midX, window.midX, accuracy: 2, "Classic keeps Today centered")
+                // Measure the actual actionable tab frames, not a decorative
+                // container. A bottom console placed midway up the page can
+                // still be hittable while covering the map and daily controls.
+                XCTAssertLessThanOrEqual(window.maxY - atlas.frame.maxY, 44,
+                                         "Classic console sits at the bottom above the home indicator")
+                XCTAssertEqual(today.frame.maxY, atlas.frame.maxY, accuracy: 2)
+                XCTAssertEqual(atlas.frame.minY - today.frame.minY, 24, accuracy: 2,
+                               "Today rises only its original dome height")
+                XCTAssertTrue(today.isHittable)
             }
             for name in ["Atlas", "Expedition", "League", "Profile"] {
                 let tab = app.tabButton(name)
@@ -1297,6 +1306,18 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(resume.waitForExistence(timeout: 5) && resume.isHittable)
         XCTAssertEqual(app.buttons.matching(identifier: "today-continue").count, 1)
         XCTAssertEqual(bank.label, balance)
+        let classicToday = app.tabButton("Today")
+        let classicAtlas = app.tabButton("Atlas")
+        let window = app.windows.firstMatch.frame
+        XCTAssertTrue(classicAtlas.isHittable && classicToday.isHittable)
+        XCTAssertLessThanOrEqual(window.maxY - classicAtlas.frame.maxY, 44,
+                                 "Classic stays at the bottom with Continue")
+        XCTAssertEqual(classicToday.frame.maxY, classicAtlas.frame.maxY, accuracy: 2)
+        XCTAssertLessThanOrEqual(resume.frame.maxY, classicToday.frame.minY + 1,
+                                 "Continue sits above the actual dome")
+        XCTAssertLessThanOrEqual(classicToday.frame.minY - resume.frame.maxY, 16,
+                                 "Continue is adjacent to Classic, not floating in the page")
+        XCTAssertGreaterThan(resume.frame.minY, window.minY + window.height * 0.65)
         attachScreenshot(app, "classic-tab-resume-accessory")
         resume.tap()
         let paused = app.buttons["Resume"].firstMatch
@@ -1318,6 +1339,12 @@ final class NavigationTourTests: XCTestCase {
         let atlas = app.tabButton("Atlas")
         XCTAssertEqual(bank.label, balance)
         XCTAssertTrue(app.tabBars.firstMatch.exists, "Liquid Glass uses actual native tabs")
+        XCTAssertTrue(atlas.isHittable)
+        XCTAssertLessThanOrEqual(window.maxY - atlas.frame.maxY, 88,
+                                 "Native tabs also stay in the bottom region")
+        XCTAssertGreaterThan(resume.frame.minY, window.minY + window.height * 0.65)
+        XCTAssertLessThanOrEqual(resume.frame.maxY, atlas.frame.minY + 1,
+                                 "Native Continue does not cover an actionable tab")
         attachScreenshot(app, "native-tab-resume-accessory")
         resume.tap()
         XCTAssertTrue(paused.waitForExistence(timeout: 30) && paused.isHittable)
