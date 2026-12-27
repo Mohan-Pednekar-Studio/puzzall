@@ -25,7 +25,7 @@ final class GameDialogSafetyTests: XCTestCase {
 
     func testPresentedAdmissionEvidenceRejectsChangedCostAttemptRouteAndSave() {
         let day = DayKey(year: 2027, month: 2, day: 8)
-        let route = GameRoute.daily(.sudoku, day, .hard)
+        let route = GameRoute.daily(.sudoku, day, tier: .hard)
         func terms(route nextRoute: GameRoute? = nil, generation: Int = 5, day nextDay: DayKey? = nil,
                    retry: Bool = false, key: String = "first", cost: Int = 2,
                    voucher: Bool = true, streakKey: Bool = false) -> GameAdmissionEvidence {
@@ -40,7 +40,7 @@ final class GameDialogSafetyTests: XCTestCase {
         XCTAssertNotEqual(presented, terms(key: "next"))
         XCTAssertNotEqual(presented, terms(generation: 6))
         XCTAssertNotEqual(presented, terms(day: day.offset(by: 1)))
-        XCTAssertNotEqual(presented, terms(route: .daily(.maze, day, .hard)))
+        XCTAssertNotEqual(presented, terms(route: .daily(.maze, day, tier: .hard)))
         XCTAssertNotEqual(presented, terms(voucher: false))
         XCTAssertNotEqual(presented, terms(streakKey: true))
         XCTAssertTrue(presented.allows(.tokens))
