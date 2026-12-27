@@ -392,7 +392,7 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "token-bank").count, 1)
         attachScreenshot(app, "ui-compact-game")
         restart.tap()
-        let alert = app.alerts["Restart puzzle?"]
+        let alert = app.scrollViews["game-restart-dialog"]
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
         let cancel = alert.buttons["Cancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
@@ -701,6 +701,10 @@ final class NavigationTourTests: XCTestCase {
         let refill = app.buttons["photon-refill"]
         XCTAssertTrue(refill.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["ad-unlock-watch"].exists)
+        XCTAssertFalse(app.buttons["ad-unlock-shop"].exists)
+        XCTAssertFalse(app.buttons["ad-unlock-plus"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["shortfall-vault"].exists)
+        attachScreenshot(app, "ui-photon-admission-reserve")
         refill.tap()
         let play = app.buttons["ad-unlock-tokens"]
         XCTAssertTrue(play.isEnabled)
@@ -747,9 +751,16 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(ad.waitForExistence(timeout: 10))
         XCTAssertEqual(watchButtons.count, 1, "only a single visible ad action")
         XCTAssertTrue(ad.isHittable)
+        XCTAssertTrue(app.descendants(matching: .any)["shortfall-core"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["shortfall-next"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["shortfall-vault"].exists)
+        XCTAssertFalse(app.buttons["game-photon-shop"].exists)
+        XCTAssertTrue(app.buttons["game-photon-wait"].isHittable)
+        attachScreenshot(app, "ui-game-shortfall")
         ad.tap()
         let done = app.buttons["hint-ad-done"]
         XCTAssertTrue(done.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["hint-ad-plus"].exists)
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: done)], timeout: 12)
         XCTAssertTrue(done.isHittable)
         done.tap()

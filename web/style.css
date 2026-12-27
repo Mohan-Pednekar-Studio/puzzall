@@ -456,3 +456,32 @@ main.playing #streakButton{min-height:32px;min-width:40px;font-size:.7rem;paddin
 #board[data-kind=maze] .maze-link.south{top:50%}
 #board[data-kind=maze] .value{position:relative;z-index:2;pointer-events:none}
 #board[data-kind=maze] .maze-preview{opacity:.65}
+
+/* Game-owned choices: the cosmic panel is content-sized, never a generic
+   browser prompt. Native focus/Escape behavior and large targets remain. */
+.game-dialog{width:min(94vw,460px);max-width:none;padding:18px;display:none;text-align:center}
+.game-dialog[open]{display:block}
+.game-dialog-hero{position:relative;padding:0 44px;margin-bottom:12px}
+.game-dialog-hero>span{display:block;font-size:2rem;color:#d5bbff;line-height:1.15}
+.game-dialog-hero>span.photon-gold{color:var(--gold)}
+.game-dialog h2{font-size:1.25rem;margin:8px 0}
+.game-dialog p{margin:12px 0;color:#e0d8ef}
+.game-dialog button{min-height:44px}
+.game-dialog-close{position:absolute;right:0;top:0;min-width:44px;background:transparent;border:0;font-size:1.35rem}
+.game-dialog-primary,.game-dialog-secondary,.game-dialog #walletActions button{width:100%;margin-top:8px;border-radius:14px}
+.game-dialog-primary,.game-dialog #ad{background:#6a4b9b;border-color:#b29add}
+.game-dialog-secondary{background:#271d42;border-color:#6e6096}
+.game-dialog #refill{background:#18475c;border-color:#78b8cf}
+.shortfall-balances{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;text-align:start}
+.shortfall-core,.shortfall-vault{border:1px solid #e9c76a55;background:#e9c76a13;border-radius:16px;padding:12px;min-width:0}
+.shortfall-vault{border-color:#6bd4e577;background:#6bd4e514}
+.shortfall-vault .wallet-label{color:var(--cyan)}
+.shortfall-balances strong{display:block;font-size:1.35rem;font-variant-numeric:tabular-nums}
+.shortfall-balances small{display:block;letter-spacing:0;color:#d3c9e6;line-height:1.4}
+#shortfallPips{display:flex;gap:2px;margin:7px 0}
+#shortfallPips span{flex:1;height:8px;border-radius:3px;background:#ffffff22}
+#shortfallPips span.filled{background:var(--gold)}
+#shortfallProgress{width:100%;height:5px;accent-color:var(--gold)}
+#shortfallNext{font-size:.85rem;margin-top:4px;color:var(--gold)}
+@media(max-width:480px){.game-dialog{position:fixed;top:auto;bottom:0;margin:0 auto max(6px,env(safe-area-inset-bottom));border-radius:28px}}
+@media(max-width:300px){.shortfall-balances{grid-template-columns:1fr}}

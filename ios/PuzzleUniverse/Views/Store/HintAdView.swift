@@ -10,11 +10,9 @@ import SwiftUI
 struct HintAdView: View {
     /// What the ad pays for, in the words on screen. Hints by default; an ad-unlocked Galactic or
     /// Cosmic attempt uses the same flow.
-    var message = "\(TokenBank.perAd) photons are on their way, and your hint uses one. The clock is paused."
+    var message = "\(TokenBank.perAd) Photons if the ad completes; your hint uses one. The clock is paused."
     var waiting = "Hint in"
     var reward = "See your hint"
-    var plusPitch = "More photons, no ads with Logiverse Infinity"
-    var plusReason = "Logiverse Infinity has a bank of 30 photons with one refill every 20 minutes. Hints cost one photon."
     /// Called with true when the player sat through the ad and earned the reward.
     let finish: (Bool) -> Void
     #if DEBUG
@@ -24,7 +22,6 @@ struct HintAdView: View {
     @State private var unavailable = false
     #endif
     @State private var musicSuppression = UUID()
-    @State private var showPlus = false
     @State private var finished = false
 
     private func finishOnce(_ earned: Bool) {
@@ -36,7 +33,8 @@ struct HintAdView: View {
     var body: some View {
         ZStack {
             StarfieldBackground(accent: Theme.hint)
-            VStack(spacing: 20) {
+            ScrollView {
+            VStack(spacing: 16) {
                 HStack {
                     Text("Ad")
                         .font(.caption.weight(.bold))
@@ -51,10 +49,10 @@ struct HintAdView: View {
                         finishOnce(false)
                     }
                         .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 44)
                         .accessibilityIdentifier("hint-ad-cancel")
                 }
 
-                Spacer()
                 #if DEBUG
                 AdSlot()
                 #else
@@ -69,7 +67,6 @@ struct HintAdView: View {
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.75))
                     .multilineTextAlignment(.center)
-                Spacer()
 
                 #if DEBUG
                 Button { finishOnce(true) } label: {
@@ -86,13 +83,12 @@ struct HintAdView: View {
                 .accessibilityIdentifier("hint-ad-done")
                 #endif
 
-                Button { showPlus = true } label: {
-                    Label(plusPitch, systemImage: "sparkles")
-                        .font(.footnote.weight(.semibold))
-                }
-                .accessibilityIdentifier("hint-ad-plus")
+
             }
-            .padding(24)
+            .padding(20).frame(maxWidth: 480)
+            .background(Color.purple.opacity(0.12), in: RoundedRectangle(cornerRadius: 24))
+            .padding(16).frame(maxWidth: .infinity)
+            }.scrollBounceBehavior(.basedOnSize)
         }
         .onAppear { GameMusic.shared.suppress(musicSuppression, true) }
         .onDisappear { GameMusic.shared.suppress(musicSuppression, false) }
@@ -111,10 +107,6 @@ struct HintAdView: View {
             }
         }
         #endif
-        .sheet(isPresented: $showPlus) {
-            PlusView(reason: plusReason)
-                .presentationBackground(.ultraThinMaterial)
-        }
         // A full-screen cover doesn't take these from the page under it.
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)

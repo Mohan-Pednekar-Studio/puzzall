@@ -512,8 +512,6 @@ struct GameStack<Content: View>: View {
                     Haptics.shared.play(.confirm, soundTheme: item.route.soundTheme(in: store))
                 }
             }
-            .presentationDragIndicator(.visible)
-            .presentationBackground(.ultraThinMaterial)
         }
     }
 

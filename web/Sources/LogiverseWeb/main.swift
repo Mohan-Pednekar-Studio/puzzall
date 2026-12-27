@@ -111,6 +111,7 @@ struct WebReply: Encodable {
 
     let save: String
     let error: String?
+    let requiredPhotons: Int?
     let size: Int
     let entries: [Int?]
     let mazeEdges: [MazeEdge]
@@ -157,7 +158,7 @@ func unlocked(_ state: WebSave, _ kind: PuzzleKind, _ difficulty: Difficulty) ->
     Difficulty.allCases.filter { $0 < difficulty }.allSatisfy { cleared(state, kind).contains($0) }
 }
 func reply(_ state: WebSave, now: Date, error: String? = nil, hint: Hint? = nil, depth: HintDepth = .look,
-           adCredit: Int? = nil, selectedKind: PuzzleKind? = nil, profileRequest: WebCommand? = nil, mazeNoOp: Bool = false) -> String {
+           adCredit: Int? = nil, selectedKind: PuzzleKind? = nil, profileRequest: WebCommand? = nil, mazeNoOp: Bool = false, requiredPhotons: Int? = nil) -> String {
     let s = state.session, b = state.bank.settled(at: now)
     let kind = s?.puzzle.kind ?? selectedKind ?? state.selectedKind ?? .sudoku
     let p = s?.puzzle
@@ -213,7 +214,7 @@ func reply(_ state: WebSave, now: Date, error: String? = nil, hint: Hint? = nil,
         pieces: p?.shapePieces.map { $0.map { [$0.row, $0.column] } } ?? [],
         magicConstant: p?.magicConstant, target: target,
         litCells: s.map { Rules.litCells(in: $0.puzzle, entries: $0.entries).sorted() } ?? [], legalMoves: s?.legalMoves ?? [], movesLeft: s?.movesLeft,
-        save: try encode(state), error: error,
+        save: try encode(state), error: error, requiredPhotons: requiredPhotons,
         size: s?.puzzle.size ?? 0, entries: s?.entries ?? [],
         mazeEdges: (s?.mazeEdges ?? []).sorted { ($0.from, $0.to) < ($1.from, $1.to) }, mazeNoOp: mazeNoOp, nextMazeRemovalPenalty: s?.nextMazeRemovalPenaltySeconds ?? 0, givens: s?.puzzle.givens ?? [],
         notes: s?.notes.map { $0.sorted() } ?? [], conflicts: s?.conflicts.sorted() ?? [],
@@ -413,7 +414,7 @@ func validSoloSession(_ s: GameSession) -> Bool {
         }
         let cost = AccessPolicy(entitlements: .none).attemptCost(old.puzzle.difficulty, retry: true)
         guard let bank = state.bank.spending(cost, at: now) else {
-            return reply(state, now: now, error: "Not enough Core Photons")
+            return reply(state, now: now, error: "Not enough Core Photons", requiredPhotons: cost)
         }
         state.bank = bank
         state.session = GameSession(puzzle: old.puzzle, dailyDay: old.dailyDay, packLevel: old.packLevel)
@@ -584,7 +585,7 @@ func validSoloSession(_ s: GameSession) -> Bool {
         if [.hard, .expert].contains(level.difficulty), var daily = state.daily, daily.freeAttempts(today) > 0 {
             daily.freeAttemptsUsed[today, default: 0] += 1; state.daily = daily
         } else {
-            guard let bank = state.bank.spending(cost, at: now) else { return reply(state, now: now, error: "Not enough Core Photons") }
+            guard let bank = state.bank.spending(cost, at: now) else { return reply(state, now: now, error: "Not enough Core Photons", requiredPhotons: cost) }
             state.bank = bank
         }
         state.journey = progress; verifiedPuzzle = puzzle; state.attempted.insert(key)
@@ -624,7 +625,7 @@ func validSoloSession(_ s: GameSession) -> Bool {
         if [.hard, .expert].contains(difficulty), progress.freeAttempts(today) > 0 {
             progress.freeAttemptsUsed[today, default: 0] += 1
         } else {
-            guard let bank = state.bank.spending(cost, at: now) else { return reply(state, now: now, error: "Not enough Core Photons") }
+            guard let bank = state.bank.spending(cost, at: now) else { return reply(state, now: now, error: "Not enough Core Photons", requiredPhotons: cost) }
             state.bank = bank
         }
         verifiedPuzzle = puzzle
@@ -649,7 +650,7 @@ func validSoloSession(_ s: GameSession) -> Bool {
             daily.freeAttemptsUsed[today, default: 0] += 1
             state.daily = daily
         } else {
-            guard let next = state.bank.spending(cost, at: now) else { return reply(state, now: now, error: "Not enough Core Photons") }
+            guard let next = state.bank.spending(cost, at: now) else { return reply(state, now: now, error: "Not enough Core Photons", requiredPhotons: cost) }
             state.bank = next
         }
         state.mode = "explore"
@@ -747,7 +748,7 @@ func validSoloSession(_ s: GameSession) -> Bool {
             depth = .rule
         } else {
             guard let bank = state.bank.spending(TokenBank.perHint, at: now) else {
-                return reply(state, now: now, error: "Not enough Core Photons")
+                return reply(state, now: now, error: "Not enough Core Photons", requiredPhotons: TokenBank.perHint)
             }
             state.bank = bank; session.recordHint()
             state.hintEntries = session.entries
@@ -757,7 +758,7 @@ func validSoloSession(_ s: GameSession) -> Bool {
     case "check":
         guard session.leagueAttempt == nil else { return reply(state, now: now, error: "Checks are unavailable in League practice") }
         guard let bank = state.bank.spending(TokenBank.perCheck, at: now) else {
-            return reply(state, now: now, error: "Not enough Core Photons")
+            return reply(state, now: now, error: "Not enough Core Photons", requiredPhotons: TokenBank.perCheck)
         }
         state.bank = bank; session.check()
     case "fix":

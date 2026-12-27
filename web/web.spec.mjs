@@ -119,7 +119,11 @@ test('explicit test ad dismissal and completion, actual local balance, paused bo
   const cell=page.getByRole('button',{name:/^Row \d+, column \d+, empty$/}).first()
   await cell.click()
   await page.getByRole('button',{name:'Enter 1',exact:true}).click()
-  for(let i=0;i<9;i++) await page.getByRole('button',{name:'Check · 1',exact:true}).click()
+  for(let i=0;i<9;i++) {
+    await page.getByRole('button',{name:'Check · 1',exact:true}).click()
+    const leave=page.getByRole('dialog').getByRole('button',{name:'Leave it',exact:true})
+    if(await leave.isVisible())await leave.click()
+  }
   await expect(page.getByLabel('Photon Core')).toHaveText('0/10')
   const ad=page.getByRole('button',{name:/Watch a test ad/})
   await expect(ad).toBeEnabled()
@@ -1439,4 +1443,55 @@ test('native-style navigation, Daily orbit, Atlas planets and compact wallet use
   expect(returned.width).toBeCloseTo(pill.width,0)
   expect(returned.height).toBeCloseTo(pill.height,0)
   await page.screenshot({path:testInfo.outputPath('native-parity-normal-refill.png')})
+})
+
+
+test('game-owned Photon shortfall and destructive confirmations preserve visible progress',async({page},testInfo)=>{
+  await page.goto('/?seed=42')
+  await readyAtlas(page);await startFree(page)
+  await page.getByRole('button',{name:'Got it'}).click()
+  const board=page.getByRole('group',{name:'Sudoku board'})
+  const first=board.getByRole('button',{name:/^Row \d+, column \d+, empty$/}).first()
+  const label=await first.getAttribute('aria-label')
+  // Use a real conflicting given in the same visible row.
+  const row=label.match(/^Row (\d+),/)[1]
+  const givens=await board.getByRole('button',{name:new RegExp('^Row '+row+', column \\d+,')}).all()
+  let digit
+  for(const cell of givens){const match=(await cell.getAttribute('aria-label')).match(/(?:given|fixed)[ ,:]+([1-9])|([1-9])(?:, given|, fixed)/i);if(match){digit=match[1]??match[2];break}}
+  // The selected row's clues are always visible; current Sudoku labels use
+  // "given N" or "N, given". Failing to find one is a real board regression.
+  expect(digit).toBeTruthy()
+  await first.click();await page.getByRole('button',{name:'Enter '+digit,exact:true}).click()
+  await page.getByRole('button',{name:'Check · 1',exact:true}).click()
+  const choice=page.getByRole('dialog',{name:/mistake/})
+  await expect(choice).toBeVisible()
+  await expect(choice.getByRole('button',{name:'Undo',exact:true})).toBeEnabled()
+  await page.screenshot({path:testInfo.outputPath('game-check-dialog.png')})
+  await choice.getByRole('button',{name:'Leave it',exact:true}).click()
+  await expect(page.getByLabel('Photon Core')).toHaveText('8/10')
+  await expect(board.getByRole('button',{name:label,exact:true})).toHaveCount(0)
+  await page.getByRole('button',{name:'Check · 1',exact:true}).click()
+  await choice.getByRole('button',{name:'Undo',exact:true}).click()
+  await expect(page.getByLabel('Photon Core')).toHaveText('7/10')
+  await expect(board.getByRole('button',{name:label,exact:true})).toBeVisible()
+  // Real paid retries exhaust the bank without touching storage or the reducer.
+  for(let i=0;i<7;i++){
+    await page.getByRole('button',{name:'Restart puzzle',exact:true}).click()
+    await page.getByRole('dialog',{name:'Restart puzzle?'}).getByRole('button',{name:'Restart · 1 Photon'}).click()
+  }
+  await expect(page.getByLabel('Photon Core')).toHaveText('0/10')
+  await page.getByRole('button',{name:'Restart puzzle',exact:true}).click()
+  const restart=page.getByRole('dialog',{name:'Restart puzzle?'})
+  await page.screenshot({path:testInfo.outputPath('game-restart-dialog.png')})
+  await restart.getByRole('button',{name:'Restart · 1 Photon'}).click()
+  const shortage=page.getByRole('dialog',{name:'More Photons needed'})
+  await expect(shortage).toBeVisible()
+  await expect(shortage.getByLabel('Core balance')).toHaveText('0/10')
+  await expect(shortage.getByLabel('Vault balance')).toHaveText('0')
+  await expect(shortage.getByLabel('Next Photon')).toBeVisible()
+  await expect(shortage.getByRole('button',{name:/buy|get photons|watch.*ad/i})).toHaveCount(0)
+  await page.screenshot({path:testInfo.outputPath('game-shortfall-dialog.png')})
+  await shortage.getByRole('button',{name:'Back to puzzle'}).click()
+  await expect(shortage).not.toBeVisible()
+  await expect(page.getByLabel('Photon Core')).toHaveText('0/10')
 })

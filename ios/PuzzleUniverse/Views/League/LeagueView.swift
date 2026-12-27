@@ -951,16 +951,21 @@ private struct ScoredLeagueScreen: View {
             LeagueRulesSheet(league: league, version: .weeklyScored, canonical: true, practiceOnly: false, current: state.league == league, reached: state.hasReached(league))
                 .presentationDragIndicator(.visible)
         }
-        .confirmationDialog("Abandon this puzzle?", isPresented: Binding(get: { abandoning != nil }, set: { if !$0 { abandoning = nil } }), titleVisibility: .visible) {
-            Button("Abandon attempt", role: .destructive) {
-                if let attempt = abandoning {
-                    if let authority, let weekly = attempt.scored?.weekly {
-                        Task { _ = await authority.perform(.abandonWeeklyLeague(weekly), in: store) }
-                    } else { store.abandonScoredLeagueAttempt(attempt) }
+        .sheet(isPresented: Binding(get: { abandoning != nil }, set: { if !$0 { abandoning = nil } })) {
+            if let attempt = abandoning {
+                GameDialogPanel(title: "Abandon this puzzle?", symbol: "flag.slash", tint: .orange,
+                                identifier: "league-abandon-dialog", close: { abandoning = nil }) {
+                    Text("This attempt still counts toward your weekly limit.").font(.subheadline).multilineTextAlignment(.center)
+                    GameDialogAction(title: "Abandon attempt", symbol: "flag.slash", tint: .orange) {
+                        guard abandoning == attempt else { return }
+                        abandoning = nil
+                        if let authority, let weekly = attempt.scored?.weekly {
+                            Task { _ = await authority.perform(.abandonWeeklyLeague(weekly), in: store) }
+                        } else { store.abandonScoredLeagueAttempt(attempt) }
+                    }
+                    GameDialogAction(title: "Cancel", primary: false) { abandoning = nil }
                 }
-                abandoning = nil
             }
-            Button("Cancel", role: .cancel) { abandoning = nil }
         }
         .task(id: today) {
             if let authority { _ = await authority.perform(.refresh, in: store) }
