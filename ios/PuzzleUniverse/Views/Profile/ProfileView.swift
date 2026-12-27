@@ -425,9 +425,9 @@ struct SettingsView: View {
     }
 }
 
-/// Keep the visible label distinct from the native switch's real touch
-/// target. iOS 26 may otherwise expose a full Form row containing a second
-/// switch whose center tap does not toggle (observed after scrolling back).
+/// One real, full-width action. A nested native Toggle in a Form can expose
+/// an accessibility hit point that misses its switch (also after scrolling).
+/// The visual track is decorative; the Button alone owns the interaction.
 private struct AudioPreferenceSwitch: View {
     let title: String
     @Binding var isOn: Bool
@@ -440,17 +440,38 @@ private struct AudioPreferenceSwitch: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text(title).accessibilityHidden(true)
-            Spacer(minLength: 0)
-            Toggle(title, isOn: $isOn)
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .fixedSize(horizontal: true, vertical: false)
-                .frame(minWidth: 44, minHeight: 44)
-                .accessibilityLabel(title)
-                .accessibilityIdentifier(identifier)
+        Button {
+            isOn.toggle()
+        } label: {
+            HStack(spacing: 12) {
+                Text(title)
+                    .foregroundStyle(Color.primary)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Capsule()
+                    .fill(isOn ? Color.green : Color.secondary.opacity(0.35))
+                    .overlay(alignment: isOn ? .trailing : .leading) {
+                        Circle()
+                            .fill(.white)
+                            .overlay {
+                                Image(systemName: isOn ? "checkmark" : "xmark")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(Color.black)
+                            }
+                            .frame(width: 24, height: 24)
+                            .padding(3)
+                    }
+                    .frame(width: 52, height: 30)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(isOn ? "On" : "Off")
+        .accessibilityHint(isOn ? "Turns off" : "Turns on")
+        .accessibilityIdentifier(identifier)
     }
 }
 

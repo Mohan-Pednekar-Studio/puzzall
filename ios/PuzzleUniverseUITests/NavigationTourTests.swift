@@ -1105,7 +1105,7 @@ final class NavigationTourTests: XCTestCase {
         attachScreenshot(app, "08-planet-records")
         app.goBack()
         app.buttons["profile-settings"].tap()
-        XCTAssertTrue(app.switches["Haptic feedback"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Haptic feedback"].waitForExistence(timeout: 5))
         attachScreenshot(app, "09-settings")
         app.goBack()
 
