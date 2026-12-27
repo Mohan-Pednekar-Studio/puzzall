@@ -820,7 +820,7 @@ private struct LadderStrip: View {
                 }
             } else {
                 GeometryReader { proxy in
-                    LeagueOrbitScene(focus: position, pull: pull, state: state, inspect: inspect)
+                    LeagueOrbitScene(focus: position, pull: pull, state: state, inspect: inspectSphere)
                         .contentShape(Rectangle())
                         .simultaneousGesture(DragGesture(minimumDistance: 12)
                             .updating($orbitGestureActive) { _, active, _ in active = true }
@@ -889,6 +889,14 @@ private struct LadderStrip: View {
         .onDisappear { reset() }
         .onChange(of: state.league) { _, _ in reset() }
         .onChange(of: state.hasJoined) { _, _ in reset() }
+    }
+
+    private func inspectSphere(_ league: League) {
+        // The sphere's PrimitiveButtonStyle separately guarantees that its
+        // touch can only be a drag or a tap, never both. This guard just
+        // prevents inspection during an active automatic transition.
+        guard !orbitGestureActive, dragStart == nil, !isSettling, !blockedDrag else { return }
+        inspect(league)
     }
 
     private func reached(_ league: League) -> Bool {
@@ -966,6 +974,34 @@ private struct LeagueOrbitPlacement: Layout {
                                       y: bounds.minY + (1.02 + point.y) * unit),
                           anchor: .center, proposal: .unspecified)
         }
+    }
+}
+
+/// A sphere remains one real Button, with custom mutually exclusive touch
+/// recognition. The parent scene moves the orbit through its simultaneous
+/// drag; this Button only triggers when the touch is recognized as a tap.
+/// A horizontal or vertical drag cannot release a hidden/default Button
+/// action, even at a clamped endpoint or with Reduce Motion enabled.
+private struct LeagueOrbitButtonStyle: PrimitiveButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 12)
+                    .exclusively(before: TapGesture())
+                    .onEnded { value in
+                        if case .second = value, isEnabled {
+                            configuration.trigger()
+                        }
+                    }
+            )
+            // The Button's accessibility activation is the same real action,
+            // independent of pointer/touch recognition.
+            .accessibilityAction {
+                if isEnabled { configuration.trigger() }
+            }
     }
 }
 
@@ -1052,7 +1088,7 @@ private struct LeagueOrbitScene: View, Animatable {
             .frame(width: max(44, diameter), height: max(44, diameter))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LeagueOrbitButtonStyle())
         .overlay {
             if !exactFront && (point.depth > 0 || showRearNames) {
                 Text(league.displayName)

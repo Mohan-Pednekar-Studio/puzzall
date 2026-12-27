@@ -1167,8 +1167,8 @@ struct RulesSheet: View {
                     Text("Got it")
                         .font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 14)
-                        .frame(minWidth: 56, minHeight: 44)
-                        .fixedSize(horizontal: true, vertical: false)
+                        .frame(minWidth: 56, minHeight: 48)
+                        .fixedSize(horizontal: true, vertical: true)
                         .background(kind.color, in: Capsule())
                         .contentShape(Rectangle())
                 }

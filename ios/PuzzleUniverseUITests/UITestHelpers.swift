@@ -169,6 +169,7 @@ extension XCUIApplication {
         }
         XCTAssertTrue(gotIt.isHittable, "rules button is visible", file: file, line: line)
         XCTAssertGreaterThanOrEqual(gotIt.frame.height, 44, "Rules dismissal has a real touch target", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(gotIt.frame.width, 44, "Rules dismissal has a real touch target", file: file, line: line)
         gotIt.tap()
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: gotIt)
         XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed, "rules closed", file: file, line: line)
