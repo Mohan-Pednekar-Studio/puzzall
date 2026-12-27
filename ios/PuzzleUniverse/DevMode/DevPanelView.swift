@@ -498,6 +498,7 @@ private struct DevBenchPlacement: ViewModifier {
     let tab: AppTab
     @Environment(DevModeController.self) private var dev
     @Environment(ProgressStore.self) private var store
+    @AppStorage(GameNavigationStyle.storageKey) private var navigationStyle: GameNavigationStyle = .classic
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var mode: Mode = .closed
 
@@ -512,8 +513,16 @@ private struct DevBenchPlacement: ViewModifier {
             let panelWidth = wide ? expandedWidth : geometry.size.width
             let sideRail = AdaptiveDisplayLayout.usesSideBySide(width: Double(geometry.size.width), height: Double(geometry.size.height),
                                                                accessibility: typeSize.isAccessibilitySize)
-            let nativeResume = NativeResumeAccessory.supported(navigation: sideRail ? .leading : .bottom, typeSize: typeSize)
-                && store.gameToContinue != nil && !dev.gameOnScreen
+            let navigation: AdaptiveNavigation = sideRail ? .leading : .bottom
+            let nativeBar = navigationStyle.usesNativeBar(navigation: navigation,
+                                                           liquidGlassAvailable: GameNavigationStyle.liquidGlassAvailable)
+            let hasResume = store.gameToContinue != nil && !dev.gameOnScreen
+            let nativeResume = nativeBar && NativeResumeAccessory.supported(navigation: navigation, typeSize: typeSize) && hasResume
+            let classicResume = navigationStyle.usesClassicResume(navigation: navigation, typeSize: typeSize,
+                                                                  liquidGlassAvailable: GameNavigationStyle.liquidGlassAvailable) && hasResume
+            // This only places the floating launcher; it never pads the game.
+            let barClearance = CosmicTabBar.height + 8 + (!sideRail && !nativeBar ? CosmicTabBar.rise : 0)
+                + (nativeResume ? 56 : classicResume ? 76 : 0)
             layout {
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -521,7 +530,7 @@ private struct DevBenchPlacement: ViewModifier {
                         if mode == .closed {
                             DevButton { mode = .expanded }
                                 .padding(.leading, 12)
-                                .padding(.bottom, dev.gameOnScreen ? 2 : CosmicTabBar.height + 8 + (nativeResume ? 56 : 0))
+                                .padding(.bottom, dev.gameOnScreen ? 2 : barClearance)
                                 .ignoresSafeArea(.container, edges: dev.gameOnScreen ? Edge.Set.bottom : Edge.Set())
                         }
                     }

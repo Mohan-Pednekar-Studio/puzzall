@@ -25,8 +25,15 @@ extension XCUIApplication {
     /// system versions can expose only the native title, never a hidden control.
     func tabButton(_ name: String) -> XCUIElement {
         let id = "tab-\(name == "Atlas" ? "worlds" : name.lowercased())"
-        let identified = buttons[id]
-        if identified.exists { return identified }
+        let matches = buttons.matching(identifier: id)
+        let identified = matches.firstMatch
+        if matches.count == 1 { return identified }
+        if matches.count > 1 {
+            // A hidden system item is never a playable Classic control.
+            for index in 0..<matches.count where matches.element(boundBy: index).isHittable {
+                return matches.element(boundBy: index)
+            }
+        }
         let titles = name == "Expedition" ? ["Inception", "Probe", "Expedition", "Traverse", "Voyage", "Odyssey"] : [name]
         let native = tabBars.buttons.matching(NSPredicate(format: "label IN %@", titles)).firstMatch
         return native.exists ? native : identified
@@ -66,7 +73,11 @@ extension XCUIApplication {
            abs(firstFrame.midX - lastFrame.midX) < 8 && abs(firstFrame.midY - lastFrame.midY) > 40 {
             rail = firstFrame
         } else { rail = nil }
-        let tabTop = firstFrame.flatMap { rail == nil && $0.midY > window.midY ? $0.minY : nil }
+        let tabTop = firstFrame.flatMap { frame -> CGFloat? in
+            guard rail == nil, frame.midY > window.midY else { return nil }
+            let today = tabButton("Today")
+            return today.exists && today.isHittable ? min(frame.minY, today.frame.minY) : frame.minY
+        }
         let accessory = buttons["today-continue"]
         let resume = accessory.exists && accessory.isHittable ? accessory.frame : nil
         return NavigationBounds(window: window, rail: rail, tabBarTop: tabTop, resume: resume)

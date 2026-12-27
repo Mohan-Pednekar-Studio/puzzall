@@ -640,6 +640,23 @@ final class ShoulderLayoutTests: XCTestCase {
 
 
 final class NativeNavigationTests: XCTestCase {
+    func testPresentationPreferenceAndFallback() {
+        XCTAssertEqual(GameNavigationStyle.allCases, [.classic, .liquidGlass])
+        XCTAssertEqual(GameNavigationStyle.classic.effective(liquidGlassAvailable: true), .classic)
+        XCTAssertEqual(GameNavigationStyle.liquidGlass.effective(liquidGlassAvailable: false), .classic)
+        XCTAssertEqual(GameNavigationStyle.liquidGlass.effective(liquidGlassAvailable: true), .liquidGlass)
+        XCTAssertFalse(GameNavigationStyle.classic.usesNativeBar(navigation: .bottom, liquidGlassAvailable: true))
+        XCTAssertTrue(GameNavigationStyle.liquidGlass.usesNativeBar(navigation: .bottom, liquidGlassAvailable: true))
+        XCTAssertFalse(GameNavigationStyle.liquidGlass.usesNativeBar(navigation: .bottom, liquidGlassAvailable: false))
+        XCTAssertFalse(GameNavigationStyle.liquidGlass.usesNativeBar(navigation: .leading, liquidGlassAvailable: true))
+        XCTAssertFalse(GameNavigationStyle.liquidGlass.usesNativeBar(navigation: .trailing, liquidGlassAvailable: true))
+        XCTAssertTrue(GameNavigationStyle.classic.usesClassicResume(navigation: .bottom, typeSize: .large, liquidGlassAvailable: true))
+        XCTAssertTrue(GameNavigationStyle.liquidGlass.usesClassicResume(navigation: .bottom, typeSize: .large, liquidGlassAvailable: false))
+        XCTAssertFalse(GameNavigationStyle.liquidGlass.usesClassicResume(navigation: .bottom, typeSize: .large, liquidGlassAvailable: true))
+        XCTAssertFalse(GameNavigationStyle.classic.usesClassicResume(navigation: .bottom, typeSize: .accessibility3, liquidGlassAvailable: true))
+        XCTAssertFalse(GameNavigationStyle.classic.usesClassicResume(navigation: .leading, typeSize: .large, liquidGlassAvailable: true))
+    }
+
     func testNativeTabOrderKeepsRouteIDsAndTrailingLeague() {
         XCTAssertEqual(AppTab.nativeOrder.map(\.rawValue), ["worlds", "expedition", "today", "profile", "league"])
         XCTAssertEqual(Set(AppTab.nativeOrder), Set(AppTab.allCases))

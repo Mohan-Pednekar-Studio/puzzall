@@ -12,12 +12,12 @@ struct TodayView: View {
     @Environment(Purchases.self) private var purchases
     @Environment(\.playGame) private var play
     @Environment(\.shoulderHUD) private var shoulderHUD
-    @Environment(\.usesNativeResumeAccessory) private var usesNativeResumeAccessory
+    @Environment(\.usesRootResumeAccessory) private var usesRootResumeAccessory
 
     var body: some View {
         let summary = store.streak(today: today)
         let streak = summary.current
-        TabScreen(bar: (usesNativeResumeAccessory ? nil : store.gameToContinue).map { last in
+        TabScreen(bar: (usesRootResumeAccessory ? nil : store.gameToContinue).map { last in
             let generation = store.saveGeneration
             return ContinueBar(session: last) {
                 guard generation == store.saveGeneration,
@@ -174,8 +174,8 @@ struct ContinueBar: View {
             .accessibilityIdentifier("today-continue-hide")
         }
         .fixedSize(horizontal: false, vertical: true)
-        // The native accessory supplies its own glass. Only the older/wide
-        // Today inset needs the former card surface.
+        // The native accessory supplies its own glass. Classic and the
+        // Today fallback use the original game-owned card surface.
         .background {
             if !native {
                 shape.fill(.ultraThinMaterial)

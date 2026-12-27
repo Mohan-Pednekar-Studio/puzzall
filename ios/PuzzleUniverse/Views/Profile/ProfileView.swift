@@ -345,6 +345,7 @@ struct SettingsView: View {
     @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
     @Environment(ProgressStore.self) private var store
     @Environment(Purchases.self) private var purchases
+    @AppStorage(GameNavigationStyle.storageKey) private var navigationStyle: GameNavigationStyle = .classic
     @State private var confirmReset = false
     @State private var storeMessage: String?
 
@@ -370,6 +371,37 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings-music-volume")
                 }
                 .foregroundStyle(store.settings.music ? Color.primary : Color.secondary)
+            }
+            Section {
+                ForEach(GameNavigationStyle.allCases, id: \.self) { style in
+                    let supported = style == .classic || GameNavigationStyle.liquidGlassAvailable
+                    let selected = navigationStyle.effective(liquidGlassAvailable: GameNavigationStyle.liquidGlassAvailable) == style
+                    Button {
+                        guard supported else { return }
+                        navigationStyle = style
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: style == .classic ? "sparkles" : "rectangle.bottomthird.inset.filled")
+                                .foregroundStyle(Theme.hint)
+                            Text(style.title).foregroundStyle(Color.primary)
+                            Spacer()
+                            if selected { Image(systemName: "checkmark").foregroundStyle(Theme.hint) }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!supported)
+                    .accessibilityLabel(style.title)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier(style == .classic ? "settings-nav-classic" : "settings-nav-liquid-glass")
+                }
+            } header: {
+                Text("Navigation")
+            } footer: {
+                Text(GameNavigationStyle.liquidGlassAvailable
+                    ? "Liquid Glass uses the Apple tab bar. Wide layouts retain the side rail."
+                    : "Liquid Glass requires iOS 26 or later. Classic is used on this device.")
             }
             Section {
                 SkyPicker(today: store.currentGameDay)
