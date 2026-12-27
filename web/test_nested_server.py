@@ -14,6 +14,14 @@ for line in (ROOT / "_headers").read_text(encoding="utf-8").splitlines():
 
 class NestedPreview(SimpleHTTPRequestHandler):
     def do_GET(self):
+        # Match Pages' clean URL behavior: actual directory indexes are served
+        # at the canonical slash, not an index.html URL.
+        if urlsplit(self.path).path == "/web/index.html":
+            self.send_response(308)
+            self.send_header("Location", "/web/")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         # Test-only document with a script not in the exact deployment CSP hashes.
         if urlsplit(self.path).path == "/web/csp-probe":
             data = b'<!doctype html><p id="probe">Not executed</p><script>document.getElementById("probe").textContent="Unexpected execution"</script>'

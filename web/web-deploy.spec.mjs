@@ -7,6 +7,10 @@ test('exact nested /web/ runtime respects production CSP, installs and preserves
   page.on('request',request=>{const url=new URL(request.url());if(!['http://127.0.0.1:4173','null'].includes(url.origin))foreign.push(url.origin)})
   page.on('pageerror',error=>errors.push(error.message))
   page.on('console',message=>{if(message.type()==='error'&&/content.security.policy|refused to (load|execute|connect)|violates.*directive/i.test(message.text()))errors.push({message:message.text(),location:message.location()})})
+  // The real host redirects the explicit index.html to the canonical launch URL.
+  const redirect=await page.request.get('/web/index.html',{maxRedirects:0})
+  expect(redirect.status()).toBe(308)
+  expect(redirect.headers().location).toBe('/web/')
   const response=await page.goto('/web/?seed=42')
   expect(response.status()).toBe(200)
   const csp=response.headers()['content-security-policy']
@@ -38,6 +42,17 @@ test('exact nested /web/ runtime respects production CSP, installs and preserves
   const scope=await page.evaluate(async()=>{const registration=await navigator.serviceWorker.getRegistration();return registration?.scope??null})
   if(scope)expect(new URL(scope).pathname).toBe('/web/')
   await expect.poll(()=>page.evaluate(()=>navigator.serviceWorker.controller?.scriptURL??''),{timeout:60000}).toContain('/web/service-worker.js')
+  // The worker must cache the verified index under its stable inventory key,
+  // but fetch it without a redirected response or mismatched URL metadata.
+  const cachedIndex=await page.evaluate(async()=>{
+    const registration=await navigator.serviceWorker.getRegistration()
+    const prefix='logiverse-preview-'+registration.scope+'-'
+    const keys=(await caches.keys()).filter(key=>key.startsWith(prefix))
+    if(keys.length!==1)return null
+    const response=await (await caches.open(keys[0])).match(new URL('index.html',registration.scope).href)
+    return response?{redirected:response.redirected,url:response.url,csp:response.headers.get('content-security-policy')}:null
+  })
+  expect(cachedIndex).toEqual({redirected:false,url:'http://127.0.0.1:4173/web/',csp})
   const payloadResponse=await page.request.get('/web/engine/wasm-payload.json')
   expect(payloadResponse.ok()).toBe(true)
   const payload=await payloadResponse.json(),parts=[]
@@ -79,7 +94,13 @@ test('exact nested /web/ runtime respects production CSP, installs and preserves
   // stylesheet even with caret:'initial'. Keep the actual game free of all violations.
   expect(errors).toEqual([])
   await context.setOffline(true)
-  await page.reload()
+  // Like an installed home-screen relaunch, navigate to the manifest start URL.
+  // Returning a redirected response here previously broke WebKit/Safari.
+  const offlineResponse=await page.goto('/web/')
+  expect(offlineResponse.status()).toBe(200)
+  expect(offlineResponse.fromServiceWorker()).toBe(true)
+  expect(offlineResponse.request().redirectedFrom()).toBeNull()
+  expect(offlineResponse.headers()['content-security-policy']).toBe(csp)
   await expect(page.getByRole('button',{name:'Resume',exact:true})).toBeEnabled({timeout:60000})
   await page.getByRole('button',{name:'Resume',exact:true}).click()
   await expect(board.getByRole('button',{name:label.replace('empty','1'),exact:true})).toBeVisible()
