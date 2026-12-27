@@ -823,6 +823,7 @@ private struct LadderStrip: View {
                                 let dx = value.translation.width
                                 guard abs(dx) > abs(value.translation.height) * 1.15 else { return }
                                 if dragStart == nil {
+                                    guard LeagueOrbitGeometry.canDepart(from: position, drag: Double(dx)) else { return }
                                     settleID = UUID()
                                     dragStart = position
                                     magnetic = state.hasJoined && abs(position - ownIndex) < 0.001 && pull > 0.99

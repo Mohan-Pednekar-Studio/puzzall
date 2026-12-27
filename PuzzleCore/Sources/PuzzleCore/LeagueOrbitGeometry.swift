@@ -22,6 +22,13 @@ public enum LeagueOrbitGeometry {
         max(0, min(Double(tierCount - 1), focus.isFinite ? focus : 0))
     }
 
+    /// Ignore an outward drag at an endpoint: no movement means no departure detent.
+    public static func canDepart(from start: Double, drag: Double) -> Bool {
+        guard drag.isFinite else { return false }
+        let position = bounded(start)
+        return (drag < 0 && position < Double(tierCount - 1)) || (drag > 0 && position > 0)
+    }
+
     /// Drag in tier units. Only a drag that begins at the settled owned
     /// sphere gets twice the travel for its first tier. Passing it does not.
     public static func focus(from start: Double, drag: Double, width: Double, magnetic: Bool) -> Double {

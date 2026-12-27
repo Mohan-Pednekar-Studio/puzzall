@@ -40,6 +40,11 @@ final class LeagueOrbitGeometryTests: XCTestCase {
     }
 
     func testBoundedMotionAndInitialMagnetOnly() {
+        XCTAssertFalse(LeagueOrbitGeometry.canDepart(from: 0, drag: 50))
+        XCTAssertFalse(LeagueOrbitGeometry.canDepart(from: 9, drag: -50))
+        XCTAssertFalse(LeagueOrbitGeometry.canDepart(from: 5, drag: 0))
+        XCTAssertTrue(LeagueOrbitGeometry.canDepart(from: 0, drag: -50))
+        XCTAssertTrue(LeagueOrbitGeometry.canDepart(from: 9, drag: 50))
         let w = 400.0
         XCTAssertEqual(LeagueOrbitGeometry.focus(from: 5, drag: -76, width: w, magnetic: false), 6, accuracy: 0.001)
         XCTAssertEqual(LeagueOrbitGeometry.focus(from: 5, drag: -76, width: w, magnetic: true), 5.5, accuracy: 0.001)
