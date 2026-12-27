@@ -920,17 +920,23 @@ struct LeagueCountdownPill: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { _ in
             let _ = store.clockRevision
-            let fraction = max(0, min(1, end.timeIntervalSince(store.now()) / max(1, end.timeIntervalSince(start))))
+            let remaining = max(0, end.timeIntervalSince(store.now()))
+            let fraction = max(0, min(1, remaining / max(1, end.timeIntervalSince(start))))
+            let minutes = Int(ceil(remaining / 60))
+            let timeLeft = minutes >= 1440 ? "\(minutes / 1440)d \((minutes % 1440) / 60)h" :
+                minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes)m"
             Button { showDeadline = true } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: 4) {
                     ZStack {
-                        Circle().stroke(.white.opacity(0.22), lineWidth: 3)
+                        Circle().stroke(.white.opacity(0.22), lineWidth: 2)
                         Circle().trim(from: 0, to: CGFloat(fraction))
-                            .stroke(Theme.hint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                            .stroke(Theme.hint, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                             .rotationEffect(.degrees(-90))
-                        Image(systemName: "trophy.fill").font(.system(size: 10, weight: .bold))
+                        Image(systemName: "trophy.fill").font(.system(size: 8, weight: .bold))
                             .foregroundStyle(Theme.hint)
-                    }.frame(width: 21, height: 21)
+                    }.frame(width: 17, height: 17)
+                    Text(timeLeft).font(.caption2.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.75)
                 }
                 .hudCapsule(shoulderWidth: shoulderWidth)
                 .frame(width: targetWidth, height: targetHeight)
@@ -938,7 +944,7 @@ struct LeagueCountdownPill: View {
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel("League deadline")
-            .accessibilityValue(localDeadline)
+            .accessibilityValue("\(timeLeft) remaining, closes \(localDeadline)")
             .accessibilityIdentifier("league-deadline")
         }
         .popover(isPresented: $showDeadline) {

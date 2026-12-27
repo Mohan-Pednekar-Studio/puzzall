@@ -545,26 +545,49 @@ function practiceClock(seconds){
   return h?`${h}:${String(m).padStart(2,'0')}:${s}`:`${m}:${s}`
 }
 let practiceSelection=null,practiceScope='',practiceDrag=null,suppressPracticeClick=false,practiceZone=''
+const leagueOrbitGeometry={D:5.9,R:2.4,r:.31,tilt:7.8*Math.PI/180}
+// Real projected ten-body orbit. Practice has no owned league: only the
+// shared perspective, never the native owner-specific pull or magnification.
+function leagueProjection(index,focus){
+  const {D,R,r,tilt}=leagueOrbitGeometry,theta=(index-focus)*Math.PI/5
+  const depth=R*Math.cos(theta)*Math.cos(tilt),distance=D-depth
+  return {x:D*R*Math.sin(theta)/distance,y:D*R*Math.cos(theta)*Math.sin(tilt)/distance,
+    radius:D*r/Math.sqrt(distance*distance-r*r),depth}
+}
+function drawLeagueOrbit(focus,current){
+  const tiles=$('leagueTiles')
+  const point=p=>[50+p.x/7*100,46+p.y/2.3*100]
+  const path=Array.from({length:121},(_,i)=>point(leagueProjection(focus+i/12,focus)).join(',')).join(' ')
+  $('leagueTrack').setAttribute('points',path)
+  for(const b of tiles.querySelectorAll('.league-tile')){
+    const index=Number(b.dataset.index),p=leagueProjection(index,focus),[x,y]=point(p)
+    b.style.setProperty('--orbit-x',x+'%');b.style.setProperty('--orbit-y',y+'%')
+    b.style.setProperty('--orbit-diameter',(2*p.radius/7*100)+'cqw')
+    b.style.setProperty('--orbit-depth',String(Math.round((p.depth+3)*100)))
+    const delta=Math.abs(index-focus),front=p.depth>=0
+    b.dataset.front=String(front)
+    b.dataset.near=String(delta<=1.1)
+    b.setAttribute('aria-pressed',String(index===current))
+    b.tabIndex=index===current?0:-1
+  }
+}
 function renderPractice(){
   const p=model.practice
   if($('practicePanel').hidden||!p)return
   practiceZone=Intl.DateTimeFormat().resolvedOptions().timeZone+'/'+new Date().getTimezoneOffset()
   const key=`${p.league}|${p.startsAt}`
-  if(practiceScope!==key){practiceScope=key;practiceSelection=null}
+  if(practiceScope!==key){practiceScope=key;practiceSelection=null;practiceDrag=null}
   const selected=p.challenges.find(c=>c.slot===practiceSelection)??p.challenges.find(c=>c.active)??p.challenges[0]
   practiceSelection=selected?.slot??null
   const current=p.leagues.findIndex(l=>l.id===p.league)
-  $('practiceLeague').replaceChildren(...p.leagues.map(l=>new Option(l.name,String(l.id))))
-  $('practiceLeague').value=String(p.league)
-  $('leagueTiles').replaceChildren(...Array.from({length:5},(_,i)=>{
-    const offset=i-2,index=current+offset,league=p.leagues[index]
-    if(!league){const gap=node('span','league-gap');gap.setAttribute('aria-hidden','true');return gap}
-    const b=card('',league.name,()=>{if(!suppressPracticeClick)command('viewPractice',{league:league.id})});b.className='league-tile';b.dataset.distance=String(Math.abs(offset))
-    b.setAttribute('aria-pressed',String(offset===0));b.setAttribute('aria-description','Available practice tier')
+  $('leagueTiles').replaceChildren(...p.leagues.map((league,index)=>{
+    const b=card('',league.name,()=>{if(!suppressPracticeClick&&index!==current)practiceChoose(index)},stale||busy)
+    b.className='league-tile';b.dataset.index=String(index);b.dataset.league=String(league.id)
+    b.setAttribute('aria-description','Available practice tier')
     const body=node('span','league-body');body.append(leagueArt(league.id));b.append(body,node('span','league-name',league.name));return b
   }))
-  $('practicePrevious').disabled=stale||busy||current<=0
-  $('practiceNext').disabled=stale||busy||current>=p.leagues.length-1
+  $('practiceTierName').textContent=p.leagues[current].name
+  drawLeagueOrbit(current,current)
   const l=p.leagues[current]
   $('practiceRules').replaceChildren(...[[l.slots,'Weekly puzzles'],[l.attempts,'Attempts per puzzle'],['×'+l.undoMultiplier,'Undo penalty'],['—','Hints / checks']].map(([value,label])=>metric(value,label)))
   const score=$('practiceScore')
@@ -585,7 +608,7 @@ function renderPractice(){
   const detail=$('practiceDetail');detail.replaceChildren()
   if(selected){
     const c=selected,desc=node('div','practice-description')
-    desc.append(node('strong','',c.kind),node('small','',c.difficulty+' · '+c.benchmark+' pts'))
+    desc.append(node('strong','',c.kind),node('small','',c.difficulty),node('small','practice-weight','Weight · '+c.benchmark+' pts'))
     if(c.solved&&c.score!=null)desc.append(node('small','practice-earned',c.score.toFixed(2)+' pts earned'))
     detail.append(planetDot(model.catalog.find(k=>k.name===c.kind)?.id),desc)
     const metrics=node('div','practice-metrics')
@@ -619,10 +642,10 @@ function renderPractice(){
   }
   updateLeagueDeadline()
 }
-function practiceStep(offset){
-  const p=model?.practice;if(!p||stale||busy)return
-  const index=p.leagues.findIndex(l=>l.id===p.league)+offset
-  if(p.leagues[index])command('viewPractice',{league:p.leagues[index].id})
+function practiceChoose(index){
+  const p=model?.practice;if(!p||stale||busy||!p.leagues[index])return false
+  if(p.leagues[index].id===p.league){drawLeagueOrbit(index,index);return false}
+  return command('viewPractice',{league:p.leagues[index].id})
 }
 function updateLeagueDeadline(){
   const p=model?.practice,show=model?.mode==='practice'&&!(model.size&&!model.completed)&&p
@@ -631,6 +654,8 @@ function updateLeagueDeadline(){
     $('streakButton').hidden=true
     const fraction=Math.max(0,Math.min(1,(p.closesAt-Date.now()/1000)/Math.max(1,p.closesAt-p.startsAt)))
     $('leagueDeadline').style.setProperty('--week-remaining',fraction)
+    const remaining=Math.max(0,p.closesAt-Date.now()/1000),days=Math.floor(remaining/86400),hours=Math.ceil(remaining/3600)
+    $('leagueDeadlineRemaining').textContent=remaining===0?'Closed':days>0?days+'d':hours>1?hours+'h':Math.max(1,Math.ceil(remaining/60))+'m'
     $('leagueDeadline').setAttribute('aria-description','Closes '+practiceLocalTime(p.closesAt))
   }
 }
@@ -941,24 +966,44 @@ $('modeProfile').onclick=()=>command('viewMode',{mode:'profile'})
 $('worldCycle').onchange=()=>command('viewWorld',{packID:model.worlds.selected,cycle:Number($('worldCycle').value)})
 $('journeyMap').onchange=()=>command('viewJourney',{map:Number($('journeyMap').value)})
 $('advanceJourney').onclick=()=>command('advanceJourney')
-$('practiceLeague').onchange=()=>command('viewPractice',{league:Number($('practiceLeague').value)})
-$('practicePrevious').onclick=()=>practiceStep(-1)
-$('practiceNext').onclick=()=>practiceStep(1)
-$('leagueTiles').addEventListener('pointerdown',e=>{suppressPracticeClick=false;practiceDrag={x:e.clientX,y:e.clientY,id:e.pointerId,scope:practiceScope}})
-$('leagueTiles').addEventListener('pointercancel',()=>{practiceDrag=null})
-$('leagueTiles').addEventListener('pointerup',e=>{
-  if(!practiceDrag||practiceDrag.id!==e.pointerId)return
-  const x=e.clientX-practiceDrag.x,y=e.clientY-practiceDrag.y,scope=practiceDrag.scope;practiceDrag=null
-  if(scope===practiceScope&&Math.abs(x)>40&&Math.abs(x)>Math.abs(y)){
-    suppressPracticeClick=true;practiceStep(x<0?1:-1)
-    setTimeout(()=>{suppressPracticeClick=false},0)
-  }
+$('leagueTiles').addEventListener('pointerdown',e=>{
+  if(e.button!==0||stale||busy||!model?.practice)return
+  suppressPracticeClick=false
+  const current=model.practice.leagues.findIndex(l=>l.id===model.practice.league)
+  practiceDrag={x:e.clientX,y:e.clientY,id:e.pointerId,scope:practiceScope,current,focus:current,dragging:false}
 })
-$('leagueTiles').addEventListener('keydown',e=>{
-  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
-    e.preventDefault();practiceStep(e.key==='ArrowLeft'?-1:1)
-    $('leagueTiles').querySelector('[aria-pressed="true"]')?.focus()
+$('leagueTiles').addEventListener('pointermove',e=>{
+  const drag=practiceDrag
+  if(!drag||drag.id!==e.pointerId||drag.scope!==practiceScope)return
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+  if(!drag.dragging){
+    if(Math.abs(dx)<10||Math.abs(dx)<=Math.abs(dy))return
+    drag.dragging=true;$('leagueTiles').setPointerCapture(e.pointerId)
   }
+  const step=Math.max(44,$('leagueTiles').clientWidth/5)
+  drag.focus=Math.max(0,Math.min(model.practice.leagues.length-1,drag.current-dx/step))
+  drawLeagueOrbit(drag.focus,drag.current)
+})
+function finishPracticeDrag(e,cancelled=false){
+  const drag=practiceDrag
+  if(!drag||drag.id!==e.pointerId)return
+  practiceDrag=null
+  if(drag.scope!==practiceScope||!drag.dragging)return
+  suppressPracticeClick=true
+  const target=cancelled?drag.current:Math.round(drag.focus)
+  if(!practiceChoose(target))drawLeagueOrbit(drag.current,drag.current)
+  setTimeout(()=>{suppressPracticeClick=false},0)
+}
+$('leagueTiles').addEventListener('pointerup',e=>finishPracticeDrag(e))
+$('leagueTiles').addEventListener('pointercancel',e=>finishPracticeDrag(e,true))
+$('leagueTiles').addEventListener('click',e=>{if(suppressPracticeClick){e.preventDefault();e.stopImmediatePropagation()}},true)
+$('leagueTiles').addEventListener('keydown',e=>{
+  if(!model?.practice||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return
+  e.preventDefault()
+  const p=model.practice,current=p.leagues.findIndex(l=>l.id===p.league)
+  const target=e.key==='Home'?0:e.key==='End'?p.leagues.length-1:Math.max(0,Math.min(p.leagues.length-1,current+(e.key==='ArrowLeft'?-1:1)))
+  practiceChoose(target)
+  $('leagueTiles').querySelector('[aria-pressed="true"]')?.focus()
 })
 $('leagueDeadline').onclick=()=>{
   if(!model?.practice)return
