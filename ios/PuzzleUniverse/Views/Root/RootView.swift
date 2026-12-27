@@ -216,6 +216,9 @@ private struct AppTabs: View {
     /// Bumped when the current tab is tapped again, which takes it back to its first page.
     @State private var visits: [AppTab: Int] = [:]
     @State private var accessoryResume: AccessoryResumeRequest?
+    // The native accessory provides its content height; the floating system
+    // glass adds its own surrounding clearance.
+    @State private var nativeResumeHeight: CGFloat = 56
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private func navigation(in viewport: CGSize) -> AdaptiveNavigation {
@@ -240,7 +243,8 @@ private struct AppTabs: View {
         return withNativeAccessory(tabs(navigation: navigation, isPlaying: isPlaying), enabled: showsNativeAccessory)
         .environment(\.adaptiveNavigation, navigation)
         .environment(\.usesNativeResumeAccessory, hasNativeAccessory)
-        .environment(\.nativeResumeAccessoryVisible, showsNativeAccessory)
+        .environment(\.nativeResumeAccessoryClearance,
+                     showsNativeAccessory ? max(72, nativeResumeHeight + 20) : 0)
         .safeAreaInset(edge: navigation.edge, spacing: 0) {
             if navigation.isSide && !isPlaying {
                 CosmicTabBar(selection: tab, level: store.currentDailyTier(today),
@@ -361,6 +365,9 @@ private struct AppTabs: View {
                             } else { store.hideFromContinue(id: session.puzzle.id) }
                         })
                         .id(session.puzzle.id)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                            if height.isFinite && height > 0 { nativeResumeHeight = height }
+                        }
                     }
                 }
         } else if #available(iOS 26.0, *) {
@@ -696,16 +703,17 @@ private struct LockedRoute: Identifiable {
     let id = UUID()
 }
 
-/// The actual native Resume accessory visibility, as opposed to OS support.
-/// Scrollable catalogue content uses this to expose its final card above it.
-private struct VisibleNativeResumeAccessoryKey: EnvironmentKey {
-    static let defaultValue = false
+/// Actual native Resume accessory footprint, zero when not presented. The
+/// minimum includes the system's surrounding glass clearance, not an extra
+/// card-sized gap when there is no saved puzzle.
+private struct NativeResumeAccessoryClearanceKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
 }
 
 extension EnvironmentValues {
-    var nativeResumeAccessoryVisible: Bool {
-        get { self[VisibleNativeResumeAccessoryKey.self] }
-        set { self[VisibleNativeResumeAccessoryKey.self] = newValue }
+    var nativeResumeAccessoryClearance: CGFloat {
+        get { self[NativeResumeAccessoryClearanceKey.self] }
+        set { self[NativeResumeAccessoryClearanceKey.self] = newValue }
     }
 }
 
@@ -717,13 +725,16 @@ extension EnvironmentValues {
 struct TabScreen<Bar: View, Content: View>: View {
     @Environment(\.shoulderHUD) private var shoulderHUD
     @Environment(\.adaptiveNavigation) private var navigation
+    @Environment(\.nativeResumeAccessoryClearance) private var nativeResumeAccessoryClearance
     private let title: String?
     private let bar: Bar?
+    private let reservesNativeResumeAccessory: Bool
     private let content: Content
 
-    init(title: String? = nil, bar: Bar?, @ViewBuilder content: () -> Content) {
+    init(title: String? = nil, bar: Bar?, reservesNativeResumeAccessory: Bool = false, @ViewBuilder content: () -> Content) {
         self.title = title
         self.bar = bar
+        self.reservesNativeResumeAccessory = reservesNativeResumeAccessory
         self.content = content()
     }
 
@@ -754,6 +765,16 @@ struct TabScreen<Bar: View, Content: View>: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
+            // The native accessory floats above the actual Atlas scroll
+            // viewport. Reserving it at the scroll boundary, rather than
+            // padding an inner lazy grid, lets the final card scroll fully
+            // into the usable screen above the native glass.
+            if reservesNativeResumeAccessory && nativeResumeAccessoryClearance > 0 {
+                Color.clear.frame(height: nativeResumeAccessoryClearance)
+                    .accessibilityHidden(true).allowsHitTesting(false)
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if let bar { DockedBar(bar: bar).transition(.opacity) }
         }
         .clearsTabBar()
@@ -769,8 +790,8 @@ struct TabScreen<Bar: View, Content: View>: View {
 }
 
 extension TabScreen where Bar == Never {
-    init(title: String? = nil, @ViewBuilder content: () -> Content) {
-        self.init(title: title, bar: nil, content: content)
+    init(title: String? = nil, reservesNativeResumeAccessory: Bool = false, @ViewBuilder content: () -> Content) {
+        self.init(title: title, bar: nil, reservesNativeResumeAccessory: reservesNativeResumeAccessory, content: content)
     }
 }
 

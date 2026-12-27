@@ -14,13 +14,12 @@ struct WorldsView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.shoulderHUD) private var shoulderHUD
     @Environment(\.adaptiveNavigation) private var navigation
-    @Environment(\.nativeResumeAccessoryVisible) private var nativeResumeAccessoryVisible
     @State private var openPack: PuzzlePack?
     @State private var selectedLevel: PackLevelRef?
 
     var body: some View {
         let complete = catalog.packs.reduce(0) { $0 + (WorldCollectionID.parse(store.activeWorldCollection($1, catalog: catalog).id)?.cycle ?? 0) }
-        TabScreen {
+        TabScreen(reservesNativeResumeAccessory: true) {
             TabHeader(title: "Atlas") {
                 if !shoulderHUD {
                     Label("\(complete)", systemImage: "rosette")
@@ -55,11 +54,6 @@ struct WorldsView: View {
                         }
                     }
                 }
-                // The floating native Resume accessory can overlap the final
-                // card by ~13pt at the scroll limit (actual iPhone regression).
-                // Reserve only a small terminal clearance while it is shown;
-                // the grid itself and its normal/rail layout remain unchanged.
-                .padding(.bottom, nativeResumeAccessoryVisible ? 20 : 0)
             }
         }
         .shoulderReadout(ShoulderReadout(text: "\(complete)", symbol: "rosette", label: "\(complete) collections complete"))
