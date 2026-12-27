@@ -58,7 +58,7 @@ Exact intensities, timings, repeat limits and holds are in `HapticSpec.of(_:)`.
 | `hint` | two soft-to-bright taps (fallback: medium impact) | A hint shows, and again when it opens further to name the rule. A free player's ad before it plays nothing | An idea dawning, not a move made | Used: `GameModel.hint` |
 | `checkClean` | success notification | *Check* found no mistakes (move puzzles: the position can still be finished) | Apple's success: the task the player asked for came back well | Used: `GameModel.check` |
 | `mistakesRemoved` | error notification | The player accepted *Check*'s offer and the wrong entries were removed (move puzzles: stepped back to a position that can be finished). Leaving them plays nothing | Apple's error: the player's board just changed | Used: `GameModel.takeBackMistakes` |
-| `toggle` | selection tick | Notes, fill or cross, choosing a shape-fit piece or a map colour, pause and resume, turning haptics on, choosing a sky | One choice of a few, as a system picker feels | Used: `GameModel`, `SettingsView`, `SkyPicker` |
+| `toggle` | selection tick | Notes, fill or cross, choosing a shape-fit piece or a map colour, pause and resume, turning haptics on, choosing a sky | One choice of a few, as a system picker feels | Used: `GameModel`, `SettingsView`, `SkyPicker`, `LadderStrip` |
 | `destructive` | heavy impact, 0.8 | Restart puzzle; reset all progress | Something with weight comes down. Apple's warning would say the app objects | Used: `GameModel.restart`, `SettingsView` |
 
 ### Opening, timing and buying
@@ -108,6 +108,7 @@ A flight's haptic lasts as long as the flight and is built from `FlightPath`, so
 
 Silence is a decision too. These play nothing:
 
+- **League orbit:** the first horizontal drag away from a fully settled owned league plays one existing `toggle` haptic without sound, together with its initial double-resistance detent. No haptic when browsing through it, ordinary motion, inertia, settling, rules inspection, or automatic recenter; the app's haptic preference applies.
 - **Navigation:** opening the app from a widget or the Live Activity, switching tabs or tapping the current one, opening or closing a sheet, page, planet, Settings, the sky, the Expedition map, *How to play*, the Infinity or Odyssey page or a purchase sheet; looking at another daily level; changing months or views in the Archive; putting *Continue* away. Apple's own tab bars and pages are silent.
 - **Moving the view:** scrolling, panning, zooming, looking around the sky, the ship travelling to a planet.
 - **Dead taps:** a given cell, an empty pit, a move that isn't allowed, Undo with nothing to undo. The board not changing says it.

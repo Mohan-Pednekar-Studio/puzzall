@@ -569,16 +569,29 @@ final class NavigationTourTests: XCTestCase {
         deadline.tap()
         XCTAssertTrue(app.staticTexts["League week closes"].waitForExistence(timeout: 5))
         app.buttons["Done"].tap()
-        let next = app.buttons["league-next"], previous = app.buttons["league-previous"]
-        XCTAssertTrue(next.waitForExistence(timeout: 5) && next.isHittable)
-        XCTAssertTrue(previous.exists && previous.isHittable)
-        XCTAssertEqual(app.buttons.matching(identifier: "league-next").count, 1)
-        XCTAssertEqual(app.buttons.matching(identifier: "league-previous").count, 1)
-        for _ in 0..<6 {
-            if locked.exists && locked.isHittable { break }
-            next.tap()
+        XCTAssertFalse(app.buttons["league-next"].exists)
+        XCTAssertFalse(app.buttons["league-previous"].exists)
+        let focus = app.descendants(matching: .any)["league-orbit-focus"]
+        XCTAssertTrue(focus.waitForExistence(timeout: 5))
+        XCTAssertTrue(focus.label.contains("Planet"))
+        let names = ["Asteroid": 1, "Comet": 2, "Moon": 3, "Planet": 4, "Protostar": 9,
+                     "Hypergiant": 10, "Supernova": 6, "Pulsar": 5, "Quasar": 7, "Singularity": 8]
+        func swipeTowardHigherTier() {
+            let settled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Settled"), object: focus)
+            wait(for: [settled], timeout: 6)
+            let name = focus.label.replacingOccurrences(of: "Inspected league, ", with: "")
+            guard let id = names[name] else { XCTFail("No visible orbit focus: \(focus.label)"); return }
+            let sphere = app.buttons["league-ladder-\(id)"]
+            XCTAssertTrue(sphere.isHittable)
+            let start = sphere.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -app.frame.width * 0.32, dy: 0)))
         }
+        for _ in 0..<8 where !focus.label.contains("Singularity") { swipeTowardHigherTier() }
+        XCTAssertTrue(focus.label.contains("Singularity"))
         XCTAssertTrue(locked.isHittable && locked.label.contains("not yet reached"))
+        swipeTowardHigherTier()
+        XCTAssertTrue(focus.label.contains("Singularity"), "Orbit never wraps to Asteroid")
+        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Settled"), object: focus)], timeout: 6)
         let play = app.buttons["league-play"]
         XCTAssertTrue(play.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(play.frame.minY, locked.frame.maxY, "The current puzzle is below the league emblems")
@@ -592,10 +605,11 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(attempts.label.contains("1"))
         attachScreenshot(app, "league-rules-singularity")
         done.tap()
-        let returnCurrent = app.buttons["league-return-current"]
-        XCTAssertTrue(returnCurrent.waitForExistence(timeout: 5) && returnCurrent.isHittable)
-        returnCurrent.tap()
-        XCTAssertTrue(current.waitForExistence(timeout: 5) && current.isSelected, "Inspecting rules did not join another league")
+        XCTAssertTrue(focus.label.contains("Singularity"), "Inspecting rules preserves the inspected focus")
+        app.openTab("Today")
+        app.openTab("League")
+        XCTAssertTrue(current.waitForExistence(timeout: 5) && current.isSelected, "Returning to League recenters the unchanged actual tier")
+        XCTAssertTrue(focus.label.contains("Planet"))
         attachScreenshot(app, "league-carousel-current")
         XCTAssertTrue(play.isEnabled)
         XCTAssertFalse(app.descendants(matching: .any)["league-clock"].exists)

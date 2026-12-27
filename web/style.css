@@ -222,19 +222,23 @@ nav #modeToday[aria-pressed=true] .today-art{border-color:#e8dfff;box-shadow:0 0
 .league-disclaimer{font-size:.84rem;color:#c4b5dc}
 /* League: a real week is five distinct planets on a gold pentagon,
    never a Daily difficulty ring. The practice tier is a selection, not a rank. */
-#leagueTiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;position:relative;align-items:center;isolation:isolate;touch-action:pan-y}
-#leagueTiles::before{content:"";position:absolute;inset:28% 2% 26%;border:1px solid #e9bd6566;border-radius:50%;z-index:-1;pointer-events:none}
-.league-tile{display:grid;justify-items:center;align-content:center;gap:4px;min-width:0;min-height:86px;padding:4px 0;border:0;background:transparent;color:#e5dded;box-shadow:none}
-.league-tile[aria-pressed=true]{background:transparent;box-shadow:none;color:#fff}
+/* The fixed 3D orbit projects ten stable practice tiers; no owned-rank badge. */
+.league-carousel{position:relative;width:min(100%,720px);height:clamp(136px,26vw,218px);margin:0 auto;isolation:isolate;container-type:inline-size}
+.league-orbit-track{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.league-orbit-track polyline{fill:none;stroke:#b5a0cb60;stroke-width:1;vector-effect:non-scaling-stroke}
+#leagueTiles{position:absolute;inset:0;touch-action:pan-y}
+#leagueTiles .league-tile{position:absolute;left:var(--orbit-x);top:var(--orbit-y);transform:translate(-50%,-50%);z-index:var(--orbit-depth);display:grid;place-items:center;width:max(44px,var(--orbit-diameter));height:max(44px,var(--orbit-diameter));min-width:44px;min-height:44px;padding:0;border:0;background:transparent;color:#ebe3f4;box-shadow:none;overflow:visible;touch-action:pan-y}
+.league-body{display:grid;place-items:center;width:var(--orbit-diameter);height:var(--orbit-diameter);border-radius:50%;background:#111426;box-shadow:0 0 0 1px #b8a6d330;pointer-events:none}
 .league-body svg{width:100%;height:100%;overflow:visible}
-.league-name{font-size:clamp(.60rem,2.5vw,.82rem);line-height:1.12;overflow-wrap:anywhere;text-align:center}
-.league-body{display:grid;place-items:center;width:38px;height:38px;font-size:1.8rem;color:#dac3f6;text-shadow:0 0 12px #d2abfaaa;border-radius:50%}
-.league-tile[data-distance="2"] .league-body{font-size:1.15rem;width:26px;height:26px}
-.league-tile[aria-pressed=true] .league-body{width:56px;height:56px;font-size:2.5rem;border:1px solid #f3d69c;box-shadow:0 0 15px #e7b84955;color:#f3d69c}
-.league-carousel-nav{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.league-carousel-nav button{font-size:1.35rem;min-width:44px;min-height:44px;padding:4px}
-.league-carousel-nav label{display:flex;align-items:center;gap:6px;font-size:.75rem;min-width:0}
-.league-carousel-nav select{min-height:44px;width:auto;max-width:100%}
+.league-name{position:absolute;top:calc(50% + var(--orbit-diameter)/2 + 4px);left:50%;transform:translateX(-50%);font-size:clamp(.60rem,2vw,.77rem);line-height:1.1;white-space:nowrap;text-align:center;pointer-events:none}
+.league-tile[data-front=false] .league-body{filter:grayscale(.8);opacity:.42}
+.league-tile[data-front=false] .league-name{top:auto;bottom:calc(50% + var(--orbit-diameter)/2 + 3px);color:#9e92aa;display:none}
+.league-tile[data-front=true][data-near=false] .league-name{display:none}
+.league-tile[aria-pressed=true] .league-body{box-shadow:0 0 0 1.5px #efd8aa,0 0 14px #e9b85d45}
+.league-tile[aria-pressed=true] .league-name{display:none}
+.league-tile:focus-visible{outline:2px solid #f3d69c;outline-offset:3px;border-radius:50%}
+.league-tile:focus-visible:not([aria-pressed=true]) .league-name{display:block}
+.practice-tier-name{text-align:center;margin:0 0 5px;font-size:clamp(1rem,4vw,1.25rem);color:#e9def9}
 #practiceOrbit{position:relative;width:min(100%,410px);aspect-ratio:1;margin:0 auto;isolation:isolate}
 .league-pentagon{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1;overflow:visible}
 .league-pentagon polygon{fill:none;stroke:#f6ca70;stroke-width:.65;stroke-linejoin:round;filter:drop-shadow(0 0 1.4px #f6ca70)}
@@ -267,8 +271,28 @@ nav #modeToday[aria-pressed=true] .today-art{border-color:#e8dfff;box-shadow:0 0
 .practice-rules summary{cursor:pointer;padding:12px 0}
 #practiceRules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .league-deadline{min-width:44px;min-height:44px;padding:4px;display:grid;place-items:center;border:0;background:transparent;box-shadow:none}
-.league-deadline span{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;background:radial-gradient(circle,#291e42 56%,transparent 58%),conic-gradient(#eec572 calc(var(--week-remaining,0)*1turn),#ffffff30 0);font-size:13px}
+.league-deadline{display:flex;align-items:center;justify-content:center;gap:3px}.league-deadline .league-deadline-icon{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:radial-gradient(circle,#291e42 56%,transparent 58%),conic-gradient(#eec572 calc(var(--week-remaining,0)*1turn),#ffffff30 0);font-size:11px}.league-deadline small{font-size:.72rem;font-weight:700;font-variant-numeric:tabular-nums}
 @media (max-width:350px){.league-slot .planet-dot{width:38px;height:38px}.league-slot .planet-label{font-size:.65rem}.practice-detail{padding:8px;gap:6px}.practice-metrics span{padding:4px 6px}}
+/* Fit the real 430px viewport above its fixed navigation, without stretching
+   the projected tier geometry or hiding any weekly challenge/action. The orbit
+   is still a square and the narrower tier carousel is reprojected by JS. */
+@media (min-width:351px) and (max-width:799px) and (min-height:600px) and (max-height:900px){
+ .league-disclaimer{margin:6px 0 3px}
+ .league-carousel{width:min(100%,420px);height:118px}
+ #practiceOrbit{width:min(100%,320px)}
+}
+/* On a genuinely wide, tall-enough display use the available horizontal
+   space: weekly orbit and selected challenge card sit together. The top
+   tier orbit remains centered and uses identical physical x/y/radius scale. */
+@media (min-width:800px) and (min-height:700px){
+ #practicePanel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:20px;align-items:center}
+ #practicePanel>.league-disclaimer,#practicePanel>.league-carousel,#practicePanel>.practice-tier-name,#practicePanel>.practice-rules{grid-column:1/-1}
+ .league-disclaimer{margin:6px 0 3px}
+ .league-carousel{width:min(100%,600px);height:180px}
+ #practiceOrbit{grid-column:1;width:min(100%,clamp(260px,calc(100dvh - 460px),350px))}
+ #practiceDetail{grid-column:2;align-self:center}
+ .practice-tier-name{margin-bottom:8px}
+}
 /* At larger text/short views, keep the five controls legible in an ordinary list. */
 @media (max-width:240px),(max-height:380px){
  #practiceOrbit{aspect-ratio:auto;display:grid;gap:8px}
