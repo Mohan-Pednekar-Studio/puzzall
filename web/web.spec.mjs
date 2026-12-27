@@ -1556,7 +1556,28 @@ for(const width of [320,430,1024]){
     await expect(page.locator('#practiceCards').getByRole('button')).toHaveCount(5)
     await expect(page.getByText(/Local practice only/)).toBeVisible()
     await expect(page.getByText('Your league',{exact:false})).toHaveCount(0)
+    await expect(selected().locator('.league-name')).toBeHidden()
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)
+    // The initial viewport must expose all five challenge nodes and the
+    // selected action above the persistent bottom navigation. A full-page
+    // screenshot alone used to hide this overlap at 430 and 1024 pixels.
+    const nav=await page.getByRole('navigation',{name:'Modes'}).boundingBox()
+    const detail=page.locator('#practiceDetail'),detailBox=await detail.boundingBox()
+    const challengeNodes=page.locator('#practiceCards').getByRole('button')
+    expect(detailBox.y+detailBox.height).toBeLessThanOrEqual(nav.y+1)
+    for(const control of [...await challengeNodes.all(),detail.getByRole('button')]){
+      await expect(control).toBeVisible()
+      const box=await control.boundingBox()
+      expect(box.y+box.height).toBeLessThanOrEqual(nav.y+1)
+      expect(await control.evaluate(element=>{
+        const b=element.getBoundingClientRect(),hit=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)
+        return !!hit&&element.contains(hit)
+      })).toBe(true)
+    }
+    if(width===1024){
+      const weekly=await page.locator('#practiceOrbit').boundingBox()
+      expect(weekly.x+weekly.width).toBeLessThanOrEqual(detailBox.x)
+    }
     await page.screenshot({path:testInfo.outputPath('league-orbit-'+width+'.png'),fullPage:true})
   })
 }
