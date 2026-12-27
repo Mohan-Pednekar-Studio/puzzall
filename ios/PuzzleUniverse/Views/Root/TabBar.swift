@@ -1,6 +1,36 @@
 import PuzzleCore
 import SwiftUI
 
+/// Device-local presentation only. Never put this preference in player
+/// progress, a canonical transaction, or the Dev save.
+enum GameNavigationStyle: String, CaseIterable, Hashable {
+    case classic
+    case liquidGlass
+
+    static let storageKey = "logiverse.navigation.style"
+
+    var title: String { self == .classic ? "Classic" : "Liquid Glass" }
+
+    static var liquidGlassAvailable: Bool {
+        if #available(iOS 26.0, *) { return true }
+        return false
+    }
+
+    func effective(liquidGlassAvailable: Bool) -> Self {
+        self == .liquidGlass && liquidGlassAvailable ? .liquidGlass : .classic
+    }
+
+    func usesNativeBar(navigation: AdaptiveNavigation, liquidGlassAvailable: Bool) -> Bool {
+        !navigation.isSide && effective(liquidGlassAvailable: liquidGlassAvailable) == .liquidGlass
+    }
+
+    func usesClassicResume(navigation: AdaptiveNavigation, typeSize: DynamicTypeSize,
+                           liquidGlassAvailable: Bool) -> Bool {
+        !navigation.isSide && !typeSize.isAccessibilitySize &&
+            !usesNativeBar(navigation: navigation, liquidGlassAvailable: liquidGlassAvailable)
+    }
+}
+
 /// The five stable route IDs in Logiverse. Native navigation and the rail share one visual order.
 /// Each tab is short enough to take in at a glance on any iPhone; deeper content (a pack's levels,
 /// the archive, a planet's records, settings) opens on demand.
@@ -44,8 +74,8 @@ enum AppTab: String, CaseIterable, Hashable {
     }
 }
 
-/// The wide-device rail preserves the console's original art and hierarchy. The compact native
-/// TabView no longer draws this bottom console. Original artwork and the legacy shape remain here.
+/// Classic compact navigation and the wide-device rail use the original console artwork.
+/// Liquid Glass leaves the actual native TabView bar visible instead.
 /// The console used four tabs with their own art (`TabArt`) around
 /// Today, a large body (`LevelBody`) in a dome that rises out of the middle of the console. The
 /// chosen tab's emblem lifts off a lit landing pad, and the others wait dimmed. The system bar can't draw one tab larger than the rest, so this is our own;
@@ -53,7 +83,7 @@ enum AppTab: String, CaseIterable, Hashable {
 /// large content viewer at accessibility text sizes, room for the home indicator, and a tap on the
 /// current tab to go back to its first page.
 ///
-/// It floats over the pages (see `clearsTabBar`) and is hidden during games.
+/// The root reserves its full silhouette once; it is hidden during games.
 /// Switching tabs is navigation: no haptic (see HAPTICS.md).
 struct CosmicTabBar: View {
     /// The bar's height above the home indicator.
@@ -237,8 +267,8 @@ private struct TodayBody: View {
     }
 }
 
-/// Keep the old call sites while the native tab bar and wide rail reserve their own safe areas.
-/// No phantom compact console inset remains.
+/// All navigation surfaces reserve space once at the root or via the native bar.
+/// Keep old page call sites without double-insetting the Classic console.
 extension View {
     func clearsTabBar() -> some View { self }
 }
@@ -251,13 +281,13 @@ enum NativeResumeAccessory {
     }
 }
 
-private struct NativeResumeAccessoryKey: EnvironmentKey {
+private struct RootResumeAccessoryKey: EnvironmentKey {
     static let defaultValue = false
 }
 
 extension EnvironmentValues {
-    var usesNativeResumeAccessory: Bool {
-        get { self[NativeResumeAccessoryKey.self] }
-        set { self[NativeResumeAccessoryKey.self] = newValue }
+    var usesRootResumeAccessory: Bool {
+        get { self[RootResumeAccessoryKey.self] }
+        set { self[RootResumeAccessoryKey.self] = newValue }
     }
 }

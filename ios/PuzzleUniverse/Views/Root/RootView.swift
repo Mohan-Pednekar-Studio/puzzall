@@ -203,8 +203,8 @@ private struct CanonicalDevGate: ViewModifier {
     }
 }
 
-/// The system preserves the five tab stacks. Wide layouts retain the existing side rail;
-/// compact layouts use the native tab bar and, where supported, its real resume accessory.
+/// Keep a single system TabView and its five stacks for every presentation choice.
+/// Classic/rail use our original console; compact Liquid Glass exposes the native bar.
 private struct AppTabs: View {
     @Binding var tab: AppTab
     let today: DayKey
@@ -219,6 +219,7 @@ private struct AppTabs: View {
     // The native accessory provides its content height; the floating system
     // glass adds its own surrounding clearance.
     @State private var nativeResumeHeight: CGFloat = 56
+    @AppStorage(GameNavigationStyle.storageKey) private var navigationStyle: GameNavigationStyle = .classic
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private func navigation(in viewport: CGSize) -> AdaptiveNavigation {
@@ -238,17 +239,42 @@ private struct AppTabs: View {
     private func tabContent(navigation: AdaptiveNavigation) -> some View {
         let isPlaying = !games[tab, default: []].isEmpty
         let musicRoute = games[tab]?.last
-        let hasNativeAccessory = NativeResumeAccessory.supported(navigation: navigation, typeSize: typeSize)
-        let showsNativeAccessory = hasNativeAccessory && !isPlaying && store.gameToContinue != nil && (authority?.mayMutate ?? true)
-        return withNativeAccessory(tabs(navigation: navigation, isPlaying: isPlaying), enabled: showsNativeAccessory)
+        let nativeBar = navigationStyle.usesNativeBar(navigation: navigation,
+                                                       liquidGlassAvailable: GameNavigationStyle.liquidGlassAvailable)
+        let hasNativeAccessory = nativeBar && NativeResumeAccessory.supported(navigation: navigation, typeSize: typeSize)
+        let hasClassicAccessory = navigationStyle.usesClassicResume(navigation: navigation, typeSize: typeSize,
+                                                                    liquidGlassAvailable: GameNavigationStyle.liquidGlassAvailable)
+        let canOfferResume = !isPlaying && store.gameToContinue != nil && (authority?.mayMutate ?? true)
+        let showsNativeAccessory = hasNativeAccessory && canOfferResume
+        return withNativeAccessory(tabs(hidesBar: !nativeBar || isPlaying), enabled: showsNativeAccessory)
         .environment(\.adaptiveNavigation, navigation)
-        .environment(\.usesNativeResumeAccessory, hasNativeAccessory)
+        .environment(\.usesRootResumeAccessory, hasNativeAccessory || hasClassicAccessory)
         .environment(\.nativeResumeAccessoryClearance,
                      showsNativeAccessory ? max(72, nativeResumeHeight + 20) : 0)
         .safeAreaInset(edge: navigation.edge, spacing: 0) {
-            if navigation.isSide && !isPlaying {
-                CosmicTabBar(selection: tab, level: store.currentDailyTier(today),
-                             leagueNews: store.league.unseenResult != nil, vertical: true, journeyChapter: store.journeyChapter) { choose($0) }
+            if !isPlaying && !nativeBar {
+                if navigation.isSide {
+                    CosmicTabBar(selection: tab, level: store.currentDailyTier(today),
+                                 leagueNews: store.league.unseenResult != nil, vertical: true,
+                                 journeyChapter: store.journeyChapter) { choose($0) }
+                } else {
+                    VStack(spacing: 0) {
+                        if hasClassicAccessory, canOfferResume, let session = store.gameToContinue {
+                            resumeAccessory(session, native: false)
+                                .padding(.horizontal, 20)
+                                .padding(.bottom, 8)
+                                .frame(maxWidth: 720)
+                        }
+                        // The original dome rises above its 56pt console.
+                        // Reserve that entire silhouette here, once, rather
+                        // than adding padding in every individual page.
+                        CosmicTabBar(selection: tab, level: store.currentDailyTier(today),
+                                     leagueNews: store.league.unseenResult != nil,
+                                     journeyChapter: store.journeyChapter) { choose($0) }
+                            .padding(.top, CosmicTabBar.rise)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
             }
         }
         .overlay(alignment: .top) {
@@ -296,7 +322,7 @@ private struct AppTabs: View {
     private var selection: Binding<AppTab> {
         Binding(get: { tab }, set: { place in
             // Ignore repeated/programmatic writes of the selected value. The
-            // native tab owns reselection; only explicit rail taps reset visits.
+            // native tab owns reselection; only explicit Classic/rail taps reset visits.
             guard place != tab, games[tab, default: []].isEmpty else { return }
             choose(place)
         })
@@ -317,8 +343,7 @@ private struct AppTabs: View {
             .environment(\.shoulderTabActive, place == tab)
     }
 
-    @ViewBuilder private func tabs(navigation: AdaptiveNavigation, isPlaying: Bool) -> some View {
-        let hidesBar = navigation.isSide || isPlaying
+    @ViewBuilder private func tabs(hidesBar: Bool) -> some View {
         if #available(iOS 18.0, *) {
             TabView(selection: selection) {
                 ForEach(AppTab.nativeOrder, id: \.self) { place in
@@ -347,32 +372,38 @@ private struct AppTabs: View {
             tabs.tabBarMinimizeBehavior(.never)
                 .tabViewBottomAccessory(isEnabled: enabled) {
                     if let session = store.gameToContinue {
-                        let generation = store.saveGeneration
-                        ContinueBar(session: session, native: true, resume: {
-                            guard generation == store.saveGeneration,
-                                  store.gameToContinue?.puzzle.id == session.puzzle.id,
-                                  games[tab, default: []].isEmpty else { return }
-                            accessoryResume = AccessoryResumeRequest(tab: tab, puzzleID: session.puzzle.id, generation: generation)
-                        }, hide: {
-                            guard generation == store.saveGeneration,
-                                  store.gameToContinue?.puzzle.id == session.puzzle.id else { return }
-                            if let authority {
-                                Task {
-                                    guard generation == store.saveGeneration,
-                                          store.gameToContinue?.puzzle.id == session.puzzle.id else { return }
-                                    _ = await authority.perform(.hideContinue(id: session.puzzle.id), in: store)
-                                }
-                            } else { store.hideFromContinue(id: session.puzzle.id) }
-                        })
-                        .id(session.puzzle.id)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                            if height.isFinite && height > 0 { nativeResumeHeight = height }
-                        }
+                        resumeAccessory(session, native: true)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                                if height.isFinite && height > 0 { nativeResumeHeight = height }
+                            }
                     }
                 }
         } else if #available(iOS 26.0, *) {
             tabs.tabBarMinimizeBehavior(.never)
         } else { tabs }
+    }
+
+    /// Same exact, generation-fenced resume transaction on both compact bars.
+    private func resumeAccessory(_ session: GameSession, native: Bool) -> some View {
+        let generation = store.saveGeneration
+        let page = tab
+        return ContinueBar(session: session, native: native, resume: {
+            guard page == tab, generation == store.saveGeneration,
+                  store.gameToContinue?.puzzle.id == session.puzzle.id,
+                  games[page, default: []].isEmpty, authority?.mayMutate ?? true else { return }
+            accessoryResume = AccessoryResumeRequest(tab: page, puzzleID: session.puzzle.id, generation: generation)
+        }, hide: {
+            guard page == tab, generation == store.saveGeneration,
+                  store.gameToContinue?.puzzle.id == session.puzzle.id else { return }
+            if let authority {
+                Task {
+                    guard page == tab, generation == store.saveGeneration,
+                          store.gameToContinue?.puzzle.id == session.puzzle.id else { return }
+                    _ = await authority.perform(.hideContinue(id: session.puzzle.id), in: store)
+                }
+            } else { store.hideFromContinue(id: session.puzzle.id) }
+        })
+        .id(session.puzzle.id)
     }
 
     @ViewBuilder
@@ -744,7 +775,7 @@ struct TabScreen<Bar: View, Content: View>: View {
                 content
             }
             .padding(.horizontal, 20)
-            // The native bar owns its safe area; the wide rail is reserved at the root.
+            // The native bar owns its safe area; Classic and the wide rail are reserved at the root.
             .padding(.bottom, bar == nil ? 12 : 8)
             .frame(maxWidth: navigation.isSide && title == nil ? .infinity : 720)
             .frame(maxWidth: .infinity)
