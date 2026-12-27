@@ -578,6 +578,18 @@ final class NavigationTourTests: XCTestCase {
         let focus = app.descendants(matching: .any)["league-orbit-focus"]
         XCTAssertTrue(focus.waitForExistence(timeout: 5))
         XCTAssertTrue(focus.label.contains("Planet"))
+        // Start a genuine vertical scroll on the actual sphere. The orbit
+        // must not consume the enclosing catalogue scroll or open rules.
+        if app.frame.width < 600 {
+            let beforeVertical = focus.frame.minY
+            let from = current.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -120)))
+            XCTAssertLessThan(focus.frame.minY, beforeVertical - 8, "A vertical drag on the sphere scrolls the real page")
+            XCTAssertTrue(focus.label.contains("Planet"))
+            XCTAssertFalse(app.buttons["league-rules-done"].exists)
+            app.scrollToTop()
+            XCTAssertTrue(current.isHittable)
+        }
         let order = [("Asteroid", 1), ("Comet", 2), ("Moon", 3), ("Planet", 4), ("Protostar", 9),
                      ("Hypergiant", 10), ("Supernova", 6), ("Pulsar", 5), ("Quasar", 7), ("Singularity", 8)]
         func selectedIndex() -> Int {
@@ -618,6 +630,9 @@ final class NavigationTourTests: XCTestCase {
         for _ in 0..<8 where !focus.label.contains("Singularity") { swipeTowardHigherTier() }
         XCTAssertTrue(focus.label.contains("Singularity"))
         XCTAssertTrue(locked.isHittable && locked.label.contains("not yet reached"))
+        // Two consecutive outward gestures exercise the endpoint without a
+        // timed grace or synthetic state reset; then the real tap must work.
+        swipeTowardHigherTier()
         swipeTowardHigherTier()
         let play = app.buttons["league-play"]
         XCTAssertTrue(play.waitForExistence(timeout: 5))
