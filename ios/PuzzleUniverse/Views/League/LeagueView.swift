@@ -792,6 +792,7 @@ private struct LadderStrip: View {
     @State private var isSettling = false
     @State private var settledOwned = false
     @State private var blockedDrag = false
+    @State private var dragSuppressesInspection = false
     @GestureState private var orbitGestureActive = false
     let state: LeagueState
     let inspect: (League) -> Void
@@ -820,11 +821,15 @@ private struct LadderStrip: View {
                 }
             } else {
                 GeometryReader { proxy in
-                    LeagueOrbitScene(focus: position, pull: pull, state: state, inspect: inspect)
+                    LeagueOrbitScene(focus: position, pull: pull, state: state, inspect: inspectSphere)
                         .contentShape(Rectangle())
                         .simultaneousGesture(DragGesture(minimumDistance: 12)
                             .updating($orbitGestureActive) { _, active, _ in active = true }
                             .onChanged { value in
+                                // A simultaneous SwiftUI drag can also release a Button.
+                                // Fence only this actual drag, even when it hits an endpoint
+                                // or the scroll view takes over a vertical gesture.
+                                dragSuppressesInspection = true
                                 let dx = value.translation.width
                                 guard abs(dx) > abs(value.translation.height) * 1.15 else { return }
                                 // A gesture beginning in an automatic transition cannot
@@ -883,12 +888,22 @@ private struct LadderStrip: View {
                 guard !orbitGestureActive else { return }
                 blockedDrag = false
                 if dragStart != nil { settle(position.rounded()) }
+                dragSuppressesInspection = false
             }
         }
         .onAppear { reset() }
         .onDisappear { reset() }
         .onChange(of: state.league) { _, _ in reset() }
         .onChange(of: state.hasJoined) { _, _ in reset() }
+    }
+
+    private func inspectSphere(_ league: League) {
+        // Only a genuine tap at rest inspects a sphere. A drag may make a
+        // Button callback even after onEnded; keep the fence through the
+        // gesture-state reset, including synchronous Reduce Motion settles.
+        guard !orbitGestureActive, !dragSuppressesInspection, dragStart == nil,
+              !isSettling, !blockedDrag else { return }
+        inspect(league)
     }
 
     private func reached(_ league: League) -> Bool {
@@ -940,7 +955,7 @@ private struct LadderStrip: View {
     private func reset() {
         settleID = UUID()
         dragStart = nil; magnetic = false; focus = nil
-        isSettling = false; blockedDrag = false
+        isSettling = false; blockedDrag = false; dragSuppressesInspection = false
         pull = state.hasJoined ? 1 : 0
         settledOwned = state.hasJoined
     }

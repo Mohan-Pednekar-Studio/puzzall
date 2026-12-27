@@ -612,6 +612,8 @@ final class NavigationTourTests: XCTestCase {
                 XCTAssertEqual(selectedIndex(), index, "Orbit never wraps to Asteroid")
                 XCTAssertEqual(focus.value as? String, "Settled", "Outward drag leaves endpoint settled")
             }
+            XCTAssertFalse(app.buttons["league-rules-done"].exists,
+                           "A real orbit swipe must not accidentally open a sphere’s rules")
         }
         for _ in 0..<8 where !focus.label.contains("Singularity") { swipeTowardHigherTier() }
         XCTAssertTrue(focus.label.contains("Singularity"))
