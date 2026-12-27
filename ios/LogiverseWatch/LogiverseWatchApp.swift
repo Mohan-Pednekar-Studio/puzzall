@@ -303,6 +303,9 @@ private struct TinyPuzzleView: View {
     /// The cell being stepped through its values, and the lines complete before the first step.
     @State private var stepping: (cell: Int, groups: Set<Int>)?
     @State private var selectedCell: Int?
+    // Retain the actual Crown position even between whole-symbol detents.
+    // Deriving the binding from entries discards substeps on unchanged values.
+    @State private var crownPosition = 0.0
     @FocusState private var crownFocused: Bool
 
     var body: some View {
@@ -401,6 +404,11 @@ private struct TinyPuzzleView: View {
             let boardWidth = max(0, min(proxy.size.width - 4, boardHeight * 1.35))
             VStack(spacing: 2) {
                 TinyBoard(game: game, width: boardWidth, height: boardHeight, selectedCell: selectedCell, tap: tap)
+                    .focusable()
+                    .focused($crownFocused)
+                    .digitalCrownRotation(crownValue, from: 0, through: Double(symbols.count - 1),
+                                          by: 1, sensitivity: .medium, isContinuous: true,
+                                          isHapticFeedbackEnabled: hapticsEnabled)
                 HStack(spacing: 3) {
                     Button { showRules = true } label: {
                         HStack(spacing: 2) {
@@ -432,14 +440,15 @@ private struct TinyPuzzleView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .contentShape(Rectangle())
-            .focusable()
-            .focused($crownFocused)
-            .digitalCrownRotation(crownValue, from: 0, through: Double(symbols.count - 1),
-                                  by: 1, sensitivity: .medium, isContinuous: true,
-                                  isHapticFeedbackEnabled: hapticsEnabled)
-            .onAppear { crownFocused = true }
+            .onAppear {
+                synchronizeCrown()
+                focusCrown()
+            }
             // Opening the menu or the rules leaves the board: its verdict goes with it.
-            .onDisappear { verdict?.cancel(); verdict = nil; stepping = nil }
+            .onDisappear {
+                crownFocused = false
+                verdict?.cancel(); verdict = nil; stepping = nil
+            }
             .highPriorityGesture(DragGesture(minimumDistance: 20).onEnded { value in
                 let dx = value.translation.width
                 let dy = value.translation.height
@@ -553,6 +562,7 @@ private struct TinyPuzzleView: View {
         stepping = nil
         type = next
         selectedCell = nil
+        crownPosition = 0
         game = GameSession(puzzle: next.generate(seed: UInt64.random(in: 1...UInt64.max)))
         persist()
         onBoard = true
@@ -563,17 +573,41 @@ private struct TinyPuzzleView: View {
     private var symbols: [Int?] { type.symbols }
 
     private var crownValue: Binding<Double> {
-        Binding {
-            guard let game, let selectedCell, game.entries.indices.contains(selectedCell) else { return 0 }
-            return Double(symbols.firstIndex(of: game.entries[selectedCell]) ?? 0)
-        } set: { value in
-            guard WatchPracticeAccess.isAllowed, value.isFinite, let cell = selectedCell, var current = game,
+        Binding { crownPosition } set: { value in
+            guard WatchPracticeAccess.isAllowed, onBoard, !showRules, scenePhase == .active,
+                  value.isFinite, value >= 0, value <= Double(symbols.count - 1),
+                  let cell = selectedCell, var current = game, !current.completed,
                   current.entries.indices.contains(cell), !current.isGiven(cell) else { return }
+            crownPosition = value
             let index = Int(value.rounded())
-            guard symbols.indices.contains(index) else { return }
+            guard symbols.indices.contains(index), current.entries[cell] != symbols[index] else { return }
             let previousGroups = current.completedGroups
             guard current.set(cell, to: symbols[index]) else { return }
             commitCell(current, cell: cell, previousGroups: previousGroups, byCrown: true)
+        }
+    }
+
+    /// A tap, undo or board return sets the Crown's origin to the actual entry.
+    /// Ordinary Crown substeps deliberately do not round-trip through GameSession.
+    private func synchronizeCrown() {
+        guard let current = game, let cell = selectedCell, current.entries.indices.contains(cell) else {
+            crownPosition = 0
+            return
+        }
+        crownPosition = Double(symbols.firstIndex(of: current.entries[cell]) ?? 0)
+    }
+
+    private func focusCrown() {
+        crownFocused = true
+        // Toolbar and cell buttons finish their native focus transfer after their
+        // action. Reassert the board on the next main-actor turn, but never after
+        // an interruption, selection change or puzzle replacement.
+        let cell = selectedCell
+        let puzzle = game?.puzzle
+        Task { @MainActor in
+            guard WatchPracticeAccess.isAllowed, onBoard, !showRules, scenePhase == .active,
+                  game?.puzzle == puzzle, selectedCell == cell else { return }
+            crownFocused = true
         }
     }
 
@@ -582,8 +616,9 @@ private struct TinyPuzzleView: View {
         let previousGroups = current.completedGroups
         guard type.tap(cell, session: &current) else { return }
         selectedCell = cell
-        crownFocused = true
         commitCell(current, cell: cell, previousGroups: previousGroups)
+        synchronizeCrown()
+        focusCrown()
     }
 
     /// Taps and the crown both step a cell through its values, so most values are only on the way
@@ -623,9 +658,10 @@ private struct TinyPuzzleView: View {
         verdict?.cancel()
         stepping = nil
         selectedCell = cell
-        crownFocused = true
         clockArmed = true
         game = current
+        synchronizeCrown()
+        focusCrown()
         persist()
         play(.undo)
     }
