@@ -64,21 +64,13 @@ struct DevPanelView: View {
 
     private var panel: some View {
         VStack(spacing: 4) {
-            // Keep the control's real 44-point hit target around the native switch,
-            // rather than the entire label row. The accessibility switch must not
-            // resolve to a second, ambiguous nested row after leaving a game.
-            HStack(spacing: 8) {
-                Text("Use the dev save").font(.subheadline).accessibilityHidden(true)
-                Spacer(minLength: 0)
-                Toggle("Use the dev save", isOn: Binding(get: { dev.isActive }, set: { dev.setActive($0) }))
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .frame(minHeight: 44)
-                    .accessibilityLabel("Use the dev save")
-                    .accessibilityIdentifier("dev-save-toggle")
-            }
-            .padding(.horizontal, 12)
+            // One explicitly sized action, not a nested native switch whose
+            // AX hit point can miss after changing Dev categories.
+            GamePreferenceSwitch("Use the dev save",
+                isOn: Binding(get: { dev.isActive }, set: { dev.setActive($0) }),
+                identifier: "dev-save-toggle")
+                .font(.subheadline)
+                .padding(.horizontal, 12)
             HStack(spacing: 8) {
                 Picker("Controls", selection: $showAll) {
                     Text("This screen").tag(false)

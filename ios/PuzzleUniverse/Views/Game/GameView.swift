@@ -220,6 +220,7 @@ struct GameView: View {
             if let kind = model.puzzle?.kind ?? model.route.kind {
                 RulesSheet(kind: kind, timed: model.isTimed, onClose: { showRules = false })
                     .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
             }
         }
         // The first time a player meets a puzzle type, its rules open by themselves.
@@ -1146,15 +1147,36 @@ struct RulesSheet: View {
     let kind: PuzzleKind
     var timed = true
     let onClose: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
+            // Keep the one real dismissal above scrollable rules. In the
+            // half-height system sheet, a bottom action can coincide with
+            // the underlying number pad's AX hit region.
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 10))
+            layout {
+                HStack(spacing: 10) {
+                    PlanetBadge(kind: kind, size: 40)
+                    Text("How to play \(kind.displayName)").font(.title3.bold())
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button(action: onClose) {
+                    Text("Got it")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14)
+                        .frame(minWidth: 56, minHeight: 44)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .background(kind.color, in: Capsule())
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("rules-got-it")
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    HStack(spacing: 12) {
-                        PlanetBadge(kind: kind, size: 40)
-                        Text("How to play \(kind.displayName)").font(.title3.bold())
-                    }
                     ForEach(Array(kind.rules.enumerated()), id: \.offset) { index, rule in
                         HStack(alignment: .top, spacing: 12) {
                             Text("\(index + 1)")
@@ -1182,15 +1204,6 @@ struct RulesSheet: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             // Closing the rules is navigation: no haptic.
-            Button(action: onClose) {
-                Text("Got it")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(kind.color, in: Capsule())
-            }
-            .buttonStyle(PressableStyle())
-            .accessibilityIdentifier("rules-got-it")
         }
         .padding(24)
     }

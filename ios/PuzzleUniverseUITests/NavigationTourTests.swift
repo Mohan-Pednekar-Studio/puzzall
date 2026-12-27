@@ -9,6 +9,7 @@ import UIKit
 final class NavigationTourTests: XCTestCase {
     @MainActor
     func testDevToolsPreviewAndPersistentDockUseVisibleControls() {
+        continueAfterFailure = false
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-dev-mode", "-sample-dailies", "0", "-test-store", "-reset-test-store"]
         app.launch()
@@ -18,9 +19,9 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(initialTab.waitForExistence(timeout: 5) && initialTab.isHittable)
         let originalFrame = initialTab.frame
         launcher.tap()
-        let useDev = app.switches["dev-save-toggle"]
+        let useDev = app.buttons["dev-save-toggle"]
         XCTAssertTrue(useDev.waitForExistence(timeout: 5) && useDev.isHittable)
-        if app.staticTexts["dev-save-active"].exists { useDev.flip() }
+        app.setVisibleDevSave(false)
         XCTAssertTrue(app.staticTexts["dev-save-normal"].waitForExistence(timeout: 10))
         let bank = app.descendants(matching: .any)["token-bank"]
         let before = bank.label
@@ -74,7 +75,7 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["dev-save-normal"].waitForExistence(timeout: 5))
         XCTAssertEqual(bank.label, before)
 
-        useDev.flip()
+        app.setVisibleDevSave(true)
         XCTAssertTrue(app.staticTexts["dev-save-active"].waitForExistence(timeout: 10))
         category.tap()
         app.buttons["Save & date"].tap()
@@ -115,7 +116,7 @@ final class NavigationTourTests: XCTestCase {
         category.tap()
         XCTAssertTrue(app.buttons["Advanced"].waitForExistence(timeout: 5))
         app.buttons["Advanced"].tap()
-        useDev.flip()
+        app.setVisibleDevSave(false)
         XCTAssertTrue(app.staticTexts["dev-save-normal"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Apply"].isHittable)
         app.buttons["dev-panel-close"].tap()
@@ -127,15 +128,16 @@ final class NavigationTourTests: XCTestCase {
 
     @MainActor
     func testMinimizedDevToolsCanSolveActualPuzzleWithoutCoveringBoard() {
+        continueAfterFailure = false
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-dev-mode", "-sample-dailies", "0", "-test-store", "-reset-test-store"]
         app.launch()
         let launcher = app.buttons["dev-mode-button"]
         XCTAssertTrue(launcher.waitForExistence(timeout: 10) && launcher.isHittable)
         launcher.tap()
-        let toggle = app.switches["dev-save-toggle"]
+        let toggle = app.buttons["dev-save-toggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5) && toggle.isHittable)
-        if app.staticTexts["dev-save-normal"].exists { toggle.flip() }
+        app.setVisibleDevSave(true)
         XCTAssertTrue(app.staticTexts["dev-save-active"].waitForExistence(timeout: 10))
         let category = app.buttons["dev-category"]
         category.tap()
@@ -185,7 +187,7 @@ final class NavigationTourTests: XCTestCase {
         restore.tap()
         XCTAssertTrue(app.buttons["dev-category"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["dev-category"].label.contains("Daily ladder"))
-        toggle.flip()
+        app.setVisibleDevSave(false)
         XCTAssertTrue(app.staticTexts["dev-save-normal"].waitForExistence(timeout: 10))
         app.buttons["dev-panel-close"].tap()
         XCTAssertTrue(launcher.waitForExistence(timeout: 5))
@@ -193,6 +195,7 @@ final class NavigationTourTests: XCTestCase {
 
     @MainActor
     func testWeeklyLeaguePreviewOwnsOneOpenAttemptAndRetryBudget() {
+        continueAfterFailure = false
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-dev-mode", "-test-store", "-reset-test-store", "-sample-dailies", "0"]
         app.launch()
@@ -200,9 +203,9 @@ final class NavigationTourTests: XCTestCase {
         let dev = app.buttons["dev-mode-button"]
         XCTAssertTrue(dev.waitForExistence(timeout: 10) && dev.isHittable)
         dev.tap()
-        let useDev = app.switches["dev-save-toggle"]
+        let useDev = app.buttons["dev-save-toggle"]
         XCTAssertTrue(useDev.waitForExistence(timeout: 5) && useDev.isHittable)
-        if app.staticTexts["dev-save-normal"].exists { useDev.flip() }
+        app.setVisibleDevSave(true)
         XCTAssertTrue(app.staticTexts["dev-save-active"].waitForExistence(timeout: 10))
         // The dock lives outside the rebuilt game tabs; switching saves should
         // not dismiss it. Select the Save category explicitly.
@@ -367,7 +370,7 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(dev.waitForExistence(timeout: 5) && dev.isHittable)
         dev.tap()
         XCTAssertTrue(useDev.waitForExistence(timeout: 5) && useDev.isHittable)
-        useDev.flip()
+        app.setVisibleDevSave(false)
         XCTAssertTrue(app.staticTexts["dev-save-normal"].waitForExistence(timeout: 10))
         app.buttons["dev-panel-close"].tap()
     }
@@ -558,6 +561,7 @@ final class NavigationTourTests: XCTestCase {
 
     @MainActor
     func testLeagueEmblemsInspectRulesWithoutChangingLeague() {
+        continueAfterFailure = false
         let app = launchLeague(["-sample-dailies", "0", "-sample-league", "planet"])
         let current = app.buttons["league-ladder-4"], locked = app.buttons["league-ladder-8"]
         XCTAssertTrue(current.waitForExistence(timeout: 10))
@@ -574,24 +578,45 @@ final class NavigationTourTests: XCTestCase {
         let focus = app.descendants(matching: .any)["league-orbit-focus"]
         XCTAssertTrue(focus.waitForExistence(timeout: 5))
         XCTAssertTrue(focus.label.contains("Planet"))
-        let names = ["Asteroid": 1, "Comet": 2, "Moon": 3, "Planet": 4, "Protostar": 9,
-                     "Hypergiant": 10, "Supernova": 6, "Pulsar": 5, "Quasar": 7, "Singularity": 8]
+        let order = [("Asteroid", 1), ("Comet", 2), ("Moon", 3), ("Planet", 4), ("Protostar", 9),
+                     ("Hypergiant", 10), ("Supernova", 6), ("Pulsar", 5), ("Quasar", 7), ("Singularity", 8)]
+        func selectedIndex() -> Int {
+            let name = focus.label.replacingOccurrences(of: "Inspected league, ", with: "")
+            guard let index = order.firstIndex(where: { $0.0 == name }) else {
+                XCTFail("No visible orbit focus: \(focus.label)")
+                return 0
+            }
+            return index
+        }
         func swipeTowardHigherTier() {
             let settled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Settled"), object: focus)
             wait(for: [settled], timeout: 6)
-            let name = focus.label.replacingOccurrences(of: "Inspected league, ", with: "")
-            guard let id = names[name] else { XCTFail("No visible orbit focus: \(focus.label)"); return }
-            let sphere = app.buttons["league-ladder-\(id)"]
-            XCTAssertTrue(sphere.isHittable)
+            let index = selectedIndex()
+            let old = focus.label
+            let sphere = app.buttons["league-ladder-\(order[index].1)"]
+            guard sphere.waitForExistence(timeout: 5), sphere.isHittable else {
+                XCTFail("Centered \(order[index].0) is not a real hittable target: \(sphere.debugDescription)")
+                return
+            }
+            XCTAssertGreaterThanOrEqual(sphere.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(sphere.frame.height, 44)
+            XCTAssertEqual(sphere.frame.midX, focus.frame.midX, accuracy: 4, "Focused sphere is actually centered")
             let start = sphere.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -app.frame.width * 0.32, dy: 0)))
+            if index < order.count - 1 {
+                let advanced = XCTNSPredicateExpectation(
+                    predicate: NSPredicate(format: "value == %@ AND label != %@", "Settled", old), object: focus)
+                wait(for: [advanced], timeout: 6)
+                XCTAssertGreaterThan(selectedIndex(), index, "A real left drag advances the bounded orbit")
+            } else {
+                XCTAssertEqual(selectedIndex(), index, "Orbit never wraps to Asteroid")
+                XCTAssertEqual(focus.value as? String, "Settled", "Outward drag leaves endpoint settled")
+            }
         }
         for _ in 0..<8 where !focus.label.contains("Singularity") { swipeTowardHigherTier() }
         XCTAssertTrue(focus.label.contains("Singularity"))
         XCTAssertTrue(locked.isHittable && locked.label.contains("not yet reached"))
         swipeTowardHigherTier()
-        XCTAssertTrue(focus.label.contains("Singularity"), "Orbit never wraps to Asteroid")
-        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Settled"), object: focus)], timeout: 6)
         let play = app.buttons["league-play"]
         XCTAssertTrue(play.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(play.frame.minY, locked.frame.maxY, "The current puzzle is below the league emblems")

@@ -151,14 +151,44 @@ extension XCUIApplication {
         guard gotIt.waitForExistence(timeout: 3) else { return }
         // The accessibility element can exist while the sheet is still presenting.
         let visible = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: gotIt)
-        guard XCTWaiter.wait(for: [visible], timeout: 5) == .completed else {
-            XCTFail("rules button is not reachable: \(gotIt.debugDescription)", file: file, line: line)
-            return
+        if XCTWaiter.wait(for: [visible], timeout: 5) != .completed {
+            // A compact system sheet may need expanding (for example on a
+            // short screen). Use its actual visible grabber, never tap
+            // through the sheet or force an inaccessible action.
+            let grabber = buttons["Sheet Grabber"]
+            guard grabber.exists, grabber.isHittable else {
+                XCTFail("rules button is not reachable: \(gotIt.debugDescription)", file: file, line: line)
+                return
+            }
+            grabber.swipeUp(velocity: .slow)
+            let expanded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: gotIt)
+            guard XCTWaiter.wait(for: [expanded], timeout: 5) == .completed else {
+                XCTFail("rules button is not reachable after expanding: \(gotIt.debugDescription)", file: file, line: line)
+                return
+            }
         }
         XCTAssertTrue(gotIt.isHittable, "rules button is visible", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(gotIt.frame.height, 44, "Rules dismissal has a real touch target", file: file, line: line)
         gotIt.tap()
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: gotIt)
         XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed, "rules closed", file: file, line: line)
+    }
+
+    /// Use the game's single real Dev-save control, with one tap at most.
+    /// Its accessibility state and actual normal/Dev marker must agree.
+    @MainActor
+    func setVisibleDevSave(_ enabled: Bool, file: StaticString = #filePath, line: UInt = #line) {
+        let row = buttons["dev-save-toggle"]
+        guard row.waitForExistence(timeout: 5), row.isHittable else {
+            XCTFail("Dev save row is not visible", file: file, line: line); return
+        }
+        let expected = enabled ? "On" : "Off"
+        if row.value as? String != expected { row.tap() }
+        let marker = staticTexts[enabled ? "dev-save-active" : "dev-save-normal"]
+        XCTAssertTrue(marker.waitForExistence(timeout: 10), "Actual save changed", file: file, line: line)
+        XCTAssertEqual(row.value as? String, expected, file: file, line: line)
+        XCTAssertFalse(staticTexts[enabled ? "dev-save-normal" : "dev-save-active"].exists,
+                       "Only the selected save is active", file: file, line: line)
     }
 
     /// Makes one move on an open number puzzle, which starts its clock.
@@ -266,11 +296,3 @@ extension XCTestCase {
     }
 }
 
-extension XCUIElement {
-    /// Flips a Settings toggle. On iOS 26 a tap at the middle of a Form toggle's row lands on its label
-    /// and leaves the switch as it was, so press the switch itself when the row exposes it.
-    func flip() {
-        let knob = switches.firstMatch
-        (knob.exists ? knob : self).tap()
-    }
-}
