@@ -758,6 +758,18 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(app.buttons["game-photon-wait"].isHittable)
         attachScreenshot(app, "ui-game-shortfall")
         ad.tap()
+        let cancelAd = app.buttons["hint-ad-cancel"]
+        XCTAssertTrue(cancelAd.waitForExistence(timeout: 10))
+        cancelAd.tap()
+        XCTAssertTrue(cancelAd.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(core.label.contains("0 of 10"), "Cancelled flight never credits")
+        let resume = app.buttons["Resume"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 10))
+        resume.tap()
+        XCTAssertTrue(hint.isHittable)
+        hint.tap()
+        XCTAssertTrue(ad.waitForExistence(timeout: 10))
+        ad.tap()
         let done = app.buttons["hint-ad-done"]
         XCTAssertTrue(done.waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["hint-ad-plus"].exists)

@@ -4,8 +4,8 @@ import UIKit
 
 struct GameView: View {
     @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
-    @State private var showCanonicalAd = false
-    @State private var canonicalAdID: UUID?
+    @State private var presentedAd: AdFlight?
+    @State private var adGate = GameDialogFlightGate()
     @State private var model: GameModel
     @State private var reference: LeagueScoring.Reference?
     @State private var showRules = false
@@ -21,23 +21,18 @@ struct GameView: View {
     @Environment(ProgressStore.self) private var store
     @Environment(Purchases.self) private var purchases
     @Environment(\.scenePhase) private var scenePhase
-    @State private var showHintAd = false
-    @State private var showCheckAd = false
-    @State private var showRetryAd = false
     @State private var pendingPhotonAction: PhotonAction?
     @State private var showPhotonOptions = false
     @State private var photonOptionDestination: PhotonOptionDestination?
     @State private var showPhotonShop = false
     @State private var friendAction: ShareWithFriendSheet.Action?
-    @State private var adGeneration: Int?
-    @State private var adPuzzle: String?
     private let isRouteCurrent: () -> Bool
     private let onFinish: (GameRoute?) -> Void
 
     /// `clockStart` is `.solo` for every mode today; multiplayer modes pass `.multiplayer`.
     init(route: GameRoute, store: ProgressStore, clockStart: ClockStart = .solo, authorizeNewAttempt: ((GameSession) -> Bool)? = nil,
-         authority: CanonicalSoloAuthority? = nil, canonicalPayment: AttemptPayment = .tokens, isRouteCurrent: @escaping () -> Bool = { true }, onFinish: @escaping (GameRoute?) -> Void) {
-        _model = State(initialValue: GameModel(route: route, store: store, clockStart: clockStart, authorizeNewAttempt: authorizeNewAttempt, authority: authority, canonicalPayment: canonicalPayment))
+         authority: CanonicalSoloAuthority? = nil, canonicalPayment: AttemptPayment = .tokens, canonicalAdmissionAllowed: @escaping () -> Bool = { true }, canonicalExpectedPhotonCost: Int? = nil, canonicalExpectedAdmissionDay: DayKey? = nil, isRouteCurrent: @escaping () -> Bool = { true }, onFinish: @escaping (GameRoute?) -> Void) {
+        _model = State(initialValue: GameModel(route: route, store: store, clockStart: clockStart, authorizeNewAttempt: authorizeNewAttempt, authority: authority, canonicalPayment: canonicalPayment, canonicalAdmissionAllowed: canonicalAdmissionAllowed, canonicalExpectedPhotonCost: canonicalExpectedPhotonCost, canonicalExpectedAdmissionDay: canonicalExpectedAdmissionDay))
         self.isRouteCurrent = isRouteCurrent
         self.onFinish = onFinish
     }
@@ -176,75 +171,28 @@ struct GameView: View {
                 model.suspend()
             }
         }
-        .fullScreenCover(isPresented: $showCanonicalAd) {
-            HintAdView(message: "Mock ad · \(TokenBank.perAd) Photons", waiting: "Collect in", reward: "Collect Photons") { earned in
-                let id = canonicalAdID
-                canonicalAdID = nil
-                showCanonicalAd = false
-                guard earned, let id, let authority, let scope = photonScope, valid(scope) else { return }
-                Task {
-                    if await authority.perform(.mockAdFinish(id: id), in: store), valid(scope) {
-                        Haptics.shared.play(.reward)
-                    }
+        .fullScreenCover(item: $presentedAd) { flight in
+            if flight.canonical {
+                HintAdView(message: "Mock ad · \(TokenBank.perAd) Photons", waiting: "Collect in", reward: "Collect Photons") { earned in
+                    finishAd(flight, earned: earned)
                 }
-            }
-        }
-        .fullScreenCover(isPresented: $showHintAd) {
-            HintAdView { earned in
-                showHintAd = false
-                // The clock waited while the ad showed, so an ad never costs time. The hint the
-                // player asked for resumes play; without it the game stays paused until Resume.
-                // The ad's tokens land first, then the hint is paid from them like any other.
-                if earned && validAd && model.hintsAllowed, let generation = adGeneration {
-                    Task {
-                        let credited = await store.creditCompletedAd(generation: generation)
-                        guard credited, isRouteCurrent(), validAd, model.hintsAllowed else { return }
-                        adGeneration = nil
-                        model.isPaused = false
-                        if model.hintAvailable && store.spendTokens(TokenBank.perHint) {
-                            model.hint()
-                        } else { model.pause() }
-                    }
-                }
-            }
-        }
-        .fullScreenCover(isPresented: $showCheckAd) {
-            HintAdView(message: "\(TokenBank.perAd) Photons if the ad completes; Check uses one. The clock is paused.",
-                       waiting: "Check in", reward: "Check now") { earned in
-                showCheckAd = false
-                // As for a hint: the Check the player asked for resumes play, otherwise Resume does.
-                if earned && validAd && model.checkAllowed, let generation = adGeneration {
-                    Task {
-                        let credited = await store.creditCompletedAd(generation: generation)
-                        guard credited, isRouteCurrent(), validAd, model.checkAllowed else { return }
-                        adGeneration = nil
-                        if store.spendTokens(TokenBank.perCheck) {
-                            model.isPaused = false
-                            runCheck()
-                        }
-                    }
-                }
-            }
-        }
-        .fullScreenCover(isPresented: $showRetryAd) {
-            HintAdView(message: "\(TokenBank.perAd) Photons if the ad completes; retry uses the usual cost.", waiting: "Retry in", reward: "Retry now") { earned in
-                showRetryAd = false
-                if earned && validAd, let generation = adGeneration {
-                    Task {
-                        let credited = await store.creditCompletedAd(generation: generation)
-                        guard credited, isRouteCurrent(), validAd else { return }
-                        adGeneration = nil
-                        restart()
-                    }
+            } else {
+                switch flight.action {
+                case .hint: HintAdView { finishAd(flight, earned: $0) }
+                case .check:
+                    HintAdView(message: "\(TokenBank.perAd) Photons if the ad completes; Check uses one. The clock is paused.",
+                               waiting: "Check in", reward: "Check now") { finishAd(flight, earned: $0) }
+                case .retry:
+                    HintAdView(message: "\(TokenBank.perAd) Photons if the ad completes; retry uses the usual cost.",
+                               waiting: "Retry in", reward: "Retry now") { finishAd(flight, earned: $0) }
                 }
             }
         }
         .sheet(isPresented: $showPhotonOptions, onDismiss: {
             let destination = photonOptionDestination
             photonOptionDestination = nil
-            guard isRouteCurrent() else { return }
             switch destination {
-            case .ad: watchAdForShortfall()
+            case .ad(let flight): watchAdForShortfall(flight)
             case nil: break
             }
         }) {
@@ -437,17 +385,15 @@ struct GameView: View {
     }
 
     private var hintNeedsAd: Bool { (!model.isCanonical || authority?.mayMockCommerce == true) && purchases.policy(for: store).hintNeedsAd }
-    private var validAd: Bool {
-        !model.isCanonical && photonScope.map(valid) == true && purchases.hasLoaded && hintNeedsAd && !purchases.hasPlus && adGeneration == store.saveGeneration && adPuzzle == model.puzzle?.id &&
-            model.session?.completed == false
-    }
-    private func markAd() {
-        adGeneration = store.saveGeneration
-        adPuzzle = model.puzzle?.id
-        model.pause()
-    }
+    private var photonBusy: Bool { photonPending || adGate.busy }
     private enum PhotonAction { case hint, check, retry }
-    private enum PhotonOptionDestination { case ad }
+    private enum PhotonOptionDestination { case ad(AdFlight) }
+    private struct AdFlight: Identifiable {
+        let id = UUID()
+        let scope: DialogScope
+        let action: PhotonAction
+        let canonical: Bool
+    }
     private struct DialogScope {
         let generation: Int
         let session: GameSession
@@ -464,25 +410,21 @@ struct GameView: View {
         return before == current
     }
 
-    private var shortfallCost: Int {
-        switch pendingPhotonAction {
+    private func cost(for action: PhotonAction) -> Int {
+        switch action {
         case .hint: TokenBank.perHint
         case .check: TokenBank.perCheck
-        case .retry:
-            if let session = model.session {
-                purchases.policy(for: store).attemptCost(session.puzzle.difficulty, retry: true)
-            } else { 1 }
-        case nil: 1
+        case .retry: restartCost
         }
     }
-
+    private var shortfallCost: Int { pendingPhotonAction.map { cost(for: $0) } ?? 1 }
     private var photonOptions: some View {
         TimelineView(.periodic(from: .now, by: 15)) { _ in
             let bank = store.tokensNow
             let refill = min(bank.reserve, max(0, bank.capacity - bank.stored))
             let ready = purchases.hasLoaded && store.walletReady
             GameDialogPanel(title: "Photons", symbol: "sun.max.fill", tint: .yellow,
-                            identifier: "game-photon-dialog", pending: photonPending,
+                            identifier: "game-photon-dialog", pending: photonBusy,
                             close: { showPhotonOptions = false }) {
                 PhotonBalanceCards(bank: bank, now: store.now(), ready: ready)
                 if !ready { Text("Photon balance unavailable.").font(.caption) }
@@ -492,8 +434,8 @@ struct GameView: View {
                 if photonFailure { Text("Refill not confirmed. Try again when available.").font(.caption) }
                 if ready && refill > 0 {
                     GameDialogAction(title: "Refill \(refill) from Vault", symbol: "arrow.down.to.line", tint: .cyan,
-                                     enabled: !photonPending && (authority?.mayMutate ?? true), identifier: "game-photon-refill") {
-                        guard !photonPending, let scope = photonScope, valid(scope) else { return }
+                                     enabled: !photonBusy && (authority?.mayMutate ?? true), identifier: "game-photon-refill") {
+                        guard !photonBusy, let scope = photonScope, valid(scope) else { return }
                         photonPending = true
                         photonFailure = false
                         Task {
@@ -509,19 +451,23 @@ struct GameView: View {
                 }
                 if ready && hintNeedsAd && !purchases.hasPlus && bank.canOfferAd(for: shortfallCost, at: store.now()) {
                     GameDialogAction(title: "Watch ad · +\(TokenBank.perAd) Photons", symbol: "play.rectangle.fill",
-                                     enabled: !photonPending, identifier: "game-photon-watch") {
-                        guard let scope = photonScope, valid(scope), !photonPending else { return }
-                        photonOptionDestination = .ad
+                                     enabled: !photonBusy, identifier: "game-photon-watch") {
+                        guard let scope = photonScope, let action = pendingPhotonAction,
+                              valid(scope), scope.cost == cost(for: action), !photonBusy else { return }
+                        let flight = AdFlight(scope: scope, action: action, canonical: model.isCanonical)
+                        guard adGate.begin(flight.id) else { return }
+                        photonOptionDestination = .ad(flight)
                         showPhotonOptions = false
                     }
                 }
-                GameDialogAction(title: "Back to puzzle", primary: false, enabled: !photonPending,
+                GameDialogAction(title: "Back to puzzle", primary: false, enabled: !photonBusy,
                                  identifier: "game-photon-wait") { showPhotonOptions = false }
             }
         }
     }
 
     private func shortOfTokens(_ action: PhotonAction) {
+        guard !photonBusy else { return }
         photonOptionDestination = nil
         pendingPhotonAction = action
         photonScope = scope(cost: shortfallCost)
@@ -532,27 +478,64 @@ struct GameView: View {
         showPhotonOptions = true
     }
 
-    private func watchAdForShortfall() {
-        guard let scope = photonScope, valid(scope), scope.cost == shortfallCost, !photonPending, purchases.hasLoaded, store.walletReady, hintNeedsAd, !purchases.hasPlus,
-              store.tokensNow.canOfferAd(for: shortfallCost, at: store.now()) else { return }
-        if let authority {
-            let id = UUID()
-            photonPending = true
-            Task {
-                let started = await authority.perform(.mockAdStart(id: id, cost: scope.cost), in: store)
-                photonPending = false
-                guard started, valid(scope) else { return }
-                canonicalAdID = id
-                showCanonicalAd = true
-            }
-            return
+    private func validAd(_ flight: AdFlight) -> Bool {
+        guard adGate.owns(flight.id), flight.canonical == model.isCanonical,
+              valid(flight.scope), flight.scope.cost == cost(for: flight.action),
+              purchases.hasLoaded, hintNeedsAd, !purchases.hasPlus else { return false }
+        switch flight.action {
+        case .hint: return model.hintsAllowed && !model.hintFullyOpen && model.session?.nextHint != nil
+        case .check: return model.checkAllowed
+        case .retry: return model.canRestart
         }
-        markAd()
-        switch pendingPhotonAction {
-        case .hint: showHintAd = true
-        case .check: showCheckAd = true
-        case .retry: showRetryAd = true
-        case nil: break
+    }
+
+    private func watchAdForShortfall(_ flight: AdFlight) {
+        guard validAd(flight), store.walletReady,
+              store.tokensNow.canOfferAd(for: flight.scope.cost, at: store.now()) else {
+            adGate.end(flight.id); return
+        }
+        model.pause()
+        if let authority {
+            Task {
+                guard validAd(flight) else { adGate.end(flight.id); return }
+                let started = await authority.perform(.mockAdStart(id: flight.id, cost: flight.scope.cost), in: store)
+                guard started, validAd(flight) else { adGate.end(flight.id); return }
+                presentedAd = flight
+            }
+        } else { presentedAd = flight }
+    }
+
+    private func finishAd(_ flight: AdFlight, earned: Bool) {
+        // This exact completion owns the presentation, even after dismissal.
+        // A duplicate/late callback cannot dismiss or clear a different flight.
+        guard adGate.beginFinish(flight.id) else { return }
+        presentedAd = nil
+        guard earned, validAd(flight) else { adGate.end(flight.id); return }
+        Task {
+            defer { adGate.end(flight.id) }
+            guard validAd(flight) else { return }
+            let credited: Bool
+            if let authority, flight.canonical {
+                credited = await authority.perform(.mockAdFinish(id: flight.id), in: store)
+            } else if !flight.canonical {
+                credited = await store.creditCompletedAd(generation: flight.scope.generation)
+            } else { credited = false }
+            guard credited, validAd(flight) else { return }
+            if flight.canonical {
+                Haptics.shared.play(.reward)
+                return
+            }
+            switch flight.action {
+            case .hint:
+                model.isPaused = false
+                if model.hintAvailable && store.spendTokens(flight.scope.cost) { model.hint() }
+                else { model.pause() }
+            case .check:
+                if store.spendTokens(flight.scope.cost) {
+                    model.isPaused = false; runCheck()
+                }
+            case .retry: restart()
+            }
         }
     }
     private var restartCost: Int {
@@ -577,6 +560,7 @@ struct GameView: View {
     /// bank; with none left, a short ad brings five more first. Opening the same hint further
     /// (from where to look to the rule) needs no second token.
     private func requestHint() {
+        guard !photonBusy else { return }
         if model.isCanonical {
             guard model.hintsAllowed, model.hintAvailable || model.hintCanOpenFurther else { return }
             if model.canonicalHintAlreadyPaid || model.hintCanOpenFurther { model.hint() }
@@ -683,10 +667,10 @@ struct GameView: View {
                 .accessibilityLabel("How to play")
                 .accessibilityIdentifier("game-rules")
             if model.canRestart {
-                HeaderTool(symbol: "arrow.counterclockwise") { restartApproval = scope(cost: restartCost); restartConfirmed = false; confirmRestart = restartApproval != nil }
+                HeaderTool(symbol: "arrow.counterclockwise") { guard !photonBusy else { return }; restartApproval = scope(cost: restartCost); restartConfirmed = false; confirmRestart = restartApproval != nil }
                     .accessibilityLabel("Restart puzzle")
                     .accessibilityIdentifier("game-tool-restart")
-                    .disabled(session.completed || (!model.isCanonical && !purchases.hasLoaded) || !store.walletReady || model.onlinePending || model.onlineLocked || model.onlineFailure)
+                    .disabled(photonBusy || session.completed || (!model.isCanonical && !purchases.hasLoaded) || !store.walletReady || model.onlinePending || model.onlineLocked || model.onlineFailure)
             }
         }
         .padding(.horizontal, 8)
@@ -931,6 +915,7 @@ struct GameView: View {
     /// short ad brings five more first. Plus players check freely. On an unchanged board the
     /// last result shows again for free.
     private func check() {
+        guard !photonBusy else { return }
         if model.isCanonical {
             guard model.checkAllowed else { return }
             if store.tokensNow.stored < TokenBank.perCheck { shortOfTokens(.check) }

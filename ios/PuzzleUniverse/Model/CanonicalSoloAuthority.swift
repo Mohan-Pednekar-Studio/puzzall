@@ -307,9 +307,9 @@ final class CanonicalSoloAuthority {
         activeSince = clock.now
     }
 
-    func start(_ route: GameRoute, payment: AttemptPayment = .tokens) async throws {
+    func start(_ route: GameRoute, payment: AttemptPayment = .tokens, expectedPhotonCost: Int? = nil, expectedAdmissionDay: DayKey? = nil) async throws {
         disconnectWatch()
-        try await execute(.start(route, seed: UInt64.random(in: 1...UInt64.max), payment: payment), keepClock: false)
+        try await execute(.start(route, seed: UInt64.random(in: 1...UInt64.max), payment: payment), keepClock: false, expectedPhotonCost: expectedPhotonCost, expectedAdmissionDay: expectedAdmissionDay)
     }
 
     func restart() async throws {
@@ -719,7 +719,7 @@ final class CanonicalSoloAuthority {
         return (admittedSession.puzzle.id, id)
     }
 
-    private func execute(_ command: CanonicalSoloCommand, keepClock: Bool, firstMazeOrigin: ContinuousClock.Instant? = nil) async throws {
+    private func execute(_ command: CanonicalSoloCommand, keepClock: Bool, firstMazeOrigin: ContinuousClock.Instant? = nil, expectedPhotonCost: Int? = nil, expectedAdmissionDay: DayKey? = nil) async throws {
         guard mayMutate, let read = confirmed, let writer = read.state.writer else {
             throw CanonicalSyncError.staleWriter
         }
@@ -747,9 +747,16 @@ final class CanonicalSoloAuthority {
             let operation = UUID()
             let reduction: CanonicalSoloReduction
             do {
+                if let expectedAdmissionDay {
+                    let save = try JSONDecoder().decode(SaveData.self, from: read.state.snapshot)
+                    guard let zone = save.canonicalTimeZoneID, let calendar = CanonicalCalendar(timeZoneID: zone),
+                          calendar.day(at: now) == expectedAdmissionDay else { throw CanonicalSyncError.invalidIntent }
+                }
                 reduction = try ProgressStore.reduceCanonicalSolo(snapshot: read.state.snapshot,
                     command: command, operationID: operation, trustedDate: now, activeElapsed: elapsed, firstMazeStroke: firstMazeOrigin != nil, mockScope: mockScope,
                     authorityScope: scope, confirmedEvents: read.state.eventIDs, weeklyBoards: weeklyBoards)
+                // The confirmed displayed charge must match the trusted reducer before journaling.
+                if let expectedPhotonCost, reduction.photonCost != expectedPhotonCost { throw CanonicalSyncError.invalidIntent }
             } catch {
                 // A known invalid command never entered the journal. Keep the original
                 // active clock and board, unless the checkpoint budget was already missed.

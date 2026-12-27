@@ -1256,7 +1256,7 @@ test('solo restart is a visible, deliberate paid retry; cancel preserves the boa
   await expect(page.getByLabel('Photon Core')).toHaveText('9/10')
   await page.getByRole('button',{name:'Photons',exact:true}).click()
   await expect(page.getByRole('dialog',{name:'Photons'})).toBeVisible()
-  await expect(page.getByLabel('Next Photon')).toBeVisible()
+  await expect(page.getByRole('dialog',{name:'Photons',exact:true}).getByLabel('Next Photon')).toBeVisible()
   await page.getByRole('button',{name:'Close Photons',exact:true}).click()
   await page.getByRole('button',{name:'Resume',exact:true}).click()
   await page.getByRole('button',{name:'Restart puzzle',exact:true}).click()

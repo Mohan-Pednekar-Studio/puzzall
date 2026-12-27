@@ -50,30 +50,36 @@ enum AttemptPayment { case tokens, streakAttempt, streakKey }
 
 struct AdUnlockView: View {
     @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
-    let difficulty: Difficulty
-    let tokenCost: Int
-    let allowVoucher: Bool
-    let allowKey: Bool
-    let onUnlock: (AttemptPayment) -> Void
+    let evidence: GameAdmissionEvidence
+    let isCurrent: () -> Bool
+    let onUnlock: (AttemptPayment, GameAdmissionEvidence) -> Bool
     @Environment(ProgressStore.self) private var store
     @Environment(Purchases.self) private var purchases
     @Environment(\.dismiss) private var dismiss
-    @State private var showAd = false
+    @State private var adPresentation: AdmissionAdFlight?
+    @State private var adGate = GameDialogFlightGate()
     @State private var pending = false
     @State private var failed = false
-    @State private var generation: Int?
-    @State private var mockAdID: UUID?
 
+    private struct AdmissionAdFlight: Identifiable {
+        let id = UUID()
+        let evidence: GameAdmissionEvidence
+        let canonical: Bool
+    }
+    private var difficulty: Difficulty { evidence.difficulty }
+    private var tokenCost: Int { evidence.tokenCost }
+    private var allowVoucher: Bool { evidence.allowVoucher }
+    private var allowKey: Bool { evidence.allowKey }
     private var ready: Bool { purchases.hasLoaded && store.walletReady }
-    private var valid: Bool { generation == store.saveGeneration && ready }
-    private var mayAct: Bool { valid && !pending && (authority?.mayMutate ?? true) }
+    private var offerCurrent: Bool { isCurrent() && evidence.generation == store.saveGeneration && ready }
+    private var mayAct: Bool { offerCurrent && !pending && !adGate.busy && (authority?.mayMutate ?? true) }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 15)) { _ in
             let bank = store.tokensNow
             let refill = min(bank.reserve, max(0, bank.capacity - bank.stored))
             GameDialogPanel(title: "Start \(difficulty.displayName)", symbol: "sun.max.fill", tint: .yellow,
-                            identifier: "attempt-photon-dialog", pending: pending || showAd, close: { dismiss() }) {
+                            identifier: "attempt-photon-dialog", pending: pending || adGate.busy, close: { dismiss() }) {
                 PhotonBalanceCards(bank: bank, now: store.now(), ready: ready,
                                    coreID: "ad-unlock-charges", nextID: "ad-unlock-next")
                 if allowVoucher {
@@ -99,7 +105,7 @@ struct AdUnlockView: View {
                             if let authority { confirmed = await authority.perform(.refillVault, in: store) }
                             else { confirmed = store.refillFromReserve() }
                             pending = false
-                            guard valid else { return }
+                            guard offerCurrent else { return }
                             if confirmed { Haptics.shared.play(.confirm) } else { failed = true }
                         }
                     }
@@ -110,52 +116,60 @@ struct AdUnlockView: View {
                                      enabled: mayAct, identifier: "ad-unlock-watch") { startAd() }
                 }
                 if failed { Text("Action not confirmed. Try again when available.").font(.caption) }
-                GameDialogAction(title: "Back", primary: false, enabled: !pending && !showAd) { dismiss() }
+                GameDialogAction(title: "Back", primary: false, enabled: !pending && !adGate.busy) { dismiss() }
             }
         }
-        .onAppear { if generation == nil { generation = store.saveGeneration } }
-        .fullScreenCover(isPresented: $showAd) {
+        .fullScreenCover(item: $adPresentation) { flight in
             HintAdView(message: "\(TokenBank.perAd) Photons if the ad completes.", waiting: "Play in", reward: "Play now") { earned in
-                let id = mockAdID
-                mockAdID = nil
-                showAd = false
-                guard earned, valid, !pending, !purchases.hasPlus, let previous = generation else { return }
-                pending = true
-                Task {
-                    let credited: Bool
-                    if let authority, let id { credited = await authority.perform(.mockAdFinish(id: id), in: store) }
-                    else if authority == nil { credited = await store.creditCompletedAd(generation: previous) }
-                    else { credited = false }
-                    pending = false
-                    guard valid, previous == store.saveGeneration else { return }
-                    if credited { Haptics.shared.play(.reward); unlock(.tokens) } else { failed = true }
-                }
+                finishAd(flight, earned: earned)
             }
         }
     }
 
     private func unlock(_ payment: AttemptPayment) {
-        guard mayAct else { return }
+        guard mayAct, evidence.allows(payment) else { return }
         pending = true
-        onUnlock(payment)
-        // The owning route revalidates the current payment and dismisses on admission.
-        // Do not repeatedly dispatch a payment while it is being accepted.
+        failed = !onUnlock(payment, evidence)
         pending = false
     }
 
+    private func validFlight(_ flight: AdmissionAdFlight) -> Bool {
+        adGate.owns(flight.id) && flight.evidence == evidence && offerCurrent &&
+            flight.canonical == (authority != nil) && !purchases.hasPlus
+    }
+
     private func startAd() {
-        guard mayAct, !purchases.hasPlus, !showAd,
+        guard mayAct, !purchases.hasPlus,
               store.tokensNow.canOfferAd(for: tokenCost, at: store.now()) else { return }
+        let flight = AdmissionAdFlight(evidence: evidence, canonical: authority != nil)
+        guard adGate.begin(flight.id) else { return }
         if let authority {
-            let id = UUID()
-            pending = true
             Task {
-                let accepted = await authority.perform(.mockAdStart(id: id, cost: tokenCost), in: store)
-                pending = false
-                guard valid, accepted else { failed = true; return }
-                mockAdID = id; showAd = true
+                guard validFlight(flight) else { adGate.end(flight.id); return }
+                let accepted = await authority.perform(.mockAdStart(id: flight.id, cost: flight.evidence.tokenCost), in: store)
+                guard validFlight(flight), accepted else { adGate.end(flight.id); failed = true; return }
+                adPresentation = flight
             }
-        } else { showAd = true }
+        } else { adPresentation = flight }
+    }
+
+    private func finishAd(_ flight: AdmissionAdFlight, earned: Bool) {
+        guard adGate.beginFinish(flight.id) else { return }
+        adPresentation = nil
+        guard earned, validFlight(flight) else { adGate.end(flight.id); return }
+        Task {
+            defer { adGate.end(flight.id) }
+            guard validFlight(flight) else { return }
+            let credited: Bool
+            if let authority, flight.canonical {
+                credited = await authority.perform(.mockAdFinish(id: flight.id), in: store)
+            } else if !flight.canonical {
+                credited = await store.creditCompletedAd(generation: flight.evidence.generation)
+            } else { credited = false }
+            guard credited, validFlight(flight) else { failed = true; return }
+            let accepted = onUnlock(.tokens, flight.evidence)
+            if accepted { Haptics.shared.play(.reward) } else { failed = true }
+        }
     }
 }
 

@@ -133,3 +133,32 @@ struct PhotonBalanceCards: View {
         }
     }
 }
+
+
+/// A presentation callback owns exactly one flight. Finishing is reserved
+/// synchronously before dismissal and remains reserved through async credit.
+struct GameDialogFlightGate {
+    private(set) var id: UUID?
+    private var finishing = false
+    var busy: Bool { id != nil }
+    init() {}
+
+    mutating func begin(_ newID: UUID) -> Bool {
+        guard id == nil else { return false }
+        id = newID; finishing = false
+        return true
+    }
+
+    mutating func beginFinish(_ candidate: UUID) -> Bool {
+        guard id == candidate, !finishing else { return false }
+        finishing = true
+        return true
+    }
+
+    func owns(_ candidate: UUID) -> Bool { id == candidate }
+
+    mutating func end(_ candidate: UUID) {
+        guard id == candidate else { return }
+        id = nil; finishing = false
+    }
+}
