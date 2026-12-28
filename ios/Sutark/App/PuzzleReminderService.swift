@@ -37,6 +37,11 @@ struct PuzzleReminderSnapshot: Hashable {
             return store.dailyKinds(day, tier: tier).map { kind in
                 let route = GameRoute.daily(kind, day, tier: tier)
                 let saved = store.hasSavedDaily(kind, day: day, tier: tier)
+                // Do not rerun the full route gate for unreachable or already resolved slots.
+                guard !completed.contains(kind), !skipped.contains(tier), open.contains(tier) || saved else {
+                    return PuzzleReminderPolicy.DailySlot(open: false, cleared: completed.contains(kind),
+                        precleared: skipped.contains(tier), accessible: false, affordable: false, resumable: false)
+                }
                 let entry = GameAdmission.attempt(route, store: store)
                 let cost = entry.map { policy.attemptCost($0.difficulty, retry: $0.retry) } ?? 0
                 let voucher = vouchers > 0 && (tier == .hard || tier == .expert)
@@ -183,10 +188,17 @@ struct PuzzleReminderSync: ViewModifier {
     private var snapshot: PuzzleReminderSnapshot { .read(store: store, purchases: purchases, authority: authority) }
     func body(content: Content) -> some View {
         content
-            .onChange(of: snapshot, initial: true) { _, value in service.reconcile(value) }
+            .onChange(of: snapshot, initial: true) { _, value in
+                // Canonical authority intentionally releases its writer on background.
+                // That transition is not a solve or an opt-out; keep the already
+                // scheduled known-day reminder until the next foreground reconciliation.
+                if scenePhase == .active { service.reconcile(value) }
+            }
             .onChange(of: enabled) { _, _ in service.reconcile(snapshot) }
             .onChange(of: minute) { _, _ in service.reconcile(snapshot) }
-            .onChange(of: service.authorization) { _, _ in service.reconcile(snapshot) }
+            .onChange(of: service.authorization) { _, _ in
+                if scenePhase == .active { service.reconcile(snapshot) }
+            }
             .onChange(of: scenePhase) { _, phase in if phase == .active { service.reconcile(snapshot) } }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in service.reconcile(snapshot) }
             .onChange(of: service.destination, initial: true) { _, value in

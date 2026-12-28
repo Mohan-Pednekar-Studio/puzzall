@@ -240,7 +240,7 @@ private struct AppTabs: View {
 
     private func tabContent(navigation: AdaptiveNavigation) -> some View {
         let isPlaying = !games[tab, default: []].isEmpty
-        let opportunities = PuzzleReminderSnapshot.read(store: store, purchases: purchases, authority: authority)
+        let opportunities = isPlaying ? PuzzleReminderSnapshot() : PuzzleReminderSnapshot.read(store: store, purchases: purchases, authority: authority)
         let dailyWaiting = opportunities.daily?.isActionable(at: store.now()) == true
         let leagueWaiting = opportunities.league?.isActionable(at: store.now()) == true
         let musicRoute = games[tab]?.last
@@ -258,7 +258,7 @@ private struct AppTabs: View {
         // The compact Classic footer is a separate, intrinsically sized
         // sibling, so the page receives only the space above it.
         return VStack(spacing: 0) {
-            withNativeAccessory(tabs(hidesBar: !nativeBar || isPlaying), enabled: showsNativeAccessory)
+            withNativeAccessory(tabs(hidesBar: !nativeBar || isPlaying, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting), enabled: showsNativeAccessory)
                 .environment(\.adaptiveNavigation, navigation)
                 .environment(\.usesRootResumeAccessory, hasNativeAccessory || hasClassicAccessory)
                 .environment(\.nativeResumeAccessoryClearance,
@@ -360,12 +360,18 @@ private struct AppTabs: View {
             .environment(\.shoulderTabActive, place == tab)
     }
 
-    @ViewBuilder private func tabs(hidesBar: Bool) -> some View {
+    private func reminderValue(for place: AppTab, dailyWaiting: Bool, leagueWaiting: Bool) -> String {
+        if place == .league && store.league.unseenResult != nil { return "Last week's result is in" }
+        return (place == .today && dailyWaiting) || (place == .league && leagueWaiting) ? "Puzzle available" : ""
+    }
+
+    @ViewBuilder private func tabs(hidesBar: Bool, dailyWaiting: Bool, leagueWaiting: Bool) -> some View {
         if #available(iOS 18.0, *) {
             TabView(selection: selection) {
                 ForEach(AppTab.nativeOrder, id: \.self) { place in
                     Tab(value: place) { tabPage(place, hidesBar: hidesBar) } label: {
                         Label(title(for: place), systemImage: place.largeViewerSymbol)
+                            .accessibilityValue(reminderValue(for: place, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting))
                     }
                     .badge(news(for: place))
                     .accessibilityIdentifier("tab-\(place.rawValue)")
@@ -376,7 +382,11 @@ private struct AppTabs: View {
             TabView(selection: selection) {
                 ForEach(AppTab.nativeOrder, id: \.self) { place in
                     tabPage(place, hidesBar: hidesBar)
-                        .tabItem { Label(title(for: place), systemImage: place.largeViewerSymbol).accessibilityIdentifier("tab-\(place.rawValue)") }
+                        .tabItem {
+                            Label(title(for: place), systemImage: place.largeViewerSymbol)
+                                .accessibilityValue(reminderValue(for: place, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting))
+                                .accessibilityIdentifier("tab-\(place.rawValue)")
+                        }
                         .badge(news(for: place))
                         .tag(place)
                 }
