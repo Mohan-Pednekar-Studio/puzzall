@@ -68,7 +68,7 @@ function mergeHeaders(landing,artifact){
   }
   const required=['content-security-policy','x-content-type-options','referrer-policy','permissions-policy','cache-control']
   if(headers.size!==required.length||!required.every(k=>headers.has(k))||headers.get('x-content-type-options')!=='  X-Content-Type-Options: nosniff'||
-    headers.get('cache-control')!=='  Cache-Control: no-cache')fail('Unexpected artifact header inventory')
+    headers.get('cache-control')!=='  Cache-Control: no-cache, no-transform')fail('Unexpected artifact header inventory')
   const landingLines=source.split('\n').map(l=>l.trim())
   const nosniff=landingLines.filter(l=>l.toLowerCase().startsWith('x-content-type-options:'))
   if(!landingLines.includes('/*')||landingLines.includes('/web/*')||nosniff.length!==1||nosniff[0].toLowerCase()!=='x-content-type-options: nosniff'||

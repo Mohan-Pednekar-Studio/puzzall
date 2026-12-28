@@ -16,7 +16,7 @@ const headers=`/web/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
 `
 async function fixture(t){
   const root=await mkdtemp(join(tmpdir(),'logiverse-assembly-'))
@@ -107,7 +107,7 @@ test('stages the exact runtime and worker, root header detaches and live copy on
   for(const path of ['/web/','/web/app.js']){
     const actual=effectiveHeaders(merged,path)
     assert.deepEqual(actual.get('content-security-policy'),[headers.split('\n').find(l=>l.includes('Content-Security-Policy:')).split(': ').slice(1).join(': ')])
-    assert.deepEqual(actual.get('cache-control'),['no-cache'])
+    assert.deepEqual(actual.get('cache-control'),['no-cache, no-transform'])
     assert.deepEqual(actual.get('referrer-policy'),['no-referrer'])
     assert.deepEqual(actual.get('x-content-type-options'),['nosniff'])
   }
@@ -204,5 +204,13 @@ test('omitting an original League asset from the worker or changing its bytes fa
   const changed=Buffer.from(original);changed[0]^=1
   await writeFile(join(f.web,art.slice(2)),changed)
   await assert.rejects(assembleSite(f.options),/changed runtime asset: league-art\/8.png/)
+  await absent(f.out)
+})
+
+test('PWA assembly rejects a missing no-transform directive even when header digest is correct',async t=>{
+  const f=await fixture(t)
+  const altered=headers.replace('no-cache, no-transform','no-cache')
+  await writeFile(join(f.web,'_headers'),altered)
+  await assert.rejects(assembleSite({...f.options,headersSha256:sha(altered)}),/Unexpected artifact header inventory/)
   await absent(f.out)
 })

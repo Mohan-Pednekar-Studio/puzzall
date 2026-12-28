@@ -147,7 +147,8 @@ await writeFile(resolve(root,'_headers'),[
   '  X-Content-Type-Options: nosniff',
   '  Referrer-Policy: no-referrer',
   '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()',
-  '  Cache-Control: no-cache',
+  // PWA bytes are integrity-checked. Ask every intermediary not to inject or transform HTML.
+  '  Cache-Control: no-cache, no-transform',
   ''
 ].join('\n'))
 
