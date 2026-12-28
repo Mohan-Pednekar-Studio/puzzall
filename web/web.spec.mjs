@@ -1665,6 +1665,9 @@ for(const reducedMotion of ['no-preference','reduce']){
       await expect(page.locator('#startupStatus')).toHaveText('Loading game engine')
       await expect(page.locator('#startupMark')).toBeVisible()
       await expect(page.locator('#startupMark .startup-edge')).toHaveCount(8)
+      // An objectBoundingBox gradient cannot paint a horizontal or vertical
+      // SVG path: it has zero height/width. Count/opacity alone missed this.
+      await expect(page.locator('#startup-line')).toHaveAttribute('gradientUnits','userSpaceOnUse')
       await expect(page.locator('#startupMark .startup-node')).toHaveCount(8)
       if(reducedMotion==='reduce'){
         await expect(page.locator('#startupWord')).toHaveCSS('opacity','1')
@@ -1684,7 +1687,7 @@ for(const reducedMotion of ['no-preference','reduce']){
             expect(box.y).toBeGreaterThanOrEqual(safe.y)
             expect(box.x+box.width).toBeLessThanOrEqual(safe.x+safe.width)
             expect(box.y+box.height).toBeLessThanOrEqual(safe.y+safe.height)
-            if(!wide || selector==='#startupStatus')expect(Math.abs((box.x+box.width/2)-(safe.x+safe.width/2))).toBeLessThan(2)
+            if((!wide && selector!=='#startupWord') || selector==='#startupStatus')expect(Math.abs((box.x+box.width/2)-(safe.x+safe.width/2))).toBeLessThan(2)
             bounds[selector]=box
           }
           const mark=bounds['#startupMark'],word=bounds['#startupWord']
@@ -1709,6 +1712,15 @@ for(const reducedMotion of ['no-preference','reduce']){
             expect(Math.abs((markLeft+wordRight)/2-(safe.x+safe.width/2))).toBeLessThan(word.width*.05)
           }else{
             expect(wordTop).toBeGreaterThan(markBottom)
+            // The actual painted Hindi and descriptor are aligned to the
+            // emblem/status, not the transparent rectangle or right flourish.
+            for(const id of ['startupHindi','startupSubtitle']){
+              const center=await page.locator('#'+id).evaluate(el=>{
+                const b=el.getBBox(), transform=el.getScreenCTM()
+                return new DOMPoint(b.x+b.width/2,b.y+b.height/2).matrixTransform(transform).x
+              })
+              expect(Math.abs(center-(safe.x+safe.width/2))).toBeLessThan(word.width*.02)
+            }
           }
           // Large text is allowed extra room for a wrapping status, rather than
           // clipping or reducing accessible text size.

@@ -71,3 +71,19 @@ test('cinematic native layers preserve the exact approved wordmark canvas and st
   assert.match(native,/guard BrandIntroMotion\.canEnter\(ready: readyConfirmed, introComplete: introCompleted/)
   assert.match(native,/\.onDisappear \{\s*visible = false\s*cancelWake\(\)/)
 })
+
+// Axis-aligned SVG segments have degenerate object bounding boxes. A
+// fixed user-space gradient matches the approved connected static mark.
+test('animated constellation has a paintable gradient for every straight segment and aligns the portrait wordmark',()=>{
+  const html=read('web/index.html').toString()
+  const mark=html.match(/<svg id="startupMark"[\s\S]*?<\/svg>/)[0]
+  assert.match(mark, /id="startup-line" gradientUnits="userSpaceOnUse" x1="240" y1="282" x2="746" y2="737"/)
+  const straight=[...mark.matchAll(/<path class="startup-edge"[^>]*d="([^"]+)"[^>]*stroke="url\(#startup-line\)"/g)]
+  assert.equal(straight.length,7)
+  assert.ok(straight.every(([,path])=>/ [HV] /.test(path)))
+  assert.match(mark,/d="M 566 282 Q 678 158 796 191"[^>]*stroke="url\(#startup-comet-line\)"/)
+  const css=read('web/style.css').toString()
+  assert.match(css,/#startupWord\{position:relative;left:calc\(var\(--startup-word-width\) \* 0\.08\)/)
+  const native=read('ios/Sutark/App/BrandLoadingView.swift').toString()
+  assert.match(native,/lettering\.padding\(\.top, -wordmarkWidth \* 0\.10\)\s*\.offset\(x: wordmarkWidth \* 0\.08\)/)
+})

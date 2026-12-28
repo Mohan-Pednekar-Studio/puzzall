@@ -520,7 +520,10 @@ main.playing #streakButton{min-height:32px;min-width:40px;font-size:.7rem;paddin
  color:#f6f8ff;padding:16px;isolation:isolate;--startup-word-width:min(calc(72vw - 23.04px),380px,52vh)
 }
 #startupMark{width:calc(var(--startup-word-width) * 1.04);flex:none;overflow:visible;filter:drop-shadow(0 0 12px #69b5ff47)}
-#startupWord{width:var(--startup-word-width);flex:none;margin-top:calc(var(--startup-word-width) * -0.10);opacity:0;transform:translateY(7px);overflow:visible}
+/* The right-hand comet makes the canvas symmetric, but Hindi and the descriptor
+   are centered at about 42% of it. Align that lettering axis with the emblem
+   and status in portrait; keep the separately balanced wide lockup. */
+#startupWord{position:relative;left:calc(var(--startup-word-width) * 0.08);width:var(--startup-word-width);flex:none;margin-top:calc(var(--startup-word-width) * -0.10);opacity:0;transform:translateY(7px);overflow:visible}
 #startupLatinAlpha{mask-type:alpha}
 #startupHindi,#startupSubtitle,#startupComet{opacity:0}
 #startupStatus{font-size:.83rem;color:#c6a8f7;line-height:1.4;margin:8px 0 0;text-align:center;min-height:1.4em}
