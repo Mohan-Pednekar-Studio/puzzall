@@ -101,7 +101,7 @@ jobs:
   testflight:
     needs: [admission, preflight, native-tests, swift-codeql]
     if: ${{ !cancelled() && needs.admission.outputs.attempt == format('{0}', github.run_attempt) && needs.preflight.outputs.ship == 'true' && (inputs.internal_only || (needs.native-tests.result == 'success' && needs.swift-codeql.result == 'success')) }}
-    uses: mohanpednekar/.github/.github/workflows/ios-testflight.yml@c09c52408f93545328e67c17c79bf446fc71f186
+    uses: mohanpednekar/.github/.github/workflows/ios-testflight.yml@173f5a80eac49f129513ee6e0e7ae070d41aba5a
     with:
       project: ios/Sutark.xcodeproj
       scheme: Sutark
