@@ -22,7 +22,7 @@ validate_manifest "$site/web/release-features.json" "$source_sha" >/dev/null
 if find "$site" \( -type l -o -name '*.wasm' -o -name '.git' -o -type f -size +26214399c \) -print -quit | grep -q .; then
   echo 'Invalid static deployment asset' >&2; exit 1
 fi
-branch=web-public
+branch=sutark-web-public
 tmp=$(mktemp -d)
 worktree="$tmp/tree"
 cleanup() { git worktree remove --force "$worktree" >/dev/null 2>&1 || true; rm -rf "$tmp"; }
