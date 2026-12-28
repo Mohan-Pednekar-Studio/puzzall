@@ -205,7 +205,10 @@ private struct BrandLockup: View {
             } else {
                 VStack(spacing: 0) {
                     mark
+                    // Optical axis of the Hindi/name descriptor is 42% of the
+                    // approved alpha canvas, excluding the right comet flourish.
                     lettering.padding(.top, -wordmarkWidth * 0.10)
+                        .offset(x: wordmarkWidth * 0.08)
                 }
             }
         }
