@@ -268,6 +268,38 @@ public struct AccessPolicy: Sendable {
     }
 }
 
+/// Presentation identities only. The established product IDs and entitlement rules do not change.
+public enum MembershipTier: String, CaseIterable, Identifiable, Sendable {
+    case free, eternity, infinity
+
+    public var id: String { rawValue }
+    public var name: String { rawValue.capitalized }
+    public var purchaseName: String? {
+        switch self {
+        case .free: nil
+        case .eternity: "Nirantar"
+        case .infinity: "Anant"
+        }
+    }
+    public var nativePurchaseName: String? {
+        switch self {
+        case .free: nil
+        case .eternity: "निरंतर"
+        case .infinity: "अनंत"
+        }
+    }
+    public var entitlements: Entitlements {
+        switch self {
+        case .free: .none
+        case .eternity: .init(ownsOdyssey: true)
+        case .infinity: .init(hasPlus: true)
+        }
+    }
+    public func policy(rules: StoreRules) -> AccessPolicy {
+        AccessPolicy(rules: rules, entitlements: entitlements)
+    }
+}
+
 /// Shared solo token bank; Infinity trades ad access for faster, larger refills.
 public enum TokenPlan: String, Codable, Hashable, Sendable {
     case standard, infinity

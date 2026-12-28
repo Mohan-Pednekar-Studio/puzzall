@@ -8,7 +8,6 @@ struct ProfileView: View {
     @Environment(ProgressStore.self) private var store
     @Environment(Purchases.self) private var purchases
     @State private var showPlus = false
-    @State private var showEternity = false
     @State private var showPhotonShop = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -21,7 +20,7 @@ struct ProfileView: View {
             TabHeader(title: "Profile") {
                 // Opening the Plus page is navigation: no haptic.
                 Button { showPlus = true } label: {
-                    Label(purchases.hasPlus ? "Infinity" : "Get Infinity", systemImage: "sparkles")
+                    Label("Plans", systemImage: "sparkles")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(plusGold)
                         .padding(.horizontal, 12)
@@ -30,7 +29,7 @@ struct ProfileView: View {
                         .overlay(Capsule().strokeBorder(plusGold.opacity(0.4)))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(purchases.hasPlus ? "SuTark Infinity, active" : "Get SuTark Infinity")
+                .accessibilityLabel("Compare Free, Eternity and Infinity")
                 .accessibilityIdentifier("profile-plus")
                 NavigationLink {
                     SettingsView()
@@ -74,15 +73,6 @@ struct ProfileView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("profile-photons")
-
-                Button { showEternity = true } label: {
-                    Label(purchases.ownsOdyssey ? "Eternity · Owned" : "Eternity · One-time unlock", systemImage: "infinity")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("profile-eternity")
 
                 // Every past daily challenge, by the streak that they can mend. Opening it is
                 // navigation: no haptic.
@@ -162,10 +152,6 @@ struct ProfileView: View {
         }
         .sheet(isPresented: $showPlus) {
             PlusView()
-                .presentationBackground(.ultraThinMaterial)
-        }
-        .sheet(isPresented: $showEternity) {
-            OdysseyView()
                 .presentationBackground(.ultraThinMaterial)
         }
         .sheet(isPresented: $showPhotonShop) { PhotonShopView() }

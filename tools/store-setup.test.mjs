@@ -83,3 +83,13 @@ test('the catalog is what the app sells', () => {
     assert.ok(product.description.length <= 45, product.description);
   }
 });
+
+test('membership naming is presentation-only, with stable subscription group and commerce terms', () => {
+  assert.deepEqual(catalog.subscriptionGroup, { referenceName: 'SuTark Infinity', name: 'Anant - Infinity' });
+  assert.deepEqual(catalog.subscriptions.map(({ name, period, price }) => [name, period, price]), [
+    ['Anant - Infinity Monthly', 'ONE_MONTH', '2.99'],
+    ['Anant - Infinity Annual', 'ONE_YEAR', '24.99'],
+  ]);
+  const eternity = catalog.purchases.find(p => p.productId.endsWith('.odyssey'));
+  assert.deepEqual([eternity.name, eternity.type, eternity.price], ['Nirantar - Eternity', 'NON_CONSUMABLE', '9.99']);
+});
