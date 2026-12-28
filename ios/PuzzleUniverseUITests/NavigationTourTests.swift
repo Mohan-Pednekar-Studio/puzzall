@@ -584,11 +584,22 @@ final class NavigationTourTests: XCTestCase {
             let beforeVertical = focus.frame.minY
             let from = current.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -120)))
+            // Wait for the actual scroll to settle; the required physical
+            // movement is unchanged and must come from the visible drag.
+            let scrolled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                focus.frame.minY < beforeVertical - 8
+            }, object: focus)
+            wait(for: [scrolled], timeout: 5)
             XCTAssertLessThan(focus.frame.minY, beforeVertical - 8, "A vertical drag on the sphere scrolls the real page")
             XCTAssertTrue(focus.label.contains("Planet"))
             XCTAssertFalse(app.buttons["league-rules-done"].exists)
             app.scrollToTop()
             XCTAssertTrue(current.isHittable)
+            current.tap()
+            let currentRulesDone = app.buttons["league-rules-done"]
+            XCTAssertTrue(currentRulesDone.waitForExistence(timeout: 5) && currentRulesDone.isHittable)
+            currentRulesDone.tap()
+            XCTAssertTrue(focus.label.contains("Planet"))
         }
         let order = [("Asteroid", 1), ("Comet", 2), ("Moon", 3), ("Planet", 4), ("Protostar", 9),
                      ("Hypergiant", 10), ("Supernova", 6), ("Pulsar", 5), ("Quasar", 7), ("Singularity", 8)]
