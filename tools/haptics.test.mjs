@@ -9,8 +9,8 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const serviceDir = join(root, 'ios', 'PuzzleUniverse', 'Haptics') + sep;
-const watchServiceDir = join(root, 'ios', 'LogiverseWatch', 'Haptics') + sep;
+const serviceDir = join(root, 'ios', 'Sutark', 'Haptics') + sep;
+const watchServiceDir = join(root, 'ios', 'SutarkWatch', 'Haptics') + sep;
 const vocabularyFile = join(root, 'PuzzleCore', 'Sources', 'PuzzleCore', 'Haptics.swift');
 const doc = readFileSync(join(root, 'HAPTICS.md'), 'utf8');
 
@@ -65,7 +65,7 @@ test('every haptic event is documented in HAPTICS.md', () => {
 });
 
 test('HAPTICS.md says which events the app uses and which are reserved', () => {
-  const app = swiftFiles(join(root, 'ios', 'PuzzleUniverse'))
+  const app = swiftFiles(join(root, 'ios', 'Sutark'))
     .filter((file) => !file.startsWith(serviceDir))
     .map((file) => stripComments(readFileSync(file, 'utf8')))
     .join('\n');

@@ -1,13 +1,13 @@
 {
   "id": "./",
-  "name": "Logiverse",
-  "short_name": "Logiverse",
-  "description": "Explore a universe of logic puzzles.",
+  "name": "Sutark: Logic Puzzles",
+  "short_name": "Sutark",
+  "description": "Explore a cosmos of logic puzzles.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#090818",
-  "theme_color": "#090818",
+  "background_color": "#090719",
+  "theme_color": "#090719",
   "icons": [
     {
       "src": "icon-192.png",

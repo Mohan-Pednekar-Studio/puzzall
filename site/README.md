@@ -1,16 +1,16 @@
-# Logiverse public landing
+# Sutark public landing
 
-`site/` is the standalone information/status landing. Its Web & PWA link intentionally says Coming soon unless the game is included in the same verified deployment. Native statuses remain independent: the Logiverse Public TestFlight invitation is `https://testflight.apple.com/join/m3GSMwXt`; do not mark it available until an eligible build actually passes external review. App Store ID 6850096178 is not released.
+`site/` is the standalone information/status landing. Its Web & PWA link intentionally says Coming soon unless the game is included in the same verified deployment. Native statuses remain independent: No public TestFlight link until the fresh app has a verified eligible public build. The new App Store listing is not yet available; no numeric app ID is used until independently verified.
 
 ## Stage the complete web beta
 
-Use the exact static `logiverse-web-preview` artifact from a **fully green** web-preview run (including the nested Chromium/WebKit deployment gate). Verify the downloaded Actions ZIP digest against that run's artifact digest and extract it into a separate directory (for example `web/dist`). Record the SHA-256 of its generated `service-worker.js` and `_headers` as trusted inputs from that verified artifact. Do not use a stale preview or regenerate the worker after testing.
+Use the exact static `sutark-web-preview` artifact from a **fully green** web-preview run (including the nested Chromium/WebKit deployment gate). Verify the downloaded Actions ZIP digest against that run's artifact digest and extract it into a separate directory (for example `web/dist`). Record the SHA-256 of its generated `service-worker.js` and `_headers` as trusted inputs from that verified artifact. Do not use a stale preview or regenerate the worker after testing.
 
 From the repository root, run:
 
 ```sh
 node tools/assemble-site.mjs --ready --site site --web web/dist \
-  --out /tmp/logiverse-public-beta \
+  --out /tmp/sutark-public-beta \
   --worker-sha256 VERIFIED_WORKER_SHA256 \
   --headers-sha256 VERIFIED_HEADERS_SHA256
 ```
@@ -30,6 +30,6 @@ The privacy page covers the informational website and browser beta where availab
 
 ## Automatic updates
 
-The Linux **Logiverse web preview** workflow now checks each relevant main update as a public-beta candidate, runs the real Swift engine and visible browser tests, and stages the exact checked runtime with this assembler. An internal experiment cannot pass the assembly gate. After all browser gates and assembly succeed, a separate, write-scoped job updates only the generated `web-public` hosting branch. The `public/` directory is the Cloudflare Pages output, with no build command or backend. Cloudflare should use that branch for production and disable preview builds from unrelated source branches. Never publish source `site/` alone or configure a raw main deployment.
+The Linux **Sutark web preview** workflow now checks each relevant main update as a public-beta candidate, runs the real Swift engine and visible browser tests, and stages the exact checked runtime with this assembler. An internal experiment cannot pass the assembly gate. After all browser gates and assembly succeed, a separate, write-scoped job updates only the generated `web-public` hosting branch, and only after the repository is renamed and `SUTARK_PUBLIC_WEB_READY=true` has been deliberately configured for the verified new hosting project. The `public/` directory is the Cloudflare Pages output, with no build command or backend. Cloudflare should use that branch for production and disable preview builds from unrelated source branches. Never publish source `site/` alone or configure a raw main deployment.
 
 The generated `/web/release-features.json` records the checked source commit and public beta eligibility. Both clients use the released PuzzleCore catalogue; the browser omits internal puzzles, dev controls, mock or real purchases, test/live ads, native sync and ranked competition. Local practice remains separate from official rankings. Public iOS beta timing and native-only capabilities are independent. A main update that fails any web gate leaves the last public artifact intact.

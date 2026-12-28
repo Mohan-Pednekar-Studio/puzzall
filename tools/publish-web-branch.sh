@@ -42,7 +42,7 @@ if [[ "$rc" == 0 ]]; then
   git -C "$worktree" rm -r --ignore-unmatch -- .
 elif [[ "$rc" == 2 ]]; then
   git worktree add --detach --no-checkout "$worktree" "$source_sha"
-  git -C "$worktree" switch --orphan logiverse-web-bootstrap
+  git -C "$worktree" switch --orphan sutark-web-bootstrap
 else
   echo "Cannot determine hosting branch (git exit $rc)" >&2; exit "$rc"
 fi

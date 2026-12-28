@@ -26,6 +26,16 @@ jobs:
     outputs:
       attempt: ${{ steps.admit.outputs.attempt }}
     steps:
+      - name: Verify fresh Sutark release identity before Mac admission
+        env:
+          APP_BUNDLE: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.sutark' }}
+          DEV_GROUP: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Sutark Dev' }}
+          NIGHTLY_GROUP: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'Sutark Nightly' }}
+        run: |
+          test "$GITHUB_REPOSITORY" = mohanpednekar/sutark
+          test "$APP_BUNDLE" = com.mohanpednekar.sutark
+          test "$DEV_GROUP" = 'Sutark Dev'
+          test "$NIGHTLY_GROUP" = 'Sutark Nightly'
       - id: admit
         uses: mohanpednekar/.github/actions/mac-admission@main
         with:
@@ -88,9 +98,9 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         with:
           command: promote-exact
-          bundle-id: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.logiverse' }}
-          dev-group: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Logiverse Dev' }}
-          nightly-group: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'Logiverse Nightly' }}
+          bundle-id: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.sutark' }}
+          dev-group: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Sutark Dev' }}
+          nightly-group: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'Sutark Nightly' }}
           version: ${{ needs.pin.outputs.version }}
           build: ${{ needs.pin.outputs.build }}
       - name: Record exact successful native validation and Nightly assignment
