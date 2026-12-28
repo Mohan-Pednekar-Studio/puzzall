@@ -139,6 +139,8 @@ struct SaveData: Codable {
     /// Puzzle types whose rules opened by themselves the first time the player met them.
     /// Optional so older saves still decode.
     var rulesSeen: Set<PuzzleKind>?
+    /// Permanent one-time starter lesson receipt. Nil is an unclaimed older save.
+    var initialTutorialClaimed: Bool?
 }
 
 /// Something that writes to the save on its own, such as an open game. Before dev mode switches
@@ -485,6 +487,13 @@ final class ProgressStore {
             scratch.markLeaguePromotionFlown(result, generation: scratch.saveGeneration)
             scratch.acknowledgeLeagueResult()
             events.insert("league-result-seen:\(expected.monday.description)")
+        case let .completeInitialTutorial(proof):
+            let event = "tutorial:initial-v1"
+            guard !scratch.initialTutorialClaimed, !confirmedEvents.contains(event),
+                  scratch.walletReady, proof.isValid(playerSeed: scratch.playerSeed) else { throw CanonicalSyncError.invalidIntent }
+            scratch.data.tokens = scratch.bank(at: trustedDate).refilledForInitialTutorial(at: trustedDate)
+            scratch.data.initialTutorialClaimed = true
+            events.insert(event)
         case .refillVault:
             guard scratch.refillFromReserve() else { throw CanonicalSyncError.invalidIntent }
             events.insert("vault-refill:\(operationID.uuidString)")
@@ -1010,6 +1019,7 @@ final class ProgressStore {
         willChangeSave()
         let reserve = data.tokens?.purchased ?? 0
         let earned = data.tokens?.earned ?? 0
+        let tutorialReceipt = data.initialTutorialClaimed
         let receipts = data.creditedPhotonReceipts
         let voyageRewards = data.rewardedVoyages
         let honors = Dictionary(uniqueKeysWithValues: journeyHonors.map { ($0.id, $0) })
@@ -1018,6 +1028,7 @@ final class ProgressStore {
         let bank = data.tokens ?? TokenBank(since: now(), plan: tokenPlan)
         data.tokens = TokenBank(stored: bank.stored, since: bank.since, plan: bank.plan, purchased: reserve, earned: earned, leagueBonus: permitsLeagueBenefits ? league.leagueBonus : 0)
         data.creditedPhotonReceipts = receipts
+        data.initialTutorialClaimed = tutorialReceipt
         data.rewardedVoyages = voyageRewards
         data.journeyHonors = honors
         data.latestVoyageStart = [voyageStart, latestVoyageStart].compactMap { $0 }.max()
@@ -1032,6 +1043,7 @@ final class ProgressStore {
         let seed = data.playerSeed
         let reserve = data.tokens?.purchased ?? 0
         let earned = data.tokens?.earned ?? 0
+        let tutorialReceipt = data.initialTutorialClaimed
         let receipts = data.creditedPhotonReceipts
         let voyageRewards = data.rewardedVoyages
         let honors = Dictionary(uniqueKeysWithValues: journeyHonors.map { ($0.id, $0) })
@@ -1042,6 +1054,7 @@ final class ProgressStore {
         let bank = data.tokens ?? TokenBank(since: now(), plan: tokenPlan)
         data.tokens = TokenBank(stored: bank.stored, since: bank.since, plan: bank.plan, purchased: reserve, earned: earned, leagueBonus: permitsLeagueBenefits ? league.leagueBonus : 0)
         data.creditedPhotonReceipts = receipts
+        data.initialTutorialClaimed = tutorialReceipt
         data.rewardedVoyages = voyageRewards
         data.journeyHonors = honors
         data.latestVoyageStart = [voyageStart, latestVoyageStart].compactMap { $0 }.max()
@@ -1583,6 +1596,25 @@ final class ProgressStore {
         let date = now()
         guard let after = bank(at: date).spending(count, at: date) else { return false }
         data.tokens = after
+        return true
+    }
+
+    /// Initial lesson receipt is scoped to this save, not a tutorial replay or another save.
+    var initialTutorialClaimed: Bool { data.initialTutorialClaimed == true }
+
+    /// For ordinary local progression only. Canonical progression uses the same proof in a
+    /// writer-fenced transaction. Keep receipt and balance in the same encoded save blob.
+    @discardableResult
+    func claimInitialTutorial(_ proof: TutorialCompletionProof, generation: Int) -> Bool {
+        guard !isCanonicalCandidate, generation == saveGeneration, !initialTutorialClaimed,
+              walletReady, proof.isValid(playerSeed: playerSeed) else { return false }
+        let date = now()
+        var updated = data
+        updated.tokens = bank(at: date).refilledForInitialTutorial(at: date)
+        updated.initialTutorialClaimed = true
+        guard let blob = try? JSONEncoder().encode(updated) else { return false }
+        defaults.set(blob, forKey: saveKey)
+        data = updated
         return true
     }
 
@@ -2238,6 +2270,7 @@ final class ProgressStore {
         let settings = data.settings
         let seed = data.playerSeed
         let wallet = walletReady ? tokensNow : data.tokens
+        let tutorialReceipt = data.initialTutorialClaimed
         let receipts = data.creditedPhotonReceipts
         let voyageRewards = data.rewardedVoyages
         let honors = Dictionary(uniqueKeysWithValues: journeyHonors.map { ($0.id, $0) })
@@ -2250,6 +2283,7 @@ final class ProgressStore {
         data.settings = settings
         data.playerSeed = seed
         data.creditedPhotonReceipts = receipts
+        data.initialTutorialClaimed = tutorialReceipt
         data.rewardedVoyages = voyageRewards
         data.journeyHonors = honors
         data.latestVoyageStart = [voyageStart, latestVoyageStart].compactMap { $0 }.max()

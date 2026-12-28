@@ -30,6 +30,22 @@ final class TutorialPracticeTests: XCTestCase {
         XCTAssertEqual(TutorialPractice(puzzle: puzzle).freePhotons, 2)
     }
 
+    func testStarterProofReplaysActualGeneratedBoardAndRejectsIncompleteOrOversizedHistory() throws {
+        let seed: UInt64 = 260
+        var starter = TutorialPractice.initial(playerSeed: seed)
+        XCTAssertNil(starter.completionProof)
+        XCTAssertFalse(TutorialCompletionProof(actions: []).isValid(playerSeed: seed))
+        XCTAssertTrue(starter.apply(.hint))
+        XCTAssertTrue(starter.apply(.check))
+        let cell = try XCTUnwrap(starter.session.puzzle.givens.firstIndex(where: { $0 == nil }))
+        let value = starter.session.puzzle.solution[cell]
+        XCTAssertTrue(starter.apply(.set(cell: cell, value: value)))
+        let proof = try XCTUnwrap(starter.completionProof)
+        XCTAssertTrue(proof.isValid(playerSeed: seed))
+        XCTAssertFalse(TutorialCompletionProof(actions: Array(proof.actions.dropLast())).isValid(playerSeed: seed))
+        XCTAssertFalse(TutorialCompletionProof(actions: Array(repeating: .hint, count: 513)).isValid(playerSeed: seed))
+    }
+
     func testCoreRefillPreservesBothVaultsAndRetainedBalance() {
         let date = Date(timeIntervalSince1970: 260)
         for plan in [TokenPlan.standard, .infinity] {

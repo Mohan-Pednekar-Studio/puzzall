@@ -25,6 +25,7 @@ enum CanonicalProgressCommand {
     case settleExpiredWeeklyLeague(WeeklyLeagueExpiredStanding)
     case settleVerifiedLeague(CanonicalLeagueClosedEvidence)
     case settleExpiredLeague(CanonicalLeagueExpiredEvidence)
+    case completeInitialTutorial(TutorialCompletionProof)
     case refillVault
     case mockPurchase(CanonicalMockProduct, receipt: UUID)
     case mockRefundAnnual
