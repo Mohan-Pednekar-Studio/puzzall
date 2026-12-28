@@ -1294,6 +1294,14 @@ private struct ScoredLeagueScreen: View {
                     let selection = ledger.announced.first { $0.number == selectedSlot }
                         ?? ledger.openAttempt?.slot ?? ledger.announced.first
                     WeeklyLeagueOrbit(ledger: ledger, entry: entry, today: today, selected: selection?.number, choose: { selectedSlot = $0 })
+                    if let opportunity = PuzzleReminderPolicy.league(ledger: ledger, entry: entry, joined: state.hasJoined,
+                        rankedAvailable: PuzzleReminderAvailability.isEnabled && authority?.weeklyLeagueConfigured == true && authority?.mayMutate == true,
+                        at: store.now()), opportunity.isActionable(at: store.now()) {
+                        Label(opportunity.hasResume ? "Ready to resume" : "\(opportunity.count) ready to play", systemImage: "sparkle")
+                            .font(.caption.weight(.medium)).foregroundStyle(.cyan.opacity(0.85))
+                            .accessibilityIdentifier("league-reminder-status")
+                    }
+
                     if let selection {
                         WeeklySlotCard(ledger: ledger, entry: entry, slot: selection, today: today,
                             play: { play(.league($0)) }, abandon: { abandoning = LeagueAbandonOffer(attempt: $0, generation: store.saveGeneration) })

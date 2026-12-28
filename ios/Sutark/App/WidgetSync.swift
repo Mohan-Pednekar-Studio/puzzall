@@ -18,7 +18,7 @@ extension WidgetSnapshot {
 
 /// Keeps the widgets showing what the save says, and opens Today when one is tapped.
 struct WidgetSync: ViewModifier {
-    @Binding var tab: AppTab
+    let openToday: () -> Void
     @Environment(ProgressStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
 
@@ -34,7 +34,7 @@ struct WidgetSync: ViewModifier {
             }
             // Navigation: no haptic.
             .onOpenURL { url in
-                if url.scheme == "sutark", url.host == "today" { tab = .today }
+                if url.scheme == "sutark", url.host == "today" { openToday() }
             }
     }
 

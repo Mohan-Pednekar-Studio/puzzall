@@ -90,7 +90,18 @@ struct TodayView: View {
 
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
-                    SectionTitle(text: "Daily Challenge")
+                    SectionTitle(text: "Daily Challenge").layoutPriority(1)
+                    if let opportunity = PuzzleReminderSnapshot.read(store: store, purchases: purchases, authority: authority).daily,
+                       opportunity.isActionable(at: store.now()) {
+                        ViewThatFits(in: .horizontal) {
+                            Text(opportunity.hasResume ? "Resume" : "\(opportunity.count) ready").fixedSize()
+                            Image(systemName: "sparkle").fixedSize()
+                        }
+                        .font(.caption.weight(.medium)).foregroundStyle(.cyan.opacity(0.85))
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(opportunity.hasResume ? "Ready to resume" : "\(opportunity.count) ready to play")
+                        .accessibilityIdentifier("today-reminder-status")
+                    }
                     Spacer(minLength: 4)
                     if !shoulderHUD {
                         Label("\(store.dailyStardustCount(today)) Stardust", systemImage: "sparkle")

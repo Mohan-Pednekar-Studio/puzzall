@@ -306,6 +306,14 @@ final class ProgressStore {
         return DayKey(date: date)
     }
 
+    /// Notification deadlines use the same civil calendar as Daily admission, even
+    /// if a canonical account's pinned zone differs from the device's current zone.
+    func reminderDailyBoundary(_ day: DayKey) -> Date {
+        if isCanonicalCandidate, let zone = data.canonicalTimeZoneID,
+           let calendar = CanonicalCalendar(timeZoneID: zone) { return calendar.boundary(of: day) }
+        return day.date()
+    }
+
     func leagueBoundary(_ day: DayKey) -> Date {
         if isCanonicalCandidate || league.rulesVersion.isScoreBased { return CanonicalCalendar.globalLeague.boundary(of: day) }
         return day.date()
