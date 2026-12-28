@@ -96,6 +96,8 @@ struct CosmicTabBar: View {
     let level: Difficulty
     /// Last week's league result is waiting to be seen.
     let leagueNews: Bool
+    var dailyWaiting = false
+    var leagueWaiting = false
     var vertical = false
     var journeyChapter: JourneyChapter = .inception
     let choose: (AppTab) -> Void
@@ -111,7 +113,8 @@ struct CosmicTabBar: View {
                 Button { choose(tab) } label: { label(tab) }
                     .buttonStyle(PressableStyle())
                     .accessibilityLabel(title(for: tab))
-                    .accessibilityValue(tab == .league && leagueNews ? "Last week's result is in" : "")
+                    .accessibilityValue(tab == .league && leagueNews ? "Last week's result is in" :
+                                        (tab == .today && dailyWaiting) || (tab == .league && leagueWaiting) ? "Puzzle available" : "")
                     .accessibilityAddTraits(tab == selection ? .isSelected : [])
                     .accessibilityIdentifier("tab-\(tab.rawValue)")
                     .accessibilityShowsLargeContentViewer { Label(title(for: tab), systemImage: tab.largeViewerSymbol) }
@@ -143,6 +146,9 @@ struct CosmicTabBar: View {
         return VStack(spacing: 2) {
             if tab == .today {
                 TodayBody(level: level, isSelected: isSelected)
+                    .overlay(alignment: .topTrailing) {
+                        if dailyWaiting && !isSelected { PuzzleReadyDot().offset(x: 3, y: 0) }
+                    }
             } else {
                 emblem(tab, isSelected: isSelected)
             }
@@ -178,8 +184,18 @@ struct CosmicTabBar: View {
                 }
                 .overlay(alignment: .topTrailing) {
                     if tab == .league && leagueNews { NewsBadge().offset(x: 3, y: -2) }
+                    else if tab == .league && leagueWaiting && !isSelected { PuzzleReadyDot().offset(x: 3, y: -2) }
                 }
         }
+    }
+}
+
+/// A quiet indicator, not a warning, with its own accessible tab value.
+private struct PuzzleReadyDot: View {
+    var body: some View {
+        Circle().fill(.cyan.opacity(0.85)).frame(width: 7, height: 7)
+            .overlay { Circle().strokeBorder(.white.opacity(0.65), lineWidth: 1) }
+            .accessibilityHidden(true).allowsHitTesting(false)
     }
 }
 

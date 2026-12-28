@@ -43,6 +43,7 @@ struct RootView: View {
         .id(store.saveGeneration)
         // Widgets, and the way in from them.
         .modifier(WidgetSync(tab: $tab))
+        .modifier(PuzzleReminderSync(tab: $tab))
         .onAppear { today = store.currentGameDay; deck.setActive(scenePhase == .active) }
         .modifier(CanonicalDevGate(tab: tab, canonical: authority != nil))
         // A journey carries the whole screen into space and back (`SpaceFlight.journey`).
@@ -210,6 +211,7 @@ private struct AppTabs: View {
     let today: DayKey
     @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
     @Environment(ProgressStore.self) private var store
+    @Environment(Purchases.self) private var purchases
     @Environment(\.scenePhase) private var scenePhase
     /// The game open in each tab, if any. The bar hides while the tab on show has one.
     @State private var games: [AppTab: [GameRoute]] = [:]
@@ -238,6 +240,9 @@ private struct AppTabs: View {
 
     private func tabContent(navigation: AdaptiveNavigation) -> some View {
         let isPlaying = !games[tab, default: []].isEmpty
+        let opportunities = PuzzleReminderSnapshot.read(store: store, purchases: purchases, authority: authority)
+        let dailyWaiting = opportunities.daily?.isActionable(at: store.now()) == true
+        let leagueWaiting = opportunities.league?.isActionable(at: store.now()) == true
         let musicRoute = games[tab]?.last
         let nativeBar = navigationStyle.usesNativeBar(navigation: navigation,
                                                        liquidGlassAvailable: GameNavigationStyle.liquidGlassAvailable)
@@ -261,7 +266,8 @@ private struct AppTabs: View {
                 .safeAreaInset(edge: navigation.edge, spacing: 0) {
                     if !isPlaying && navigation.isSide {
                         CosmicTabBar(selection: tab, level: store.currentDailyTier(today),
-                                     leagueNews: store.league.unseenResult != nil, vertical: true,
+                                     leagueNews: store.league.unseenResult != nil, dailyWaiting: dailyWaiting,
+                                     leagueWaiting: leagueWaiting, vertical: true,
                                      journeyChapter: store.journeyChapter) { choose($0) }
                     }
                 }
@@ -279,8 +285,8 @@ private struct AppTabs: View {
                     // their real silhouette. Only the background extends
                     // through the home indicator, not the buttons.
                     CosmicTabBar(selection: tab, level: store.currentDailyTier(today),
-                                 leagueNews: store.league.unseenResult != nil,
-                                 journeyChapter: store.journeyChapter) { choose($0) }
+                                 leagueNews: store.league.unseenResult != nil, dailyWaiting: dailyWaiting,
+                                 leagueWaiting: leagueWaiting, journeyChapter: store.journeyChapter) { choose($0) }
                         .padding(.top, CosmicTabBar.rise)
                 }
                 .fixedSize(horizontal: false, vertical: true)

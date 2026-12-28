@@ -5,6 +5,7 @@ import SwiftUI
 
 @main
 struct SutarkApp: App {
+    @UIApplicationDelegateAdaptor(PuzzleReminderAppDelegate.self) private var reminderDelegate
     // The local snapshot is opened once on the main actor after mounting
     // the brand first frame. Do not fabricate cloud or purchase progress.
     @State private var store: ProgressStore?

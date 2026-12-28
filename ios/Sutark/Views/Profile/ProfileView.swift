@@ -1,5 +1,7 @@
 import PuzzleCore
 import SwiftUI
+import UIKit
+import UserNotifications
 
 /// Profile: totals at a glance and one tile per planet. A planet's full records and the
 /// settings each open on their own page, so this screen stays a single screen.
@@ -372,6 +374,9 @@ struct SettingsView: View {
                 }
                 .foregroundStyle(store.settings.music ? Color.primary : Color.secondary)
             }
+            if PuzzleReminderAvailability.isEnabled {
+                PuzzleReminderSettings()
+            }
             Section {
                 ForEach(GameNavigationStyle.allCases, id: \.self) { style in
                     let supported = style == .classic || GameNavigationStyle.liquidGlassAvailable
@@ -701,5 +706,54 @@ struct StreakDetailView: View {
         status.total = tiers.count * DailyChallenge.setSize
         status.applyRewards(day: day, clearedTiers: store.dailyTiersCleared(day), streak: streak)
         return status
+    }
+}
+
+/// Device-local opt-in. Never triggers the system permission prompt until a
+/// player deliberately turns this switch on.
+private struct PuzzleReminderSettings: View {
+    @AppStorage(PuzzleReminderService.enabledKey) private var enabled = false
+    @AppStorage(PuzzleReminderService.minuteKey) private var minute = PuzzleReminderPolicy.defaultMinute
+    @State private var service = PuzzleReminderService.shared
+    @Environment(\.openURL) private var openURL
+
+    private var selection: Binding<Date> {
+        Binding {
+            let m = PuzzleReminderPolicy.clampedMinute(minute)
+            return Calendar.current.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: .now) ?? .now
+        } set: { value in
+            let c = Calendar.current.dateComponents([.hour, .minute], from: value)
+            minute = PuzzleReminderPolicy.clampedMinute((c.hour ?? 18) * 60 + (c.minute ?? 30))
+        }
+    }
+
+    var body: some View {
+        Section {
+            GamePreferenceSwitch("Daily & League reminders", isOn: Binding(get: { enabled }, set: { value in
+                enabled = value
+                if value {
+                    Haptics.shared.play(.toggle)
+                    Task {
+                        await service.requestPermission()
+                        if service.authorization == .denied { enabled = false }
+                    }
+                }
+            }), identifier: "settings-puzzle-reminders")
+            if enabled {
+                DatePicker("Preferred time", selection: selection, displayedComponents: .hourAndMinute)
+                    .accessibilityIdentifier("settings-reminder-time")
+            }
+            if service.authorization == .denied {
+                Button("Open notification settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+                .accessibilityIdentifier("settings-reminder-os-settings")
+            }
+        } header: {
+            Text("Reminders")
+        } footer: {
+            Text("Optional; at most one a day, between 9 am and 8 pm in your local time. We only schedule known unfinished puzzles. Opening the game refreshes them; another device's completion may not cancel an alert while this device is closed.")
+        }
+        .task { await service.refreshAuthorization() }
     }
 }

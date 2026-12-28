@@ -1,0 +1,207 @@
+import Combine
+import Foundation
+import Observation
+import PuzzleCore
+import SwiftUI
+import UIKit
+import UserNotifications
+
+enum PuzzleReminderAvailability {
+    static var isEnabled: Bool {
+        #if DEBUG || SUTARK_DEV_MODE
+        true
+        #else
+        PuzzleReminderReleasePolicy.publicEnabled
+        #endif
+    }
+}
+
+@MainActor
+struct PuzzleReminderSnapshot: Hashable {
+    var daily: PuzzleReminderOpportunity?
+    var league: PuzzleReminderOpportunity?
+    var scheduleEligible = false
+
+    static func read(store: ProgressStore, purchases: Purchases, authority: CanonicalSoloAuthority?) -> Self {
+        // Never notify from test saves, stale canonical state or unavailable ownership.
+        guard PuzzleReminderAvailability.isEnabled, store.saveKey == ProgressStore.playerSaveKey,
+              authority?.mayMutate ?? true else { return .init() }
+        let day = store.currentGameDay
+        let policy = purchases.policy(for: store)
+        let open = Set(store.openDailyTiers(day))
+        let skipped = store.dailyPreclearedTiers(day)
+        let balance = store.tokensNow.stored
+        let vouchers = store.freeAttemptsLeft(today: day)
+        let slots = DailyChallenge.tiers.flatMap { tier in
+            let completed = store.dailyCompleted(day, tier: tier)
+            return store.dailyKinds(day, tier: tier).map { kind in
+                let route = GameRoute.daily(kind, day, tier: tier)
+                let saved = store.hasSavedDaily(kind, day: day, tier: tier)
+                let entry = GameAdmission.attempt(route, store: store)
+                let cost = entry.map { policy.attemptCost($0.difficulty, retry: $0.retry) } ?? 0
+                let voucher = vouchers > 0 && (tier == .hard || tier == .expert)
+                return PuzzleReminderPolicy.DailySlot(open: open.contains(tier) || saved,
+                    cleared: completed.contains(kind), precleared: skipped.contains(tier),
+                    accessible: GameAdmission.access(route, store: store, policy: policy).isPlayable,
+                    affordable: purchases.hasLoaded && (cost == 0 || (store.walletReady && (balance >= cost || voucher))),
+                    resumable: saved)
+            }
+        }
+        let daily = PuzzleReminderPolicy.daily(slots: slots, expiresAt: store.reminderDailyBoundary(day.offset(by: 1)))
+        let league = PuzzleReminderPolicy.league(ledger: store.league.weeklyLedger, entry: store.league.weeklyEntry,
+            joined: store.league.hasJoined, rankedAvailable: authority?.weeklyLeagueConfigured == true,
+            at: store.now())
+        // Do not schedule real OS alerts from a synthetic test clock or a stale
+        // server observation. The in-app indicators still use the real game state.
+        return .init(daily: daily, league: league, scheduleEligible: abs(store.now().timeIntervalSinceNow) < 300)
+    }
+}
+
+/// Device local only. No network, persistent player IDs, save mutation or permission
+/// prompt on launch. A single worker serializes cancellation/replacement after state changes.
+@MainActor @Observable
+final class PuzzleReminderService: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = PuzzleReminderService()
+    static let enabledKey = "sutark.reminders.enabled"
+    static let minuteKey = "sutark.reminders.minute"
+    private static let reservedFireKey = "sutark.reminders.reservedFire"
+    private static let reservedLeagueFireKey = "sutark.reminders.reservedLeagueFire"
+    nonisolated private static let requestID = "sutark.daily-league.reminder.v1"
+
+    private(set) var authorization: UNAuthorizationStatus = .notDetermined
+    var destination: PuzzleReminderPolicy.Destination?
+    private var latest: PuzzleReminderSnapshot?
+    private var workerRunning = false
+    private let center = UNUserNotificationCenter.current()
+
+    func refreshAuthorization() async {
+        authorization = await center.notificationSettings().authorizationStatus
+    }
+
+    /// Called only by the explicit Settings action.
+    func requestPermission() async {
+        await refreshAuthorization()
+        if authorization == .notDetermined {
+            _ = try? await center.requestAuthorization(options: [.alert])
+            await refreshAuthorization()
+        }
+    }
+
+    func reconcile(_ snapshot: PuzzleReminderSnapshot) {
+        latest = snapshot
+        guard !workerRunning else { return }
+        workerRunning = true
+        Task { await drain() }
+    }
+
+    private func drain() async {
+        defer { workerRunning = false }
+        while let snapshot = latest {
+            latest = nil
+            await refreshAuthorization()
+            // A newer state arrived during the OS read; only schedule the latest.
+            if latest != nil { continue }
+            let defaults = UserDefaults.standard
+            let enabled = PuzzleReminderAvailability.isEnabled && snapshot.scheduleEligible && defaults.bool(forKey: Self.enabledKey)
+            let stored = defaults.object(forKey: Self.minuteKey) as? Int ?? PuzzleReminderPolicy.defaultMinute
+            let authorized = authorization == .authorized || authorization == .provisional || authorization == .ephemeral
+            let now = Date.now
+            let reserved = defaults.object(forKey: Self.reservedFireKey) as? Date
+            let leagueReserved = defaults.object(forKey: Self.reservedLeagueFireKey) as? Date
+            let plan = PuzzleReminderPolicy.plan(now: now, minute: stored, enabled: enabled, authorized: authorized,
+                lastReservedFire: reserved, lastLeagueReservedFire: leagueReserved, daily: snapshot.daily, league: snapshot.league)
+            let pending = await center.pendingNotificationRequests().first { $0.identifier == Self.requestID }
+            if latest != nil { continue }
+            if let plan {
+                if let pending, reserved == plan.date,
+                   pending.content.userInfo["destination"] as? String == plan.destination.rawValue,
+                   pending.content.body == plan.message { continue }
+                // Adding the same identifier replaces the pending request atomically at
+                // the notification service; avoid an asynchronous remove racing the add.
+                let content = UNMutableNotificationContent()
+                content.title = "SuTark"
+                content.body = plan.message
+                content.userInfo = ["destination": plan.destination.rawValue]
+                // Do not request critical/time-sensitive interruption or bypass Focus.
+                content.interruptionLevel = .passive
+                let interval = plan.date.timeIntervalSinceNow
+                guard interval > 0 else { continue }
+                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
+                do {
+                    try await center.add(.init(identifier: Self.requestID, content: content, trigger: trigger))
+                    defaults.set(plan.date, forKey: Self.reservedFireKey)
+                    if plan.destination == .league || plan.destination == .both {
+                        defaults.set(plan.date, forKey: Self.reservedLeagueFireKey)
+                    } else if leagueReserved.map({ $0 > now }) == true {
+                        defaults.removeObject(forKey: Self.reservedLeagueFireKey)
+                    }
+                } catch {
+                    if reserved.map({ $0 > now }) == true { defaults.removeObject(forKey: Self.reservedFireKey) }
+                    if leagueReserved.map({ $0 > now }) == true { defaults.removeObject(forKey: Self.reservedLeagueFireKey) }
+                }
+            } else {
+                center.removePendingNotificationRequests(withIdentifiers: [Self.requestID])
+                // If a future reminder was cancelled before it could fire, it did not
+                // consume the day. An expired reservation remains even if the alert was dismissed.
+                if reserved.map({ $0 > now }) == true { defaults.removeObject(forKey: Self.reservedFireKey) }
+                if leagueReserved.map({ $0 > now }) == true { defaults.removeObject(forKey: Self.reservedLeagueFireKey) }
+            }
+        }
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard response.notification.request.identifier == Self.requestID,
+              response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+              let raw = response.notification.request.content.userInfo["destination"] as? String,
+              let target = PuzzleReminderPolicy.Destination(rawValue: raw) else { return }
+        await MainActor.run { self.destination = target }
+    }
+
+    // No banner, sound or vibration during active play. The contextual page status
+    // is enough inside the app, and the player can silence the OS reminder anytime.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions { [] }
+}
+
+@MainActor
+final class PuzzleReminderAppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = PuzzleReminderService.shared
+        return true
+    }
+}
+
+struct PuzzleReminderSync: ViewModifier {
+    @Binding var tab: AppTab
+    @Environment(ProgressStore.self) private var store
+    @Environment(Purchases.self) private var purchases
+    @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(PuzzleReminderService.enabledKey) private var enabled = false
+    @AppStorage(PuzzleReminderService.minuteKey) private var minute = PuzzleReminderPolicy.defaultMinute
+    @State private var service = PuzzleReminderService.shared
+
+    private var snapshot: PuzzleReminderSnapshot { .read(store: store, purchases: purchases, authority: authority) }
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: snapshot, initial: true) { _, value in service.reconcile(value) }
+            .onChange(of: enabled) { _, _ in service.reconcile(snapshot) }
+            .onChange(of: minute) { _, _ in service.reconcile(snapshot) }
+            .onChange(of: service.authorization) { _, _ in service.reconcile(snapshot) }
+            .onChange(of: scenePhase) { _, phase in if phase == .active { service.reconcile(snapshot) } }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in service.reconcile(snapshot) }
+            .onChange(of: service.destination, initial: true) { _, value in
+                guard let value else { return }
+                defer { service.destination = nil }
+                guard PuzzleReminderAvailability.isEnabled, store.saveKey == ProgressStore.playerSaveKey else { return }
+                // Recheck what remains rather than opening a stale puzzle or starting a clock.
+                let current = snapshot, now = Date.now
+                let daily = current.daily?.isActionable(at: now) == true
+                let league = current.league?.isActionable(at: now) == true
+                // A stale alert may still bring the player to the corresponding landing,
+                // which displays actual current state, but can never start or debit a puzzle.
+                if value == .league { tab = .league }
+                else if value == .today { tab = .today }
+                else { tab = !daily && league ? .league : .today }
+            }
+    }
+}
