@@ -28,8 +28,10 @@ permissions:
 
 # A reusable Swift call keeps the caller's event, so it gets a key of its own: sharing one with a
 # standalone run of the same event could leave each waiting for the other.
+# First-attempt main pushes share one pending Linux slot, while already
+# running checks, exact reruns and centrally admitted Swift calls stay intact.
 concurrency:
-  group: codeql-${{ github.ref }}-${{ inputs.swift-only && format('call-{0}', github.run_id) || github.event_name == 'push' && github.sha || github.event_name }}
+  group: codeql-${{ github.ref }}-${{ inputs.swift-only && format('call-{0}', github.run_id) || github.event_name == 'pull_request' && github.event_name || github.event_name == 'push' && github.ref == 'refs/heads/main' && format('{0}', github.run_attempt) == '1' && 'latest-main' || format('run-{0}-{1}', github.run_id, github.run_attempt) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
