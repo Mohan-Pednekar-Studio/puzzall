@@ -24,7 +24,7 @@ async function fixture(t){
   const web=join(root,'web'),out=join(root,'assembled')
   await mkdir(join(web,'engine'),{recursive:true})
   await mkdir(join(web,'league-art'),{recursive:true})
-  const names=['index.html','splash.js','app.js','style.css','boards.js','wasm-payload.js','manifest.webmanifest',
+  const names=['index.html','splash.js','app.js','style.css','boards.js','tutorial.js','wasm-payload.js','manifest.webmanifest',
     'engine/index.js','icon-32.png','brand-license.txt','icon-180.png','icon-192.png','icon-512.png','icon.png',...leagueArtPaths]
   const files=Object.fromEntries(names.map(name=>['./'+name,Buffer.from('assembly fixture: '+name)]))
   // Tiny valid WASM header and deterministic gzip, for transport/assembly tests only.

@@ -35,6 +35,7 @@ struct WebSave: Codable {
     /// board is free (CLAUDE.md: revealing the rest of an already-paid hint costs nothing).
     var hintEntries: [Int?]? = nil
     var hintDepth: HintDepth? = nil
+    var initialTutorialClaimed: Bool? = nil
 }
 
 struct WebSuspended: Codable {
@@ -146,6 +147,8 @@ struct WebReply: Encodable {
     let best: Double?
     let unlocked: [String]
     let adCredit: Int?
+    let initialTutorialClaimed: Bool
+    let tutorialsAvailable: Bool
 }
 
 func encode<T: Encodable>(_ value: T) throws -> String {
@@ -159,7 +162,7 @@ func unlocked(_ state: WebSave, _ kind: PuzzleKind, _ difficulty: Difficulty) ->
     Difficulty.allCases.filter { $0 < difficulty }.allSatisfy { cleared(state, kind).contains($0) }
 }
 func reply(_ state: WebSave, now: Date, error: String? = nil, hint: Hint? = nil, depth: HintDepth = .look,
-           adCredit: Int? = nil, selectedKind: PuzzleKind? = nil, profileRequest: WebCommand? = nil, mazeNoOp: Bool = false, requiredPhotons: Int? = nil) -> String {
+           adCredit: Int? = nil, selectedKind: PuzzleKind? = nil, profileRequest: WebCommand? = nil, mazeNoOp: Bool = false, requiredPhotons: Int? = nil, tutorialPreview: Bool = false) -> String {
     let s = state.session, b = state.bank.settled(at: now)
     let kind = s?.puzzle.kind ?? selectedKind ?? state.selectedKind ?? .sudoku
     let p = s?.puzzle
@@ -182,7 +185,7 @@ func reply(_ state: WebSave, now: Date, error: String? = nil, hint: Hint? = nil,
     let localLeague: WebPracticeSummary? = mode == "practice" && openMenu ? state.daily.map {
         WebPracticeSummary(practice, today: utcToday, league: state.selectedLeague ?? .asteroid, player: $0.player, region: state.regionCode, timestamp: now.timeIntervalSince1970)
     } : nil
-    let referenceSeconds: Double? = s.flatMap { game in game.leagueAttempt?.scored?.weekly?.reference.seconds ?? (game.isTimed ? practiceReference(game.puzzle) : nil) }
+    let referenceSeconds: Double? = tutorialPreview ? nil : s.flatMap { game in game.leagueAttempt?.scored?.weekly?.reference.seconds ?? (game.isTimed ? practiceReference(game.puzzle) : nil) }
     let wallElapsed: Double
     if let attempt = s?.leagueAttempt?.scored?.weekly {
         wallElapsed = practice.weeks?[practice.key(attempt.week.monday, attempt.league)]?.elapsed(attempt, at: now.timeIntervalSince1970) ?? 0
@@ -207,7 +210,7 @@ func reply(_ state: WebSave, now: Date, error: String? = nil, hint: Hint? = nil,
     return (try? encode(WebReply(kind: kind.rawValue, kindName: kind.displayName(regionCode: state.regionCode),
         catalog: webSoloKinds.map { WebKind(id: $0.rawValue, name: $0.displayName(regionCode: state.regionCode), credit: $0.credit, branded: $0.isBranded) },
         mode: mode, daily: daily, resume: suspended, activeDay: s?.dailyDay?.description,
-        timed: s?.isTimed ?? true, chapter: journey.chapter, worlds: worlds, journey: exploration, practice: localLeague, referenceSeconds: referenceSeconds, themeHue: equipped?.cosmeticHue, themeKind: equipped?.kind.rawValue,
+        timed: !tutorialPreview && (s?.isTimed ?? true), chapter: journey.chapter, worlds: worlds, journey: exploration, practice: localLeague, referenceSeconds: referenceSeconds, themeHue: equipped?.cosmeticHue, themeKind: equipped?.kind.rawValue,
         profile: profile, streak: streak, reducedMotion: state.profile?.reducedMotion ?? false, haptics: state.profile?.haptics ?? true,
         symbols: p?.symbols ?? [], usesNumberPad: kind.usesNumberPad, moveBased: kind.isMoveBased,
         layout: p?.layout ?? [], inequalities: p?.inequalities ?? [], cages: p?.cages ?? [],
@@ -215,7 +218,7 @@ func reply(_ state: WebSave, now: Date, error: String? = nil, hint: Hint? = nil,
         pieces: p?.shapePieces.map { $0.map { [$0.row, $0.column] } } ?? [],
         magicConstant: p?.magicConstant, target: target,
         litCells: s.map { Rules.litCells(in: $0.puzzle, entries: $0.entries).sorted() } ?? [], legalMoves: s?.legalMoves ?? [], movesLeft: s?.movesLeft,
-        save: try encode(state), error: error, requiredPhotons: requiredPhotons,
+        save: try (tutorialPreview ? "" : encode(state)), error: error, requiredPhotons: requiredPhotons,
         size: s?.puzzle.size ?? 0, entries: s?.entries ?? [],
         mazeEdges: (s?.mazeEdges ?? []).sorted { ($0.from, $0.to) < ($1.from, $1.to) }, mazeNoOp: mazeNoOp, nextMazeRemovalPenalty: s?.nextMazeRemovalPenaltySeconds ?? 0, givens: s?.puzzle.givens ?? [],
         notes: s?.notes.map { $0.sorted() } ?? [], conflicts: s?.conflicts.sorted() ?? [],
@@ -228,7 +231,7 @@ func reply(_ state: WebSave, now: Date, error: String? = nil, hint: Hint? = nil,
         hint: hint?.text(at: depth), hintCells: hint?.cells(at: depth) ?? [], hintShown: hintShown,
         rules: kind.rules, solved: state.solved,
         best: s.flatMap { $0.puzzle.kind == .sudoku ? state.best[$0.puzzle.difficulty.rawValue] : state.bestByKind?["\($0.puzzle.kind.rawValue)-\($0.puzzle.difficulty.rawValue)"] },
-        unlocked: Difficulty.allCases.filter { unlocked(state, kind, $0) }.map(\.rawValue), adCredit: adCredit))) ?? "{}"
+        unlocked: Difficulty.allCases.filter { unlocked(state, kind, $0) }.map(\.rawValue), adCredit: adCredit, initialTutorialClaimed: state.initialTutorialClaimed == true, tutorialsAvailable: webTutorialsAvailable))) ?? "{}"
 }
 
 struct WebCommand: Decodable {
@@ -269,6 +272,7 @@ struct WebCommand: Decodable {
     var elapsed: Double? = nil
     var cost: Int? = nil
     var adID: String? = nil
+    var tutorialProof: TutorialCompletionProof? = nil
 }
 
 // Cache only deterministic, regenerated puzzle metadata. Never trust a board from browser storage.
@@ -399,6 +403,16 @@ func validSoloSession(_ s: GameSession) -> Bool {
         state.hintEntries = nil; state.hintDepth = nil
         state.mode = "practice"
         return reply(state, now: now, error: expiredMessage)
+    }
+    if c.type == "claimTutorial" {
+        guard webTutorialsAvailable, state.session?.completed != false, state.mode != "practice", state.pendingAd == nil,
+              state.initialTutorialClaimed != true, let player = state.daily?.player,
+              let proof = c.tutorialProof, proof.isValid(playerSeed: player) else {
+            return reply(state, now: now, error: "Starter tutorial reward unavailable")
+        }
+        state.bank = state.bank.refilledForInitialTutorial(at: now)
+        state.initialTutorialClaimed = true
+        return reply(state, now: now)
     }
     if c.type == "profileSnapshot" {
         return reply(state, now: now, profileRequest: c)

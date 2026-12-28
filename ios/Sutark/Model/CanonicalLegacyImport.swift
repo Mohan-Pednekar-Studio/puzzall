@@ -53,7 +53,7 @@ enum CanonicalLegacyImport {
     }
 
     private static func clearlyNew(_ saved: SaveData) -> Bool {
-        saved.stats.isEmpty && saved.dailyCompleted.isEmpty && saved.inProgress.isEmpty &&
+        saved.initialTutorialClaimed != true && saved.stats.isEmpty && saved.dailyCompleted.isEmpty && saved.inProgress.isEmpty &&
         saved.recentIDs.isEmpty && (saved.hiddenFromContinue ?? []).isEmpty &&
         (saved.packsSolved ?? [:]).isEmpty && (saved.dailySolvedOn ?? [:]).isEmpty &&
         (saved.dailyStarOn ?? [:]).isEmpty && (saved.keyedLevels ?? []).isEmpty &&
@@ -87,6 +87,8 @@ enum CanonicalLegacyImport {
     static func sanitized(_ saved: SaveData) -> SaveData? {
         var clean = SaveData()
         clean.playerSeed = saved.playerSeed
+        // Carry only the consumed flag, never the old local reward balance.
+        clean.initialTutorialClaimed = saved.initialTutorialClaimed == true ? true : nil
         for (kind, stats) in saved.stats {
             guard stats.started >= 0, stats.solved >= 0, stats.started >= stats.solved,
                   stats.solved <= 1_000_000, stats.totalTime.isFinite, stats.totalTime >= 0,
