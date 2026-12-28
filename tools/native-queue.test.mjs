@@ -16,7 +16,8 @@ test('all native dispatch entrypoints have an exact Linux admission prerequisite
     assert.match(w,/^run-name: macq:\$\{\{ inputs\.queue_id \}\}/m);
     assert.match(w,/^  workflow_dispatch:/m);
     assert.doesNotMatch(w,/^  (pull_request|push|schedule|workflow_run):/m);
-    assert.match(w,/admission:\n    runs-on: ubuntu-latest[\s\S]*actions\/mac-admission@main/);
+    assert.match(w,/admission:\n    runs-on: ubuntu-latest[\s\S]*actions\/mac-admission@(?:main|[0-9a-f]{40})/);
+    if(['testflight','native-validation'].includes(name)) assert.doesNotMatch(w,/uses: mohanpednekar\/\.github\/actions\/[^@\n]+@main/);
     assert.match(w,/attempt: \$\{\{ steps\.admit\.outputs\.attempt \}\}/);
     assert.match(w,/needs\.admission\.outputs\.attempt == format\('\{0\}', github\.run_attempt\)/);
     assert.match(w,/expected-sha: \$\{\{ inputs\.expected_sha \}\}/);
@@ -34,6 +35,7 @@ test('fast Dev waits exact Linux checks only; candidate retains full native and 
   assert.match(tf,/native-tests:\n    needs: \[admission, preflight\]\n    if: .*needs\.preflight\.outputs\.ship == 'true' && !inputs\.internal_only/);
   assert.match(tf,/swift-codeql:\n[\s\S]*needs: \[admission, native-tests\][\s\S]*!inputs\.internal_only/);
   assert.match(tf,/inputs\.internal_only \|\| \(needs\.native-tests\.result == 'success' && needs\.swift-codeql\.result == 'success'\)/);
+  assert.match(tf,/uses: mohanpednekar\/\.github\/\.github\/workflows\/ios-testflight\.yml@[0-9a-f]{40}/);
   assert.match(tf,/pinned-sha: \$\{\{ inputs\.expected_sha \}\}/);
   assert.match(tf,/admitted-attempt: \$\{\{ needs\.admission\.outputs\.attempt \}\}/);
   assert.match(tf,/verify-watch-companion: true/);
@@ -41,7 +43,8 @@ test('fast Dev waits exact Linux checks only; candidate retains full native and 
 });
 test('nightly tests the exact confirmed receipt and only promotes that version/build on success',()=>{
   const daily=workflow('native-validation');
-  assert.match(daily,/pin-dev-receipt@main/);
+  assert.match(daily,/pin-dev-receipt@[0-9a-f]{40}/);
+  assert.match(daily,/testflight-groups@[0-9a-f]{40}/);
   assert.match(daily,/source_sha: \$\{\{ needs\.pin\.outputs\.sha \}\}/);
   assert.match(daily,/needs\.native-tests\.result == 'success' && !inputs\.capture_watch && !inputs\.watch_only/);
   assert.match(daily,/command: promote-exact[\s\S]*version: \$\{\{ needs\.pin\.outputs\.version \}\}\n          build: \$\{\{ needs\.pin\.outputs\.build \}\}/);
@@ -78,7 +81,7 @@ test('Watch diagnostic is opt-in, centrally admitted, receipt-pinned and can nev
   assert.match(d,/pin:\n    needs: admission\n    if: needs\.admission\.outputs\.attempt == format\('\{0\}', github\.run_attempt\)/);
   const watchPin=d.split('- id: watch_pin')[1].split('- name: Require a confirmed build')[0];
   assert.match(watchPin,/if: inputs\.watch_only/);
-  assert.match(watchPin,/pin-dev-receipt@main/);
+  assert.match(watchPin,/pin-dev-receipt@[0-9a-f]{40}/);
   assert.match(watchPin,/workflow: testflight\.yml/);
   assert.doesNotMatch(watchPin,/validation-workflow:/);
   assert.match(d,/Require a confirmed build for Watch diagnostic\n        if: inputs\.watch_only && steps\.watch_pin\.outputs\.sha == ''[\s\S]*exit 1/);

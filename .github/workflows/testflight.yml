@@ -35,7 +35,7 @@ jobs:
           test "$DEV_GROUP" = 'Sutark Dev'
           test "$NIGHTLY_GROUP" = 'Sutark Nightly'
       - id: admit
-        uses: mohanpednekar/.github/actions/mac-admission@main
+        uses: mohanpednekar/.github/actions/mac-admission@c0d77a668d6353e35ab4d1fc9d43cda1a06c0b56
         with:
           queue-id: ${{ inputs.queue_id }}
           expected-sha: ${{ inputs.expected_sha }}
@@ -101,7 +101,7 @@ jobs:
   testflight:
     needs: [admission, preflight, native-tests, swift-codeql]
     if: ${{ !cancelled() && needs.admission.outputs.attempt == format('{0}', github.run_attempt) && needs.preflight.outputs.ship == 'true' && (inputs.internal_only || (needs.native-tests.result == 'success' && needs.swift-codeql.result == 'success')) }}
-    uses: mohanpednekar/.github/.github/workflows/ios-testflight.yml@main
+    uses: mohanpednekar/.github/.github/workflows/ios-testflight.yml@c09c52408f93545328e67c17c79bf446fc71f186
     with:
       project: ios/Sutark.xcodeproj
       scheme: Sutark
