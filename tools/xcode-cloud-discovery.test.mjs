@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {discover} from './xcode-cloud-discovery.mjs';
-function api({mismatch=false,product=false,badNext=false,badProduct=false,badProductNext=false,productError=false}={}){
+function api({mismatch=false,product=false,badNext=false,badProduct=false,badProductNext=false,productError=false,badIncluded=false,missingIncluded=false}={}){
   const calls=[];
   const get=async path=>{
     calls.push(path);
@@ -10,7 +10,7 @@ function api({mismatch=false,product=false,badNext=false,badProduct=false,badPro
     if(u.pathname==='/v1/ciProducts') {
       const app=u.searchParams.get('filter[app]');
       if(productError) throw Error('404');
-      return {data:product?[{type:'ciProducts',id:'ci-'+app,attributes:{bundleId:app==='6841083265'?'com.mohanpednekar.tens':'com.mohanpednekar.sutark'},relationships:{app:{data:{type:'apps',id:badProduct?'other':app}}}}]:[],links:badProductNext?{next:'/v1/ciProducts?filter[app]=wrong'}:{}};
+      return {data:product?[{type:'ciProducts',id:'ci-'+app,attributes:{name:'CI product'},relationships:{app:{data:{type:'apps',id:badProduct?'other':app}}}}]:[],included:product&&!missingIncluded?[{type:'apps',id:app,attributes:{bundleId:badIncluded?'wrong':app==='6841083265'?'com.mohanpednekar.tens':'com.mohanpednekar.sutark'}}]:[],links:badProductNext?{next:'/v1/ciProducts?filter[app]=wrong'}:{}};
     }
     if(u.pathname.includes('/ciProducts/')) return {data:[{type:'ciWorkflows',id:'workflow-'+id,attributes:{name:'Weekly',isEnabled:false}}],links:badNext?{next:'https://example.com/steal'}:{}};
     return {data:{type:'apps',id,attributes:{bundleId:mismatch?'wrong':id==='6841083265'?'com.mohanpednekar.tens':'com.mohanpednekar.sutark'}}};
@@ -25,6 +25,8 @@ test('a 404, mismatched product or cross-app pagination never means no visible p
   await assert.rejects(()=>discover(api({productError:true}).get),/404/);
   await assert.rejects(()=>discover(api({product:true,badProduct:true}).get),/Invalid CI product evidence/);
   await assert.rejects(()=>discover(api({badProductNext:true}).get),/Invalid product pagination/);
+  await assert.rejects(()=>discover(api({product:true,badIncluded:true}).get),/Invalid CI product evidence/);
+  await assert.rejects(()=>discover(api({product:true,missingIncluded:true}).get),/Invalid CI product evidence/);
 });
 
 test('pilot pre-build guard never permits archive or unknown cloud action', async()=>{

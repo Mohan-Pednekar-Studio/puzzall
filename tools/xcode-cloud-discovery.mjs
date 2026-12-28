@@ -24,7 +24,7 @@ export async function discover(request) {
     // Use the documented filtered collection instead: a successful, exhaustive empty
     // response is evidence of no visible product; an HTTP failure remains unknown.
     const products=[], productPages=new Set();
-    let productNext='/v1/ciProducts?filter[app]='+app.id+'&limit=100&fields[ciProducts]=bundleId,app&include=app&fields[apps]=bundleId';
+    let productNext='/v1/ciProducts?filter[app]='+app.id+'&limit=100&fields[ciProducts]=app&include=app&fields[apps]=bundleId';
     while(productNext) {
       const url=checkURL(productNext), parsed=new URL(url);
       if(parsed.pathname!=='/v1/ciProducts' || parsed.searchParams.get('filter[app]')!==app.id || productPages.has(url)) throw new Error('Invalid product pagination');
@@ -32,7 +32,10 @@ export async function discover(request) {
       const page=await request(url);
       if(!Array.isArray(page?.data)) throw new Error('Incomplete product evidence');
       for(const row of page.data) {
-        if(row.type!=='ciProducts'||!safeId(row.id)||row.attributes?.bundleId!==app.bundleId||row.relationships?.app?.data?.id!==app.id||row.relationships.app.data.type!=='apps'||products.some(p=>p.id===row.id)) throw new Error('Invalid CI product evidence');
+        // CiProduct.bundleId is a relationship, not an attribute. The included
+        // App is the authoritative bundle identifier and must match exactly.
+        const includedApps=Array.isArray(page.included)?page.included.filter(x=>x.type==='apps'&&x.id===app.id):[];
+        if(row.type!=='ciProducts'||!safeId(row.id)||row.relationships?.app?.data?.id!==app.id||row.relationships.app.data.type!=='apps'||includedApps.length!==1||includedApps[0].attributes?.bundleId!==app.bundleId||products.some(p=>p.id===row.id)) throw new Error('Invalid CI product evidence');
         products.push(row);
       }
       productNext=page.links?.next??null;
