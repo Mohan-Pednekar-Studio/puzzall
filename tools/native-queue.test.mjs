@@ -43,7 +43,7 @@ test('nightly tests the exact confirmed receipt and only promotes that version/b
   const daily=workflow('native-validation');
   assert.match(daily,/pin-dev-receipt@main/);
   assert.match(daily,/source_sha: \$\{\{ needs\.pin\.outputs\.sha \}\}/);
-  assert.match(daily,/needs\.native-tests\.result == 'success' && !inputs\.capture_watch/);
+  assert.match(daily,/needs\.native-tests\.result == 'success' && !inputs\.capture_watch && !inputs\.watch_only/);
   assert.match(daily,/command: promote-exact[\s\S]*version: \$\{\{ needs\.pin\.outputs\.version \}\}\n          build: \$\{\{ needs\.pin\.outputs\.build \}\}/);
   assert.doesNotMatch(daily,/ios-testflight\.yml|promote-nightly/);
 });
@@ -68,4 +68,26 @@ test('on-demand screenshot tour bounds the runner, shuts down each simulator and
   assert.match(s,/if: failure\(\)[\s\S]*name: tour-failure-logs/);
   assert.match(s,/tail -n 80 "\$RUNNER_TEMP\/tour-\$label.log"/);
   assert.match(s,/exit \$status/);
+});
+
+test('Watch diagnostic is opt-in, centrally admitted, receipt-pinned and can never promote',()=>{
+  const d=workflow('native-validation'), n=workflow('native-tests');
+  const tf=workflow('testflight');
+  assert.match(d,/watch_only:\n        description: [^\n]*\n        type: boolean\n        default: false/);
+  assert.match(n,/watch_only:\n        type: boolean\n        default: false/);
+  assert.match(d,/pin:\n    needs: admission\n    if: needs\.admission\.outputs\.attempt == format\('\{0\}', github\.run_attempt\)/);
+  const watchPin=d.split('- id: watch_pin')[1].split('- name: Require a confirmed build')[0];
+  assert.match(watchPin,/if: inputs\.watch_only/);
+  assert.match(watchPin,/pin-dev-receipt@main/);
+  assert.match(watchPin,/workflow: testflight\.yml/);
+  assert.doesNotMatch(watchPin,/validation-workflow:/);
+  assert.match(d,/Require a confirmed build for Watch diagnostic\n        if: inputs\.watch_only && steps\.watch_pin\.outputs\.sha == ''[\s\S]*exit 1/);
+  assert.match(d,/id: pin\n        if: \$\{\{ !inputs\.capture_watch && !inputs\.watch_only \}\}/);
+  assert.match(d,/id: capture\n        if: inputs\.capture_watch && !inputs\.watch_only/);
+  assert.match(d,/source_sha: \$\{\{ needs\.pin\.outputs\.sha \}\}/);
+  assert.match(d,/watch_only: \$\{\{ inputs\.watch_only \}\}/);
+  assert.match(d,/promote:\n    needs: \[admission, pin, native-tests\]\n    if: [^\n]*needs\.native-tests\.result == 'success' && !inputs\.capture_watch && !inputs\.watch_only/);
+  assert.match(n,/Build and Test iOS session persistence and visible gameplay\n        if: \$\{\{ !inputs\.watch_only \}\}/);
+  assert.doesNotMatch(n,/name: (Build tiny puzzles for Apple Watch testing|Boot an Apple Watch simulator|Test tiny puzzles on Apple Watch)\n        if:/);
+  assert.doesNotMatch(tf,/watch_only:/,'Release candidates always use the default full test suite');
 });

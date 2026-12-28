@@ -11,6 +11,9 @@ on:
       capture_watch:
         type: boolean
         default: false
+      watch_only:
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -41,6 +44,7 @@ jobs:
           brew install xcodegen
           cd ios && xcodegen generate
       - name: Build and Test iOS session persistence and visible gameplay
+        if: ${{ !inputs.watch_only }}
         # The exact iPhone test action compiles the app and test targets once.
         # The latest validation exhausted 60 minutes before finishing the serial UI suite;
         # allow the full suite to finish, still failing closed on test failure or timeout.
