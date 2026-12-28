@@ -53,11 +53,25 @@ class NestedPreview(SimpleHTTPRequestHandler):
             return
         # Match Pages' clean URL behavior: actual directory indexes are served
         # at the canonical slash, not an index.html URL.
-        if urlsplit(self.path).path == "/web/index.html":
+        if path in ("/web", "/web/index.html"):
             self.send_response(308)
             self.send_header("Location", "/web/")
             self.send_header("Content-Length", "0")
             self.end_headers()
+            return
+        # Reproduce the actual custom-host Cloudflare Analytics HTML mutation
+        # during a worker upgrade. Nothing here is staged or deployed.
+        if path == "/web/" and "logiverse-test-transform=beacon" in self.headers.get("Cookie", "").split("; "):
+            data = (ROOT / "index.html").read_bytes()
+            marker = b"</body></html>"
+            assert data.count(marker) == 1
+            beacon = b'<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon=\'{"token":"fixture-only"}\' crossorigin="anonymous"></script>\n'
+            data = data.replace(marker, beacon + marker)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
             return
         # Test-only document with a script not in the exact deployment CSP hashes.
         if urlsplit(self.path).path == "/web/csp-probe":

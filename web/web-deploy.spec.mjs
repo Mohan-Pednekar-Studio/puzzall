@@ -9,11 +9,14 @@ test('exact nested /web/ runtime respects production CSP, installs and preserves
   page.on('pageerror',error=>errors.push(error.message))
   page.on('console',message=>{if(message.type()==='error'&&/content.security.policy|refused to (load|execute|connect)|violates.*directive/i.test(message.text()))errors.push({message:message.text(),location:message.location()})})
   // The real host redirects the explicit index.html to the canonical launch URL.
-  const redirect=await page.request.get('/web/index.html',{maxRedirects:0})
-  expect(redirect.status()).toBe(308)
-  expect(redirect.headers().location).toBe('/web/')
+  for(const path of ['/web','/web/index.html']){
+    const redirect=await page.request.get(path,{maxRedirects:0})
+    expect(redirect.status()).toBe(308)
+    expect(redirect.headers().location).toBe('/web/')
+  }
   const response=await page.goto('/web/?seed=42')
   expect(response.status()).toBe(200)
+  expect(response.headers()['cache-control']).toContain('no-transform')
   const csp=response.headers()['content-security-policy']
   expect(csp).toContain("default-src 'none'")
   expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval'")
@@ -151,7 +154,7 @@ test('corrupted same-size compressed engine bytes fail closed through the actual
   expect(intercepted).toBe(true)
 })
 
-test('installed legacy redirected shell upgrades after closing its client without losing a real saved puzzle',async({page,context})=>{
+test('an injected analytics beacon blocks the upgrade; clean HTML recovers the installed legacy redirected shell and real save',async({page,context})=>{
   test.setTimeout(240000)
   const testCookie={name:'logiverse-test-worker',value:'legacy',url:'http://127.0.0.1:4173'}
   await context.addCookies([testCookie])
@@ -180,8 +183,51 @@ test('installed legacy redirected shell upgrades after closing its client withou
   await expect(page.getByLabel('Photon Core')).toHaveText('9/10')
   const probe=await context.newPage()
   await probe.goto('/upgrade-probe')
-  // Simulate the new deployment, at the identical worker URL and scope.
-  await context.addCookies([{...testCookie,value:'current'}])
+  // The actual custom domain injected an analytics beacon into otherwise
+  // correct HTML. The new worker must refuse these mismatched bytes, leaving
+  // the legacy worker and saved game untouched rather than weakening hashes.
+  const clean=await page.request.get('/web/')
+  expect(clean.ok()).toBe(true)
+  const cleanHash=createHash('sha256').update(await clean.body()).digest('hex')
+  const transformCookie={name:'logiverse-test-transform',value:'beacon',url:'http://127.0.0.1:4173'}
+  await context.addCookies([{...testCookie,value:'current'},transformCookie])
+  const transformed=await page.request.get('/web/')
+  expect(transformed.ok()).toBe(true)
+  const mutated=await transformed.body()
+  expect(mutated.toString()).toContain('static.cloudflareinsights.com/beacon.min.js')
+  expect(createHash('sha256').update(mutated).digest('hex')).not.toBe(cleanHash)
+  const installationOutcome=await page.evaluate(async()=>{
+    const reg=await navigator.serviceWorker.getRegistration()
+    const outcome=new Promise(resolve=>{
+      const timeout=setTimeout(()=>resolve('timeout'),90000)
+      reg.addEventListener('updatefound',()=>{
+        const worker=reg.installing
+        if(!worker){clearTimeout(timeout);resolve('missing-worker');return}
+        const observe=()=>{
+          if(['redundant','installed','activated'].includes(worker.state)){
+            clearTimeout(timeout);resolve(worker.state)
+          }
+        }
+        worker.addEventListener('statechange',observe);observe()
+      },{once:true})
+    })
+    // The API may reject an unsuccessful install; either way require the
+    // actual installing worker's redundant state, not an artificial fault.
+    await reg.update().catch(()=>{})
+    return outcome
+  })
+  expect(installationOutcome).toBe('redundant')
+  await expect.poll(()=>probe.evaluate(async old=>{
+    const reg=await navigator.serviceWorker.getRegistration('/web/')
+    const keys=(await caches.keys()).filter(key=>key.startsWith('logiverse-preview-'+reg.scope+'-'))
+    return !reg.installing&&!reg.waiting&&keys.length===1&&keys[0]===old
+  },oldKey),{timeout:60000}).toBe(true)
+  await expect(page.getByLabel('Photon Core')).toHaveText('9/10')
+  // Same origin, URL and registration: remove the host transformation and
+  // verify the exact original bytes before retrying the normal update.
+  await context.addCookies([{...transformCookie,value:'off'}])
+  const restored=await page.request.get('/web/')
+  expect(createHash('sha256').update(await restored.body()).digest('hex')).toBe(cleanHash)
   await page.evaluate(async()=>{const reg=await navigator.serviceWorker.getRegistration();await reg.update()})
   await expect.poll(()=>page.evaluate(async()=>{const reg=await navigator.serviceWorker.getRegistration();return reg?.waiting?.state??null}),{timeout:90000}).toBe('installed')
   // No skipWaiting, unregister, or site-data clearing: close the old client as
