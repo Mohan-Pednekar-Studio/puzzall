@@ -370,6 +370,18 @@ export async function createInstantiator(options, swift) {
         createExports: (instance) => {
             const js = swift.memory.heap;
             const exports = {
+                webTutorialCommand: function bjs_webTutorialCommand(saved, practice, command, timestamp) {
+                    const savedBytes = textEncoder.encode(saved);
+                    const savedId = swift.memory.retain(savedBytes);
+                    const practiceBytes = textEncoder.encode(practice);
+                    const practiceId = swift.memory.retain(practiceBytes);
+                    const commandBytes = textEncoder.encode(command);
+                    const commandId = swift.memory.retain(commandBytes);
+                    instance.exports.bjs_webTutorialCommand(savedId, savedBytes.length, practiceId, practiceBytes.length, commandId, commandBytes.length, timestamp);
+                    const ret = tmpRetString;
+                    tmpRetString = undefined;
+                    return ret;
+                },
                 sudokuCommand: function bjs_sudokuCommand(saved, command, timestamp) {
                     const savedBytes = textEncoder.encode(saved);
                     const savedId = swift.memory.retain(savedBytes);
