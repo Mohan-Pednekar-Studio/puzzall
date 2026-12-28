@@ -76,6 +76,7 @@ private struct WebTutorialReply: Encodable {
     let canDeepen: Bool
     let complete: Bool
     let checkOpen: Bool
+    let currentMistakes: Int
     let initialClaimed: Bool
     let proof: TutorialCompletionProof?
 }
@@ -116,6 +117,6 @@ private struct WebTutorialReply: Encodable {
     return (try? encode(WebTutorialReply(practice: serialized, board: board, starter: state.starter,
         freePhotons: lesson.freePhotons, usedHint: lesson.usedHint, usedCheck: lesson.usedCheck,
         madeMove: lesson.madeMove, canDeepen: lesson.hint != nil && lesson.hintDepth == .look,
-        complete: lesson.isComplete, checkOpen: lesson.session.checkIsOpen, initialClaimed: actual.initialTutorialClaimed == true,
+        complete: lesson.isComplete, checkOpen: lesson.session.checkIsOpen, currentMistakes: lesson.currentCheckFinding?.count ?? 0, initialClaimed: actual.initialTutorialClaimed == true,
         proof: state.starter ? lesson.completionProof : nil))) ?? "{}"
 }

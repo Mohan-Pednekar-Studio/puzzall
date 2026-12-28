@@ -1798,11 +1798,20 @@ test('guided First steps uses only practice Photons and refills the real Core on
       return false
     }
     expect(Number.isInteger(n)&&solveLatin()).toBe(true)
-    const blank=grid.indexOf(0);expect(blank).toBeGreaterThanOrEqual(0)
-    await tutorial.getByRole('button',{name:`Row ${Math.floor(blank/n)+1}, column ${blank%n+1}, empty`,exact:true}).click()
-    await tutorial.getByRole('button',{name:`Enter ${solution[blank]}`,exact:true}).click()
+    const [blank,other]=grid.flatMap((v,i)=>v===0?[i]:[])
+    expect(other).toBeGreaterThan(blank)
+    const wrong=solution[blank]%n+1
+    const select=(i,label)=>tutorial.getByRole('button',{name:new RegExp(`^Row ${Math.floor(i/n)+1}, column ${i%n+1}, ${label}$`)}).click()
+    const enter=v=>tutorial.getByRole('button',{name:`Enter ${v}`,exact:true}).click()
+    await select(blank,'empty');await enter(wrong)
     await tutorial.getByRole('button',{name:'Check',exact:true}).click()
     await expect(tutorial.getByLabel('Free tutorial Photons')).toContainText('0/2')
+    await expect(tutorial.getByText(/Check found .* to reconsider/)).toBeVisible()
+    await select(other,'empty');await enter(solution[other])
+    await expect(tutorial.getByText(/Check found .* to reconsider/)).toBeVisible()
+    await expect(tutorial.getByRole('button',{name:/^Finish tutorial/})).toBeHidden()
+    await tutorial.getByRole('button',{name:new RegExp(`^Row ${Math.floor(blank/n)+1}, column ${blank%n+1}, `)}).click()
+    await enter(solution[blank])
     await expect(tutorial.getByText('Lesson complete.',{exact:true})).toBeVisible()
     await tutorial.getByRole('button',{name:/^Finish tutorial/}).click()
     await expect(tutorial).not.toBeVisible()

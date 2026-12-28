@@ -27,6 +27,8 @@ struct TutorialLessonView: View {
     @State private var seed: UInt64?
     @State private var mazeGesture: UUID?
     @State private var mazeVersion = UUID()
+    @State private var paintCells: [Int] = []
+    @State private var paintTarget: Int?
     @State private var pending = false
     @State private var result: String?
     @State private var claimed = false
@@ -111,6 +113,9 @@ struct TutorialLessonView: View {
             } else if !lesson.madeMove {
                 Text("2 · Try a move").font(.headline)
                 Text(controlInstruction)
+            } else if lesson.usedCheck && lesson.currentCheckFinding != nil {
+                Text("3 · Put the board right").font(.headline)
+                Text("Correct the remaining mistakes or Undo before finishing.")
             } else {
                 Text("3 · Check your board").font(.headline)
                 Text("Tap Check to see whether anything needs correcting. Your move stays yours.")
@@ -121,10 +126,10 @@ struct TutorialLessonView: View {
                     .font(.subheadline.weight(.medium)).foregroundStyle(.cyan)
                     .accessibilityIdentifier("tutorial-hint-text")
             }
-            if lesson.session.checkIsOpen {
-                if let finding = lesson.session.checkFinding {
+            if lesson.usedCheck {
+                if let finding = lesson.currentCheckFinding {
                     Text("Check found \(finding.count) to reconsider.").foregroundStyle(.orange)
-                    if !lesson.isComplete {
+                    if lesson.session.checkIsOpen && !lesson.isComplete {
                         Button("Take back mistakes") { apply(.takeBackMistakes) }.buttonStyle(.bordered)
                     }
                 } else {
@@ -160,24 +165,38 @@ struct TutorialLessonView: View {
             ToolButton(title: "Hint", symbol: "lightbulb", tint: .cyan) {
                 apply(lesson.hint != nil && lesson.hintDepth == .look ? .deepenHint : .hint)
             }
-            .disabled(lesson.isComplete || (lesson.usedHint && (lesson.hint == nil || lesson.hintDepth == .rule)))
+            .disabled(lesson.isComplete || !paintCells.isEmpty || (lesson.usedHint && (lesson.hint == nil || lesson.hintDepth == .rule)))
             .accessibilityIdentifier("tutorial-hint")
             ToolButton(title: "Check", symbol: "checkmark.shield", tint: .cyan) { apply(.check) }
-                .disabled(lesson.usedCheck || lesson.isComplete)
+                .disabled(lesson.usedCheck || lesson.isComplete || !paintCells.isEmpty)
                 .accessibilityIdentifier("tutorial-check")
         }
     }
 
     private func board(_ lesson: TutorialPractice) -> some View {
-        PuzzleBoard(session: lesson.session, selected: input.selected,
-                    conflicts: lesson.session.conflicts, hintCells: lesson.hintCells,
+        // The transient stroke is rendered immediately, but only its single final action is
+        // recorded. This matches normal gameplay Undo and keeps the proof gesture-based.
+        let action = CanonicalBoardAction.paint(cells: paintCells, value: paintTarget)
+        let preview = paintCells.isEmpty ? lesson.session : ((try? action.replay(on: lesson.session)) ?? lesson.session)
+        return PuzzleBoard(session: preview, selected: input.selected,
+                    conflicts: preview.conflicts, hintCells: lesson.hintCells,
                     onTap: { cell in
                         let selected = input.selected
                         let action = input.tap(cell, on: lesson.session)
                         if let action { apply(action) }
                         else if selected != input.selected { Haptics.shared.play(.select) }
                     }, onPaint: { cell, first in
-                        if let current = self.lesson, let action = input.paint(cell, isFirst: first, on: current.session) { apply(action) }
+                        if first { paintCells = []; paintTarget = nil }
+                        guard let current = self.lesson, !current.isComplete,
+                              let action = input.paint(cell, isFirst: first, on: current.session),
+                              case let .paint(cells, value) = action else { return }
+                        if paintCells.isEmpty { paintTarget = value }
+                        guard paintTarget == value else { return }
+                        for cell in cells where !paintCells.contains(cell) { paintCells.append(cell) }
+                    }, onPaintEnd: {
+                        let cells = paintCells, value = paintTarget
+                        paintCells = []; paintTarget = nil
+                        if !cells.isEmpty { apply(.paint(cells: cells, value: value)) }
                     }, mazeGestureVersion: mazeVersion,
                     mazeLocked: lesson.isComplete,
                     onMazeBegin: { let token = UUID(); mazeGesture = token; return token },
@@ -196,7 +215,7 @@ struct TutorialLessonView: View {
             HStack(spacing: 10) {
                 ToolButton(title: "Undo", symbol: "arrow.uturn.backward", tint: kind.color) {
                     mazeVersion = UUID(); mazeGesture = nil; apply(.undo)
-                }.disabled(!lesson.session.canUndo || lesson.isComplete)
+                }.disabled(!lesson.session.canUndo || lesson.isComplete || !paintCells.isEmpty)
                 if kind.usesNumberPad {
                     ToolButton(title: "Erase", symbol: "eraser", tint: kind.color) {
                         if let action = input.erase(on: lesson.session) { apply(action) }
@@ -223,7 +242,7 @@ struct TutorialLessonView: View {
                           placed: lesson.session.completedGroups) { choose($0) }
             }
         }
-        .disabled(lesson.isComplete)
+        .disabled(lesson.isComplete || !paintCells.isEmpty)
     }
 
     private var completion: some View {

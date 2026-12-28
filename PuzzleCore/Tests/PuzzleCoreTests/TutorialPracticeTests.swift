@@ -46,6 +46,39 @@ final class TutorialPracticeTests: XCTestCase {
         XCTAssertFalse(TutorialCompletionProof(actions: Array(repeating: .hint, count: 513)).isValid(playerSeed: seed))
     }
 
+    func testUnrelatedCorrectEditDoesNotDismissAnUncorrectedMistake() throws {
+        var lesson = TutorialPractice.initial(playerSeed: 260)
+        let puzzle = lesson.session.puzzle
+        let cells = Array(puzzle.givens.indices.filter { puzzle.givens[$0] == nil }.prefix(2))
+        XCTAssertEqual(cells.count, 2)
+        let wrong = try XCTUnwrap(puzzle.symbols.first { $0 != puzzle.solution[cells[0]] })
+        XCTAssertTrue(lesson.apply(.hint))
+        XCTAssertTrue(lesson.apply(.set(cell: cells[0], value: wrong)))
+        XCTAssertTrue(lesson.apply(.check))
+        XCTAssertNotNil(lesson.currentCheckFinding)
+        XCTAssertTrue(lesson.apply(.set(cell: cells[1], value: puzzle.solution[cells[1]])))
+        XCTAssertFalse(lesson.session.checkIsOpen)
+        XCTAssertNotNil(lesson.currentCheckFinding)
+        XCTAssertFalse(lesson.isComplete)
+        XCTAssertNil(lesson.completionProof)
+        XCTAssertTrue(lesson.apply(.set(cell: cells[0], value: puzzle.solution[cells[0]])))
+        XCTAssertNil(lesson.currentCheckFinding)
+        XCTAssertTrue(lesson.isComplete)
+        XCTAssertTrue(try XCTUnwrap(lesson.completionProof).isValid(playerSeed: 260))
+    }
+
+    func testOnePaintStrokeIsOneUndoGroup() {
+        let puzzle = PuzzleGenerator.generate(kind: .nonogram, difficulty: .beginner, seed: 260)
+        var lesson = TutorialPractice(puzzle: puzzle)
+        let before = lesson.session.entries
+        let cells = Array(puzzle.givens.indices.filter { puzzle.givens[$0] == nil }.prefix(3))
+        XCTAssertEqual(cells.count, 3)
+        XCTAssertTrue(lesson.apply(.paint(cells: cells, value: 1)))
+        XCTAssertTrue(cells.allSatisfy { lesson.session.entries[$0] == 1 })
+        XCTAssertTrue(lesson.apply(.undo))
+        XCTAssertEqual(lesson.session.entries, before)
+    }
+
     func testCoreRefillPreservesBothVaultsAndRetainedBalance() {
         let date = Date(timeIntervalSince1970: 260)
         for plan in [TokenPlan.standard, .infinity] {

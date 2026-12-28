@@ -53,9 +53,9 @@ export function createTutorialFlow({api, save, model, claim, now, notice}) {
     $('tutorialTitle').textContent=result.starter?'First steps':board.kindName+' · Guided practice'
     $('tutorialPhotons').textContent=`${result.freePhotons}/2 free tutorial Photons · Wallet unchanged`
     $('tutorialRule').textContent=board.rules?.[0]??''
-    $('tutorialGuidance').textContent=result.complete?'Lesson complete.':!result.usedHint?'1 · Tap Hint to find a clue.':!result.madeMove?'2 · Try a move on the board.':'3 · Tap Check to see what needs correcting.'
+    $('tutorialGuidance').textContent=result.complete?'Lesson complete.':!result.usedHint?'1 · Tap Hint to find a clue.':!result.madeMove?'2 · Try a move on the board.':result.usedCheck&&result.currentMistakes?'3 · Correct the remaining mistakes or Undo.':'3 · Tap Check to see what needs correcting.'
     $('tutorialHintText').textContent=board.hint??''
-    $('tutorialCheckResult').textContent=result.checkOpen?(board.checkCount?`Check found ${board.checkCount} to reconsider.`:'No mistakes detected.') : ''
+    $('tutorialCheckResult').textContent=result.usedCheck?(result.currentMistakes?`Check found ${result.currentMistakes} to reconsider.`:'No mistakes detected.') : ''
     $('tutorialFix').hidden=!result.checkOpen||!board.checkCount||result.complete
     $('tutorialHint').disabled=result.complete||(result.usedHint&&!result.canDeepen)
     $('tutorialHint').textContent=result.canDeepen?'Hint · Reveal rule':'Hint · Free practice'
