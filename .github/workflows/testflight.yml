@@ -116,6 +116,10 @@ jobs:
       runner: ${{ vars.MAC_RUNNER || 'macos-26' }}
       branch: main
       pinned-sha: ${{ inputs.expected_sha }}
+      # The reusable plan makes this the final Linux check before the archive.
+      # Manual pinned grants pass through unchanged.
+      final-dev-recheck: ${{ inputs.internal_only }}
+      central-queue-id: ${{ inputs.queue_id }}
       admitted-attempt: ${{ needs.admission.outputs.attempt }}
       internal-only: ${{ inputs.internal_only }}
       # Dev requires exact Linux success. Candidates also require native + Swift validation.
