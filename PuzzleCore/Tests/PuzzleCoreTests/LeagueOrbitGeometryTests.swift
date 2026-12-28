@@ -52,4 +52,23 @@ final class LeagueOrbitGeometryTests: XCTestCase {
         XCTAssertEqual(LeagueOrbitGeometry.focus(from: 8, drag: -900, width: w, magnetic: false), 9)
         XCTAssertEqual(LeagueOrbitGeometry.focus(from: 1, drag: 900, width: w, magnetic: false), 0)
     }
+
+    func testDragFeedbackOnlyForRealUserTierCrossingOrOwnedDeparture() {
+        // Browsing works before League entry, with no magnetic detent.
+        XCTAssertNil(LeagueOrbitGeometry.dragFeedback(from: 0, to: 0.49, departingOwned: false))
+        XCTAssertEqual(LeagueOrbitGeometry.dragFeedback(from: 0.49, to: 0.51, departingOwned: false), .select)
+        XCTAssertNil(LeagueOrbitGeometry.dragFeedback(from: 0.51, to: 1.2, departingOwned: false))
+        XCTAssertEqual(LeagueOrbitGeometry.dragFeedback(from: 1.2, to: 0.3, departingOwned: false), .select)
+        // Fully settled owned departure is stronger once, even before crossing
+        // a tier. Later crossing back through the same tier is ordinary.
+        XCTAssertEqual(LeagueOrbitGeometry.dragFeedback(from: 3, to: 3.1, departingOwned: true), .confirm)
+        XCTAssertEqual(LeagueOrbitGeometry.dragFeedback(from: 3.49, to: 3.51, departingOwned: false), .select)
+        XCTAssertEqual(LeagueOrbitGeometry.dragFeedback(from: 3.6, to: 3.4, departingOwned: false), .select)
+        // A fast first movement emits just the strongest event; a clamped
+        // outward endpoint or unchanged focus never buzzes.
+        XCTAssertEqual(LeagueOrbitGeometry.dragFeedback(from: 3, to: 4.7, departingOwned: true), .confirm)
+        XCTAssertNil(LeagueOrbitGeometry.dragFeedback(from: 9, to: 9, departingOwned: true))
+        XCTAssertNil(LeagueOrbitGeometry.dragFeedback(from: 0, to: -1, departingOwned: false))
+        XCTAssertNil(LeagueOrbitGeometry.dragFeedback(from: .nan, to: 1, departingOwned: false))
+    }
 }

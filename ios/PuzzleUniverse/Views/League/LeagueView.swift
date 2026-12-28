@@ -825,7 +825,7 @@ private struct LadderStrip: View {
                     let scene = LeagueOrbitScene(focus: position, pull: pull, state: state, inspect: inspectSphere)
                         .contentShape(Rectangle())
                     if #available(iOS 18.0, *) {
-                        scene.simultaneousGesture(LeagueOrbitPan { phase, dx, projected in
+                        scene.gesture(LeagueOrbitPan { phase, dx, projected in
                             switch phase {
                             case .began:
                                 nativePanActive = true
@@ -907,17 +907,23 @@ private struct LadderStrip: View {
         // the already-final model focus or magnetic detent mid-gesture.
         if isSettling { blockedDrag = true; return }
         guard !blockedDrag else { return }
+        let previous = position
+        var departingOwned = false
         if dragStart == nil {
             guard LeagueOrbitGeometry.canDepart(from: position, drag: dx) else { return }
             settleID = UUID()
             dragStart = position
             magnetic = settledOwned
             settledOwned = false
-            if magnetic { Haptics.shared.play(.toggle, playsSound: false) }
+            departingOwned = magnetic
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) { pull = 0 }
         }
         guard let start = dragStart else { return }
-        focus = LeagueOrbitGeometry.focus(from: start, drag: dx, width: width, magnetic: magnetic)
+        let next = LeagueOrbitGeometry.focus(from: start, drag: dx, width: width, magnetic: magnetic)
+        focus = next
+        if let event = LeagueOrbitGeometry.dragFeedback(from: previous, to: next, departingOwned: departingOwned) {
+            Haptics.shared.play(event, playsSound: false)
+        }
     }
 
     private func endDrag(dx: Double, width: Double) {
@@ -1106,7 +1112,7 @@ private struct LeagueOrbitButtonStyle: PrimitiveButtonStyle {
                 if isEnabled { configuration.trigger() }
             }
         if #available(iOS 18.0, *) {
-            label.simultaneousGesture(LeagueOrbitTap {
+            label.gesture(LeagueOrbitTap {
                 if isEnabled { configuration.trigger() }
             })
         } else {
