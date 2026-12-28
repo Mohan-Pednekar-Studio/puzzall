@@ -211,5 +211,5 @@ jobs:
         with:
           name: sutark-public-site
           path: ${{ runner.temp }}/sutark-public-site
-      - name: Update generated hosting branch only
+      - name: Update sutark-web-public only
         run: bash tools/publish-web-branch.sh "$RUNNER_TEMP/sutark-public-site" "$GITHUB_SHA"
