@@ -1106,6 +1106,6 @@ try {
   if(fresh)command('viewMode',{mode:'today'})
   elapsed=model.elapsed
   render()
-  if('serviceWorker' in navigator)void navigator.serviceWorker.register('./service-worker.js').catch(error=>console.warn('Offline shell unavailable',error))
+  if('serviceWorker' in navigator)void navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'}).catch(error=>console.warn('Offline shell unavailable',error))
   void loadPrivateH5Test().then(provider=>{h5Test=provider;render()})
 }catch(e){status(`Web preview unavailable: ${e.message}`)}
