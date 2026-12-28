@@ -4,6 +4,7 @@ import { createStartupSplash } from './splash.js'
 import { createRewardedFlow } from './rewarded.js'
 import { renderBoard, renderPad } from './boards.js'
 import { loadPrivateH5Test } from './h5-test.js'
+import { createTutorialFlow } from './tutorial.js'
 
 const $ = id => document.getElementById(id)
 let saveKey = 'sutark.web.v1'
@@ -199,6 +200,12 @@ function seconds() { return elapsed + (running ? (performance.now()-startClock)/
 function stop() { elapsed=seconds(); running=false }
 function resume() { if (!running) { startClock=performance.now(); running=true } }
 function status(message) { $('status').textContent=message }
+const tutorialFlow=createTutorialFlow({api:()=>stale?null:api,save:()=>saved,model:()=>model,
+  claim:proof=>command('claimTutorial',{tutorialProof:proof}),now,notice:status})
+$('tutorialToday').onclick=()=>tutorialFlow.open('latinSquare',true)
+$('profileTutorials').onclick=()=>tutorialFlow.catalog()
+$('quickTutorial').onclick=()=>tutorialFlow.open(model?.kind)
+
 function updateRefill(){
  if(!model)return
  const indicator=$('notchPill')
@@ -377,6 +384,12 @@ function render() {
   $('abandonPractice').hidden=!(active&&model.mode==='practice');$('abandonPractice').disabled=stale||busy
   $('freePlayPanel').hidden=!worldOpen;if(worldOpen)renderShelf()
   $('dailyPanel').hidden=!dailyOpen
+  $('tutorialToday').hidden=!model.tutorialsAvailable||!dailyOpen||model.initialTutorialClaimed||model.solved!==0
+  $('profileTutorials').hidden=!model.tutorialsAvailable
+  $('quickTutorial').hidden=!model.tutorialsAvailable
+  $('tutorialToday').disabled=stale||busy
+  $('profileTutorials').disabled=stale||busy
+  $('quickTutorial').disabled=stale||busy
   $('worldPanel').hidden=!worldOpen;$('journeyPanel').hidden=!journeyOpen;$('practicePanel').hidden=!practiceOpen
   $('profilePanel').hidden=model.mode!=='profile'||active;renderWorlds();renderJourney();renderPractice();renderProfile()
   $('savedList').hidden=active||!model.resume.length

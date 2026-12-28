@@ -1767,3 +1767,74 @@ for(const reducedMotion of ['no-preference','reduce']){
     await page.screenshot({path:testInfo.outputPath('sutark-ready-'+reducedMotion+'.png')})
   })
 }
+
+test('guided First steps uses only practice Photons and refills the real Core once',async({page})=>{
+  test.skip(process.env.SUTARK_INTERNAL_PUZZLES!=='true','Tutorial release flag is disabled for the public artifact')
+  await page.goto('/?seed=42')
+  await readyAtlas(page)
+  // Spend a real solo entry, then leave normally. No injected storage or hidden solution.
+  await startFree(page)
+  await page.getByRole('button',{name:'Got it'}).click()
+  await expect(page.getByLabel('Photon Core')).toHaveText('9/10')
+  await page.getByRole('button',{name:'Back to puzzles'}).click()
+  await page.getByRole('button',{name:'Today',exact:true}).click()
+  await page.getByRole('button',{name:'First steps',exact:true}).click()
+  const tutorial=page.getByRole('dialog',{name:'First steps'})
+  const practice=async()=>{
+    await expect(tutorial).toBeVisible()
+    await expect(tutorial.getByLabel('Free tutorial Photons')).toContainText('2/2')
+    await tutorial.getByRole('button',{name:'Hint · Free practice'}).click()
+    await expect(tutorial.getByLabel('Free tutorial Photons')).toContainText('1/2')
+    await tutorial.getByRole('button',{name:'Hint · Reveal rule'}).click()
+    await expect(tutorial.getByLabel('Free tutorial Photons')).toContainText('1/2')
+    const cells=tutorial.getByRole('button',{name:/^Row \d+, column \d+, /})
+    const labels=await cells.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')))
+    expect(labels.length).toBeGreaterThan(0)
+    const grid=labels.map(l=>Number(l.match(/given (\d+)$/)?.[1]??0)),solution=[...grid],n=Math.sqrt(grid.length)
+    const solveLatin=()=>{
+      const i=solution.indexOf(0);if(i<0)return true
+      const used=new Set(Array.from({length:n},(_,j)=>[solution[Math.floor(i/n)*n+j],solution[j*n+i%n]]).flat())
+      for(let v=1;v<=n;v++)if(!used.has(v)){solution[i]=v;if(solveLatin())return true;solution[i]=0}
+      return false
+    }
+    expect(Number.isInteger(n)&&solveLatin()).toBe(true)
+    const blank=grid.indexOf(0);expect(blank).toBeGreaterThanOrEqual(0)
+    await tutorial.getByRole('button',{name:`Row ${Math.floor(blank/n)+1}, column ${blank%n+1}, empty`,exact:true}).click()
+    await tutorial.getByRole('button',{name:`Enter ${solution[blank]}`,exact:true}).click()
+    await tutorial.getByRole('button',{name:'Check',exact:true}).click()
+    await expect(tutorial.getByLabel('Free tutorial Photons')).toContainText('0/2')
+    await expect(tutorial.getByText('Lesson complete.',{exact:true})).toBeVisible()
+    await tutorial.getByRole('button',{name:/^Finish tutorial/}).click()
+    await expect(tutorial).not.toBeVisible()
+  }
+  await practice()
+  await expect(page.getByLabel('Photon Core')).toHaveText('10/10')
+  // Spending again and replaying from the real Profile catalog does not refill again.
+  await readyAtlas(page)
+  await startFree(page,'latinSquare')
+  await page.getByRole('button',{name:'Got it'}).click()
+  await expect(page.getByLabel('Photon Core')).toHaveText('9/10')
+  await page.getByRole('button',{name:'Back to puzzles'}).click()
+  await page.reload()
+  await readyAtlas(page)
+  await page.getByRole('button',{name:'Profile',exact:true}).click()
+  await page.getByRole('button',{name:'Tutorials',exact:true}).click()
+  await page.getByRole('button',{name:'First steps · Replay',exact:true}).click()
+  await practice()
+  await expect(page.getByLabel('Photon Core')).toHaveText('9/10')
+  await expect(page.locator('#status')).toHaveText('Practice complete. Your wallet is unchanged.')
+})
+
+
+test('public feature gate keeps unapproved tutorials off',async({page})=>{
+  test.skip(process.env.SUTARK_INTERNAL_PUZZLES==='true','Isolated preview intentionally enables tutorials')
+  await page.goto('/')
+  await readyAtlas(page)
+  const quick=await openFree(page,'latinSquare')
+  await expect(quick.getByRole('button',{name:'Guided practice · Free',exact:true})).toHaveCount(0)
+  await quick.getByRole('button',{name:'Close puzzle details'}).click()
+  await page.getByRole('button',{name:'Today',exact:true}).click()
+  await expect(page.getByRole('button',{name:'First steps',exact:true})).toHaveCount(0)
+  await page.getByRole('button',{name:'Profile',exact:true}).click()
+  await expect(page.getByRole('button',{name:'Tutorials',exact:true})).toHaveCount(0)
+})

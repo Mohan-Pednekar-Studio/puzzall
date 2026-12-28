@@ -1,5 +1,11 @@
 import Foundation
 
+/// Shared release decision: both native and web public beta keep guided tutorials dormant
+/// until an exact internal build is verified and the owner approves public availability.
+public enum TutorialReleasePolicy {
+    public static let publicEnabled = false
+}
+
 /// A short, replayable lesson using the actual puzzle engine. There is no player save, clock,
 /// leaderboard, entitlement or real Photon wallet in this value. Each lesson gets its own help.
 public struct TutorialPractice: Sendable {

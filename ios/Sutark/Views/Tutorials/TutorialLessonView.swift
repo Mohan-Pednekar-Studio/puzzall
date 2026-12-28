@@ -1,6 +1,17 @@
 import PuzzleCore
 import SwiftUI
 
+/// Build-level feature, not the selected Dev save. Internal testers use the normal save.
+enum TutorialAvailability {
+    static var isEnabled: Bool {
+        #if DEBUG || SUTARK_DEV_MODE
+        true
+        #else
+        TutorialReleasePolicy.publicEnabled
+        #endif
+    }
+}
+
 /// A full-screen practice board. It deliberately does not mount GameStack, GameModel, the
 /// player's Photon shop or a timer. The only real-save write is a proved starter completion.
 struct TutorialLessonView: View {
@@ -254,7 +265,7 @@ struct TutorialLessonView: View {
     }
 
     private func prepare() async {
-        guard lesson == nil else { return }
+        guard TutorialAvailability.isEnabled, lesson == nil else { dismiss(); return }
         let generation = store.saveGeneration, playerSeed = store.playerSeed
         let kind = self.kind, starter = self.starter
         let practice = await Task.detached(priority: .userInitiated) {

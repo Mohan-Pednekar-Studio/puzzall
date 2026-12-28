@@ -489,7 +489,7 @@ final class ProgressStore {
             events.insert("league-result-seen:\(expected.monday.description)")
         case let .completeInitialTutorial(proof):
             let event = "tutorial:initial-v1"
-            guard !scratch.initialTutorialClaimed, !confirmedEvents.contains(event),
+            guard TutorialAvailability.isEnabled, !scratch.initialTutorialClaimed, !confirmedEvents.contains(event),
                   scratch.walletReady, proof.isValid(playerSeed: scratch.playerSeed) else { throw CanonicalSyncError.invalidIntent }
             scratch.data.tokens = scratch.bank(at: trustedDate).refilledForInitialTutorial(at: trustedDate)
             scratch.data.initialTutorialClaimed = true
@@ -1606,7 +1606,7 @@ final class ProgressStore {
     /// writer-fenced transaction. Keep receipt and balance in the same encoded save blob.
     @discardableResult
     func claimInitialTutorial(_ proof: TutorialCompletionProof, generation: Int) -> Bool {
-        guard !isCanonicalCandidate, generation == saveGeneration, !initialTutorialClaimed,
+        guard TutorialAvailability.isEnabled, !isCanonicalCandidate, generation == saveGeneration, !initialTutorialClaimed,
               walletReady, proof.isValid(playerSeed: playerSeed) else { return false }
         let date = now()
         var updated = data

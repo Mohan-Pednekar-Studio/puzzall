@@ -1188,7 +1188,7 @@ struct RulesSheet: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    if allowPractice {
+                    if TutorialAvailability.isEnabled && allowPractice {
                         TutorialLessonLink(kind: kind) {
                             Label("Try guided practice · free", systemImage: "lightbulb")
                                 .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)

@@ -38,7 +38,7 @@ struct TodayView: View {
             .id(last.puzzle.id)
         }) {
             TabHeader(title: "SuTark", subtitle: today.date().formatted(date: .abbreviated, time: .omitted)) {
-                if !store.initialTutorialClaimed && store.totalSolved == 0 && store.gameToContinue == nil {
+                if TutorialAvailability.isEnabled && !store.initialTutorialClaimed && store.totalSolved == 0 && store.gameToContinue == nil {
                     TutorialLessonLink(kind: .latinSquare, starter: true) {
                         Image(systemName: "lightbulb.fill")
                             .font(.headline).foregroundStyle(.cyan)

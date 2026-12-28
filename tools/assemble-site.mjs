@@ -52,7 +52,7 @@ function workerInventory(worker){
   if(typeof version!=='string'||!/^[a-f0-9]{20}$/.test(version)||!Array.isArray(files)||!files.length||
     new Set(files).size!==files.length||!files.every(safeRuntimePath)||!checks||typeof checks!=='object'||
     Object.keys(checks).length!==files.length||!files.every(path=>Object.hasOwn(checks,path)&&validHash(checks[path])))fail('Unsafe or incomplete worker inventory')
-  for(const path of ['./index.html','./splash.js','./app.js','./boards.js','./style.css','./wasm-payload.js','./manifest.webmanifest',
+  for(const path of ['./index.html','./splash.js','./app.js','./boards.js','./tutorial.js','./style.css','./wasm-payload.js','./manifest.webmanifest',
     './engine/index.js','./engine/wasm-payload.json','./icon-32.png','./brand-license.txt','./icon-180.png','./icon-192.png','./icon-512.png','./icon.png',...leagueArtPaths.map(path=>'./'+path)])
     if(!files.includes(path))fail('Missing required runtime asset: '+path)
   return {version,files,checks}

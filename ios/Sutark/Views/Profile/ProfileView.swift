@@ -74,17 +74,19 @@ struct ProfileView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("profile-photons")
 
-                NavigationLink {
-                    TutorialCatalogView()
-                } label: {
-                    HStack {
-                        Label("Tutorials", systemImage: "lightbulb.fill").font(.subheadline.weight(.semibold))
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.caption)
-                    }.frame(minHeight: 44).contentShape(Rectangle())
+                if TutorialAvailability.isEnabled {
+                    NavigationLink {
+                        TutorialCatalogView()
+                    } label: {
+                        HStack {
+                            Label("Tutorials", systemImage: "lightbulb.fill").font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption)
+                        }.frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityIdentifier("profile-tutorials")
                 }
-                .buttonStyle(PressableStyle())
-                .accessibilityIdentifier("profile-tutorials")
 
                 // Every past daily challenge, by the streak that they can mend. Opening it is
                 // navigation: no haptic.
