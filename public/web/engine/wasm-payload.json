@@ -1,0 +1,13 @@
+{
+  "encoding": "gzip",
+  "sourceBytes": 71542821,
+  "sourceSha256": "603017e790bb47c2d440cda3d36ed103b47ff5daafc725cc3f51b0609b3c202f",
+  "compressedBytes": 23706379,
+  "parts": [
+    {
+      "file": "payload-000.bin",
+      "bytes": 23706379,
+      "sha256": "a631c7a1f04055c5aa98af3cf550e38d4f97e894a421339a44fce86d2c253680"
+    }
+  ]
+}
