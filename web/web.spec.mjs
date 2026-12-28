@@ -1645,7 +1645,7 @@ for(const width of [320,430,1024])for(const scheme of ['dark','light']){
 }
 
 for(const reducedMotion of ['no-preference','reduce']){
-  test('approved startup constellation waits for verified engine and real save readiness · '+reducedMotion,async({page},testInfo)=>{
+  test('approved cinematic completes during a held engine without false readiness · '+reducedMotion,async({page},testInfo)=>{
     await page.emulateMedia({reducedMotion})
     let release,arrived=false
     const hold=new Promise(resolve=>{release=resolve})
@@ -1672,10 +1672,10 @@ for(const reducedMotion of ['no-preference','reduce']){
         // The actual, held engine request keeps the static authored mark
         // on screen while checking real viewport bounds, not a mock page.
         const original=page.viewportSize()
-        for(const colorScheme of ['dark','light'])for(const [width,height] of [[320,568],[430,932],[1024,768]]){
-          await page.emulateMedia({reducedMotion,colorScheme})
-          await page.setViewportSize({width,height})
+        async function visibleLockup(largeText=false){
           const safe=await splash.boundingBox()
+          const bounds={}
+          const wide=safe.width>=1.2*safe.height
           for(const selector of ['#startupMark','#startupWord','#startupStatus']){
             const element=page.locator(selector)
             await expect(element).toBeVisible()
@@ -1684,13 +1684,65 @@ for(const reducedMotion of ['no-preference','reduce']){
             expect(box.y).toBeGreaterThanOrEqual(safe.y)
             expect(box.x+box.width).toBeLessThanOrEqual(safe.x+safe.width)
             expect(box.y+box.height).toBeLessThanOrEqual(safe.y+safe.height)
+            if(!wide || selector==='#startupStatus')expect(Math.abs((box.x+box.width/2)-(safe.x+safe.width/2))).toBeLessThan(2)
+            bounds[selector]=box
           }
+          const mark=bounds['#startupMark'],word=bounds['#startupWord']
+          // Exact authored alpha extents, not the transparent square/frame.
+          // Mark's 680/1024 visible width, wordmark's 1146/1200 visible width.
+          const physicalRatio=(mark.width*680/1024)/(word.width*1146/1200)
+          expect(physicalRatio).toBeGreaterThan(.68)
+          expect(physicalRatio).toBeLessThan(.75)
+          const markTop=mark.y+mark.height*134/1024
+          const markBottom=mark.y+mark.height*795/1024
+          const wordTop=word.y+word.height*21/629
+          const wordBottom=word.y+word.height*601/629
+          const opticalCenter=((Math.min(markTop,wordTop)+Math.max(markBottom,wordBottom))/2-safe.y)/safe.height
+          expect(bounds['#startupStatus'].y).toBeGreaterThan(Math.max(markBottom,wordBottom))
+          if(wide){
+            const markLeft=mark.x+mark.width*173/1024,markRight=mark.x+mark.width*853/1024
+            const wordLeft=word.x+word.width*29/1200,wordRight=word.x+word.width*1175/1200
+            const gap=wordLeft-markRight
+            expect(gap).toBeGreaterThan(word.width*.08)
+            expect(gap).toBeLessThan(word.width*.30)
+            expect(Math.abs((markTop+markBottom)/2-(wordTop+wordBottom)/2)).toBeLessThan(word.width*.045)
+            expect(Math.abs((markLeft+wordRight)/2-(safe.x+safe.width/2))).toBeLessThan(word.width*.05)
+          }else{
+            expect(wordTop).toBeGreaterThan(markBottom)
+          }
+          // Large text is allowed extra room for a wrapping status, rather than
+          // clipping or reducing accessible text size.
+          expect(opticalCenter).toBeGreaterThan(largeText ? .40 : .45)
+          expect(opticalCenter).toBeLessThan(.52)
+        }
+        for(const colorScheme of ['dark','light'])for(const [width,height] of [[320,568],[430,932],[844,390],[1024,768]]){
+          await page.emulateMedia({reducedMotion,colorScheme})
+          await page.setViewportSize({width,height})
+          await visibleLockup()
           await page.screenshot({path:testInfo.outputPath('sutark-startup-'+width+'-'+colorScheme+'.png')})
         }
+        // Actual held game at a simulated doubled browser default text size.
+        // Only the root font size is changed; no controls/state are bypassed.
+        await page.setViewportSize({width:320,height:568})
+        await page.evaluate(()=>document.documentElement.style.fontSize='200%')
+        await visibleLockup(true)
+        await page.screenshot({path:testInfo.outputPath('sutark-startup-320-large-text.png')})
+        await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'))
         await page.setViewportSize(original)
         await page.emulateMedia({reducedMotion,colorScheme:null})
       }else{
-        await expect(page.locator('#startupWord')).toHaveCSS('opacity','0')
+        // Actual network response is still held; cinematic draws to completion
+        // independently, but the game must remain inert and status truthful.
+        await expect(splash).toHaveClass(/startup-waiting/,{timeout:5000})
+        await expect(page.locator('#startupWord')).toHaveCSS('opacity','1')
+        await expect(page.locator('#startupLatinWipe')).toHaveAttribute('width','1050')
+        await expect(page.locator('#startupLatinLight')).toHaveAttribute('opacity','0')
+        await expect(page.locator('#startupHindi')).toHaveCSS('opacity','1')
+        await expect(page.locator('#startupSubtitle')).toHaveCSS('opacity','1')
+        await expect(page.locator('#startupComet')).toHaveCSS('opacity','1')
+        await expect(splash).toHaveAttribute('data-stage','fetch')
+        await expect(main).toHaveAttribute('inert','')
+        await expect(page.locator('#startupStatus')).toHaveText('Loading game engine')
       }
       await page.screenshot({path:testInfo.outputPath('sutark-startup-'+reducedMotion+'.png')})
     }finally{release()}

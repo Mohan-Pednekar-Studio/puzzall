@@ -51,3 +51,23 @@ test('new native transparent wordmark keeps the original approved constellation 
     assert.equal(digest(read(vectors+'mark-'+palette+'.svg')),sha)
   assert.match(read('ios/Sutark/App/BrandLoadingView.swift').toString(),/accessibilityLabel\("SuTark — सुतर्क — Logic Puzzles"\)/)
 })
+
+test('cinematic native layers preserve the exact approved wordmark canvas and stroke order',()=>{
+  const parts=[]
+  for(const layer of ['Roman','Hindi','Accents','Descriptor']){
+    const svg=read(vectors+'wordmark-layer-'+layer.toLowerCase()+'.svg').toString()
+    assert.match(svg,/viewBox="388 228 1050 550"/)
+    assert.doesNotMatch(svg,/<(?:image|text|script|foreignObject)\b|data:image/i)
+    parts.push(...paths(svg))
+    const png=read(xc+'BrandWordmark'+layer+'.imageset/'+layer+'.png')
+    assert.equal(png.readUInt32BE(16),1200)
+    assert.equal(png.readUInt32BE(20),629)
+    assert.equal(png[25],6)
+  }
+  assert.deepEqual(parts,paths(read(vectors+'wordmark-dark.svg').toString()))
+  const native=read('ios/Sutark/App/BrandLoadingView.swift').toString()
+  assert.match(native,/static let nominalDuration = 2\.60/)
+  assert.match(native,/static let acceleratedDuration = 0\.38/)
+  assert.match(native,/guard BrandIntroMotion\.canEnter\(ready: readyConfirmed, introComplete: introCompleted/)
+  assert.match(native,/\.onDisappear \{\s*visible = false\s*cancelWake\(\)/)
+})

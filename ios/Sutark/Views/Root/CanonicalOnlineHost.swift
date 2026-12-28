@@ -55,8 +55,7 @@ struct CanonicalOnlineHost: View {
                 VStack(spacing: 14) {
                     BrandLoadingView(milestone: ready ? .ready : launchMilestone,
                                      status: ready ? "Saved game confirmed" : status,
-                                     waiting: !ready && (connecting || waitingForIdentity),
-                                     initialReveal: BrandLoadMilestone.openingLocal.reveal) {
+                                     waiting: !ready && (connecting || waitingForIdentity)) {
                         // A stale completion from another account must not open
                         // navigation. A confirmed snapshot is the existing gate.
                         guard generation == expectedGeneration, authority?.confirmed != nil else { return }

@@ -1,32 +1,39 @@
-// Approved constellation geometry lives in index.html. Animation advances
-// only to real engine/restore milestones; it never estimates a load duration.
+// This is a cinematic introduction, not an estimate of loading progress.
+// The status describes actual loader stages; only actual readiness can dismiss.
 const clamp=n=>Math.max(0,Math.min(1,n))
-const easeOut=n=>1-Math.pow(1-n,3)
 const smooth=n=>n*n*(3-2*n)
+const segment=(value,start,end)=>clamp((value-start)/(end-start))
+export const introMotionMs=2600
+export const readyMotionMs=380
 
-export const readyMotionMs=280
-
-// A retarget starts at the last *displayed* value, not a speculative sample.
-// Wall-clock interpolation makes the same earned segment independent of the
-// refresh rate, and repeated/stale milestones cannot move it backwards.
-export function createEarnedMotion(){
-  let value=0,from=0,target=0,start=0,duration=0
+export function createIntroMotion(start){
+  let value=0,accelerated=null
   return {
-    retarget(next,now,ms=220){
-      if(!Number.isFinite(next))return false
-      next=clamp(next)
-      if(next<=target)return false
-      from=value;target=next;start=now;duration=ms
-      return true
+    accelerate(now){
+      if(accelerated)return accelerated.duration
+      // Never extend an already completed nominal intro.
+      if(now-start>=introMotionMs||value>=1)return 0
+      const duration=Math.min(readyMotionMs,(1-value)*introMotionMs,introMotionMs-(now-start))
+      if(duration<=0)return 0
+      accelerated={start:now,from:value,duration}
+      return duration
     },
     sample(now){
-      const t=duration>0?clamp((now-start)/duration):1
-      value=Math.max(value,Math.min(target,from+(target-from)*easeOut(t)))
-      if(t===1)value=target
+      if(!accelerated)value=Math.max(value,clamp((now-start)/introMotionMs))
+      else{
+        const {start,from,duration}=accelerated
+        const t=clamp((now-start)/duration)
+        // Hermite interpolation starts at nominal velocity and settles to
+        // zero. The bounded tangent prevents overshoot and discontinuity.
+        const m=clamp(duration/(introMotionMs*(1-from)))
+        const eased=(m-2)*t*t*t+(3-2*m)*t*t+m*t
+        value=Math.max(value,Math.min(1,from+(1-from)*eased))
+        if(t===1)value=1
+      }
       return value
     },
     get value(){return value},
-    get settled(){return value===target}
+    get settled(){return value===1}
   }
 }
 
@@ -37,20 +44,34 @@ export function createStartupSplash(){
   const edges=[...panel.querySelectorAll('.startup-edge')]
   const nodes=[...panel.querySelectorAll('.startup-node')]
   const word=document.getElementById('startupWord')
+  const wipe=document.getElementById('startupLatinWipe')
+  const light=document.getElementById('startupLatinLight')
+  const hindi=document.getElementById('startupHindi')
+  const subtitle=document.getElementById('startupSubtitle')
+  const comet=document.getElementById('startupComet')
   const media=matchMedia('(prefers-reduced-motion: reduce)')
-  const motion=createEarnedMotion()
+  const motion=createIntroMotion(performance.now())
   let phase='loading',staticMode=media.matches,frame=null,timer=null,finishPromise=null,resolveFinish=null,stageIndex=0
   function render(value){
+    const constellation=segment(value,0,.47)
     for(const edge of edges){
-      const t=clamp((value-Number(edge.dataset.start))/(Number(edge.dataset.end)-Number(edge.dataset.start)))
+      const t=segment(constellation,Number(edge.dataset.start),Number(edge.dataset.end))
       edge.style.strokeDashoffset=String(1-smooth(t));edge.style.opacity=String(smooth(clamp(t/.12)))
     }
     for(const node of nodes){
-      const t=smooth(clamp((value-Number(node.dataset.at))/.055))
+      const t=smooth(segment(constellation,Number(node.dataset.at),Number(node.dataset.at)+.055))
       node.style.opacity=String(t);node.style.transform='scale('+(.86+.14*t)+')'
     }
-    const t=smooth(clamp((value-.79)/.21))
-    word.style.opacity=String(t);word.style.transform='translateY('+7*(1-t)+'px)'
+    word.style.opacity=String(smooth(segment(value,.40,.46)));word.style.transform='none'
+    const latin=smooth(segment(value,.43,.81))
+    wipe.setAttribute('width',String(1050*latin))
+    light.setAttribute('x',String(388+1050*latin-60))
+    light.setAttribute('opacity',String(smooth(clamp(latin/.10))*smooth(clamp((1-latin)/.12))))
+    const hindiProgress=smooth(segment(value,.74,.923))
+    hindi.style.opacity=String(hindiProgress);hindi.style.transform='translateY('+4*(1-hindiProgress)+'px)'
+    const subtitleProgress=smooth(segment(value,.88,1))
+    subtitle.style.opacity=String(subtitleProgress)
+    comet.style.opacity=String(smooth(segment(value,.90,1)))
   }
   function cancelFrame(){
     if(frame!==null){cancelAnimationFrame(frame);frame=null}
@@ -79,14 +100,12 @@ export function createStartupSplash(){
     if(motion.settled){
       if(phase==='finishing'){complete();return}
       panel.classList.add('startup-waiting')
-      // Settled animation does no work until the next real milestone.
+      // Completed cinematic: hold the full logo; no redraw or fake progress.
       return
     }
     schedule()
   }
   function motionPreferenceChanged(){
-    // Once the static artwork has been exposed, do not reverse or replay it
-    // if the operating-system preference changes before startup completes.
     if(!media.matches)return
     staticMode=true;cancelFrame();panel.classList.remove('startup-waiting')
     if(phase==='finishing')complete()
@@ -95,19 +114,15 @@ export function createStartupSplash(){
   function visibilityChanged(){
     if(document.hidden&&phase==='finishing')complete()
   }
-  function milestone(stage,fraction=0){
+  function milestone(stage){
     if(phase!=='loading')return
-    const stages={fetch:.10+.44*clamp(fraction),verified:.60,decoded:.70,compiled:.82,restoring:.88}
     const messages={fetch:'Loading game engine',verified:'Verifying and unpacking engine',decoded:'Preparing puzzle engine',compiled:'Opening saved game',restoring:'Restoring local game'}
-    if(!Object.hasOwn(stages,stage))return
-    const index=Object.keys(stages).indexOf(stage)
+    if(!Object.hasOwn(messages,stage))return
+    const index=Object.keys(messages).indexOf(stage)
     if(index<stageIndex)return
     stageIndex=index
     if(status.textContent!==messages[stage])status.textContent=messages[stage]
     if(panel.dataset.stage!==stage)panel.dataset.stage=stage
-    if(!staticMode&&motion.retarget(stages[stage],performance.now())){
-      panel.classList.remove('startup-waiting');schedule()
-    }
   }
   function finish(reducedMotion=false){
     if(finishPromise)return finishPromise
@@ -116,13 +131,12 @@ export function createStartupSplash(){
     finishPromise=new Promise(resolve=>{resolveFinish=resolve})
     panel.classList.remove('startup-waiting');panel.dataset.stage='ready'
     status.textContent='Game ready'
-    if(staticMode||media.matches||reducedMotion||document.hidden||motion.value>=.999){
+    if(staticMode||media.matches||reducedMotion||document.hidden||motion.settled){
       complete();return finishPromise
     }
-    // The final animation starts on real readiness, without a minimum dwell.
-    // The timeout and visibility handling also cover suspended animation frames.
-    motion.retarget(1,performance.now(),readyMotionMs)
-    timer=setTimeout(complete,readyMotionMs)
+    const duration=motion.accelerate(performance.now())
+    if(!duration){complete();return finishPromise}
+    timer=setTimeout(complete,duration)
     schedule()
     return finishPromise
   }
@@ -137,6 +151,6 @@ export function createStartupSplash(){
   document.addEventListener('visibilitychange',visibilityChanged)
   panel.dataset.stage='fetch'
   if(staticMode)render(1)
-  else {render(0);motion.retarget(.10,performance.now());schedule()}
+  else {render(0);schedule()}
   return {milestone,finish,fail}
 }
