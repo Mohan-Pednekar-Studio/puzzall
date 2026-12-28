@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {assembleSite} from './assemble-site.mjs'
+import {leagueArtPaths} from '../web/league-art-files.mjs'
 
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 const site=fileURLToPath(new URL('../site/',import.meta.url))
@@ -22,8 +23,9 @@ async function fixture(t){
   t.after(()=>rm(root,{recursive:true,force:true}))
   const web=join(root,'web'),out=join(root,'assembled')
   await mkdir(join(web,'engine'),{recursive:true})
+  await mkdir(join(web,'league-art'),{recursive:true})
   const names=['index.html','app.js','style.css','boards.js','wasm-payload.js','manifest.webmanifest',
-    'engine/index.js','icon-180.png','icon-192.png','icon-512.png','icon.png']
+    'engine/index.js','icon-180.png','icon-192.png','icon-512.png','icon.png',...leagueArtPaths]
   const files=Object.fromEntries(names.map(name=>['./'+name,Buffer.from('assembly fixture: '+name)]))
   // Tiny valid WASM header and deterministic gzip, for transport/assembly tests only.
   // The actual 70 MB native engine is verified independently in the checked browser artifact.
@@ -190,4 +192,17 @@ test('output ancestor aliases cannot redirect staging into the checked artifact'
   // to the input. Lexical checks alone would incorrectly allow the staged output.
   await assert.rejects(assembleSite({...f.options,out:join(alias,'engine','deployment')}),/outside both/)
   await absent(join(f.web,'engine','deployment'))
+})
+
+test('omitting an original League asset from the worker or changing its bytes fails closed',async t=>{
+  const f=await fixture(t),art='./league-art/8.png',original=f.files[art]
+  delete f.files[art]
+  await f.writeWorker()
+  await assert.rejects(assembleSite(f.options),/Missing required runtime asset: .\/league-art\/8.png/)
+  f.files[art]=original
+  await f.writeWorker()
+  const changed=Buffer.from(original);changed[0]^=1
+  await writeFile(join(f.web,art.slice(2)),changed)
+  await assert.rejects(assembleSite(f.options),/changed runtime asset: league-art\/8.png/)
+  await absent(f.out)
 })

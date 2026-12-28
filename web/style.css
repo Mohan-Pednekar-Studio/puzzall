@@ -224,20 +224,21 @@ nav #modeToday[aria-pressed=true] .today-art{border-color:#e8dfff;box-shadow:0 0
    never a Daily difficulty ring. The practice tier is a selection, not a rank. */
 /* The fixed 3D orbit projects ten stable practice tiers; no owned-rank badge. */
 .league-carousel{position:relative;width:min(100%,720px);height:clamp(136px,26vw,218px);margin:0 auto;isolation:isolate;container-type:inline-size}
+.league-carousel::before{content:"";position:absolute;inset:-12% 0;pointer-events:none;z-index:-1;background:url('./league-art/mist.png') center/100% 100% no-repeat;opacity:.72}
 .league-orbit-track{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.league-orbit-track polyline{fill:none;stroke:#b5a0cb60;stroke-width:1;vector-effect:non-scaling-stroke}
+.league-orbit-track polyline{fill:none;stroke:#e4a5b99c;stroke-width:1;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 3px #e98b8aaa)}
 #leagueTiles{position:absolute;inset:0;touch-action:pan-y}
 #leagueTiles .league-tile{position:absolute;left:var(--orbit-x);top:var(--orbit-y);transform:translate(-50%,-50%);z-index:var(--orbit-depth);display:grid;place-items:center;width:max(44px,var(--orbit-diameter));height:max(44px,var(--orbit-diameter));min-width:44px;min-height:44px;padding:0;border:0;background:transparent;color:#ebe3f4;box-shadow:none;overflow:visible;touch-action:pan-y}
-.league-body{display:grid;place-items:center;width:var(--orbit-diameter);height:var(--orbit-diameter);border-radius:50%;background:#111426;box-shadow:0 0 0 1px #b8a6d330;pointer-events:none}
-.league-body svg{width:100%;height:100%;overflow:visible}
+.league-body{display:grid;place-items:center;width:var(--orbit-diameter);height:var(--orbit-diameter);pointer-events:none}
+.league-body img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
 .league-name{position:absolute;top:calc(50% + var(--orbit-diameter)/2 + 4px);left:50%;transform:translateX(-50%);font-size:clamp(.60rem,2vw,.77rem);line-height:1.1;white-space:nowrap;text-align:center;pointer-events:none}
-.league-tile[data-front=false] .league-body{filter:grayscale(.8);opacity:.42}
+.league-tile[data-front=false] .league-body{filter:grayscale(.65);opacity:.52}
 .league-tile[data-front=false] .league-name{top:auto;bottom:calc(50% + var(--orbit-diameter)/2 + 3px);color:#9e92aa;display:none}
 .league-tile[data-front=true][data-near=false] .league-name{display:none}
-.league-tile[aria-pressed=true] .league-body{box-shadow:0 0 0 1.5px #efd8aa,0 0 14px #e9b85d45}
-.league-tile[aria-pressed=true] .league-name{display:none}
-.league-tile:focus-visible{outline:2px solid #f3d69c;outline-offset:3px;border-radius:50%}
-.league-tile:focus-visible:not([aria-pressed=true]) .league-name{display:block}
+.league-tile[data-focus=true] .league-body img{filter:drop-shadow(0 0 7px #e9b85d66)}
+.league-tile[aria-pressed=true] .league-name,.league-tile[data-focus=true] .league-name{display:none}
+.league-tile:focus-visible{outline:2px solid #f3d69c;outline-offset:3px;border-radius:8px}
+.league-tile:focus-visible:not([aria-pressed=true]):not([data-focus=true]) .league-name{display:block}
 .practice-tier-name{text-align:center;margin:0 0 5px;font-size:clamp(1rem,4vw,1.25rem);color:#e9def9}
 #practiceOrbit{position:relative;width:min(100%,410px);aspect-ratio:1;margin:0 auto;isolation:isolate}
 .league-pentagon{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1;overflow:visible}
@@ -252,7 +253,7 @@ nav #modeToday[aria-pressed=true] .today-art{border-color:#e8dfff;box-shadow:0 0
 .league-slot[aria-pressed=true] .planet-dot{outline:2px solid #f6ca70;outline-offset:4px}
 .league-slot-state{position:absolute;bottom:19px;right:14%;border-radius:50%;color:#ffe5a7;background:#281e38;font-size:.8rem;line-height:1.3;padding:0 2px}
 #practiceScore{position:absolute;left:50%;top:53%;transform:translate(-50%,-50%);display:grid;place-content:center;justify-items:center;gap:4px;width:37%;aspect-ratio:1;border:1px solid #f3d69c;border-radius:50%;background:#120c1d;box-shadow:0 0 22px #eeaf5660;color:#f5e7d0;text-align:center;isolation:isolate;overflow:hidden;margin:0}
-#practiceScore .league-score-art{position:absolute;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none}
+#practiceScore .league-score-art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:-2;pointer-events:none}
 #practiceScore::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at center,#08060de8 0%,#08060dbb 40%,#08060d55 62%,transparent 90%)}
 #practiceScore strong{font-size:clamp(1.2rem,5vw,1.8rem);font-variant-numeric:tabular-nums;color:white}
 #practiceScore small{font-size:clamp(.58rem,2.5vw,.72rem);line-height:1.1}

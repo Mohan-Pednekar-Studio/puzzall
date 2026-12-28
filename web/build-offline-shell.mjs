@@ -3,9 +3,10 @@
 import {readdir,readFile,writeFile,stat} from 'node:fs/promises'
 import {resolve,relative,sep} from 'node:path'
 import {createHash} from 'node:crypto'
+import {leagueArtPaths} from './league-art-files.mjs'
 const root=resolve('dist')
-const shellFiles=new Set(['index.html','app.js','wasm-payload.js','boards.js','style.css','rewarded.js','h5-test.js','icon.png','icon-180.png','icon-192.png','icon-512.png','manifest.webmanifest'])
-const runtimeDirectories=new Set(['engine','engine/platforms','engine/vendor','engine/vendor/browser_wasi_shim','engine/vendor/browser_wasi_shim/dist'])
+const shellFiles=new Set(['index.html','app.js','wasm-payload.js','boards.js','style.css','rewarded.js','h5-test.js','icon.png','icon-180.png','icon-192.png','icon-512.png','manifest.webmanifest',...leagueArtPaths])
+const runtimeDirectories=new Set(['league-art','engine','engine/platforms','engine/vendor','engine/vendor/browser_wasi_shim','engine/vendor/browser_wasi_shim/dist'])
 const runtimeDirectory=rel=>runtimeDirectories.has(rel)||rel.startsWith('engine/vendor/browser_wasi_shim/dist/')
 const runtimeFile=rel=>rel==='engine/wasm-payload.json'||/^engine\/payload-\d{3}\.bin$/.test(rel)||/^engine\/[^/]+\.(?:js|mjs|wasm)$/.test(rel)||
   /^engine\/platforms\/[^/]+\.(?:js|mjs)$/.test(rel)||
