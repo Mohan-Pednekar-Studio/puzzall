@@ -1,0 +1,42 @@
+name: Bootstrap Logicosm TestFlight
+# Explicitly requested, Linux-only. No build, review submission, or public invitation.
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Create missing groups; off is read-only
+        type: boolean
+        default: false
+      copy_owner:
+        description: Add the verified sole previous internal Dev tester to the new internal groups
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: logicosm-testflight-bootstrap
+  cancel-in-progress: false
+jobs:
+  setup:
+    if: github.repository == 'mohanpednekar/logicosm' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify and bootstrap fresh TestFlight groups
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          BUNDLE_ID: ${{ vars.BUNDLE_ID }}
+          APPLY: ${{ inputs.apply }}
+          COPY_OWNER: ${{ inputs.copy_owner }}
+        run: |
+          set -eu
+          args=()
+          if [ "$APPLY" = true ]; then args+=(--apply); fi
+          if [ "$COPY_OWNER" = true ]; then args+=(--copy-owner); fi
+          node tools/testflight-bootstrap.mjs "${args[@]}"
