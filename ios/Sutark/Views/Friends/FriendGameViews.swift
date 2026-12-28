@@ -266,7 +266,7 @@ struct HelpAnswerScreen: View {
                     }
                     .padding(12)
                 } else if loaded {
-                    Text("This version of Sutark can't open that puzzle.").padding()
+                    Text("This version of SuTark can't open that puzzle.").padding()
                 } else {
                     ProgressView()
                 }
@@ -361,7 +361,7 @@ struct LiveRaceScreen: View {
             } else if controller.race.isUnanswered {
                 Text("\(controller.opponentName) didn't answer.").font(.headline)
             } else if controller.race.isIncompatible {
-                Text("\(controller.opponentName) needs to update Sutark.").font(.headline)
+                Text("\(controller.opponentName) needs to update SuTark.").font(.headline)
             } else if let theirs = controller.race.theirSeconds {
                 Text("\(controller.opponentName) finished in \(TimeInterval(theirs).clockString)")
                     .font(.headline.monospacedDigit())

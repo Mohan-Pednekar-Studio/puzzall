@@ -30,7 +30,7 @@ struct ProfileView: View {
                         .overlay(Capsule().strokeBorder(plusGold.opacity(0.4)))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(purchases.hasPlus ? "Sutark Infinity, active" : "Get Sutark Infinity")
+                .accessibilityLabel(purchases.hasPlus ? "SuTark Infinity, active" : "Get SuTark Infinity")
                 .accessibilityIdentifier("profile-plus")
                 NavigationLink {
                     SettingsView()
@@ -323,7 +323,7 @@ struct KindStatsView: View {
             }
         }
         .sheet(isPresented: $showPlus) {
-            PlusView(reason: "Sutark Infinity adds deeper stats for every planet. Your records and best times stay free.")
+            PlusView(reason: "SuTark Infinity adds deeper stats for every planet. Your records and best times stay free.")
                 .presentationBackground(.ultraThinMaterial)
         }
         .scrollContentBackground(.hidden)
@@ -434,7 +434,7 @@ struct SettingsView: View {
             Section {
                 Button("Reset all progress", role: .destructive) { confirmReset = true }
             } footer: {
-                Text("Every puzzle in Sutark is generated on your device and automatically verified to have exactly one solution.")
+                Text("Every puzzle in SuTark is generated on your device and automatically verified to have exactly one solution.")
             }
             }
             Section("About") {

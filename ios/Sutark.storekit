@@ -19,12 +19,12 @@
       "localizations": [
         {
           "description": "Every star system in Expedition, bought once.",
-          "displayName": "Sutark Eternity",
+          "displayName": "SuTark Eternity",
           "locale": "en_US"
         }
       ],
       "productID": "com.mohanpednekar.sutark.odyssey",
-      "referenceName": "Sutark Eternity (every expedition)",
+      "referenceName": "SuTark Eternity (every expedition)",
       "type": "NonConsumable"
     }
   ],
@@ -41,7 +41,7 @@
     {
       "id": "21500000",
       "localizations": [],
-      "name": "Sutark Infinity",
+      "name": "SuTark Infinity",
       "subscriptions": [
         {
           "adHocOffers": [],
@@ -54,13 +54,13 @@
           "localizations": [
             {
               "description": "Every pack, the whole daily archive, hints without ads.",
-              "displayName": "Sutark Infinity (yearly)",
+              "displayName": "SuTark Infinity (yearly)",
               "locale": "en_US"
             }
           ],
           "productID": "com.mohanpednekar.sutark.plus.yearly",
           "recurringSubscriptionPeriod": "P1Y",
-          "referenceName": "Sutark Infinity (yearly)",
+          "referenceName": "SuTark Infinity (yearly)",
           "subscriptionGroupID": "21500000",
           "type": "RecurringSubscription",
           "winbackOffers": []
@@ -76,13 +76,13 @@
           "localizations": [
             {
               "description": "Every pack, the whole daily archive, hints without ads.",
-              "displayName": "Sutark Infinity (monthly)",
+              "displayName": "SuTark Infinity (monthly)",
               "locale": "en_US"
             }
           ],
           "productID": "com.mohanpednekar.sutark.plus.monthly",
           "recurringSubscriptionPeriod": "P1M",
-          "referenceName": "Sutark Infinity (monthly)",
+          "referenceName": "SuTark Infinity (monthly)",
           "subscriptionGroupID": "21500000",
           "type": "RecurringSubscription",
           "winbackOffers": []

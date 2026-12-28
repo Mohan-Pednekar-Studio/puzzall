@@ -297,7 +297,7 @@ struct DevPanelView: View {
             }
             .pickerStyle(.segmented)
             LabeledContent("Infinity right now", value: purchases.hasPlus ? "On" : "Off")
-        } header: { Text("Sutark Infinity") } footer: {
+        } header: { Text("SuTark Infinity") } footer: {
             Text("Pretend only, on this device; nothing is bought.")
         }
     }

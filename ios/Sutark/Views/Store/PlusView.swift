@@ -14,7 +14,7 @@ private let plusTint = Color(red: 1.0, green: 0.80, blue: 0.36)
 /// Sutark Infinity (`plus` in code and product ids): what it adds, the two plans with App Store prices, restore, and the terms.
 /// It buys more of the universe, never an edge, and the screen says so.
 struct PlusView: View {
-    /// Why the screen opened, shown as its first line, e.g. "Older daily challenges come with Sutark Infinity."
+    /// Why the screen opened, shown as its first line, e.g. "Older daily challenges come with SuTark Infinity."
     var reason: String?
     @Environment(Purchases.self) private var purchases
     @Environment(\.dismiss) private var dismiss
@@ -25,7 +25,7 @@ struct PlusView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Label("Sutark Infinity", systemImage: "sparkles")
+                    Label("SuTark Infinity", systemImage: "sparkles")
                         .font(.system(.title, design: .rounded, weight: .heavy))
                         .foregroundStyle(plusTint)
                         .lineLimit(1)
@@ -39,14 +39,14 @@ struct PlusView: View {
                 .padding(.trailing, 36)
 
                 if purchases.hasPlus {
-                    Label("You have Sutark Infinity. Thank you for your support.", systemImage: "checkmark.seal.fill")
+                    Label("You have SuTark Infinity. Thank you for your support.", systemImage: "checkmark.seal.fill")
                         .font(.headline)
                         .foregroundStyle(plusTint)
                         .accessibilityIdentifier("plus-active")
                 }
 
                 VStack(alignment: .leading, spacing: 12) {
-                    Benefit(symbol: "location.north.circle.fill", title: "Every expedition", detail: "Sutark Eternity is included: every star system, and every new one.")
+                    Benefit(symbol: "location.north.circle.fill", title: "Every expedition", detail: "SuTark Eternity is included: every star system, and every new one.")
                     Benefit(symbol: "calendar", title: "The whole daily archive", detail: "Every daily challenge since launch, on Profile. The last 7 days stay free for everyone.")
                     Benefit(symbol: "lightbulb.fill", title: "30 photons, no ads", detail: "One photon returns every 20 minutes; Hint and Check cost one.")
                     Benefit(symbol: "flame.fill", title: "Galactic and Cosmic", detail: "Galactic and Cosmic cost one photon. Lunar, Solar and Stellar attempts are free.")
@@ -119,7 +119,7 @@ struct PlusView: View {
             purchases.plusMonthly.map { Plan(item: $0, name: "Monthly", period: "per month", badge: nil) },
         ].compactMap { $0 }
         if options.isEmpty {
-            Text(purchases.hasLoadedItems ? "Sutark Infinity isn't available to buy right now. Please try again later." : "Loading prices…")
+            Text(purchases.hasLoadedItems ? "SuTark Infinity isn't available to buy right now. Please try again later." : "Loading prices…")
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.7))
         } else {
@@ -146,7 +146,7 @@ struct PlusView: View {
                     }
                     .buttonStyle(PressableStyle())
                     .disabled(busy || !purchases.mockActionsAvailable)
-                    .accessibilityLabel("Sutark Infinity, \(plan.name), \(plan.item.displayPrice) \(plan.period)")
+                    .accessibilityLabel("SuTark Infinity, \(plan.name), \(plan.item.displayPrice) \(plan.period)")
                     .accessibilityIdentifier("plus-\(plan.name.lowercased())")
                 }
             }
@@ -160,7 +160,7 @@ struct PlusView: View {
             busy = false
             switch outcome {
             case .purchased: message = nil
-            case .pending: message = purchases.isCanonicalMock ? "Mock purchase awaiting online confirmation. Reconnect to recover." : "Your purchase is waiting for approval. Sutark Infinity starts as soon as it's approved."
+            case .pending: message = purchases.isCanonicalMock ? "Mock purchase awaiting online confirmation. Reconnect to recover." : "Your purchase is waiting for approval. SuTark Infinity starts as soon as it's approved."
             case .cancelled: message = nil
             case .failed(let text): message = text
             }
@@ -215,7 +215,7 @@ struct Benefit: View {
 struct FinePrint: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Sutark Infinity renews automatically at the price shown until you cancel. Payment is charged to your Apple Account. Cancel at least 24 hours before the end of a period in your Apple Account's subscription settings. Sutark Eternity is a one-time purchase and stays yours.")
+            Text("SuTark Infinity renews automatically at the price shown until you cancel. Payment is charged to your Apple Account. Cancel at least 24 hours before the end of a period in your Apple Account's subscription settings. SuTark Eternity is a one-time purchase and stays yours.")
                 .font(.caption2)
                 .foregroundStyle(.white.opacity(0.55))
                 .fixedSize(horizontal: false, vertical: true)

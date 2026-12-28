@@ -36,7 +36,7 @@ struct TodayView: View {
             }
             .id(last.puzzle.id)
         }) {
-            TabHeader(title: "Sutark", subtitle: today.date().formatted(date: .abbreviated, time: .omitted)) {
+            TabHeader(title: "SuTark", subtitle: today.date().formatted(date: .abbreviated, time: .omitted)) {
                 NavigationLink {
                     StreakDetailView(today: today)
                 } label: {

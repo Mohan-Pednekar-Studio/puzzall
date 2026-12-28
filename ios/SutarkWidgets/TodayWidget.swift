@@ -66,7 +66,7 @@ private struct TodayWidgetView: View {
             if let today = entry.today {
                 Label("\(today.solved.count) of \(today.puzzles.count) · \(today.streak)-day streak", systemImage: "flame.fill")
             } else {
-                Text("Sutark")
+                Text("SuTark")
             }
         }
     }
@@ -88,7 +88,7 @@ private struct TodayWidgetView: View {
                 Text("\(today.level.displayName) · \(today.solved.count) of \(today.puzzles.count)")
                 Text(today.next.map { "Next: \($0.displayName)" } ?? "Level cleared").foregroundStyle(.secondary)
             } else {
-                Text("Open Sutark to begin")
+                Text("Open SuTark to begin")
             }
         }
         .lineLimit(1)
@@ -106,7 +106,7 @@ private struct TodayWidgetView: View {
         } else {
             VStack(spacing: 8) {
                 LevelBody(level: DailyChallenge.tiers[0], size: 56)
-                Text("Open Sutark to begin").font(.caption).multilineTextAlignment(.center)
+                Text("Open SuTark to begin").font(.caption).multilineTextAlignment(.center)
             }
             .foregroundStyle(.white)
         }
@@ -154,7 +154,7 @@ private struct TodayWidgetView: View {
     }
 
     private var summary: String {
-        guard let today = entry.today else { return "Sutark" }
+        guard let today = entry.today else { return "SuTark" }
         return "\(today.solved.count) of \(today.puzzles.count) solved today, \(today.streak)-day streak"
     }
 }

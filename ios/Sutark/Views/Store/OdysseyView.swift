@@ -23,7 +23,7 @@ struct OdysseyView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Label("Sutark Eternity", systemImage: "location.north.circle.fill")
+                    Label("SuTark Eternity", systemImage: "location.north.circle.fill")
                         .font(.system(.title, design: .rounded, weight: .heavy))
                         .foregroundStyle(odysseyTint)
                         .lineLimit(1)
@@ -38,9 +38,9 @@ struct OdysseyView: View {
                 .padding(.trailing, 36)
 
                 if purchases.ownsOdyssey {
-                    owned("You own Sutark Eternity. Thank you for your support.")
+                    owned("You own SuTark Eternity. Thank you for your support.")
                 } else if purchases.hasPlus {
-                    owned("Sutark Eternity access is included while your Infinity subscription is active.")
+                    owned("SuTark Eternity access is included while your Infinity subscription is active.")
                 }
 
                 VStack(alignment: .leading, spacing: 12) {
@@ -88,7 +88,7 @@ struct OdysseyView: View {
         .overlay(alignment: .topTrailing) { SheetCloseButton() }
         .task { await purchases.loadItems() }
         .sheet(isPresented: $showPlus) {
-            PlusView(reason: "Sutark Infinity includes Sutark Eternity, with every star system in Expedition.")
+            PlusView(reason: "SuTark Infinity includes SuTark Eternity, with every star system in Expedition.")
                 .presentationBackground(.ultraThinMaterial)
         }
     }
@@ -125,15 +125,15 @@ struct OdysseyView: View {
             }
             .buttonStyle(PressableStyle())
             .disabled(busy || !purchases.mockActionsAvailable)
-            .accessibilityLabel("Buy Sutark Eternity once, \(item.displayPrice)")
+            .accessibilityLabel("Buy SuTark Eternity once, \(item.displayPrice)")
             .accessibilityIdentifier("odyssey-buy")
         } else {
-            Text(purchases.hasLoadedItems ? "Sutark Eternity isn't available to buy right now. Please try again later." : "Loading price…")
+            Text(purchases.hasLoadedItems ? "SuTark Eternity isn't available to buy right now. Please try again later." : "Loading price…")
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.7))
         }
         Button { showPlus = true } label: {
-            Label("Included in Sutark Infinity", systemImage: "sparkles")
+            Label("Included in SuTark Infinity", systemImage: "sparkles")
                 .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 11)

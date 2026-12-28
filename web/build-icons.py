@@ -1,4 +1,4 @@
-"""Stage the approved Sutark PWA exports and derive only the touch icon."""
+"""Stage the approved SuTark PWA exports and derive only the touch icon."""
 from pathlib import Path
 from shutil import copyfile
 from PIL import Image

@@ -159,7 +159,7 @@ struct SkyPicker: View {
             .accessibilityIdentifier("sky-\(sky.id)")
         }
         .sheet(isPresented: $showPlus) {
-            PlusView(reason: "Sutark Infinity adds three skies. Four more are earned with streaks, for everyone.")
+            PlusView(reason: "SuTark Infinity adds three skies. Four more are earned with streaks, for everyone.")
                 .presentationBackground(.ultraThinMaterial)
         }
     }

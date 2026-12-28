@@ -762,7 +762,7 @@ private struct PlanetPanel: View {
                 note(odysseyNote, symbol: "lock.fill")
                 // Opening the Eternity page is navigation: no haptic.
                 Button(action: onOdyssey) {
-                    Label("See Sutark Eternity", systemImage: "location.north.circle.fill")
+                    Label("See SuTark Eternity", systemImage: "location.north.circle.fill")
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)

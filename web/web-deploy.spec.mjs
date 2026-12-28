@@ -31,8 +31,8 @@ test('exact nested /web/ runtime respects production CSP, installs and preserves
   expect(manifestResponse.ok()).toBe(true)
   const manifest=await manifestResponse.json()
   expect(manifest.display).toBe('standalone')
-  expect(manifest.name).toBe('Sutark: Logic Puzzles')
-  expect(manifest.short_name).toBe('Sutark')
+  expect(manifest.name).toBe('SuTark: Logic Puzzles')
+  expect(manifest.short_name).toBe('SuTark')
   for(const size of [192,512,1024]){
     const icon=manifest.icons.find(i=>i.sizes===size+'x'+size)
     expect(icon).toBeTruthy()

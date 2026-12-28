@@ -14,12 +14,13 @@ test('fresh phone, Watch, widgets, link and hosted PWA identities are consistent
   assert.match(project,/SUTARK_BUNDLE_ID: com\.mohanpednekar\.sutark/)
   for(const target of ['Sutark','SutarkWatch','SutarkWidgets','SutarkTests','SutarkUITests','SutarkWatchUITests'])
     assert.match(project,new RegExp('^  '+target+':$','m'))
+  assert.match(project,/CFBundleDisplayName: SuTark/);
   assert.match(project,/CFBundleURLSchemes: \[sutark\]/)
   assert.match(project,/\$\(SUTARK_BUNDLE_ID\)\.watchkitapp/)
   assert.match(project,/\$\(SUTARK_BUNDLE_ID\)\.widgets/)
   for(const prior of priorBrands)assert.doesNotMatch(project,new RegExp(prior,'i'))
-  assert.equal(manifest.name,'Sutark: Logic Puzzles')
-  assert.equal(manifest.short_name,'Sutark')
+  assert.equal(manifest.name,'SuTark: Logic Puzzles')
+  assert.equal(manifest.short_name,'SuTark')
   for(const field of ['id','scope','start_url'])assert.equal(manifest[field],'./')
 })
 test('fresh storefront and Game Center catalogs do not target prior app',()=>{

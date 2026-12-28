@@ -474,7 +474,7 @@ test('a selected peg can be deselected and another source selected before a lega
   await expect(page.getByRole('button',{name:'Undo',exact:true})).toBeEnabled()
 })
 
-test('fresh Sutark save and tutorial identity do not migrate either former product save or preferences',async({page})=>{
+test('fresh SuTark save and tutorial identity do not migrate either former product save or preferences',async({page})=>{
   const fixture=JSON.parse(readFileSync(new URL('./fixtures/web-save-v1.json',import.meta.url),'utf8'))
   await page.clock.install({time:new Date(1798171200000)})
   // Both former product namespaces stay untouched, including the actual
@@ -487,7 +487,7 @@ test('fresh Sutark save and tutorial identity do not migrate either former produ
   },fixture.save)
   await page.goto('/')
   await readyAtlas(page)
-  await expect(page).toHaveTitle('Sutark: Logic Puzzles · Web preview')
+  await expect(page).toHaveTitle('SuTark: Logic Puzzles · Web preview')
   await expect(page.getByLabel('Photon Core')).toHaveText('10/10')
   await expect(page.getByRole('button',{name:'Resume',exact:true})).toHaveCount(0)
   const state=await page.evaluate(()=>({
@@ -1659,6 +1659,7 @@ for(const reducedMotion of ['no-preference','reduce']){
       const splash=page.locator('#startupSplash'),main=page.locator('main')
       await expect.poll(()=>arrived,{timeout:60000}).toBe(true)
       await expect(splash).toBeVisible()
+      await expect(splash).toHaveAccessibleName('SuTark loading')
       await expect(main).toHaveAttribute('inert','')
       await expect(splash).toHaveAttribute('data-stage','fetch')
       await expect(page.locator('#startupStatus')).toHaveText('Loading game engine')
@@ -1668,6 +1669,26 @@ for(const reducedMotion of ['no-preference','reduce']){
       if(reducedMotion==='reduce'){
         await expect(page.locator('#startupWord')).toHaveCSS('opacity','1')
         await expect(page.locator('#startupMark')).toHaveCSS('animation-name','none')
+        // The actual, held engine request keeps the static authored mark
+        // on screen while checking real viewport bounds, not a mock page.
+        const original=page.viewportSize()
+        for(const colorScheme of ['dark','light'])for(const [width,height] of [[320,568],[430,932],[1024,768]]){
+          await page.emulateMedia({reducedMotion,colorScheme})
+          await page.setViewportSize({width,height})
+          const safe=await splash.boundingBox()
+          for(const selector of ['#startupMark','#startupWord','#startupStatus']){
+            const element=page.locator(selector)
+            await expect(element).toBeVisible()
+            const box=await element.boundingBox()
+            expect(box.x).toBeGreaterThanOrEqual(safe.x)
+            expect(box.y).toBeGreaterThanOrEqual(safe.y)
+            expect(box.x+box.width).toBeLessThanOrEqual(safe.x+safe.width)
+            expect(box.y+box.height).toBeLessThanOrEqual(safe.y+safe.height)
+          }
+          await page.screenshot({path:testInfo.outputPath('sutark-startup-'+width+'-'+colorScheme+'.png')})
+        }
+        await page.setViewportSize(original)
+        await page.emulateMedia({reducedMotion,colorScheme:null})
       }else{
         await expect(page.locator('#startupWord')).toHaveCSS('opacity','0')
       }

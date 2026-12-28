@@ -214,7 +214,7 @@ struct FriendsView: View {
         } header: {
             Text("Sky")
         } footer: {
-            Text(sharingNote ?? "Anyone playing Sutark can see your reward days. Turning this off removes them.")
+            Text(sharingNote ?? "Anyone playing SuTark can see your reward days. Turning this off removes them.")
         }
     }
 
@@ -260,7 +260,7 @@ struct FriendsView: View {
                 }
                 .accessibilityIdentifier("friends-allow")
             case .refused:
-                Text("Friends are hidden. Allow them for Sutark in the Settings app.")
+                Text("Friends are hidden. Allow them for SuTark in the Settings app.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             case .allowed where center.friends.isEmpty:

@@ -364,7 +364,7 @@ function render() {
   document.querySelector('.cosmic-nav').hidden=active
   $('streakButton').hidden=false
   $('leagueDeadline').hidden=true
-  if(model.mode==='today'&&!active)$('title').textContent='Sutark'
+  if(model.mode==='today'&&!active)$('title').textContent='SuTark'
   $('record').hidden=active||!has||!model.completed;$('webAbout').hidden=active||model.mode!=='profile'
   const dailyOpen=model.mode==='today'&&!active
   const exploreMode=['explore','worlds'].includes(model.mode),worldOpen=exploreMode&&!active,journeyOpen=model.mode==='journey'&&!active,practiceOpen=model.mode==='practice'&&!active

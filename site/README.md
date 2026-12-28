@@ -1,4 +1,4 @@
-# Sutark public landing
+# SuTark public landing
 
 `site/` is the standalone information/status landing. Its Web & PWA link intentionally says Coming soon unless the game is included in the same verified deployment. Native statuses remain independent: No public TestFlight link until the fresh app has a verified eligible public build. The new App Store ID is 6853097681, not released; keep its link marked Coming soon.
 

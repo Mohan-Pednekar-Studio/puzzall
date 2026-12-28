@@ -51,7 +51,7 @@ targets:
     info:
       path: Sutark/Info.plist
       properties:
-        CFBundleDisplayName: Sutark
+        CFBundleDisplayName: SuTark
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.puzzle-games
@@ -60,7 +60,7 @@ targets:
         LSSupportsGameMode: true
         ITSAppUsesNonExemptEncryption: false
         # Asked for only when the player taps to see friends (Friends, from Profile).
-        NSGKFriendListUsageDescription: Sutark shows your Game Center friends so you can play puzzles with them and compare times.
+        NSGKFriendListUsageDescription: SuTark shows your Game Center friends so you can play puzzles with them and compare times.
         GADApplicationIdentifier: $(SUTARK_ADMOB_APP_ID)
         SutarkRewardedAdUnit: $(SUTARK_ADMOB_REWARDED_UNIT)
         SKAdNetworkItems:
@@ -128,7 +128,7 @@ targets:
         SUTARK_DEV_MODE_CONDITION_YES: SUTARK_DEV_MODE
         SUTARK_DEV_MODE_CONDITION_NO: ""
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Sutark
+        INFOPLIST_KEY_CFBundleDisplayName: SuTark
         INFOPLIST_KEY_WKApplication: YES
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: $(SUTARK_BUNDLE_ID)
         INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES
@@ -189,7 +189,7 @@ targets:
     info:
       path: SutarkWidgets/Info.plist
       properties:
-        CFBundleDisplayName: Sutark
+        CFBundleDisplayName: SuTark
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:

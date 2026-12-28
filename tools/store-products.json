@@ -1,13 +1,13 @@
 {
-  "subscriptionGroup": { "referenceName": "Sutark Infinity", "name": "Sutark Infinity" },
+  "subscriptionGroup": { "referenceName": "SuTark Infinity", "name": "SuTark Infinity" },
   "subscriptions": [
-    { "productId": "com.mohanpednekar.sutark.plus.monthly", "name": "Sutark Infinity Monthly", "period": "ONE_MONTH", "price": "2.99",
+    { "productId": "com.mohanpednekar.sutark.plus.monthly", "name": "SuTark Infinity Monthly", "period": "ONE_MONTH", "price": "2.99",
       "description": "More Photons, no ads, premium puzzles" },
-    { "productId": "com.mohanpednekar.sutark.plus.yearly", "name": "Sutark Infinity Annual", "period": "ONE_YEAR", "price": "24.99",
+    { "productId": "com.mohanpednekar.sutark.plus.yearly", "name": "SuTark Infinity Annual", "period": "ONE_YEAR", "price": "24.99",
       "description": "Infinity for a year, plus Eternity to keep" }
   ],
   "purchases": [
-    { "productId": "com.mohanpednekar.sutark.odyssey", "name": "Sutark Eternity", "type": "NON_CONSUMABLE", "price": "9.99",
+    { "productId": "com.mohanpednekar.sutark.odyssey", "name": "SuTark Eternity", "type": "NON_CONSUMABLE", "price": "9.99",
       "description": "Premium puzzle content, yours to keep" },
     { "productId": "com.mohanpednekar.sutark.photons.glimmer", "name": "Glimmer", "type": "CONSUMABLE", "price": "0.99",
       "description": "50 Photons for your Vault" },

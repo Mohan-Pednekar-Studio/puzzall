@@ -27,9 +27,9 @@ struct UnlockSheet: View {
         case .feature(.dailyExtras):
             OdysseyView(reason: "Unlock every extra daily puzzle with Eternity or Infinity.")
         case .feature:
-            PlusView(reason: "Sutark Infinity adds skies, deeper stats and extra daily challenges for fun. Competitive play is equal for everyone.")
+            PlusView(reason: "SuTark Infinity adds skies, deeper stats and extra daily challenges for fun. Competitive play is equal for everyone.")
         case .odyssey:
-            OdysseyView(reason: "This star system is in Sutark Eternity. Your route and everything you've explored are kept.")
+            OdysseyView(reason: "This star system is in SuTark Eternity. Your route and everything you've explored are kept.")
         case .unavailable:
             Text("There's no puzzle for that day.")
                 .padding(40)

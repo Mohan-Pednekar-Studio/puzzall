@@ -1,8 +1,8 @@
-# Sutark
+# SuTark
 
 **A universe of logic puzzles.**
 
-Sutark brings classic logic, number, spatial and strategy puzzles together in one cosmic journey. Explore puzzle worlds, build a daily streak, discover new star systems and practice for weekly League play. New puzzles are generated from seeds, so there is always another challenge waiting.
+SuTark brings classic logic, number, spatial and strategy puzzles together in one cosmic journey. Explore puzzle worlds, build a daily streak, discover new star systems and practice for weekly League play. New puzzles are generated from seeds, so there is always another challenge waiting.
 
 ## What you can play
 
@@ -30,14 +30,14 @@ Play with pencil notes, contextual hints, checks and undo in solo modes. Higher 
 
 Photons power solo attempts and assistance. The rechargeable Photon Core is what you spend; the Vault holds reserve Photons that can be transferred manually. Eternity unlocks premium puzzle content permanently, while Infinity includes that content during the subscription and adds ongoing benefits. TestFlight purchases go through Apple's sandbox and charge nothing; the ad is still a placeholder.
 
-Sutark is designed for iPhone and iPad, with adaptive layouts, VoiceOver labels, Reduce Motion support, sound and haptic feedback. Home and Lock Screen widgets show today's challenges and your streak, and a Live Activity follows a daily puzzle in progress. On a Mac with Apple silicon it runs in a resizable window, and number puzzles play from the keyboard, there and on an iPad with one. The Apple Watch companion offers quick, one-handed mini puzzles, using touch gestures and the Digital Crown.
+SuTark is designed for iPhone and iPad, with adaptive layouts, VoiceOver labels, Reduce Motion support, sound and haptic feedback. Home and Lock Screen widgets show today's challenges and your streak, and a Live Activity follows a daily puzzle in progress. On a Mac with Apple silicon it runs in a resizable window, and number puzzles play from the keyboard, there and on an iPad with one. The Apple Watch companion offers quick, one-handed mini puzzles, using touch gestures and the Digital Crown.
 
 ## Availability
 
 | Platform | Status |
 | --- | --- |
-| iPhone and iPad (iOS/iPadOS 17+) | Fresh identity; internal TestFlight pending first signed Sutark build |
-| Apple Watch (watchOS 10+) | Companion included in source; first signed Sutark delivery pending |
+| iPhone and iPad (iOS/iPadOS 17+) | Fresh identity; internal TestFlight pending first signed SuTark build |
+| Apple Watch (watchOS 10+) | Companion included in source; first signed SuTark delivery pending |
 | Web | [Browser/PWA beta source](web/README.md); new domain deployment pending verified release |
 | Android | Planned; not released |
 
@@ -47,7 +47,7 @@ An optional Watch-only diagnostic uses the same central macOS admission lease. R
 
 ## Getting started as a developer
 
-Sutark uses a reusable, platform-neutral Swift puzzle engine and a native SwiftUI app.
+SuTark uses a reusable, platform-neutral Swift puzzle engine and a native SwiftUI app.
 
 ### Run the engine tests
 
@@ -67,7 +67,7 @@ xcodegen generate
 open Sutark.xcodeproj
 ```
 
-Select your development team in Signing & Capabilities and run the iOS or Watch target. The native targets, project and displayed name use the fresh Sutark identity. Preproduction state is not imported from the previous app or website.
+Select your development team in Signing & Capabilities and run the iOS or Watch target. The native targets, project and displayed name use the fresh SuTark identity. Preproduction state is not imported from the previous app or website.
 
 ### Repository
 

@@ -10,7 +10,7 @@ struct GroupSolveScreen: View {
             ZStack {
                 StarfieldBackground(accent: group.solve?.puzzle.kind.color ?? .purple)
                 if group.needsUpdate {
-                    Text("Update Sutark to join this puzzle.")
+                    Text("Update SuTark to join this puzzle.")
                         .font(.headline)
                         .padding()
                 } else if let solve = group.solve {

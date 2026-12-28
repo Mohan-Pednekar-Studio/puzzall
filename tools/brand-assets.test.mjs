@@ -1,0 +1,53 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+const root=new URL('../',import.meta.url)
+const read=path=>readFileSync(new URL(path,root))
+const vectors='ios/Sutark/Resources/Brand/'
+const xc='ios/Sutark/Resources/Assets.xcassets/'
+const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
+const paths=svg=>[...svg.matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map(m=>m[1])
+test('all approved decorative dual-script variants use clean equal outlines, not raster or fonts',()=>{
+  for(const kind of ['wordmark','logo']){
+    let geometry
+    for(const palette of ['dark','light','tinted']){
+      const svg=read(vectors+kind+'-'+palette+'.svg').toString()
+      assert.match(svg, /aria-label="SuTark — सुतर्क — Logic Puzzles/)
+      assert.doesNotMatch(svg,/<(?:image|text|script|foreignObject)\b|data:image/i)
+      const outlines=paths(svg)
+      assert.equal(outlines.length,kind==='wordmark'?6:16)
+      if(geometry===undefined)geometry=outlines
+      else assert.deepEqual(outlines,geometry,kind+' '+palette)
+      const ids=[...svg.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1])
+      assert.equal(ids.length,new Set(ids).size)
+    }
+  }
+  for(const kind of ['wordmark','logo'])
+    assert.deepEqual(read('site/brand/'+kind+'-dark.svg'),read(vectors+kind+'-dark.svg'))
+  const html=read('web/index.html').toString()
+  const inline=html.match(/<svg id="startupWord"[\s\S]*?<\/svg>/)?.[0]
+  assert.ok(inline)
+  assert.deepEqual(paths(inline),paths(read(vectors+'wordmark-dark.svg').toString()))
+  assert.match(html,/aria-label="SuTark loading"/)
+})
+test('new native transparent wordmark keeps the original approved constellation and icon bytes',()=>{
+  const png=read(xc+'BrandWordmark.imageset/Wordmark.png')
+  assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a')
+  assert.equal(png.readUInt32BE(16),1200)
+  assert.equal(png.readUInt32BE(20),629)
+  assert.equal(png[25],6)
+  const originals={
+    'BrandMark.imageset/Mark.png':'54b51d5379ea3ef14df82225ae5c614f70b58b890160a273ec58118f534ff8de',
+    'AppIcon.appiconset/AppIcon.png':'c6b0fd1e7f2087d06a652b29566c71f3c12dfcbc30d882642c7236bc0f22354c',
+    'AppIcon.appiconset/AppIconDark.png':'d66d095ac1a16d19c211a03edd0e40c5ce9bc0f68a6d576f57d6cde4bcb4a97e',
+    'AppIcon.appiconset/AppIconTinted.png':'ef2a9a2d1ca003eb96b20d7b002d515879e58a60896407049d8920f2f703eb5f'
+  }
+  for(const [path,sha] of Object.entries(originals))assert.equal(digest(read(xc+path)),sha,path)
+  for(const [palette,sha] of Object.entries({
+    dark:'3dccb39cf4e7ab334cadb372f768e72b6c91575682dab210aaa260102272827f',
+    light:'df7c198a3d02a3d875e9ee8d03d5693661ee71ba38e26d61f2d975ddaac1d83a',
+    tinted:'38a5795ed6ad670e9e3ca24df93eac64802f45d0ca4b89d1be7134b1ab181337'}))
+    assert.equal(digest(read(vectors+'mark-'+palette+'.svg')),sha)
+  assert.match(read('ios/Sutark/App/BrandLoadingView.swift').toString(),/accessibilityLabel\("SuTark — सुतर्क — Logic Puzzles"\)/)
+})
