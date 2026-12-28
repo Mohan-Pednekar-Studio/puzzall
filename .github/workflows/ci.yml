@@ -10,9 +10,11 @@ on:
 permissions:
   contents: read
 
-# New PR pushes replace older PR runs. The post-merge TestFlight workflow owns all native jobs.
+# Existing PR behavior stays unchanged. Only first-attempt main pushes share
+# one pending slot; running checks and exact reruns are never displaced.
+# The post-merge TestFlight workflow owns all native jobs.
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || 'pr' }}
+  group: ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.event_name == 'push' && github.ref == 'refs/heads/main' && format('{0}', github.run_attempt) == '1' && 'latest-main' || format('run-{0}-{1}', github.run_id, github.run_attempt) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
