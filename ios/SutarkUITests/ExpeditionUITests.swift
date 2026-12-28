@@ -93,6 +93,10 @@ final class ExpeditionUITests: XCTestCase {
         attachScreenshot(app, "13-expedition-locked")
         offer.tap()
 
+        for tier in ["free", "eternity", "infinity"] {
+            XCTAssertTrue(app.descendants(matching: .any)["membership-tier-\(tier)"].waitForExistence(timeout: 5),
+                          "The same shop compares all three plans")
+        }
         let buy = app.buttons["odyssey-buy"]
         XCTAssertTrue(buy.waitForExistence(timeout: 10), "the Eternity page sells it")
         attachScreenshot(app, "14-odyssey")

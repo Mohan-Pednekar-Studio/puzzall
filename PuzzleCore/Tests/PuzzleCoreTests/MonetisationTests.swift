@@ -420,6 +420,19 @@ final class TokenBankTests: XCTestCase {
         XCTAssertEqual(infinity.attemptCost(.easy), 0)
     }
 
+    func testMembershipPresentationUsesExistingEntitlementRules() {
+        let tiers = MembershipTier.allCases
+        XCTAssertEqual(tiers.map(\.name), ["Free", "Eternity", "Infinity"])
+        XCTAssertEqual(tiers.map(\.purchaseName), [nil, "Nirantar", "Anant"])
+        XCTAssertEqual(tiers.map(\.nativePurchaseName), [nil, "निरंतर", "अनंत"])
+        XCTAssertEqual(tiers.map { $0.entitlements.tokenPlan.capacity }, [10, 10, 30])
+        XCTAssertEqual(tiers.map { Int($0.entitlements.tokenPlan.refill / 60) }, [60, 60, 20])
+        XCTAssertEqual(tiers.map { $0.policy(rules: .standard).hintNeedsAd }, [true, true, false])
+        XCTAssertEqual(tiers.map { tier in
+            Difficulty.allCases.map { tier.policy(rules: .standard).attemptCost($0) }
+        }, [[1, 1, 1, 2, 3], [0, 1, 1, 1, 1], [0, 0, 0, 1, 1]])
+    }
+
     func testCostMatrix() {
         let plans: [Entitlements] = [.none, .init(ownsOdyssey: true), .init(hasPlus: true)]
         let costs = [[1,1,1,2,3],[0,1,1,1,1],[0,0,0,1,1]]
