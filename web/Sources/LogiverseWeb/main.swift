@@ -80,6 +80,7 @@ struct WebReply: Encodable {
     let catalog: [WebKind]
     let mode: String
     let daily: WebDailySummary?
+    let dailyNudge: WebDailyNudge?
     let resume: [WebResume]
     let activeDay: String?
     let timed: Bool
@@ -189,6 +190,9 @@ func reply(_ state: WebSave, now: Date, error: String? = nil, hint: Hint? = nil,
     let daily: WebDailySummary? = mode == "today" && s?.completed != false ? state.daily.flatMap { progress in
         state.today.map { today in WebDailySummary(progress, day: state.selectedDay ?? today, today: today, region: state.regionCode) }
     } : nil
+    let dailyNudge = openMenu ? state.daily.map {
+        WebDailyNudge($0, today: day, bank: b, attempted: state.attempted, suspended: state.suspended ?? [:])
+    } : nil
     let suspended = (state.suspended ?? [:]).sorted { $0.key < $1.key }.map { key, saved in
         WebResume(id: key, name: saved.session.puzzle.kind.displayName(regionCode: state.regionCode),
             difficulty: saved.session.puzzle.difficulty.displayName, day: saved.session.dailyDay?.description)
@@ -205,7 +209,7 @@ func reply(_ state: WebSave, now: Date, error: String? = nil, hint: Hint? = nil,
     }
     return (try? encode(WebReply(kind: kind.rawValue, kindName: kind.displayName(regionCode: state.regionCode),
         catalog: webSoloKinds.map { WebKind(id: $0.rawValue, name: $0.displayName(regionCode: state.regionCode), credit: $0.credit, branded: $0.isBranded) },
-        mode: mode, daily: daily, resume: suspended, activeDay: s?.dailyDay?.description,
+        mode: mode, daily: daily, dailyNudge: dailyNudge, resume: suspended, activeDay: s?.dailyDay?.description,
         timed: s?.isTimed ?? true, chapter: journey.chapter, worlds: worlds, journey: exploration, practice: localLeague, referenceSeconds: referenceSeconds, themeHue: equipped?.cosmeticHue, themeKind: equipped?.kind.rawValue,
         profile: profile, streak: streak, reducedMotion: state.profile?.reducedMotion ?? false, haptics: state.profile?.haptics ?? true,
         symbols: p?.symbols ?? [], usesNumberPad: kind.usesNumberPad, moveBased: kind.isMoveBased,
@@ -366,6 +370,10 @@ func validSoloSession(_ s: GameSession) -> Bool {
     if let region = c.region, region.utf8.count == 2 { state.regionCode = region }
     let utcDay = Int(timestamp / 86_400)
     let today = DayKey(dayNumber: c.today.flatMap { abs(Double($0) - Double(utcDay)) <= 1 ? $0 : nil } ?? utcDay)
+    // A menu that was following Today follows the next local day too;
+    // an explicitly inspected archive date stays where the player left it.
+    if state.mode == "today", state.session == nil, let previous = state.today,
+       state.selectedDay == previous, previous != today { state.selectedDay = today }
     state.today = today
     if state.session?.completed != false, let day = state.selectedDay,
        !AccessPolicy(entitlements: .none).access(toDaily: day, today: today).isPlayable { state.selectedDay = today }

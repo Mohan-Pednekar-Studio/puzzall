@@ -132,3 +132,37 @@ struct WebDailySummary: Encodable {
         freeAttempts = progress.freeAttempts(today)
     }
 }
+
+// A menu-only, current-local-day availability readout. No schedule, purchase,
+// reward or save mutation; use the same free access, open tiers and admission
+// costs as startDaily. An existing unfinished board is actionable for free.
+struct WebDailyNudge: Encodable {
+    let day: String
+    let available: [String]
+    let resume: [String]
+
+    init(_ progress: WebDailyProgress, today: DayKey, bank: TokenBank,
+         attempted: Set<String>, suspended: [String: WebSuspended]) {
+        let date = today.description
+        day = date
+        var starts: [String] = [], resumes: [String] = []
+        let policy = AccessPolicy(entitlements: .none)
+        if policy.access(toDaily: today, today: today).isPlayable {
+            let freeAttempts = progress.freeAttempts(today)
+            for tier in progress.open(today) where policy.access(to: tier).isPlayable {
+                let done = progress.clears(today, tier)
+                for kind in progress.kinds(today, tier) where !done.contains(kind) && webSoloKinds.contains(kind) {
+                    let key = "daily|\(date)|\(kind.rawValue)|\(tier.rawValue)"
+                    if let parked = suspended[key] {
+                        if !parked.session.completed { resumes.append(key) }
+                    } else if ([.hard, .expert].contains(tier) && freeAttempts > 0) ||
+                                bank.stored >= policy.attemptCost(tier, retry: attempted.contains(key)) {
+                        starts.append(key)
+                    }
+                }
+            }
+        }
+        available = starts
+        resume = resumes
+    }
+}

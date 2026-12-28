@@ -510,3 +510,19 @@ main.playing #streakButton{min-height:32px;min-width:40px;font-size:.7rem;paddin
 #shortfallNext{font-size:.85rem;margin-top:4px;color:var(--gold)}
 @media(max-width:480px){.game-dialog{position:fixed;top:auto;bottom:0;margin:0 auto max(6px,env(safe-area-inset-bottom));border-radius:28px}}
 @media(max-width:300px){.shortfall-balances{grid-template-columns:1fr}}
+
+/* Gentle availability mark: static, no extra hit target or layout footprint.
+   The accessible descriptions and actual Resume/Open controls convey meaning. */
+#modeToday .nav-art{position:relative}
+#modeToday[data-nudge] .nav-art::before,
+#dailyCards button[data-nudge] .planet-dot::before,
+#practiceCards button[data-nudge] .planet-dot::before{
+ content:"";position:absolute;z-index:2;right:-1px;top:-1px;width:9px;height:9px;
+ box-sizing:border-box;border:1.5px solid #30264c;border-radius:50%;
+ background:#e7e5ff;box-shadow:0 0 5px #c4c3ff80;pointer-events:none
+}
+#modeToday[data-nudge="resume"] .nav-art::before,
+#dailyCards button[data-nudge="resume"] .planet-dot::before,
+#practiceCards button[data-nudge="resume"] .planet-dot::before{
+ border-color:#dceaff;background:#485f8e
+}

@@ -119,7 +119,8 @@ struct LeagueView: View {
                         .font(.caption).foregroundStyle(.secondary)
                         .accessibilityIdentifier("canonical-league-rank-pending")
                 } else {
-                    RoundCard(state: state, today: today, starting: starting, start: start, resume: { play(.league($0)) })
+                    RoundCard(state: state, today: today, starting: starting, practiceOnly: practiceOnly,
+                              start: start, resume: { play(.league($0)) })
                 }
                 if let result = state.unseenResult {
                     // Until its flight hides the screen, a promotion still shows the league it leaves.
@@ -535,6 +536,7 @@ private struct RoundCard: View {
     let today: DayKey
     /// A new try is being started: its buttons wait.
     let starting: Bool
+    let practiceOnly: Bool
     let start: () -> Void
     let resume: (LeagueAttempt) -> Void
 
@@ -543,10 +545,16 @@ private struct RoundCard: View {
         let day = state.day(today)
         let left = state.triesLeft(today: today)
         let open = state.openAttempt(today: today)
+        // Local practice is not ranked; this is a passive mark for its existing
+        // playable current card, never an OS or ranked reminder.
+        let available = practiceOnly && !starting && day.bestSeconds == nil && (open != nil || left > 0)
         Panel(tint: kind.color) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
                     PlanetDot(kind: kind, size: 40)
+                        .overlay(alignment: .bottomTrailing) {
+                            if available { ChallengeAvailabilityMark() }
+                        }
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Today's puzzle · \(state.difficulty.displayName)")
                             .font(.caption.weight(.semibold))
@@ -575,6 +583,7 @@ private struct RoundCard: View {
                 }
                 if let open {
                     primary("Continue try \(open.number)", color: kind.color, id: "league-continue") { resume(open) }
+                        .accessibilityValue(available ? "Unfinished practice puzzle available to resume" : "")
                         .disabled(starting)
                     if left > 0 {
                         secondary("Start a new try instead", id: "league-new-try", action: start)
@@ -583,6 +592,7 @@ private struct RoundCard: View {
                 } else if left > 0 {
                     primary(day.bestSeconds == nil ? "Play" : "Try again for a faster time", color: kind.color,
                             id: "league-play", action: start)
+                        .accessibilityValue(available ? "Practice puzzle available" : "")
                         .disabled(starting)
                 }
             }
@@ -1275,6 +1285,7 @@ private struct ScoredLeagueScreen: View {
         let _ = store.clockRevision
         let state = store.league
         let today = store.currentLeagueDay
+        let available = ReminderAvailability.rankedSlots(store: store, authority: authority)
         TabScreen {
             VStack(spacing: 4) {
                 TabHeader(title: "League", subtitle: authority == nil ? "Weekly score · Internal preview" : "Weekly score") {
@@ -1293,10 +1304,11 @@ private struct ScoredLeagueScreen: View {
                 if ledger.week.contains(today) {
                     let selection = ledger.announced.first { $0.number == selectedSlot }
                         ?? ledger.openAttempt?.slot ?? ledger.announced.first
-                    WeeklyLeagueOrbit(ledger: ledger, entry: entry, today: today, selected: selection?.number, choose: { selectedSlot = $0 })
+                    WeeklyLeagueOrbit(ledger: ledger, entry: entry, today: today, selected: selection?.number,
+                                      reminderSlots: available, choose: { selectedSlot = $0 })
                     if let selection {
                         WeeklySlotCard(ledger: ledger, entry: entry, slot: selection, today: today,
-                            play: { play(.league($0)) }, abandon: { abandoning = LeagueAbandonOffer(attempt: $0, generation: store.saveGeneration) })
+                            reminderAvailable: available.contains(selection.number), play: { play(.league($0)) }, abandon: { abandoning = LeagueAbandonOffer(attempt: $0, generation: store.saveGeneration) })
                             .id("\(ledger.week.monday)|\(ledger.league.rawValue)|\(selection.number)|\(ledger.attempts[selection.number] ?? 0)|\(ledger.openAttempt?.identity ?? "")")
                     }
                     // The sixth node is absent until all five real Cosmic solves are complete.
@@ -1304,7 +1316,11 @@ private struct ScoredLeagueScreen: View {
                         Button { selectedSlot = singular.number } label: {
                             Label("Event Horizon · Singular", systemImage: "sparkles")
                                 .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                                .overlay(alignment: .topTrailing) {
+                                    if available.contains(singular.number) { ChallengeAvailabilityMark() }
+                                }
                         }.buttonStyle(.borderedProminent)
+                         .accessibilityValue(available.contains(singular.number) ? "Unfinished puzzle available" : "")
                          .accessibilityIdentifier("league-event-horizon")
                     }
 
@@ -1404,6 +1420,7 @@ private struct WeeklyLeagueOrbit: View {
     let entry: WeeklyLeagueEntry
     let today: DayKey
     let selected: Int?
+    let reminderSlots: Set<Int>
     let choose: (Int) -> Void
     @State private var width: CGFloat = 300
 
@@ -1475,6 +1492,7 @@ private struct WeeklyLeagueOrbit: View {
         let active = ledger.openAttempt?.slot == slot
         let exhausted = ledger.remaining(for: slot, entry: entry) == 0
         let appearance = LeagueOrbitSlotAppearance(active: active, solved: solved, released: released, exhausted: exhausted)
+        let available = reminderSlots.contains(slot.number) && !solved
         let date = slot.releaseInstant
         return Button { choose(slot.number) } label: {
             VStack(spacing: 3) {
@@ -1485,6 +1503,9 @@ private struct WeeklyLeagueOrbit: View {
                 ZStack(alignment: .bottomTrailing) {
                     PlanetBadge(kind: slot.family, size: compact ? min(44, width * 0.14) : 52)
                         .saturation(appearance.isLit ? 1 : 0).opacity(appearance.isLit ? 1 : 0.6)
+                        .overlay(alignment: .topTrailing) {
+                            if available { ChallengeAvailabilityMark() }
+                        }
                         .background {
                             if selected == slot.number {
                                 Circle().strokeBorder(Theme.hint, lineWidth: 2).padding(-3)
@@ -1502,7 +1523,7 @@ private struct WeeklyLeagueOrbit: View {
             }
             .frame(width: compact ? width * 0.30 : nil).frame(minHeight: 44)
         }.buttonStyle(.plain)
-         .accessibilityLabel("\(slot.family.displayName), \(date.formatted(date: .abbreviated, time: .shortened)), \(appearance.label)")
+         .accessibilityLabel("\(slot.family.displayName), \(date.formatted(date: .abbreviated, time: .shortened)), \(appearance.label)\(available ? ", unfinished puzzle available" : "")")
          .accessibilityAddTraits(selected == slot.number ? .isSelected : [])
          .accessibilityIdentifier("league-slot-\(slot.number)")
     }
@@ -1514,6 +1535,7 @@ private struct WeeklySlotCard: View {
     let entry: WeeklyLeagueEntry
     let slot: WeeklyLeaguePolicy.Slot
     let today: DayKey
+    let reminderAvailable: Bool
     let play: (LeagueAttempt) -> Void
     let abandon: (LeagueAttempt) -> Void
     @State private var reference: LeagueScoring.Reference?
@@ -1525,10 +1547,15 @@ private struct WeeklySlotCard: View {
         let open = ledger.openAttempt.flatMap { $0.slot == slot ? $0 : nil }
         let released = today >= slot.releasedOn
         let solved = ledger.best[slot.number]
+        let available = reminderAvailable && solved == nil
+            && (open != nil || (candidate != nil && ledger.openAttempt == nil))
         Panel(tint: slot.family.color) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     PlanetBadge(kind: slot.family, size: 46)
+                        .overlay(alignment: .topTrailing) {
+                            if available { ChallengeAvailabilityMark() }
+                        }
                     VStack(alignment: .leading, spacing: 3) {
                         Text(slot.family.displayName).font(.headline)
                         HStack(spacing: 5) {
@@ -1566,6 +1593,7 @@ private struct WeeklySlotCard: View {
                     RunningClock(attempt: wrapped, tries: "")
                     HStack {
                         Button("Resume") { play(wrapped) }.buttonStyle(.borderedProminent)
+                            .accessibilityValue(available ? "Unfinished puzzle available to resume" : "")
                         Spacer()
                         Button("Abandon", role: .destructive) { abandon(wrapped) }
                     }
@@ -1578,6 +1606,7 @@ private struct WeeklySlotCard: View {
                             if let candidate { play(.init(scored: .init(weekly: candidate))) }
                         }.buttonStyle(.borderedProminent)
                          .disabled(candidate == nil || ledger.openAttempt != nil)
+                         .accessibilityValue(available ? "Unfinished puzzle available" : "")
                          .accessibilityIdentifier("league-score-open-\(slot.number)")
                         Spacer()
                     }

@@ -34,7 +34,14 @@ struct DailyLadder: View {
         let level = chosen ?? store.currentDailyTier(day)
         // Worked out once for all five: which levels are open looks through the player's history.
         let open = store.openDailyTiers(day)
-        let states = DailyChallenge.tiers.map { LevelState($0, day: day, open: open, store: store, purchases: purchases) }
+        // DailyLadder is also used by Archive. Only today's available,
+        // unfinished puzzles get a gentle mark, never a past day's streak.
+        let available = day == store.currentGameDay
+            ? ReminderAvailability.dailyKinds(day: day, store: store, purchases: purchases) : [:]
+        let states = DailyChallenge.tiers.map {
+            LevelState($0, day: day, open: open, store: store, purchases: purchases,
+                       reminderKinds: available[$0] ?? [])
+        }
         let state = states[DailyChallenge.tiers.firstIndex(of: level) ?? 0]
         let arrangement = navigation.isSide ? AnyLayout(PaneLayout(navigation: navigation, daily: true)) : AnyLayout(VStackLayout(spacing: 14))
         arrangement {
@@ -199,15 +206,19 @@ private struct LevelState: Identifiable {
     let isOpen: Bool
     /// Its extras can be played, so they show once it's cleared.
     let hasExtras: Bool
+    let reminderKinds: Set<PuzzleKind>
 
     @MainActor
-    init(_ level: Difficulty, day: DayKey, open: [Difficulty], store: ProgressStore, purchases: Purchases) {
+    init(_ level: Difficulty, day: DayKey, open: [Difficulty], store: ProgressStore, purchases: Purchases,
+         reminderKinds: Set<PuzzleKind>) {
         self.level = level
         kinds = store.dailyKinds(day, tier: level)
         solved = store.dailyCompleted(day, tier: level).intersection(kinds)
         precleared = store.dailyPreclearedTiers(day).contains(level)
         preclearEarned = store.dailyPreclearEarned(day, tier: level)
         isOpen = open.contains(level)
+        self.reminderKinds = isOpen && !precleared
+            ? reminderKinds.intersection(kinds).subtracting(solved) : []
         let policy = purchases.policy(for: store)
         hasExtras = policy.access(to: .dailyExtras).isPlayable
     }
@@ -224,6 +235,10 @@ private struct LevelState: Identifiable {
         if hasUntimed { return "pre-cleared, \(preclearEarned ? "Stardust earned" : "solve one to earn Stardust"), \(solved.count) of \(kinds.count) solved for records" }
         if isCleared { return "cleared" }
         return "\(solved.count) of \(kinds.count) solved"
+    }
+
+    var spokenWithAvailability: String {
+        spoken + (reminderKinds.isEmpty ? "" : ", \(reminderKinds.count) available today")
     }
 }
 
@@ -245,10 +260,14 @@ private struct LevelPicker: View {
             Menu {
                 ForEach(states) { item in
                     Button("\(item.level.displayName), \(item.spoken)") { pick(item.level) }
+                        .accessibilityLabel("\(item.level.displayName), \(item.spokenWithAvailability)")
                 }
             } label: {
                 HStack(spacing: 10) {
                     LevelBody(level: state.level, size: 28, glow: state.isOpen ? 0.7 : 0.15)
+                        .overlay(alignment: .topTrailing) {
+                            if !state.reminderKinds.isEmpty { ChallengeAvailabilityMark() }
+                        }
                     Text(state.level.displayName).font(.headline)
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.up.chevron.down").font(.subheadline.weight(.bold))
@@ -258,7 +277,7 @@ private struct LevelPicker: View {
                 .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.panelStroke))
             }
-            .accessibilityLabel("Level: \(state.level.displayName), \(state.spoken)")
+            .accessibilityLabel("Level: \(state.level.displayName), \(state.spokenWithAvailability)")
             .accessibilityIdentifier("daily-levels")
         } else {
             HStack(spacing: 2) {
@@ -293,6 +312,8 @@ private struct LevelButton: View {
                             .foregroundStyle(.white, state.hasUntimed ? infinityGold : .green)
                     } else if !state.isOpen {
                         Image(systemName: "lock.fill")
+                    } else if !state.reminderKinds.isEmpty {
+                        ChallengeAvailabilityMark()
                     }
                 }
                 .font(.system(size: 9, weight: .bold))
@@ -315,7 +336,7 @@ private struct LevelButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
-        .accessibilityLabel("\(state.level.displayName), \(state.spoken)")
+        .accessibilityLabel("\(state.level.displayName), \(state.spokenWithAvailability)")
         .accessibilityAddTraits(isChosen ? .isSelected : [])
         .accessibilityIdentifier("daily-level-\(state.level.rawValue)")
     }
@@ -367,13 +388,14 @@ private struct LevelOrbit: View {
                 .frame(width: bodySize, height: bodySize)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onMiddle($0) }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(level.displayName): \(state.spoken)")
+                .accessibilityLabel("\(level.displayName): \(state.spokenWithAvailability)")
                 .accessibilityAddTraits(.isHeader)
                 .accessibilitySortPriority(Double(DailyChallenge.setSize + 1))
                 ForEach(Array(state.kinds.enumerated()), id: \.offset) { index, kind in
                     ZStack(alignment: .top) {
                         if state.isOpen {
-                            DailyPlanet(kind: kind, level: level, done: state.solved.contains(kind), precleared: state.precleared && !state.solved.contains(kind), size: fit.planet) {
+                            DailyPlanet(kind: kind, level: level, done: state.solved.contains(kind), precleared: state.precleared && !state.solved.contains(kind),
+                                        availableToday: state.reminderKinds.contains(kind), size: fit.planet) {
                                 play(.daily(kind, day, tier: level))
                             }
                             // Clockwise from the top, after the middle.
@@ -401,11 +423,13 @@ private struct LevelOrbit: View {
     private var list: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(state.spoken)
+                .accessibilityLabel(state.spokenWithAvailability)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white.opacity(0.8))
                 .accessibilityAddTraits(.isHeader)
             ForEach(state.kinds) { kind in
-                DailyRow(kind: kind, level: state.level, done: state.solved.contains(kind), precleared: state.precleared && !state.solved.contains(kind)) {
+                DailyRow(kind: kind, level: state.level, done: state.solved.contains(kind), precleared: state.precleared && !state.solved.contains(kind),
+                         availableToday: state.reminderKinds.contains(kind)) {
                     play(.daily(kind, day, tier: state.level))
                 }
             }
@@ -573,12 +597,27 @@ private struct OrbitMiddle: View {
     }
 }
 
+/// A static, decorative accent for an available unfinished challenge. The
+/// existing interactive control describes availability to VoiceOver; the
+/// mark itself is never a separate hit target or layout participant.
+struct ChallengeAvailabilityMark: View {
+    var body: some View {
+        Image(systemName: "sparkle")
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(Theme.hint)
+            .shadow(color: Theme.space, radius: 1.5)
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
+    }
+}
+
 /// One puzzle in the orbit, or among the extras: its planet with its name underneath.
 private struct DailyPlanet: View {
     let kind: PuzzleKind
     let level: Difficulty
     let done: Bool
     var precleared = false
+    var availableToday = false
     /// A Plus extra beyond the player's five: played for fun, with no reward.
     var isExtra = false
     /// The planet's diameter.
@@ -587,13 +626,13 @@ private struct DailyPlanet: View {
 
     var body: some View {
         Button(action: action) {
-            PlanetCell(kind: kind, done: done, precleared: precleared, isExtra: isExtra, size: size)
+            PlanetCell(kind: kind, done: done, precleared: precleared, availableToday: availableToday, isExtra: isExtra, size: size)
                 // In the orbit it takes the whole width its name may use. At its own exact width a
                 // name could still wrap once drawn, and pull its planet off the ring.
                 .frame(maxWidth: isExtra ? nil : .infinity)
         }
         .buttonStyle(PressableStyle())
-        .dailyAccessibility(kind, level: level, done: done, precleared: precleared, isExtra: isExtra)
+        .dailyAccessibility(kind, level: level, done: done, precleared: precleared, isExtra: isExtra, availableToday: availableToday)
     }
 }
 
@@ -601,6 +640,7 @@ private struct PlanetCell: View {
     let kind: PuzzleKind
     let done: Bool
     var precleared = false
+    var availableToday = false
     let isExtra: Bool
     let size: CGFloat
 
@@ -614,6 +654,7 @@ private struct PlanetCell: View {
                 .background(Circle().fill(Theme.space).padding(1))
                 .overlay(alignment: .bottomTrailing) {
                     if done || precleared { SolvedMark(precleared: precleared).font(.system(size: size * 0.34, weight: .bold)).offset(x: 3, y: 2) }
+                    else if availableToday && !isExtra { ChallengeAvailabilityMark() }
                 }
             Text(kind.displayName)
                 .font(font.weight(.semibold))
@@ -658,6 +699,7 @@ private struct DailyRow: View {
     let level: Difficulty
     let done: Bool
     var precleared = false
+    var availableToday = false
     var isExtra = false
     let action: () -> Void
     @ScaledMetric(relativeTo: .footnote) private var dot: CGFloat = 30
@@ -666,6 +708,9 @@ private struct DailyRow: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 PlanetDot(kind: kind, size: dot)
+                    .overlay(alignment: .bottomTrailing) {
+                        if availableToday && !done && !precleared && !isExtra { ChallengeAvailabilityMark() }
+                    }
                 Text(kind.displayName)
                     .font(.footnote.weight(.semibold))
                     .multilineTextAlignment(.leading)
@@ -679,15 +724,16 @@ private struct DailyRow: View {
             .cosmicCard(kind.color, radius: 16, emphasis: done ? 0.55 : 1)
         }
         .buttonStyle(PressableStyle())
-        .dailyAccessibility(kind, level: level, done: done, precleared: precleared, isExtra: isExtra)
+        .dailyAccessibility(kind, level: level, done: done, precleared: precleared, isExtra: isExtra, availableToday: availableToday)
     }
 }
 
 private extension View {
     /// How every daily reads aloud, and its id. The first level keeps the plain id; later levels
     /// and extras name theirs, since a type can repeat.
-    func dailyAccessibility(_ kind: PuzzleKind, level: Difficulty, done: Bool, precleared: Bool, isExtra: Bool) -> some View {
-        accessibilityLabel("Daily \(kind.displayName), \(level.displayName)\(isExtra ? ", extra" : "")\(done ? ", completed" : precleared ? ", pre-cleared, no time record" : "")")
+    func dailyAccessibility(_ kind: PuzzleKind, level: Difficulty, done: Bool, precleared: Bool, isExtra: Bool,
+                            availableToday: Bool) -> some View {
+        accessibilityLabel("Daily \(kind.displayName), \(level.displayName)\(isExtra ? ", extra" : "")\(done ? ", completed" : precleared ? ", pre-cleared, no time record" : availableToday && !isExtra ? ", available today" : "")")
             .accessibilityIdentifier(isExtra ? "daily-extra-\(level.rawValue)-\(kind.rawValue)"
                                      : level == DailyChallenge.tiers[0] ? "daily-\(kind.rawValue)" : "daily-\(level.rawValue)-\(kind.rawValue)")
     }

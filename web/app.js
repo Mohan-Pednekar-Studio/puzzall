@@ -299,6 +299,7 @@ function command(type, extra={}, paint=true) {
     const oldDay=Math.floor(oldSample/86400),newDay=Math.floor(commandTime/86400)
     const practiceDayChanged=backgroundRefresh&&previous?.practice&&result.practice&&oldDay!==newDay
     const weekChanged=practiceDayChanged&&Math.floor((oldDay+3)/7)!==Math.floor((newDay+3)/7)
+    const dailyDateChanged=backgroundRefresh&&previous?.daily&&result.daily&&previous.daily.day!==result.daily.day
     const moved=previous?.puzzleID===result.puzzleID&&(previous?.entries?.some((v,i)=>v!==result.entries[i]) || JSON.stringify(previous?.mazeEdges)!==JSON.stringify(result.mazeEdges))
     if(!result.error&&moved&&model.haptics&&typeof navigator.vibrate==='function'&&['set','paint','move','undo','mazeStroke','mazeDraw','mazeTap','mazeRemove'].includes(type)){
       const strength=['beginner','easy','medium','hard','expert'].indexOf(model.difficulty)+1
@@ -309,7 +310,7 @@ function command(type, extra={}, paint=true) {
     if (['start','startDaily','startPack','startPractice','abandonPractice','restart','resume','leave','viewMode'].includes(type)&&!result.error) { stop(); elapsed=result.elapsed; selected=null; pencil=false; brush=1; pieceTransforms={} }
     if(type==='startPractice'&&!result.error&&result.started&&!result.completed)resume()
     if (result.completed) { stop(); elapsed=result.elapsed }
-    if (paint||boardClosed||parkedExpired||practiceDayChanged) {
+    if (paint||boardClosed||parkedExpired||practiceDayChanged||dailyDateChanged) {
       status(result.error??(parkedExpired||weekChanged?'This practice week ended. Start a puzzle from the new week.':result.completed?'Puzzle solved!':''))
       render()
     }
@@ -322,6 +323,7 @@ function renderHUD() {
   if (!model) return
   if(model.mode==='practice'&&!(model.size&&!model.completed)&&practiceZone!==Intl.DateTimeFormat().resolvedOptions().timeZone+'/'+new Date().getTimezoneOffset())renderPractice()
   updateLeagueDeadline()
+  renderDailyNudges()
   $('streakButton').textContent=`🔥 ${model.streak}`;$('streakButton').disabled=stale||busy
   updateRefill()
   $('core').textContent=`${model.core}/${model.capacity}`; $('vault').textContent=`Vault ${model.vault}`;renderWallet()
@@ -564,6 +566,13 @@ new ResizeObserver(()=>{
   const current=model.practice.leagues.findIndex(l=>l.id===model.practice.league)
   drawLeagueOrbit(practiceDrag?.dragging?practiceDrag.focus:current,current)
 }).observe($('leagueTiles'))
+function practiceResume(p,c){
+  const parked=model.resume.filter(r=>{
+    const parts=r.id.split('|'),day=Date.parse(parts[1]+'T00:00:00Z')/1000
+    return parts.length===4&&parts[0]==='practice'&&Number(parts[2])===p.league&&Number(parts[3])===c.slot&&day>=p.startsAt&&day<p.closesAt
+  })
+  return parked.length===1?parked[0]:null
+}
 function renderPractice(){
   const p=model.practice
   if($('practicePanel').hidden||!p)return
@@ -595,7 +604,11 @@ function renderPractice(){
     const b=card('',`Inspect ${c.kind}`,()=>{practiceSelection=c.slot;renderPractice()})
     b.className='league-slot';b.dataset.slot=String(c.slot);b.dataset.state=status.toLowerCase().replace(' ','-')
     b.setAttribute('aria-pressed',String(c.slot===practiceSelection))
-    b.setAttribute('aria-description',`${status} · ${c.released?'Released':'Opens'} ${practiceLocalTime(c.releaseAt)}`)
+    // Local practice remains only an on-page availability indicator,
+    // never a ranking or a League navigation reminder.
+    const nudge=!stale&&!busy&&c.released&&!c.solved?(c.active&&practiceResume(p,c)?'resume':c.available&&c.remaining>0?'available':''):''
+    if(nudge)b.dataset.nudge=nudge
+    b.setAttribute('aria-description',`${status} · ${c.released?'Released':'Opens'} ${practiceLocalTime(c.releaseAt)}${nudge==='resume'?' · Resume local practice':nudge==='available'?' · Local practice available':''}`)
     b.append(node('span','league-weekday',weekday.format(new Date(c.releaseAt*1000))),planetDot(model.catalog.find(k=>k.name===c.kind)?.id),node('span','planet-label',c.kind))
     if(status!=='Released')b.append(node('span','league-slot-state',status==='Locked'?'🔒':status==='Solved'?'✓':status==='Exhausted'?'–':'◷'))
     return b
@@ -617,13 +630,10 @@ function renderPractice(){
     else if(c.active){
       // Read the exact existing resume key, never infer a new attempt from
       // a family name or reference time. The engine validates resume again.
-      const parked=model.resume.filter(r=>{
-        const parts=r.id.split('|'),day=Date.parse(parts[1]+'T00:00:00Z')/1000
-        return parts.length===4&&parts[0]==='practice'&&Number(parts[2])===p.league&&Number(parts[3])===c.slot&&day>=p.startsAt&&day<p.closesAt
-      })
+      const parked=practiceResume(p,c)
       detail.append(node('small','practice-status',c.solved?'Open retry · Previous score recorded':'Open attempt · Clock running'))
-      if(parked.length===1){
-        const resume=card('Resume','Resume selected '+c.kind,()=>command('resume',{resumeID:parked[0].id}))
+      if(parked){
+        const resume=card('Resume','Resume selected '+c.kind,()=>command('resume',{resumeID:parked.id}))
         resume.className='practice-open';detail.append(resume)
       }else detail.append(node('small','practice-status','Resume from saved puzzles'))
     }
@@ -783,6 +793,22 @@ $('streakClose').onclick=()=>$('streakDialog').close()
 $('reduceMotion').onchange=()=>command('settings',{reducedMotion:$('reduceMotion').checked})
 $('hapticToggle').onchange=()=>command('settings',{haptics:$('hapticToggle').checked})
 $('achievementFilter').onchange=renderProfile
+// Static, read-only availability decoration on existing navigation and
+// puzzle hit targets. No prompt, live announcement, clock or extra layout.
+function renderDailyNudges(){
+  const n=!stale&&!busy&&!(model.size&&!model.completed)?model.dailyNudge:null
+  const set=(el,kind,description)=>{
+    if(kind){el.dataset.nudge=kind;el.setAttribute('aria-description',description)}
+    else{delete el.dataset.nudge;el.removeAttribute('aria-description')}
+  }
+  const nav=$('modeToday')
+  const mode=n?.resume.length?'resume':n?.available.length?'available':''
+  set(nav,mode,mode==='resume'?"Resume today's Daily puzzle":"Today's Daily puzzles available")
+  for(const b of $('dailyCards').querySelectorAll('button[data-daily-key]')){
+    const kind=n?.resume.includes(b.dataset.dailyKey)?'resume':n?.available.includes(b.dataset.dailyKey)?'available':''
+    set(b,kind,kind==='resume'?'Saved Daily puzzle ready to resume':'Daily puzzle available')
+  }
+}
 function renderDaily(){
   if($('dailyPanel').hidden||!model.daily)return
   const d=model.daily
@@ -817,13 +843,15 @@ function renderDaily(){
     return
   }
   $('dailyCards').replaceChildren(...(tier?.puzzles??[]).map(p=>{
-    const parked=model.resume.find(r=>r.id===`daily|${d.day}|${p.kind}|${tier.id}`)
+    const key=`daily|${d.day}|${p.kind}|${tier.id}`
+    const parked=model.resume.find(r=>r.id===key)
     const b=document.createElement('button');b.textContent=(parked?'Resume ':'')+p.name+(p.completed?' ✓':'');b.disabled=stale||busy||!tier.open
     b.onclick=()=>{if(parked){command('resume',{resumeID:parked.id});return}
       if(command('startDaily',{kind:p.kind,difficulty:tier.id})&&!localStorage.getItem(rulesSeenKey()))showRules()}
-    b.setAttribute('aria-label',b.textContent);b.className='orbit-planet';cardPlanet(b,p.kind,(parked?'Resume ':'')+p.name+(p.completed?' ✓':''))
+    b.setAttribute('aria-label',b.textContent);b.className='orbit-planet';b.dataset.dailyKey=key;cardPlanet(b,p.kind,(parked?'Resume ':'')+p.name+(p.completed?' ✓':''))
     return b
   }))
+  renderDailyNudges()
 }
 function choose(i) {
   if(model.moveBased) {
@@ -1067,7 +1095,10 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();move(null)}
 })
 function persistPaused() { cancelMazeStroke(); if(model&&running&&!stale){stop();command('tick')} }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)persistPaused()})
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)persistPaused()
+  else if(model&&!busy&&!stale&&(!model.size||model.completed))command('view',{},false)
+})
 window.addEventListener('pagehide',persistPaused)
 window.addEventListener('storage',e=>{
   if(e.key===saveKey&&e.newValue!==saved){stale=true;stop();render();status('Another tab changed your save. Reload to continue.')}
