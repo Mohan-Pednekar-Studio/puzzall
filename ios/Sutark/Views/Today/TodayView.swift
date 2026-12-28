@@ -14,6 +14,7 @@ struct TodayView: View {
     @Environment(\.shoulderHUD) private var shoulderHUD
     @Environment(\.usesRootResumeAccessory) private var usesRootResumeAccessory
 
+
     var body: some View {
         let summary = store.streak(today: today)
         let streak = summary.current
@@ -37,6 +38,16 @@ struct TodayView: View {
             .id(last.puzzle.id)
         }) {
             TabHeader(title: "SuTark", subtitle: today.date().formatted(date: .abbreviated, time: .omitted)) {
+                if !store.initialTutorialClaimed && store.totalSolved == 0 && store.gameToContinue == nil {
+                    TutorialLessonLink(kind: .latinSquare, starter: true) {
+                        Image(systemName: "lightbulb.fill")
+                            .font(.headline).foregroundStyle(.cyan)
+                            .frame(width: 44, height: 44)
+                            .background(.cyan.opacity(0.14), in: Circle())
+                    }
+                    .accessibilityLabel("First steps, guided tutorial with free practice Photons")
+                    .accessibilityIdentifier("today-guided-tutorial")
+                }
                 NavigationLink {
                     StreakDetailView(today: today)
                 } label: {

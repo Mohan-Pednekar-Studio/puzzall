@@ -212,3 +212,5 @@ League carousel user-drag tier crossings and the owned departure use the orbit h
 ## Game-owned dialogs (#228)
 
 Presentation or cancellation is silent. A successful explicit Vault refill retains existing `.confirm`, a confirmed ad credit retains `.reward`, restart keeps the existing destructive event, and Check/mistake removal keeps its existing model feedback. No extra vibration for merely opening a shortage or purchase decision; existing independent sound/haptics settings and provider boundaries remain unchanged.
+
+Guided practice uses the same select/place/clear/paint/move/undo/hint/toggle feedback as real boards, with checkClean only on a clean Check. Practice completion or navigation is silent. An acknowledged one-time starter Core refill plays the existing reward cue once; replay, failed claim, dismissal, and a dev-only receipt reset are silent. Never play a competitive celebration for practice.

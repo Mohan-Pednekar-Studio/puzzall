@@ -72,6 +72,10 @@ The owner's wording: player-visible text says *Today*, *Daily* or *daily challen
 
 Dailies and pack levels are rebuilt from their seeds on every device, so players can come back to them. `DailyPinTests` pins their fingerprints. If a generator change breaks a pin, don't edit the pin: keep the old path under its generator version (`DailyChallenge.generatorHistory`, `PuzzleGenerator.currentVersion`) and start the new one on a day nobody has played yet. New packs only ever add pins. Each player's daily sets (five types per ladder tier, drawn by `DailyChallenge.kinds(on:tier:player:)` from the day's pool) are pinned too, by `DailySetTests`: a new puzzle type joins the dailies through a new `DailyChallenge.poolHistory` entry that starts on an unplayed day, never by editing the current pool.
 
+### Guided tutorials
+
+Practice runs in an isolated, untimed `TutorialPractice` using the real board reducer and native controls. Each lesson includes one free sample Hint and Check, with free hint deepening; it never changes the real wallet, unlocks, stats, achievements, competitive results or saved puzzles. Starter First steps uses a separate player-derived procedural Latin Square and a bounded replay proof. The initial receipt and Core refill are atomic in the real save or canonical writer transaction, at most once; Vault and retained excess stay untouched. Replays and contextual lessons grant no reward. Preserve the consumed marker on save reset/copy and migration; only an isolated dev-save receipt reset can test it again. Never show tutorial aids in a live competitive game. Until canonical sync is enabled and physically verified, independent local installations have independent saves; do not claim cross-device benefit deduplication for the dormant feature.
+
 ### Game controls: fair play at the bottom, help at the top
 
 The owner's rule: "anything that is allowed in competition should be at the bottom and penalising actions go at the top".

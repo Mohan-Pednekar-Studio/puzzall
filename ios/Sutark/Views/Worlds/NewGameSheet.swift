@@ -74,6 +74,15 @@ struct NewGameSheet: View {
                     }
                 }
 
+                TutorialLessonLink(kind: kind) {
+                    HStack {
+                        Label("Guided practice", systemImage: "lightbulb").font(.subheadline.weight(.semibold))
+                        Spacer()
+                        Text("Free").font(.caption).foregroundStyle(.cyan)
+                        Image(systemName: "chevron.right").font(.caption)
+                    }.padding(12).cosmicCard(kind.color, radius: 14)
+                }.accessibilityIdentifier("new-game-tutorial")
+
                 // Reading the rules is not playing: no haptic.
                 DisclosureGroup(isExpanded: $showRules) {
                     VStack(alignment: .leading, spacing: 8) {

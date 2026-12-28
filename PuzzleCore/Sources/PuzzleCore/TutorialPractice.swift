@@ -28,7 +28,7 @@ public struct TutorialPractice: Sendable {
 
     /// Exactly one sample Hint and Check are included; deepening the existing Hint is free.
     public var freePhotons: Int { 2 - (usedHint ? 1 : 0) - (usedCheck ? 1 : 0) }
-    public var isComplete: Bool { session.completed || (usedHint && usedCheck && madeMove) }
+    public var isComplete: Bool { session.completed || (usedHint && usedCheck && madeMove && session.checkFinding == nil) }
     public var hintCells: Set<Int> { Set(hint?.cells(at: hintDepth) ?? []) }
 
     /// A lesson uses the same validated board command reducer as real play. Only the practice

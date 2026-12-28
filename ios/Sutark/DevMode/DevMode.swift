@@ -137,6 +137,15 @@ final class DevModeController {
         status = "The dev save is empty again."
     }
 
+    /// Test the one-time refill again only on the isolated dev save. No live wallet or
+    /// visible lesson completion is simulated here; the tester must play the real tutorial.
+    func resetTutorialReceipt() {
+        guard isActive, let store, store.saveKey == ProgressStore.devSaveKey else { return }
+        store.editSave { $0.initialTutorialClaimed = nil }
+        store.flush()
+        status = "Starter tutorial can be completed again on the dev save."
+    }
+
     private func apply() {
         guard let store else { return }
         let on = isActive && available

@@ -218,7 +218,7 @@ struct GameView: View {
         // A clock that How to play paused stays paused until the player taps Resume.
         .sheet(isPresented: $showRules) {
             if let kind = model.puzzle?.kind ?? model.route.kind {
-                RulesSheet(kind: kind, timed: model.isTimed, onClose: { showRules = false })
+                RulesSheet(kind: kind, timed: model.isTimed, onClose: { showRules = false }, allowPractice: !competitiveAppearance)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
@@ -1147,6 +1147,7 @@ struct RulesSheet: View {
     let kind: PuzzleKind
     var timed = true
     let onClose: () -> Void
+    var allowPractice = true
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -1186,6 +1187,13 @@ struct RulesSheet: View {
                             Text(rule)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                    }
+                    if allowPractice {
+                        TutorialLessonLink(kind: kind) {
+                            Label("Try guided practice · free", systemImage: "lightbulb")
+                                .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                                .cosmicCard(kind.color, radius: 14)
+                        }.accessibilityIdentifier("rules-guided-tutorial")
                     }
                     if timed {
                         Text(kind == .maze ? "The first removed edge is free. Every further edge removed, including grouped Undo, adds 1 second, then 2, and so on (more in higher leagues)." : "Undoing, erasing or overwriting your latest move is free. Going further back adds time: 1 second, then 2, and so on through the puzzle (more in higher leagues).")

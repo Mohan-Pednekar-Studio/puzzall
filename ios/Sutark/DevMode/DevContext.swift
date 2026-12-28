@@ -55,7 +55,7 @@ enum DevScreen: Hashable, CaseIterable {
 enum DevSection: CaseIterable, Hashable {
     case save, time
     case openPuzzle, ladder, streak, flights, haptics, sky, photons, infinity
-    case collections, achievements, friends, league, expedition
+    case collections, achievements, friends, league, expedition, tutorials
     case rawSave
 
     /// Where the section shows without Show all. `nil`: on every screen. Empty: only in Show all.
@@ -64,6 +64,7 @@ enum DevSection: CaseIterable, Hashable {
         case .save, .time: nil
         case .openPuzzle: [.puzzle]
         case .ladder: [.today]
+        case .tutorials: [.today, .profile]
         case .streak: [.today, .profile]
         case .flights: [.today, .league]
         case .haptics: [.puzzle, .profile]
@@ -115,7 +116,7 @@ enum DevCategory: String, CaseIterable, Identifiable {
         case .context: []
         case .save: [.save, .time]
         case .puzzle: [.openPuzzle]
-        case .daily: [.ladder]
+        case .daily: [.ladder, .tutorials]
         case .streak: [.streak]
         case .flights: [.flights]
         case .sky: [.sky]

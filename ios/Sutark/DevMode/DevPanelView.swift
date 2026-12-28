@@ -109,6 +109,11 @@ struct DevPanelView: View {
                         }
                     }
                     if shows(.ladder) { dailySection }
+                    if shows(.tutorials) {
+                        Section("Tutorials") {
+                            Button("Reset starter tutorial receipt") { dev.resetTutorialReceipt() }
+                        }
+                    }
                     if shows(.streak) { streakSection }
                     if shows(.flights) { flightSection }
                     if shows(.sky) { skySection }
