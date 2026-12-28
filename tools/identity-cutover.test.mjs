@@ -39,7 +39,7 @@ test('fresh storefront and Game Center catalogs do not target prior app',()=>{
 test('new release and native entrypoints fail closed before external cutover',()=>{
   for(const name of ['testflight','native-validation']){
     const workflow=read('.github/workflows/'+name+'.yml')
-    assert.match(workflow,/test "\$GITHUB_REPOSITORY" = mohanpednekar\/sutark[\s\S]*test "\$APP_BUNDLE" = com\.mohanpednekar\.sutark[\s\S]*test "\$DEV_GROUP" = 'Sutark Dev'[\s\S]*actions\/mac-admission@main/)
+    assert.match(workflow,/test "\$GITHUB_REPOSITORY" = mohanpednekar\/sutark[\s\S]*test "\$APP_BUNDLE" = com\.mohanpednekar\.sutark[\s\S]*test "\$DEV_GROUP" = 'Sutark Dev'[\s\S]*actions\/mac-admission@c0d77a668d6353e35ab4d1fc9d43cda1a06c0b56/)
   }
   assert.match(read('.github/workflows/web-preview.yml'),/github\.repository == 'mohanpednekar\/sutark' && vars\.SUTARK_PUBLIC_WEB_READY == 'true'/)
   assert.match(read('tools/publish-web-branch.sh'),/^branch=sutark-web-public$/m)
