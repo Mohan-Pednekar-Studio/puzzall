@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {bootstrap,APP_ID,BUNDLE} from './testflight-bootstrap.mjs'
+import {bootstrap,BUNDLE} from './testflight-bootstrap.mjs'
+const APP_ID='1234567890' // injected fixture; never used by the CLI or real network
 const oldId='6850096178', oldBundle='com.mohanpednekar.'+['logi','verse'].join('')
 const oldGroup={type:'betaGroups',id:'old-dev',attributes:{name:['Logi','verse Dev'].join(''),isInternalGroup:true}}
 const owner={type:'betaTesters',id:'authorized-owner'}
@@ -39,13 +40,13 @@ function setup({badIdentity=false, oldTesters=[owner], initial=[]}={}){
 }
 const silent=()=>{}
 test('dry run verifies identities and old sole tester without any mutation',async()=>{
-  const f=setup(), result=await bootstrap({request:f.request,copyOwner:true,log:silent})
+  const f=setup(), result=await bootstrap({request:f.request,appId:APP_ID,copyOwner:true,log:silent})
   assert.deepEqual(result,{created:4,added:3})
   assert.equal(f.writes.length,0)
 })
 test('apply creates exactly four groups, adds only verified owner to internal, and is idempotent',async()=>{
   const f=setup()
-  assert.deepEqual(await bootstrap({request:f.request,apply:true,copyOwner:true,log:silent}),{created:4,added:3})
+  assert.deepEqual(await bootstrap({request:f.request,appId:APP_ID,apply:true,copyOwner:true,log:silent}),{created:4,added:3})
   assert.equal(f.writes.length,7)
   assert.deepEqual(f.current.map(g=>g.attributes),[
     {name:'Sutark Dev',isInternalGroup:true,hasAccessToAllBuilds:true},
@@ -53,13 +54,13 @@ test('apply creates exactly four groups, adds only verified owner to internal, a
     {name:'Sutark Release Candidate',isInternalGroup:true,hasAccessToAllBuilds:false},
     {name:'Sutark Public',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:false}
   ])
-  assert.deepEqual(await bootstrap({request:f.request,apply:true,copyOwner:true,log:silent}),{created:0,added:0})
+  assert.deepEqual(await bootstrap({request:f.request,appId:APP_ID,apply:true,copyOwner:true,log:silent}),{created:0,added:0})
   assert.equal(f.writes.length,7)
   assert.equal(f.members.has('new-3'),false)
 })
 test('without copy-owner option never reads old account or creates memberships',async()=>{
   const f=setup()
-  assert.deepEqual(await bootstrap({request:f.request,apply:true,log:silent}),{created:4,added:0})
+  assert.deepEqual(await bootstrap({request:f.request,appId:APP_ID,apply:true,log:silent}),{created:4,added:0})
   assert.equal(f.writes.length,4)
   assert.equal(f.calls.some(c=>c.p.includes(oldId)),false)
 })
@@ -72,7 +73,13 @@ test('wrong bundle, ambiguous tester, duplicate or incompatible group fails befo
     [{initial:[sample,{...sample,id:'duplicate'}]},/Duplicate beta group/]
   ]){
     const f=setup(options)
-    await assert.rejects(bootstrap({request:f.request,apply:true,copyOwner:true,log:silent}),regex)
+    await assert.rejects(bootstrap({request:f.request,appId:APP_ID,apply:true,copyOwner:true,log:silent}),regex)
     assert.equal(f.writes.length,0)
   }
+})
+
+test('an unverified app ID refuses all requests even when apply was requested',async()=>{
+  const f=setup()
+  await assert.rejects(bootstrap({request:f.request,appId:'',apply:true,copyOwner:true,log:silent}),/Fresh Apple app ID not verified/)
+  assert.equal(f.calls.length,0)
 })

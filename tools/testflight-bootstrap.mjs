@@ -40,10 +40,10 @@ async function app(request,id,bundle){
 }
 const listGroups=(request,id)=>collection(request,'/v1/apps/'+id+'/betaGroups?limit=200')
 const listTesters=(request,id)=>collection(request,'/v1/betaGroups/'+encodeURIComponent(id)+'/betaTesters?limit=200')
-export async function bootstrap({request,apply=false,copyOwner=false,log=console.log}){
-  if(!/^\d+$/.test(APP_ID))throw Error('Fresh Apple app ID not verified')
-  await app(request,APP_ID,BUNDLE)
-  const current=await listGroups(request,APP_ID)
+export async function bootstrap({request,apply=false,copyOwner=false,log=console.log,appId=APP_ID}){
+  if(!/^\d+$/.test(appId))throw Error('Fresh Apple app ID not verified')
+  await app(request,appId,BUNDLE)
+  const current=await listGroups(request,appId)
   let owner
   if(copyOwner){
     // Read-only historical lookup: owner is the sole existing old Dev tester.
@@ -71,7 +71,7 @@ export async function bootstrap({request,apply=false,copyOwner=false,log=console
     if(!group){
       log((apply?'Creating ':'Would create ')+expected.name)
       if(apply){
-        const {data}=await request('POST','/v1/betaGroups',{data:{type:'betaGroups',attributes:expected,relationships:{app:{data:{type:'apps',id:APP_ID}}}}})
+        const {data}=await request('POST','/v1/betaGroups',{data:{type:'betaGroups',attributes:expected,relationships:{app:{data:{type:'apps',id:appId}}}}})
         validate(data,expected)
         group=data
       }
@@ -84,7 +84,7 @@ export async function bootstrap({request,apply=false,copyOwner=false,log=console
     }
   }
   if(apply){
-    const actual=await listGroups(request,APP_ID)
+    const actual=await listGroups(request,appId)
     for(const expected of groups){
       const group=unique(actual,expected.name)
       if(!group)throw Error('Group missing after creation')
