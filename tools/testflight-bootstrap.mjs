@@ -5,7 +5,7 @@
 import { token } from './game-center-setup.mjs'
 import { pathToFileURL } from 'node:url'
 const api='https://api.appstoreconnect.apple.com'
-export const APP_ID='', BUNDLE='com.mohanpednekar.sutark'
+export const APP_ID='6853097681', BUNDLE='com.mohanpednekar.sutark'
 const groups=[
   {name:'Sutark Dev',isInternalGroup:true,hasAccessToAllBuilds:true},
   {name:'Sutark Nightly',isInternalGroup:true,hasAccessToAllBuilds:false},

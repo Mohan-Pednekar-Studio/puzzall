@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {bootstrap,BUNDLE} from './testflight-bootstrap.mjs'
+import {bootstrap,APP_ID as configuredAppId,BUNDLE} from './testflight-bootstrap.mjs'
 const APP_ID='1234567890' // injected fixture; never used by the CLI or real network
 const oldId='6850096178', oldBundle='com.mohanpednekar.'+['logi','verse'].join('')
 const oldGroup={type:'betaGroups',id:'old-dev',attributes:{name:['Logi','verse Dev'].join(''),isInternalGroup:true}}
@@ -83,3 +83,5 @@ test('an unverified app ID refuses all requests even when apply was requested',a
   await assert.rejects(bootstrap({request:f.request,appId:'',apply:true,copyOwner:true,log:silent}),/Fresh Apple app ID not verified/)
   assert.equal(f.calls.length,0)
 })
+
+test('production CLI targets only the verified fresh Sutark Apple ID',()=>{assert.equal(configuredAppId,'6853097681')})

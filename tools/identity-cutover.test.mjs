@@ -44,7 +44,7 @@ test('new release and native entrypoints fail closed before external cutover',()
   for(const page of ['site/index.html','site/ios/index.html','site/watch/index.html','site/README.md']){
     const source=read(page)
     assert.doesNotMatch(source,/testflight\.apple\.com\/join\//)
-    assert.doesNotMatch(source,/apps\.apple\.com\/app\/id\d+/)
+    for(const match of source.matchAll(/apps\.apple\.com\/app\/id(\d+)/g))assert.equal(match[1],'6853097681')
     for(const prior of priorBrands)assert.doesNotMatch(source,new RegExp(prior,'i'))
   }
 })
