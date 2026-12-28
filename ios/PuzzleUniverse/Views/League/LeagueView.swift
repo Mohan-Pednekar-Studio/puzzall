@@ -1,5 +1,6 @@
 import PuzzleCore
 import SwiftUI
+import UIKit
 
 extension League {
     var symbol: String {
@@ -793,6 +794,7 @@ private struct LadderStrip: View {
     @State private var settledOwned = false
     @State private var blockedDrag = false
     @GestureState private var orbitGestureActive = false
+    @State private var nativePanActive = false
     let state: LeagueState
     let inspect: (League) -> Void
 
@@ -820,39 +822,41 @@ private struct LadderStrip: View {
                 }
             } else {
                 GeometryReader { proxy in
-                    LeagueOrbitScene(focus: position, pull: pull, state: state, inspect: inspectSphere)
+                    let scene = LeagueOrbitScene(focus: position, pull: pull, state: state, inspect: inspectSphere)
                         .contentShape(Rectangle())
-                        .simultaneousGesture(DragGesture(minimumDistance: 12)
+                    if #available(iOS 18.0, *) {
+                        scene.simultaneousGesture(LeagueOrbitPan { phase, dx, projected in
+                            switch phase {
+                            case .began:
+                                nativePanActive = true
+                                updateDrag(dx: dx, width: Double(proxy.size.width))
+                            case .changed:
+                                guard nativePanActive else { return }
+                                updateDrag(dx: dx, width: Double(proxy.size.width))
+                            case .ended:
+                                guard nativePanActive else { return }
+                                nativePanActive = false
+                                endDrag(dx: projected, width: Double(proxy.size.width))
+                            case .cancelled, .failed:
+                                guard nativePanActive else { return }
+                                nativePanActive = false
+                                cancelDrag()
+                            default: break
+                            }
+                        })
+                    } else {
+                        // Preserve the same orbit on iOS 17, where SwiftUI
+                        // cannot represent custom UIKit gesture recognizers.
+                        scene.simultaneousGesture(DragGesture(minimumDistance: 12)
                             .updating($orbitGestureActive) { _, active, _ in active = true }
                             .onChanged { value in
-                                let dx = value.translation.width
-                                guard abs(dx) > abs(value.translation.height) * 1.15 else { return }
-                                // A gesture beginning in an automatic transition cannot
-                                // pick up the model's already-final (but not yet rendered)
-                                // focus or acquire its magnetic detent mid-gesture.
-                                if isSettling { blockedDrag = true; return }
-                                guard !blockedDrag else { return }
-                                if dragStart == nil {
-                                    guard LeagueOrbitGeometry.canDepart(from: position, drag: Double(dx)) else { return }
-                                    settleID = UUID()
-                                    dragStart = position
-                                    magnetic = settledOwned
-                                    settledOwned = false
-                                    if magnetic { Haptics.shared.play(.toggle, playsSound: false) }
-                                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) { pull = 0 }
-                                }
-                                guard let start = dragStart else { return }
-                                focus = LeagueOrbitGeometry.focus(from: start, drag: Double(dx),
-                                    width: Double(proxy.size.width), magnetic: magnetic)
+                                guard abs(value.translation.width) > abs(value.translation.height) * 1.15 else { return }
+                                updateDrag(dx: Double(value.translation.width), width: Double(proxy.size.width))
                             }
                             .onEnded { value in
-                                if blockedDrag { blockedDrag = false; return }
-                                guard let start = dragStart else { return }
-                                let target = LeagueOrbitGeometry.focus(from: start,
-                                    drag: Double(value.predictedEndTranslation.width),
-                                    width: Double(proxy.size.width), magnetic: magnetic).rounded()
-                                settle(target)
+                                endDrag(dx: Double(value.predictedEndTranslation.width), width: Double(proxy.size.width))
                             })
+                    }
                 }
                 .aspectRatio(6.6 / 2.68, contentMode: .fit)
                 .frame(maxWidth: 640)
@@ -892,11 +896,39 @@ private struct LadderStrip: View {
     }
 
     private func inspectSphere(_ league: League) {
-        // The sphere's PrimitiveButtonStyle separately guarantees that its
-        // touch can only be a drag or a tap, never both. This guard just
-        // prevents inspection during an active automatic transition.
-        guard !orbitGestureActive, dragStart == nil, !isSettling, !blockedDrag else { return }
+        // The sphere only recognizes a tap, never a pan. This additional
+        // guard rejects activation during a moving or automatic transition.
+        guard !orbitGestureActive, !nativePanActive, dragStart == nil, !isSettling, !blockedDrag else { return }
         inspect(league)
+    }
+
+    private func updateDrag(dx: Double, width: Double) {
+        // A gesture beginning in an automatic transition cannot acquire
+        // the already-final model focus or magnetic detent mid-gesture.
+        if isSettling { blockedDrag = true; return }
+        guard !blockedDrag else { return }
+        if dragStart == nil {
+            guard LeagueOrbitGeometry.canDepart(from: position, drag: dx) else { return }
+            settleID = UUID()
+            dragStart = position
+            magnetic = settledOwned
+            settledOwned = false
+            if magnetic { Haptics.shared.play(.toggle, playsSound: false) }
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) { pull = 0 }
+        }
+        guard let start = dragStart else { return }
+        focus = LeagueOrbitGeometry.focus(from: start, drag: dx, width: width, magnetic: magnetic)
+    }
+
+    private func endDrag(dx: Double, width: Double) {
+        if blockedDrag { blockedDrag = false; return }
+        guard let start = dragStart else { return }
+        settle(LeagueOrbitGeometry.focus(from: start, drag: dx, width: width, magnetic: magnetic).rounded())
+    }
+
+    private func cancelDrag() {
+        blockedDrag = false
+        if dragStart != nil { settle(position.rounded()) }
     }
 
     private func reached(_ league: League) -> Bool {
@@ -948,7 +980,7 @@ private struct LadderStrip: View {
     private func reset() {
         settleID = UUID()
         dragStart = nil; magnetic = false; focus = nil
-        isSettling = false; blockedDrag = false
+        isSettling = false; blockedDrag = false; nativePanActive = false
         pull = state.hasJoined ? 1 : 0
         settledOwned = state.hasJoined
     }
@@ -977,31 +1009,111 @@ private struct LeagueOrbitPlacement: Layout {
     }
 }
 
-/// A sphere remains one real Button, with custom mutually exclusive touch
-/// recognition. The parent scene moves the orbit through its simultaneous
-/// drag; this Button only triggers when the touch is recognized as a tap.
-/// A horizontal or vertical drag cannot release a hidden/default Button
-/// action, even at a clamped endpoint or with Reduce Motion enabled.
+/// Native directional arbitration. Returning false before recognition
+/// gives a vertical touch to the surrounding ScrollView instead of merely
+/// ignoring its updates *after* a generic DragGesture has consumed it.
+@available(iOS 18.0, *)
+private final class LeagueOrbitHorizontalPanRecognizer: UIPanGestureRecognizer {}
+
+@available(iOS 18.0, *)
+private struct LeagueOrbitPan: UIGestureRecognizerRepresentable {
+    var action: (UIGestureRecognizer.State, Double, Double) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator()
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> LeagueOrbitHorizontalPanRecognizer {
+        let pan = LeagueOrbitHorizontalPanRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        pan.cancelsTouchesInView = true
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: LeagueOrbitHorizontalPanRecognizer, context: Context) {
+        // Window-space translations/velocity are in the same logical
+        // points as the unscaled orbit width. Project the final velocity
+        // briefly for inertia, never adding distance on cancellation.
+        let dx = Double(recognizer.translation(in: nil).x)
+        let projected = dx + Double(recognizer.velocity(in: nil).x) * 0.18
+        action(recognizer.state, dx, projected)
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+            let travel = pan.translation(in: nil)
+            // UIKit can still report zero translation at the recognition
+            // boundary. In that case its initial velocity supplies intent.
+            let direction = travel == .zero ? pan.velocity(in: nil) : travel
+            return abs(direction.x) > abs(direction.y) * 1.15
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+            // The actual enclosing native scrolling pan waits for our
+            // directional decision. Vertical motion fails immediately,
+            // horizontal motion owns the orbit, including at its endpoints.
+            guard let scroll = otherGestureRecognizer.view as? UIScrollView else { return false }
+            return scroll.panGestureRecognizer === otherGestureRecognizer
+        }
+    }
+}
+
+/// A native tap waits for the orbit and enclosing scroll's pan decision.
+/// This dependency, not callback order or a timed latch, excludes tap
+/// activation for a recognized drag even when the orbit cannot move.
+@available(iOS 18.0, *)
+private struct LeagueOrbitTap: UIGestureRecognizerRepresentable {
+    var action: () -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator()
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer {
+        let tap = UITapGestureRecognizer()
+        tap.delegate = context.coordinator
+        return tap
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UITapGestureRecognizer, context: Context) {
+        if recognizer.state == .ended { action() }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRequireFailureOf otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+            if otherGestureRecognizer is LeagueOrbitHorizontalPanRecognizer { return true }
+            guard let scroll = otherGestureRecognizer.view as? UIScrollView else { return false }
+            return scroll.panGestureRecognizer === otherGestureRecognizer
+        }
+    }
+}
+
+/// One real Button with a tap-only primitive style. No child DragGesture
+/// competes with page scrolling.
 private struct LeagueOrbitButtonStyle: PrimitiveButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let label = configuration.label
             .contentShape(Rectangle())
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 12)
-                    .exclusively(before: TapGesture())
-                    .onEnded { value in
-                        if case .second = value, isEnabled {
-                            configuration.trigger()
-                        }
-                    }
-            )
             // The Button's accessibility activation is the same real action,
             // independent of pointer/touch recognition.
             .accessibilityAction {
                 if isEnabled { configuration.trigger() }
             }
+        if #available(iOS 18.0, *) {
+            label.simultaneousGesture(LeagueOrbitTap {
+                if isEnabled { configuration.trigger() }
+            })
+        } else {
+            label.simultaneousGesture(TapGesture().onEnded {
+                if isEnabled { configuration.trigger() }
+            })
+        }
     }
 }
 
