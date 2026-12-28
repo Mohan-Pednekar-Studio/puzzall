@@ -20,15 +20,31 @@ export async function discover(request) {
     const record = await request('/v1/apps/'+app.id+'?fields[apps]=bundleId,name');
     if (record?.data?.type !== 'apps' || record.data.id !== app.id || record.data.attributes?.bundleId !== app.bundleId)
       throw new Error('App identity mismatch: '+app.id);
-    const link = await request('/v1/apps/'+app.id+'/relationships/ciProduct');
-    if (!link || !Object.hasOwn(link,'data')) throw new Error('Unknown Xcode Cloud relationship: '+app.id);
-    if (link.data === null) {
-      results.push({...app, status:'not-onboarded', workflows:[]});
+    // Apple returned HTTP 404 for the app linkage even when the app itself was verified.
+    // Use the documented filtered collection instead: a successful, exhaustive empty
+    // response is evidence of no visible product; an HTTP failure remains unknown.
+    const products=[], productPages=new Set();
+    let productNext='/v1/ciProducts?filter[app]='+app.id+'&limit=100&fields[ciProducts]=bundleId,app&include=app&fields[apps]=bundleId';
+    while(productNext) {
+      const url=checkURL(productNext), parsed=new URL(url);
+      if(parsed.pathname!=='/v1/ciProducts' || parsed.searchParams.get('filter[app]')!==app.id || productPages.has(url)) throw new Error('Invalid product pagination');
+      productPages.add(url);
+      const page=await request(url);
+      if(!Array.isArray(page?.data)) throw new Error('Incomplete product evidence');
+      for(const row of page.data) {
+        if(row.type!=='ciProducts'||!safeId(row.id)||row.attributes?.bundleId!==app.bundleId||row.relationships?.app?.data?.id!==app.id||row.relationships.app.data.type!=='apps'||products.some(p=>p.id===row.id)) throw new Error('Invalid CI product evidence');
+        products.push(row);
+      }
+      productNext=page.links?.next??null;
+    }
+    if (!products.length) {
+      results.push({...app,status:'no-visible-product',workflows:[]});
       continue;
     }
-    if (link.data.type !== 'ciProducts' || !safeId(link.data.id)) throw new Error('Invalid CI product relationship');
+    if(products.length!==1) throw new Error('Ambiguous CI products');
+    const product=products[0];
     const workflows=[], seen=new Set();
-    const workflowPath='/v1/ciProducts/'+link.data.id+'/workflows';
+    const workflowPath='/v1/ciProducts/'+product.id+'/workflows';
     let next=workflowPath+'?limit=100&fields[ciWorkflows]=name,isEnabled,containerFilePath,tagStartCondition,branchStartCondition,pullRequestStartCondition,scheduledStartCondition';
     while(next) {
       const url=checkURL(next);
@@ -45,7 +61,7 @@ export async function discover(request) {
       }
       next=page.links?.next??null;
     }
-    results.push({...app,status:'onboarded',productId:link.data.id,workflows});
+    results.push({...app,status:'onboarded',productId:product.id,workflows});
   }
   return results;
 }

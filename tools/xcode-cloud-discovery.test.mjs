@@ -1,21 +1,31 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {discover} from './xcode-cloud-discovery.mjs';
-function api({mismatch=false,product=false,badNext=false}={}){
+function api({mismatch=false,product=false,badNext=false,badProduct=false,badProductNext=false,productError=false}={}){
   const calls=[];
   const get=async path=>{
     calls.push(path);
     const u=new URL(path,'https://api.appstoreconnect.apple.com');
     const id=u.pathname.split('/')[3];
-    if(u.pathname.endsWith('/relationships/ciProduct')) return {data:product?{type:'ciProducts',id:'ci-'+id}:null};
+    if(u.pathname==='/v1/ciProducts') {
+      const app=u.searchParams.get('filter[app]');
+      if(productError) throw Error('404');
+      return {data:product?[{type:'ciProducts',id:'ci-'+app,attributes:{bundleId:app==='6841083265'?'com.mohanpednekar.tens':'com.mohanpednekar.sutark'},relationships:{app:{data:{type:'apps',id:badProduct?'other':app}}}}]:[],links:badProductNext?{next:'/v1/ciProducts?filter[app]=wrong'}:{}};
+    }
     if(u.pathname.includes('/ciProducts/')) return {data:[{type:'ciWorkflows',id:'workflow-'+id,attributes:{name:'Weekly',isEnabled:false}}],links:badNext?{next:'https://example.com/steal'}:{}};
     return {data:{type:'apps',id,attributes:{bundleId:mismatch?'wrong':id==='6841083265'?'com.mohanpednekar.tens':'com.mohanpednekar.sutark'}}};
   };
   return {get,calls};
 }
-test('only reads exact two app identities and explicitly absent CI product links',async()=>{const a=api();const r=await discover(a.get);assert.deepEqual(r.map(x=>x.status),['not-onboarded','not-onboarded']);assert.equal(a.calls.length,4)});
+test('only reads exact two app identities and an exhaustive scoped CI product list',async()=>{const a=api();const r=await discover(a.get);assert.deepEqual(r.map(x=>x.status),['no-visible-product','no-visible-product']);assert.equal(a.calls.length,4)});
 test('reports actual product and workflows without any update',async()=>{const a=api({product:true});const r=await discover(a.get);assert.equal(r.length,2);assert.equal(r[1].workflows[0].name,'Weekly');assert.equal(r[1].workflows[0].enabled,false);assert.equal(a.calls.length,6)});
 test('fails closed on mismatched identity or suspicious pagination',async()=>{await assert.rejects(()=>discover(api({mismatch:true}).get),/App identity mismatch/);await assert.rejects(()=>discover(api({product:true,badNext:true}).get),/Unexpected API navigation/)});
+
+test('a 404, mismatched product or cross-app pagination never means no visible product',async()=>{
+  await assert.rejects(()=>discover(api({productError:true}).get),/404/);
+  await assert.rejects(()=>discover(api({product:true,badProduct:true}).get),/Invalid CI product evidence/);
+  await assert.rejects(()=>discover(api({badProductNext:true}).get),/Invalid product pagination/);
+});
 
 test('pilot pre-build guard never permits archive or unknown cloud action', async()=>{
   const {spawnSync}=await import('node:child_process');
