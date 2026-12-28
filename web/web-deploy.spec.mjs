@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test'
 import {createHash} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
+import {leagueArtPaths} from './league-art-files.mjs'
 
 test('exact nested /web/ runtime respects production CSP, installs and preserves a real solve edit offline',async({page,context})=>{
   const foreign=[],errors=[]
@@ -77,7 +78,7 @@ test('exact nested /web/ runtime respects production CSP, installs and preserves
   const worker=await page.request.get('/web/service-worker.js')
   expect(worker.ok()).toBe(true)
   const workerSource=await worker.text()
-  for(const path of ['./engine/index.js','./engine/wasm-payload.json','./wasm-payload.js','./engine/vendor/browser_wasi_shim/dist/index.js','./icon-192.png','./icon-512.png',...payload.parts.map(p=>'./engine/'+p.file)])expect(workerSource).toContain(path)
+  for(const path of ['./engine/index.js','./engine/wasm-payload.json','./wasm-payload.js','./engine/vendor/browser_wasi_shim/dist/index.js','./icon-192.png','./icon-512.png',...leagueArtPaths.map(path=>'./'+path),...payload.parts.map(p=>'./engine/'+p.file)])expect(workerSource).toContain(path)
   expect(workerSource).not.toContain('/test/adapters/')
   expect(workerSource).not.toContain('package.json')
   expect(workerSource).not.toContain('LogiverseWeb.wasm')
@@ -111,6 +112,17 @@ test('exact nested /web/ runtime respects production CSP, installs and preserves
   await page.getByRole('button',{name:/^Undo/}).click()
   await expect(board.getByRole('button',{name:label,exact:true})).toBeVisible()
   await expect(page.getByLabel('Photon Core')).toHaveText('9/10')
+  // The actual League screen remains fully illustrated while offline.
+  await page.getByRole('button',{name:'Back to puzzles',exact:true}).click()
+  await page.getByRole('button',{name:'League practice',exact:true}).click()
+  await expect(page.locator('#leagueTiles').getByRole('button')).toHaveCount(10)
+  await expect.poll(()=>page.locator('#leagueTiles img').evaluateAll(images=>images.filter(i=>i.complete&&i.naturalWidth>0).length)).toBe(10)
+  expect(await page.locator('.league-carousel').evaluate(async e=>{
+    const css=getComputedStyle(e,'::before').backgroundImage
+    const url=css.slice(4,-1).replace(/^["']|["']$/g,'')
+    const image=new Image();image.src=url
+    try{await image.decode();return image.naturalWidth>0}catch{return false}
+  })).toBe(true)
   expect(foreign).toEqual([])
   expect(errors).toEqual([])
 })
