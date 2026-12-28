@@ -1367,7 +1367,9 @@ test('native-style navigation, Daily orbit, Atlas planets and compact wallet use
   await singular.press('ArrowRight')
   await expect(singular).toHaveAttribute('aria-pressed','true')
   await expect(tierOrbit.getByRole('button',{name:'Quasar',exact:true})).toBeVisible()
-  await expect(page.locator('#practiceScore svg[data-league-id="8"]')).toBeVisible()
+  const scoreSprite=page.locator('#practiceScore img[data-league-id="8"]')
+  await expect(scoreSprite).toBeVisible()
+  await expect.poll(()=>scoreSprite.evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true)
   await expect(page.locator('#practiceScore strong')).toBeVisible()
   await expect(page.getByText('Your league',{exact:false})).toHaveCount(0)
   await expect(page.getByRole('button',{name:/Previous practice tier|Next practice tier/})).toHaveCount(0)
@@ -1508,14 +1510,26 @@ test('game-owned Photon shortfall and destructive confirmations preserve visible
   await expect(page.getByLabel('Photon Core')).toHaveText('0/10')
 })
 
-for(const width of [320,430,1024]){
-  test('practice orbit is centered, nonwrapping and genuinely draggable · '+width,async({page},testInfo)=>{
+for(const width of [320,430,1024])for(const scheme of ['dark','light']){
+  test('practice orbit is centered, nonwrapping and genuinely draggable · '+width+' · '+scheme,async({page},testInfo)=>{
     await page.setViewportSize({width,height:width===1024?768:844})
+    await page.emulateMedia({colorScheme:scheme})
     await page.clock.install({time:new Date('2027-02-08T12:00:00Z')})
     await page.goto('/');await readyAtlas(page)
     await page.getByRole('button',{name:'League practice',exact:true}).click()
     const orbit=page.locator('#leagueTiles'),tiles=orbit.getByRole('button')
     await expect(tiles).toHaveCount(10)
+    await expect.poll(()=>tiles.evaluateAll(buttons=>buttons.filter(b=>{
+      const image=b.querySelector('.league-body img')
+      return image?.complete&&image.naturalWidth>0&&image.naturalHeight===image.naturalWidth
+    }).length)).toBe(10)
+    // The actual object silhouettes are images, not circular badge wrappers.
+    expect(await tiles.evaluateAll(buttons=>buttons.every(b=>{
+      const body=b.querySelector('.league-body'),style=getComputedStyle(body)
+      return style.backgroundColor==='rgba(0, 0, 0, 0)'&&style.borderRadius==='0px'&&style.boxShadow==='none'&&body.querySelector('img').alt===''
+    }))).toBe(true)
+    await expect(page.locator('.league-carousel')).toBeVisible()
+    expect(await page.locator('.league-carousel').evaluate(e=>getComputedStyle(e,'::before').backgroundImage)).toContain('/league-art/mist.png')
     const selected=()=>orbit.locator('[aria-pressed=true]')
     await expect(selected()).toHaveAccessibleName('Asteroid')
     const center=await selected().boundingBox(),bounds=await orbit.boundingBox()
@@ -1536,6 +1550,22 @@ for(const width of [320,430,1024]){
       expect(Math.abs(geometry[i].body-(2*5.9*.31/Math.sqrt(distance*distance-.31*.31)*scale))).toBeLessThan(2)
       expect(Math.abs(geometry[i].height-geometry[i].body)).toBeLessThan(1)
     }
+    expect(await selected().evaluate(element=>{
+      const rect=element.getBoundingClientRect(),hit=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)
+      return !!hit&&element.contains(hit)
+    })).toBe(true)
+    const verifyLabels=async()=>{
+      const boxes=await orbit.locator('.league-name:visible').evaluateAll(labels=>labels.map(label=>{
+        const b=label.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom}
+      }))
+      for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){
+        const a=boxes[i],b=boxes[j]
+        expect(Math.min(a.right,b.right)<=Math.max(a.left,b.left)||Math.min(a.bottom,b.bottom)<=Math.max(a.top,b.top)).toBe(true)
+      }
+      await expect(selected().locator('.league-name')).toBeHidden()
+    }
+    await verifyLabels()
+    await page.screenshot({path:testInfo.outputPath('league-orbit-initial-'+width+'-'+scheme+'.png'),fullPage:true})
     const deadline=page.getByRole('button',{name:'League deadline'})
     await expect(deadline).toContainText('6d')
     // Drag the actual exposed orbit surface; keep DOM/engine selection real.
@@ -1578,6 +1608,7 @@ for(const width of [320,430,1024]){
       const weekly=await page.locator('#practiceOrbit').boundingBox()
       expect(weekly.x+weekly.width).toBeLessThanOrEqual(detailBox.x)
     }
-    await page.screenshot({path:testInfo.outputPath('league-orbit-'+width+'.png'),fullPage:true})
+    await verifyLabels()
+    await page.screenshot({path:testInfo.outputPath('league-orbit-'+width+'-'+scheme+'.png'),fullPage:true})
   })
 }

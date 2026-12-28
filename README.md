@@ -91,3 +91,7 @@ Select your development team in Signing & Capabilities and run the iOS or Watch 
 ---
 
 Created by [Mohan Pednekar](https://github.com/mohanpednekar).
+
+### Hosted PWA integrity
+
+Every offline-shell file, including the canonical `/web/` HTML, is verified against an exact digest. Serve `/web/*` without intermediary script injection or HTML rewriting and respect its `Cache-Control: no-cache, no-transform` policy. In particular, exclude this path from automatic Cloudflare Web Analytics injection; an injected beacon will deliberately prevent the new worker from installing, while an older installed worker remains active. Check both the custom hostname and the equivalent Pages origin after deployment. Do not ask players to delete the installed app or its local save to recover a worker update.

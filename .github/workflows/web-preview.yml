@@ -1,10 +1,10 @@
 name: Logiverse web preview
 on:
   pull_request:
-    paths: ['web/**', 'PuzzleCore/**', 'site/**', 'tools/assemble-site.mjs', 'tools/publish-web-branch.sh', 'tools/web-publish.test.mjs', '.github/workflows/web-preview.yml']
+    paths: ['web/**', 'PuzzleCore/**', 'site/**', 'ios/PuzzleUniverse/Resources/Assets.xcassets/LeagueOrbit*.imageset/**', 'tools/assemble-site.mjs', 'tools/publish-web-branch.sh', 'tools/web-publish.test.mjs', '.github/workflows/web-preview.yml']
   push:
     branches: [main]
-    paths: ['web/**', 'PuzzleCore/**', 'site/**', 'tools/assemble-site.mjs', 'tools/publish-web-branch.sh', 'tools/web-publish.test.mjs', '.github/workflows/web-preview.yml']
+    paths: ['web/**', 'PuzzleCore/**', 'site/**', 'ios/PuzzleUniverse/Resources/Assets.xcassets/LeagueOrbit*.imageset/**', 'tools/assemble-site.mjs', 'tools/publish-web-branch.sh', 'tools/web-publish.test.mjs', '.github/workflows/web-preview.yml']
   workflow_dispatch:
     inputs:
       internal_puzzles:
@@ -48,6 +48,7 @@ jobs:
           cp index.html style.css app.js wasm-payload.js boards.js rewarded.js h5-test.js manifest.webmanifest dist/
           cp ../ios/PuzzleUniverse/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png dist/icon.png
           python3 build-icons.py
+          node stage-league-art.mjs
           cp -a .build/plugins/PackageToJS/outputs/Package/. dist/engine/
           test -s dist/engine/index.js
           # Generated package pins the WASI shim. Serve it from the preview rather than requiring bare npm imports.

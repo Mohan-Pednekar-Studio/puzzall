@@ -40,7 +40,7 @@ Exact intensities, timings, repeat limits and holds are in `HapticSpec.of(_:)`.
 
 | Event | Pattern (iOS) | When | Why this one | Status |
 | --- | --- | --- | --- | --- |
-| `select` | selection tick | Focus moves to another cell of a number grid, or a peg, a disc or a jug is picked up; a reward is chosen in the sky, by tapping it or by a counter that flies to it | Apple's pattern for a value changing. Tapping what is already in focus changes nothing, so it plays nothing | Used: `GameModel.tap`, `SkyView` |
+| `select` | selection tick | Focus moves to another cell of a number grid, or a peg, a disc or a jug is picked up; a reward is chosen in the sky, by tapping it or by a counter that flies to it; the visible League tier changes during a user's horizontal drag | Apple's pattern for a value changing. Tapping what is already in focus changes nothing, so it plays nothing | Used: `GameModel.tap`, `SkyView`, `LadderStrip` |
 | `place` | rigid impact, 0.6 | A value is written into a cell; a nonogram, maze or shape-fit cell is filled by a tap or as the first cell of a stroke; a map region is painted; a queen, a bulb, a sun or a shade is placed | A small hard tile landing | Used: `GameModel.apply` |
 | `clear` | soft impact, 0.5 | A value is removed (erase, tap off, cycle to empty, a stroke that starts by erasing) | The same tile lifted: softer than placing it | Used: `GameModel.apply` |
 | `mark` | soft impact, 0.35 | A pencil note toggles; a nonogram cell, an Eight Queens square or a Light Up cell is crossed out; a Lone Numbers cell is circled as kept | A note is lighter than a commitment | Used: `GameModel.enter`, `GameModel.apply` |
@@ -58,14 +58,14 @@ Exact intensities, timings, repeat limits and holds are in `HapticSpec.of(_:)`.
 | `hint` | two soft-to-bright taps (fallback: medium impact) | A hint shows, and again when it opens further to name the rule. A free player's ad before it plays nothing | An idea dawning, not a move made | Used: `GameModel.hint` |
 | `checkClean` | success notification | *Check* found no mistakes (move puzzles: the position can still be finished) | Apple's success: the task the player asked for came back well | Used: `GameModel.check` |
 | `mistakesRemoved` | error notification | The player accepted *Check*'s offer and the wrong entries were removed (move puzzles: stepped back to a position that can be finished). Leaving them plays nothing | Apple's error: the player's board just changed | Used: `GameModel.takeBackMistakes` |
-| `toggle` | selection tick | Notes, fill or cross, choosing a shape-fit piece or a map colour, pause and resume, turning haptics on, choosing a sky | One choice of a few, as a system picker feels | Used: `GameModel`, `SettingsView`, `SkyPicker`, `LadderStrip` |
+| `toggle` | selection tick | Notes, fill or cross, choosing a shape-fit piece or a map colour, pause and resume, turning haptics on, choosing a sky | One choice of a few, as a system picker feels | Used: `GameModel`, `SettingsView`, `SkyPicker` |
 | `destructive` | heavy impact, 0.8 | Restart puzzle; reset all progress | Something with weight comes down. Apple's warning would say the app objects | Used: `GameModel.restart`, `SettingsView` |
 
 ### Opening, timing and buying
 
 | Event | Pattern (iOS) | When | Why this one | Status |
 | --- | --- | --- | --- | --- |
-| `confirm` | medium impact, 0.7 | A puzzle opens, from anywhere: a daily planet, an Archive day, *Continue*, a difficulty, a pack level, an Expedition site, a league board, or *Next* on the completion screen. A route behind a lock opens what unlocks it instead, with no haptic | The one push that commits to something | Used: `GameStack` |
+| `confirm` | medium impact, 0.7 | A puzzle opens, from anywhere: a daily planet, an Archive day, *Continue*, a difficulty, a pack level, an Expedition site, a league board, or *Next* on the completion screen. A route behind a lock opens what unlocks it instead, with no haptic. The first actual drag departure from a fully settled owned League also uses this medium impact without sound | The one push that commits to something | Used: `GameStack`, `LadderStrip` |
 | `countdownTick` | soft impact, 0.25: softer than any gameplay touch | Each second of the 10-second countdown before a multiplayer round. Solo games have no countdown | Something to count along with | Used: `GameModel.startCountdown` |
 | `countdownGo` | one sharp full tap with a short tail (fallback and Reduce Motion: rigid impact, 1.0) | A timed round begins and its board opens: the countdown ends, or *Start* is tapped on a league try | A starting gun. From here the clock counts | Used: `GameModel.startCountdown`, `GameModel.startLeagueTry` |
 | `clockTick` | soft impact, 0.2: the faintest event | Each second of a running game clock, solo, league or multiplayer. Silent before the first move, while paused, after the solve and with the app in the background. Solo ticks make no sound | Presence, never pressure | Used: `GameModel.secondPassed` |
@@ -108,7 +108,7 @@ A flight's haptic lasts as long as the flight and is built from `FlightPath`, so
 
 Silence is a decision too. These play nothing:
 
-- **League orbit:** the first horizontal drag away from a fully settled owned league plays one existing `toggle` haptic without sound, together with its initial double-resistance detent. No haptic when browsing through it, ordinary motion, inertia, settling, rules inspection, or automatic recenter; the app's haptic preference applies.
+- **League orbit:** each actual selected-tier crossing during a player's horizontal drag plays a light `select` tick without sound, even before League entry. The initial actual departure from a fully settled owned league instead plays one medium `confirm` impact with its double-resistance detent; crossing through it during ordinary browsing remains light. The stronger event wins if both happen in one update. No haptic for vertical scrolling, clamped outward endpoints, inertia, settling, rules inspection or automatic recenter. The app's haptic preference and throttle apply.
 - **Navigation:** changing Classic/Liquid Glass presentation is silent, as is opening the app from a widget or the Live Activity, switching tabs or tapping the current one, opening or closing a sheet, page, planet, Settings, the sky, the Expedition map, *How to play*, the Infinity or Odyssey page or a purchase sheet; looking at another daily level; changing months or views in the Archive; putting *Continue* away. Apple's own tab bars and pages are silent.
 - **Moving the view:** scrolling, panning, zooming, looking around the sky, the ship travelling to a planet.
 - **Dead taps:** a given cell, an empty pit, a move that isn't allowed, Undo with nothing to undo. The board not changing says it.
@@ -207,7 +207,7 @@ Reduce Motion keeps the original reduced haptic and a short cross-fade.
 
 Friend play reuses the game's events: a board command plays the input event it would in a solo game, a live race counts down with `countdownTick` and `countdownGo` and ticks with `clockTick`, a turn race plays `countdownGo` on Start and `solved` at the end, sending a puzzle or a hint plays `confirm`, and a SharePlay group solve plays the input events and `solved`. Nothing plays when another player's move arrives.
 
-League carousel browsing, tier-rule inspection, selecting a weekly orbit planet and viewing the local deadline are navigation only: no haptic. Opening/starting, resuming, abandoning and real settlement retain their existing semantic events.
+League carousel user-drag tier crossings and the owned departure use the orbit haptics above; tier-rule inspection, selecting a weekly orbit planet and viewing the local deadline remain navigation only: no haptic. Opening/starting, resuming, abandoning and real settlement retain their existing semantic events.
 
 ## Game-owned dialogs (#228)
 

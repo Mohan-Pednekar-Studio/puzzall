@@ -809,8 +809,10 @@ private struct LadderStrip: View {
                     ForEach(order) { league in
                         Button { inspect(league) } label: {
                             VStack(spacing: 4) {
-                                LeagueEmblem(league: league, size: 46)
+                                Image("LeagueOrbit\(league.rawValue)")
+                                    .resizable().scaledToFit().frame(width: 46, height: 46)
                                     .saturation(league == state.league ? 1 : reached(league) ? 0.5 : 0)
+                                    .accessibilityHidden(true)
                                 Text(league.displayName).font(.caption)
                             }.frame(maxWidth: .infinity, minHeight: 76)
                         }
@@ -825,7 +827,7 @@ private struct LadderStrip: View {
                     let scene = LeagueOrbitScene(focus: position, pull: pull, state: state, inspect: inspectSphere)
                         .contentShape(Rectangle())
                     if #available(iOS 18.0, *) {
-                        scene.simultaneousGesture(LeagueOrbitPan { phase, dx, projected in
+                        scene.gesture(LeagueOrbitPan { phase, dx, projected in
                             switch phase {
                             case .began:
                                 nativePanActive = true
@@ -907,17 +909,23 @@ private struct LadderStrip: View {
         // the already-final model focus or magnetic detent mid-gesture.
         if isSettling { blockedDrag = true; return }
         guard !blockedDrag else { return }
+        let previous = position
+        var departingOwned = false
         if dragStart == nil {
             guard LeagueOrbitGeometry.canDepart(from: position, drag: dx) else { return }
             settleID = UUID()
             dragStart = position
             magnetic = settledOwned
             settledOwned = false
-            if magnetic { Haptics.shared.play(.toggle, playsSound: false) }
+            departingOwned = magnetic
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) { pull = 0 }
         }
         guard let start = dragStart else { return }
-        focus = LeagueOrbitGeometry.focus(from: start, drag: dx, width: width, magnetic: magnetic)
+        let next = LeagueOrbitGeometry.focus(from: start, drag: dx, width: width, magnetic: magnetic)
+        focus = next
+        if let event = LeagueOrbitGeometry.dragFeedback(from: previous, to: next, departingOwned: departingOwned) {
+            Haptics.shared.play(event, playsSound: false)
+        }
     }
 
     private func endDrag(dx: Double, width: Double) {
@@ -938,7 +946,7 @@ private struct LadderStrip: View {
     private func leagueLabel(_ league: League) -> String {
         let available = state.rulesVersion.order.contains(league)
         return "\(league.displayName), " + (!available ? "unavailable this week" :
-            league == state.league ? (state.hasJoined ? "your league" : "entry league") :
+            league == state.league ? (state.hasJoined ? "current league" : "entry league") :
             reached(league) ? "reached" : "not yet reached")
     }
 
@@ -1106,7 +1114,7 @@ private struct LeagueOrbitButtonStyle: PrimitiveButtonStyle {
                 if isEnabled { configuration.trigger() }
             }
         if #available(iOS 18.0, *) {
-            label.simultaneousGesture(LeagueOrbitTap {
+            label.gesture(LeagueOrbitTap {
                 if isEnabled { configuration.trigger() }
             })
         } else {
@@ -1152,7 +1160,7 @@ private struct LeagueOrbitScene: View, Animatable {
             let unit = proxy.size.width / 6.6
             let center = CGPoint(x: proxy.size.width / 2, y: unit * 1.02)
             ZStack {
-                Path { path in
+                let track = Path { path in
                     for index in 0...100 {
                         let point = LeagueOrbitGeometry.project(index: Double(index) / 10,
                             focus: focus, pull: pull, ownsFront: false)
@@ -1161,23 +1169,37 @@ private struct LeagueOrbitScene: View, Animatable {
                         if index == 0 { path.move(to: projected) } else { path.addLine(to: projected) }
                     }
                     path.closeSubpath()
-                }.stroke(.white.opacity(0.32), lineWidth: 1)
+                }
+                // The same projected orbit line, with a soft atmospheric glow.
+                track.stroke(Color(red: 0.92, green: 0.42, blue: 0.65).opacity(0.25), lineWidth: 3)
+                    .blur(radius: 3)
+                    .accessibilityHidden(true).allowsHitTesting(false)
+                track.stroke(LinearGradient(colors: [Color.purple.opacity(0.36),
+                    Color(red: 1, green: 0.73, blue: 0.47).opacity(0.76)],
+                    startPoint: .top, endPoint: .bottom), lineWidth: 1)
                     .accessibilityHidden(true).allowsHitTesting(false)
                 // One real button per node. Depth order applies to both
                 // artwork and its actual touch target, not to full-screen wrappers.
                 LeagueOrbitPlacement {
                     ForEach(nodes) { node in
-                        sphere(node, unit: unit, showRearNames: proxy.size.width > 500)
+                        sphere(node, unit: unit)
                             .layoutValue(key: LeagueOrbitLocation.self,
                                          value: CGPoint(x: CGFloat(node.point.x), y: CGFloat(node.point.y)))
                             .zIndex(node.point.depth)
                     }
                 }
             }
+            .background {
+                Image("LeagueOrbitMist")
+                    .resizable().scaledToFit()
+                    .frame(width: proxy.size.width, height: proxy.size.height * 1.35)
+                    .opacity(0.72)
+                    .accessibilityHidden(true).allowsHitTesting(false)
+            }
         }
     }
 
-    private func sphere(_ node: Node, unit: CGFloat, showRearNames: Bool) -> some View {
+    private func sphere(_ node: Node, unit: CGFloat) -> some View {
         let league = node.league
         let point = node.point
         let here = league == state.league
@@ -1187,33 +1209,34 @@ private struct LeagueOrbitScene: View, Animatable {
         let tint = here ? 1.0 : reached ? 0.45 : 0
         let fade = point.depth < 0 ? 0.56 : 1.0
         let opacity = (here ? 1.0 : reached ? 0.85 : 0.66) * fade
-        let exactFront = abs(Double(node.index) - focus) < 0.01
+        let exactFront = Int(focus.rounded()) == node.index
+        let distance = abs(Double(node.index) - focus)
+        let nearFront = min(distance, Double(LeagueOrbitGeometry.tierCount) - distance) <= 1.1
         return Button { inspect(league) } label: {
-            ZStack {
-                Circle().fill(Color(red: 0.06, green: 0.08, blue: 0.14))
-                LeagueBody(league: league, size: diameter * 0.96, glow: 0.7)
-                    .saturation(tint).opacity(opacity)
-                Circle().strokeBorder(.white.opacity(here ? 0.48 : 0.16), lineWidth: here ? 1.5 : 0.8)
-            }
-            .frame(width: diameter, height: diameter)
-            .clipShape(Circle())
-            .frame(width: max(44, diameter), height: max(44, diameter))
-            .contentShape(Rectangle())
+            Image("LeagueOrbit\(league.rawValue)")
+                .resizable().scaledToFit()
+                .saturation(tint).opacity(opacity)
+                // Transparent object art uses the existing projected diameter.
+                // No badge, extra scale, disc, or circular clipping.
+                .frame(width: diameter, height: diameter)
+                .shadow(color: (here || reached ? league.color : Color.white).opacity(exactFront ? 0.30 : 0), radius: 8)
+                .frame(width: max(44, diameter), height: max(44, diameter))
+                .contentShape(Rectangle())
         }
         .buttonStyle(LeagueOrbitButtonStyle())
         .overlay {
-            if !exactFront && (point.depth > 0 || showRearNames) {
+            if !exactFront && nearFront && point.depth > 0 {
                 Text(league.displayName)
                     .font(.caption2.weight(.medium)).lineLimit(1)
                     .minimumScaleFactor(0.7).foregroundStyle(.white.opacity(opacity))
                     .frame(width: max(52, diameter + 12))
                     .fixedSize(horizontal: true, vertical: false)
-                    .offset(y: point.depth < 0 ? -diameter / 2 - 9 : diameter / 2 + 9)
+                    .offset(y: diameter / 2 + 9)
                     .accessibilityHidden(true).allowsHitTesting(false)
             }
         }
         .accessibilityLabel("\(league.displayName), " + (!available ? "unavailable this week" :
-            here ? (state.hasJoined ? "your league" : "entry league") : reached ? "reached" : "not yet reached"))
+            here ? (state.hasJoined ? "current league" : "entry league") : reached ? "reached" : "not yet reached"))
         .accessibilityHint("Shows league rules")
         .accessibilityAddTraits(here && state.hasJoined ? .isSelected : [])
         .accessibilityIdentifier("league-ladder-\(league.rawValue)")

@@ -39,6 +39,19 @@ public enum LeagueOrbitGeometry {
         return bounded(start + (raw < 0 ? -travel : travel))
     }
 
+    /// One semantic event for an actual user-driven focus change. The
+    /// stronger owned departure takes precedence on its first update; no
+    /// event for inertia, automatic recentering, or rest (callers don't
+    /// invoke this for those). The haptic service applies player preference
+    /// and throttles taps if a fast sweep crosses several tiers at once.
+    public static func dragFeedback(from previous: Double, to next: Double, departingOwned: Bool) -> HapticEvent? {
+        guard previous.isFinite, next.isFinite else { return nil }
+        let from = bounded(previous), to = bounded(next)
+        guard from != to else { return nil }
+        if departingOwned { return .confirm }
+        return from.rounded() != to.rounded() ? .select : nil
+    }
+
     /// Only the front owned sphere can move along its camera sightline.
     /// Its projected center stays unchanged as its physical radius appears
     /// larger; all ring nodes retain their equally spaced world positions.

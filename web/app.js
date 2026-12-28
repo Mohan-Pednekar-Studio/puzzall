@@ -509,33 +509,14 @@ function renderJourney(){
 }
 // Display dates in the browser's local timezone; all occurrence IDs and
 // eligibility are still supplied by the unchanged UTC engine.
-// Original vector tier emblems use the same saved IDs and silhouettes as
-// the native LeagueBody. Names are not used as identities.
+// Original transparent sprites are shared byte-for-byte with the native
+// Xcode asset catalog. Saved tier IDs, never display names, select the art.
 function leagueArt(id){
-  const ns='http://www.w3.org/2000/svg'
-  const make=(tag,attributes={},parent)=>{const e=document.createElementNS(ns,tag);for(const [key,value] of Object.entries(attributes))e.setAttribute(key,String(value));if(parent)parent.append(e);return e}
-  const svg=make('svg',{viewBox:'-50 -50 100 100','aria-hidden':'true',focusable:'false','data-league-id':id})
-  const uid='league-art-'+(++levelArtID),defs=make('defs',{},svg)
-  const gradient=(name,colors)=>{const g=make('radialGradient',{id:uid+name,cx:'.35',cy:'.32'},defs);colors.forEach(([color,offset,opacity=1])=>make('stop',{offset,'stop-color':color,'stop-opacity':opacity},g));return 'url(#'+uid+name+')'}
-  const disc=(r,fill,cx=0,cy=0)=>make('circle',{cx,cy,r,fill},svg)
-  const ring=(r,stroke,width=2)=>make('circle',{cx:0,cy:0,r,fill:'none',stroke,'stroke-width':width},svg)
-  const path=(d,fill,stroke='none',width=2)=>make('path',{d,fill,stroke,'stroke-width':width,'stroke-linecap':'round'},svg)
-  const ellipse=(rx,ry,stroke,width=3,rotation=-18)=>make('ellipse',{cx:0,cy:0,rx,ry,fill:'none',stroke,'stroke-width':width,transform:'rotate('+rotation+')'},svg)
-  const glow=(color)=>disc(50,gradient('glow',[[color,0,.46],[color,.55,.14],[color,1,0]]))
-  const ball=(color,r=24)=>disc(r,gradient('body',[['#fff',0],[color,.4],['#28234b',1]]))
-  switch(id){
-    case 1:path('M-31 -11 L-14 -36 15 -33 35 -9 25 22 1 37 -24 24 -37 4Z','#a59b8c');disc(8,'#756b61',-12,-12);disc(6,'#6a625d',19,5);disc(5,'#817567',-2,21);break
-    case 2:glow('#72ccff');path('M22 22 Q-10 -12 -43 -37 Q-25 5 9 27Z','#82c9fbaa');disc(13,gradient('body',[['#fff',0],['#a4f0ff',.65],['#408bdb',1]]),18,21);break
-    case 3:ball('#b8c2e2',31);disc(8,'#5f6589',-10,-12);disc(6,'#777d9a',13,8);disc(4,'#696c8b',-8,15);break
-    case 4:glow('#86dcca');ellipse(42,15,'#c6e9cf',6);ball('#74dbbd',26);ellipse(42,15,'#e9ecc488',3);break
-    case 9:glow('#ffaf65');ellipse(38,13,'#ffbc7c',6);ellipse(25,9,'#ffe0ba',4);ball('#ff9c4e',13);break
-    case 10:glow('#8cc9ff');ball('#a1cfff',32);ring(39,'#b8ddff55',3);break
-    case 6:glow('#ffac53');ring(28,'#ffbc7255',5);for(let n=0;n<16;n++){const a=n*Math.PI/8,r=32+(n%4)*5;path('M'+(Math.cos(a)*7)+' '+(Math.sin(a)*7)+' L'+(Math.cos(a)*r)+' '+(Math.sin(a)*r),'none','#fbab62bb',2)}ball('#ff9d5c',12);break
-    case 5:glow('#f5a3df');ring(25,'#f8a7c988');ring(37,'#f8a7c944');path('M-26 -40 L10 -6 26 40 -10 6Z','#f3b9e699');ball('#db75be',10);break
-    case 7:glow('#c1b0ff');path('M-5 -46 L7 -46 10 46 -8 46Z','#d7d2ff88');ellipse(37,11,'#c8b2ff',9,0);ball('#cfbaff',12);break
-    case 8:glow('#f7bd70');ellipse(42,13,'#eec272',11,0);disc(24,'#08060d');ring(25,'#fff0bd',3);path('M-42 2 Q0 24 42 2','none','#ffdc99',6);break
-  }
-  return svg
+  const image=document.createElement('img')
+  image.src=new URL('./league-art/'+Number(id)+'.png',import.meta.url).href
+  image.alt='';image.setAttribute('aria-hidden','true');image.draggable=false
+  image.dataset.leagueId=String(id)
+  return image
 }
 function practiceLocalTime(seconds){
   return new Intl.DateTimeFormat(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(seconds*1000))
@@ -572,7 +553,8 @@ function drawLeagueOrbit(focus,current){
     b.style.setProperty('--orbit-depth',String(Math.round((p.depth+3)*100)))
     const delta=Math.abs(index-focus),front=p.depth>=0
     b.dataset.front=String(front)
-    b.dataset.near=String(delta<=1.1)
+    b.dataset.near=String(Math.min(delta,10-delta)<=1.1)
+    b.dataset.focus=String(index===Math.round(focus))
     b.setAttribute('aria-pressed',String(index===current))
     b.tabIndex=index===current?0:-1
   }
@@ -1124,6 +1106,6 @@ try {
   if(fresh)command('viewMode',{mode:'today'})
   elapsed=model.elapsed
   render()
-  if('serviceWorker' in navigator)void navigator.serviceWorker.register('./service-worker.js').catch(error=>console.warn('Offline shell unavailable',error))
+  if('serviceWorker' in navigator)void navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'}).catch(error=>console.warn('Offline shell unavailable',error))
   void loadPrivateH5Test().then(provider=>{h5Test=provider;render()})
 }catch(e){status(`Web preview unavailable: ${e.message}`)}
