@@ -119,6 +119,17 @@ struct SutarkApp: App {
         // Give the first mount a scheduling opportunity, not a timed dwell.
         await Task.yield()
         guard !Task.isCancelled, store == nil else { return }
+        #if DEBUG && targetEnvironment(simulator)
+        // A fresh, isolated ordinary-profile fixture for UI tests; unlike sample
+        // saves this exercises normal admission, and cannot read/write a real save.
+        let args = ProcessInfo.processInfo.arguments
+        if let index = args.firstIndex(of: "-isolated-ui-test-profile"), args.indices.contains(index + 1),
+           let id = UUID(uuidString: args[index + 1]),
+           let isolated = UserDefaults(suiteName: "sutark.ui-test.\(id.uuidString)") {
+            store = ProgressStore(defaults: isolated)
+            return
+        }
+        #endif
         store = ProgressStore()
     }
 }

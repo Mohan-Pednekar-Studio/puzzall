@@ -4,7 +4,7 @@ final class PuzzleReminderUITests: XCTestCase {
     @MainActor
     func testOrdinarySaveShowsContextButNotificationsAreOptIn() {
         let app = XCUIApplication.onTestDay()
-        app.launchArguments += ["-sample-dailies", "0", "-test-store", "-reset-test-store"]
+        app.launchArguments += ["-isolated-ui-test-profile", UUID().uuidString, "-test-store", "-reset-test-store"]
         app.launch()
         // First launch is never interrupted by a notification-permission prompt.
         let today = app.tabButton("Today")
@@ -12,6 +12,22 @@ final class PuzzleReminderUITests: XCTestCase {
         let status = app.descendants(matching: .any)["today-reminder-status"]
         XCTAssertTrue(status.waitForExistence(timeout: 15))
         XCTAssertTrue(status.label.contains("ready to play"))
+        let daily = app.buttons["daily-sudoku"]
+        app.assertReachable(daily, "Daily puzzle")
+        daily.tap()
+        let lastCell = app.descendants(matching: .any)["number-grid-cell-80"]
+        XCTAssertTrue(lastCell.waitForExistence(timeout: 30))
+        app.dismissFirstRules()
+        app.enterOneNumber()
+        let undo = app.buttons["game-tool-undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 15))
+        app.open(URL(string: "sutark://today")!)
+        XCTAssertTrue(today.waitForExistence(timeout: 10) && today.isHittable)
+        XCTAssertTrue(daily.waitForExistence(timeout: 10) && daily.isHittable)
+        XCTAssertFalse(undo.exists)
+        // The existing resume remains visible; the landing did not discard the game.
+        let resume = app.buttons["today-continue"]
+        app.assertReachable(resume, "Resume Daily")
         app.openTab("Profile")
         let settings = app.buttons["profile-settings"]
         app.assertReachable(settings, "Settings")

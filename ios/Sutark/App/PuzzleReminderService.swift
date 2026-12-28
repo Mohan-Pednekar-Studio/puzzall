@@ -176,7 +176,7 @@ final class PuzzleReminderAppDelegate: NSObject, UIApplicationDelegate {
 }
 
 struct PuzzleReminderSync: ViewModifier {
-    @Binding var tab: AppTab
+    let openLanding: (AppTab) -> Void
     @Environment(ProgressStore.self) private var store
     @Environment(Purchases.self) private var purchases
     @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
@@ -211,9 +211,9 @@ struct PuzzleReminderSync: ViewModifier {
                 let league = current.league?.isActionable(at: now) == true
                 // A stale alert may still bring the player to the corresponding landing,
                 // which displays actual current state, but can never start or debit a puzzle.
-                if value == .league { tab = .league }
-                else if value == .today { tab = .today }
-                else { tab = !daily && league ? .league : .today }
+                if value == .league { openLanding(.league) }
+                else if value == .today { openLanding(.today) }
+                else { openLanding(!daily && league ? .league : .today) }
             }
     }
 }

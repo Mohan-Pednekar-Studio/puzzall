@@ -41,9 +41,6 @@ struct RootView: View {
         // A new save (dev mode switching) starts every tab afresh, so no game from the old save
         // stays open.
         .id(store.saveGeneration)
-        // Widgets, and the way in from them.
-        .modifier(WidgetSync(tab: $tab))
-        .modifier(PuzzleReminderSync(tab: $tab))
         .onAppear { today = store.currentGameDay; deck.setActive(scenePhase == .active) }
         .modifier(CanonicalDevGate(tab: tab, canonical: authority != nil))
         // A journey carries the whole screen into space and back (`SpaceFlight.journey`).
@@ -236,6 +233,8 @@ private struct AppTabs: View {
         GeometryReader { geometry in
             tabContent(navigation: navigation(in: geometry.size))
         }
+        .modifier(WidgetSync(openToday: { openLanding(.today) }))
+        .modifier(PuzzleReminderSync(openLanding: openLanding))
     }
 
     private func tabContent(navigation: AdaptiveNavigation) -> some View {
@@ -446,6 +445,16 @@ private struct AppTabs: View {
 
     private func path(in place: AppTab) -> Binding<[GameRoute]> {
         Binding { games[place, default: []] } set: { games[place] = $0 }
+    }
+
+    /// Explicit system entry points (widget or reminder tap) bring the player to
+    /// that tab's landing even when it already owns a game. The game model's
+    /// normal disappearance/checkpoint preserves the saved board and attempt.
+    private func openLanding(_ place: AppTab) {
+        accessoryResume = nil
+        games[place] = []
+        visits[place, default: 0] += 1
+        tab = place
     }
 
     /// Switching tabs, and going back to a tab's first page, is navigation: no haptic.
