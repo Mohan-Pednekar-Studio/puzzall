@@ -8,7 +8,7 @@ import Security
 enum WidgetShare {
     private static var item: [CFString: Any] {
         [kSecClass: kSecClassGenericPassword,
-         kSecAttrService: "com.mohanpednekar.logiverse.widgets",
+         kSecAttrService: "com.mohanpednekar.logicosm.widgets",
          kSecAttrAccount: "snapshot"]
     }
 

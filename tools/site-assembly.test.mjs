@@ -19,13 +19,13 @@ const headers=`/web/*
   Cache-Control: no-cache, no-transform
 `
 async function fixture(t){
-  const root=await mkdtemp(join(tmpdir(),'logiverse-assembly-'))
+  const root=await mkdtemp(join(tmpdir(),'logicosm-assembly-'))
   t.after(()=>rm(root,{recursive:true,force:true}))
   const web=join(root,'web'),out=join(root,'assembled')
   await mkdir(join(web,'engine'),{recursive:true})
   await mkdir(join(web,'league-art'),{recursive:true})
-  const names=['index.html','app.js','style.css','boards.js','wasm-payload.js','manifest.webmanifest',
-    'engine/index.js','icon-180.png','icon-192.png','icon-512.png','icon.png',...leagueArtPaths]
+  const names=['index.html','splash.js','app.js','style.css','boards.js','wasm-payload.js','manifest.webmanifest',
+    'engine/index.js','icon-32.png','brand-license.txt','icon-180.png','icon-192.png','icon-512.png','icon.png',...leagueArtPaths]
   const files=Object.fromEntries(names.map(name=>['./'+name,Buffer.from('assembly fixture: '+name)]))
   // Tiny valid WASM header and deterministic gzip, for transport/assembly tests only.
   // The actual 70 MB native engine is verified independently in the checked browser artifact.
@@ -78,7 +78,7 @@ test('stages the exact runtime and worker, root header detaches and live copy on
   assert.equal(sha(await readFile(join(f.out,'web/service-worker.js'))),f.options.workerSha256)
   await absent(join(f.out,'web/_headers'))
   await absent(join(f.out,'web/engine/package.json'))
-  await absent(join(f.out,'web/engine/LogiverseWeb.wasm'))
+  await absent(join(f.out,'web/engine/LogicosmWeb.wasm'))
   assert.equal(await readFile(join(site,'index.html'),'utf8'),originalLanding)
   assert.equal(await readFile(join(site,'_headers'),'utf8'),originalHeaders)
   assert.match(originalLanding,/Web &amp; PWA · Coming soon/)
@@ -146,7 +146,7 @@ test('valid worker hashes cannot hide a disallowed path or falsified native WASM
   await absent(f.out)
 })
 test('raw WASM, symlinks and oversized artifacts are rejected even outside runtime inventory',async t=>{
-  const f=await fixture(t),raw=join(f.web,'engine/LogiverseWeb.wasm')
+  const f=await fixture(t),raw=join(f.web,'engine/LogicosmWeb.wasm')
   await writeFile(raw,'raw')
   await assert.rejects(assembleSite(f.options),/Raw WASM/)
   await unlink(raw)

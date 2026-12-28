@@ -1,4 +1,4 @@
-# Logiverse: notes for Codex and other coding agents
+# Logicosm: notes for Codex and other coding agents
 
 This file is for agents that don't load Claude Code's settings. Everything that applies to this repo is in
 [CLAUDE.md](CLAUDE.md): read it first and follow it. The owner's rules for every repo live in

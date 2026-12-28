@@ -404,7 +404,7 @@ public struct ScoredLeaguePublication: Sendable {
     /// A configuration may only name a dedicated V3 internal board. Publishing
     /// remains unconnected until the actual provider configuration is verified.
     public init?(ledger: ScoredLeagueWeek, verifiedBoardID: String) {
-        let expectedID = "logiverse.internal.league.score.v3.\(ledger.league.rawValue)"
+        let expectedID = "logicosm.internal.league.score.v3.\(ledger.league.rawValue)"
         guard verifiedBoardID == expectedID, ledger.playerKey != 0, ledger.played,
               ledger.week.monday.isoWeekday == 1, ledger.total >= 0,
               ledger.total <= Self.maximumScore(in: ledger.league) else { return nil }

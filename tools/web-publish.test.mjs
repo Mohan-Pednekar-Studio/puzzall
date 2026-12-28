@@ -8,7 +8,7 @@ import {execFileSync,spawnSync} from 'node:child_process'
 const script=fileURLToPath(new URL('./publish-web-branch.sh',import.meta.url))
 const flags={releasedCatalogue:'releasedKindsV1',devMode:false,internalPuzzles:false,mockPurchases:false,livePurchases:false,testAds:false,liveAds:false,rankedCompetition:false,localLeaguePractice:true,nativeSync:false}
 test('publishes generated hosting branch, updates it non-destructively, rejects internal and stale releases',()=>{
- const dir=mkdtempSync(join(tmpdir(),'logiverse-web-publish-')),repo=join(dir,'repo'),origin=join(dir,'origin.git'),site=join(dir,'site')
+ const dir=mkdtempSync(join(tmpdir(),'logicosm-web-publish-')),repo=join(dir,'repo'),origin=join(dir,'origin.git'),site=join(dir,'site')
  const git=(...args)=>execFileSync('git',args,{cwd:repo,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim()
  try{
   mkdirSync(repo);mkdirSync(site);mkdirSync(join(site,'web'))

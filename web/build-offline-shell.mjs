@@ -5,7 +5,7 @@ import {resolve,relative,sep} from 'node:path'
 import {createHash} from 'node:crypto'
 import {leagueArtPaths} from './league-art-files.mjs'
 const root=resolve('dist')
-const shellFiles=new Set(['index.html','app.js','wasm-payload.js','boards.js','style.css','rewarded.js','h5-test.js','icon.png','icon-180.png','icon-192.png','icon-512.png','manifest.webmanifest',...leagueArtPaths])
+const shellFiles=new Set(['index.html','app.js','splash.js','wasm-payload.js','boards.js','style.css','rewarded.js','h5-test.js','icon.png','icon-32.png','icon-180.png','icon-192.png','icon-512.png','brand-license.txt','manifest.webmanifest',...leagueArtPaths])
 const runtimeDirectories=new Set(['league-art','engine','engine/platforms','engine/vendor','engine/vendor/browser_wasi_shim','engine/vendor/browser_wasi_shim/dist'])
 const runtimeDirectory=rel=>runtimeDirectories.has(rel)||rel.startsWith('engine/vendor/browser_wasi_shim/dist/')
 const runtimeFile=rel=>rel==='engine/wasm-payload.json'||/^engine\/payload-\d{3}\.bin$/.test(rel)||/^engine\/[^/]+\.(?:js|mjs|wasm)$/.test(rel)||
@@ -36,11 +36,11 @@ const version=hash.digest('hex').slice(0,20)
 const files=paths.map(p=>'./'+relative(root,p).split(sep).join('/'))
 const payload=JSON.parse(await readFile(resolve(root,'engine/wasm-payload.json'),'utf8'))
 for(const file of [...shellFiles,'engine/index.js','engine/wasm-payload.json',...payload.parts.map(p=>'engine/'+p.file)])if(!files.includes('./'+file))throw Error('Missing offline runtime file '+file)
-if(files.includes('./engine/LogiverseWeb.wasm'))throw Error('Raw WASM must not be deployed')
+if(files.includes('./engine/LogicosmWeb.wasm'))throw Error('Raw WASM must not be deployed')
 await writeFile(resolve(root,'service-worker.js'), `// Generated from the exact staged static WebAssembly preview. Do not edit.
 const VERSION=${JSON.stringify(version)}, FILES=${JSON.stringify(files)}, CHECKS=${JSON.stringify(checks)}
 const scope=self.registration.scope
-const prefix='logiverse-preview-'+scope+'-'
+const prefix='logicosm-preview-'+scope+'-'
 const key=prefix+VERSION
 const pathsByURL=new Map(FILES.map(path=>[new URL(path,scope).pathname,path]))
 async function verifiedResponse(path){

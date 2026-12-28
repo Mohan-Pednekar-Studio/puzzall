@@ -26,6 +26,16 @@ jobs:
     outputs:
       attempt: ${{ steps.admit.outputs.attempt }}
     steps:
+      - name: Verify fresh Logicosm release identity before Mac admission
+        env:
+          APP_BUNDLE: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.logicosm' }}
+          DEV_GROUP: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Logicosm Dev' }}
+          NIGHTLY_GROUP: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'Logicosm Nightly' }}
+        run: |
+          test "$GITHUB_REPOSITORY" = mohanpednekar/logicosm
+          test "$APP_BUNDLE" = com.mohanpednekar.logicosm
+          test "$DEV_GROUP" = 'Logicosm Dev'
+          test "$NIGHTLY_GROUP" = 'Logicosm Nightly'
       - id: admit
         uses: mohanpednekar/.github/actions/mac-admission@main
         with:
@@ -88,9 +98,9 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         with:
           command: promote-exact
-          bundle-id: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.logiverse' }}
-          dev-group: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Logiverse Dev' }}
-          nightly-group: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'Logiverse Nightly' }}
+          bundle-id: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.logicosm' }}
+          dev-group: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Logicosm Dev' }}
+          nightly-group: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'Logicosm Nightly' }}
           version: ${{ needs.pin.outputs.version }}
           build: ${{ needs.pin.outputs.build }}
       - name: Record exact successful native validation and Nightly assignment

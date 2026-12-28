@@ -48,7 +48,7 @@ test('shared WASM engine and resources', async ({ page })=>{
   })
   expect(result.valid).toBe('true')
   expect(result.size).toBe('9')
-  expect(result.kindCount).toBe(process.env.LOGIVERSE_INTERNAL_PUZZLES==='true'?'24':'23')
+  expect(result.kindCount).toBe(process.env.LOGICOSM_INTERNAL_PUZZLES==='true'?'24':'23')
   expect(Number(result.packCount)).toBeGreaterThan(0)
   expect(result.id).toBe('sudoku-beginner-42')
 })
@@ -101,7 +101,7 @@ test('explicit test ad dismissal and completion, actual local balance, paused bo
   await page.clock.install()
   await page.route('**/?seed=43',async route=>{
     const response=await route.fetch()
-    const body=(await response.text()).replace('<head>','<head><meta name="logiverse-h5-test-publisher" content="ca-pub-0000000000000000">')
+    const body=(await response.text()).replace('<head>','<head><meta name="logicosm-h5-test-publisher" content="ca-pub-0000000000000000">')
     await route.fulfill({response,body})
   })
   await page.route('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?*',route=>route.fulfill({contentType:'application/javascript',body:`
@@ -474,21 +474,45 @@ test('a selected peg can be deselected and another source selected before a lega
   await expect(page.getByRole('button',{name:'Undo',exact:true})).toBeEnabled()
 })
 
-test('real previous-schema local save upgrades without losing paid attempt, board or undo',async({page})=>{
+test('fresh Logicosm save and tutorial identity do not migrate the former product save or preferences',async({page})=>{
   const fixture=JSON.parse(readFileSync(new URL('./fixtures/web-save-v1.json',import.meta.url),'utf8'))
   await page.clock.install({time:new Date(1798171200000)})
-  // An actual older WASM-produced save, not a shortcut for an in-game action.
-  await page.addInitScript(save=>{if(!localStorage.getItem('logiverse.web.v1'))localStorage.setItem('logiverse.web.v1',save)},fixture.save)
+  // The former product's actual WASM-produced save remains untouched; only
+  // this explicit isolation regression knows its old storage key.
+  await page.addInitScript(save=>{
+    if(!localStorage.getItem('logiverse.web.v1'))localStorage.setItem('logiverse.web.v1',save)
+    localStorage.setItem('logiverse.web.rules-seen.sudoku','1')
+  },fixture.save)
   await page.goto('/')
-  await expect(page.getByRole('button',{name:'Resume',exact:true})).toBeEnabled({timeout:30000})
+  await readyAtlas(page)
+  await expect(page).toHaveTitle('Logicosm: Logic Puzzles · Web preview')
+  await expect(page.getByLabel('Photon Core')).toHaveText('10/10')
+  await expect(page.getByRole('button',{name:'Resume',exact:true})).toHaveCount(0)
+  const state=await page.evaluate(()=>({
+    old:localStorage.getItem('logiverse.web.v1'),
+    fresh:JSON.parse(localStorage.getItem('logicosm.web.v1')),
+    oldTutorial:localStorage.getItem('logiverse.web.rules-seen.sudoku')
+  }))
+  expect(state.old).toBe(fixture.save)
+  expect(state.oldTutorial).toBe('1')
+  expect(state.fresh.brand).toBe('logicosm')
+  expect(state.fresh.schema).toBe(1)
+  expect(state.fresh.daily.player).toBeTruthy()
+  await startFree(page,'sudoku')
+  await expect(page.getByRole('button',{name:'Got it'})).toBeVisible()
+  await page.getByRole('button',{name:'Got it'}).click()
   await expect(page.getByLabel('Photon Core')).toHaveText('9/10')
-  await page.getByRole('button',{name:'Resume',exact:true}).click()
-  await expect(page.getByRole('button',{name:'Row 1, column 2, 1',exact:true})).toBeVisible()
-  await expect(page.getByRole('button',{name:'Undo',exact:true})).toBeEnabled()
-  await page.getByRole('button',{name:'Undo',exact:true}).click()
-  await expect(page.getByRole('button',{name:'Row 1, column 2, empty',exact:true})).toBeVisible()
-  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('logiverse.web.v1')).schema)).toBe(4)
-  await expect(page.getByLabel('Photon Core')).toHaveText('9/10')
+  expect(await page.evaluate(()=>localStorage.getItem('logiverse.web.v1'))).toBe(fixture.save)
+})
+
+test('foreign saved bytes under the new key fail closed without rewriting them',async({page})=>{
+  const fixture=JSON.parse(readFileSync(new URL('./fixtures/web-save-v1.json',import.meta.url),'utf8'))
+  await page.addInitScript(save=>localStorage.setItem('logicosm.web.v1',save),fixture.save)
+  await page.goto('/')
+  await expect(page.locator('#status')).toContainText('Web preview unavailable',{timeout:60000})
+  await expect(page.getByRole('button',{name:'Atlas',exact:true})).toBeDisabled()
+  await expect(page.locator('#startupSplash')).toBeHidden()
+  expect(await page.evaluate(()=>localStorage.getItem('logicosm.web.v1'))).toBe(fixture.save)
 })
 
 test.describe('Versioned offline fallback',()=>{
@@ -508,7 +532,7 @@ test.describe('Versioned offline fallback',()=>{
     const evicted=await page.evaluate(async()=>{
       const url=new URL('./app.js',location.href).href
       for(const name of await caches.keys()){
-        if(!name.startsWith('logiverse-preview-'))continue
+        if(!name.startsWith('logicosm-preview-'))continue
         const cache=await caches.open(name)
         if(await cache.match(url))return cache.delete(url)
       }
@@ -1280,7 +1304,7 @@ test('internal Sliding Tiles is a real visible solo puzzle',async({page})=>{
   await readyAtlas(page)
   const catalogue=await openCatalogue(page)
   const tiles=catalogue.getByRole('button',{name:'Sliding Tiles planet',exact:true})
-  if(process.env.LOGIVERSE_INTERNAL_PUZZLES!=='true'){
+  if(process.env.LOGICOSM_INTERNAL_PUZZLES!=='true'){
     await expect(tiles).toHaveCount(0)
     return
   }
@@ -1610,5 +1634,44 @@ for(const width of [320,430,1024])for(const scheme of ['dark','light']){
     }
     await verifyLabels()
     await page.screenshot({path:testInfo.outputPath('league-orbit-'+width+'-'+scheme+'.png'),fullPage:true})
+  })
+}
+
+for(const reducedMotion of ['no-preference','reduce']){
+  test('approved startup constellation waits for verified engine and real save readiness · '+reducedMotion,async({page},testInfo)=>{
+    await page.emulateMedia({reducedMotion})
+    let release,arrived=false
+    const hold=new Promise(resolve=>{release=resolve})
+    await page.route('**/engine/payload-000.bin',async route=>{
+      arrived=true
+      await hold
+      await route.continue()
+    })
+    try{
+      await page.goto('/',{waitUntil:'domcontentloaded'})
+      const splash=page.locator('#startupSplash'),main=page.locator('main')
+      await expect.poll(()=>arrived,{timeout:60000}).toBe(true)
+      await expect(splash).toBeVisible()
+      await expect(main).toHaveAttribute('inert','')
+      await expect(splash).toHaveAttribute('data-stage','fetch')
+      await expect(page.locator('#startupStatus')).toHaveText('Loading game engine')
+      await expect(page.locator('#startupMark')).toBeVisible()
+      await expect(page.locator('#startupMark .startup-edge')).toHaveCount(8)
+      await expect(page.locator('#startupMark .startup-node')).toHaveCount(8)
+      if(reducedMotion==='reduce'){
+        await expect(page.locator('#startupWord')).toHaveCSS('opacity','1')
+        await expect(page.locator('#startupMark')).toHaveCSS('animation-name','none')
+      }else{
+        await expect(page.locator('#startupWord')).toHaveCSS('opacity','0')
+      }
+      await page.screenshot({path:testInfo.outputPath('logicosm-startup-'+reducedMotion+'.png')})
+    }finally{release()}
+    await expect(page.locator('#startupSplash')).toBeHidden({timeout:60000})
+    await expect(page.locator('main')).not.toHaveAttribute('inert','')
+    await expect(page.getByRole('button',{name:'Today',exact:true})).toBeEnabled()
+    await expect(page.getByLabel('Photon Core')).toHaveText('10/10')
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('logicosm.web.v1')).brand)).toBe('logicosm')
+    await readyAtlas(page)
+    await page.screenshot({path:testInfo.outputPath('logicosm-ready-'+reducedMotion+'.png')})
   })
 }

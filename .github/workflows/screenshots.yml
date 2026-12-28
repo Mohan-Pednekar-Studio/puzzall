@@ -39,7 +39,7 @@ jobs:
       - name: Build for testing
         run: |
           set -o pipefail
-          xcodebuild -project ios/PuzzleUniverse.xcodeproj -scheme PuzzleUniverse \
+          xcodebuild -project ios/Logicosm.xcodeproj -scheme Logicosm \
             -destination 'generic/platform=iOS Simulator' -configuration Debug \
             -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build-for-testing > "$RUNNER_TEMP/build.log" 2>&1 \
             || { grep -E 'error: ' "$RUNNER_TEMP/build.log" | sort -u | cut -c1-400 | head -n 40; tail -n 20 "$RUNNER_TEMP/build.log"; exit 1; }
@@ -53,9 +53,9 @@ jobs:
             echo "::group::$label ($name)"
             xcrun simctl boot "$udid" < /dev/null || true
             xcrun simctl bootstatus "$udid" -b < /dev/null
-            xcodebuild -derivedDataPath "$RUNNER_TEMP/dd" -project ios/PuzzleUniverse.xcodeproj -scheme PuzzleUniverse \
+            xcodebuild -derivedDataPath "$RUNNER_TEMP/dd" -project ios/Logicosm.xcodeproj -scheme Logicosm \
               -destination "platform=iOS Simulator,id=$udid" \
-              -only-testing:PuzzleUniverseUITests/NavigationTourTests \
+              -only-testing:LogicosmUITests/NavigationTourTests \
               -resultBundlePath "$RUNNER_TEMP/tour-$label.xcresult" \
               CODE_SIGNING_ALLOWED=NO test-without-building < /dev/null > "$RUNNER_TEMP/tour-$label.log" 2>&1 || {
                 status=1

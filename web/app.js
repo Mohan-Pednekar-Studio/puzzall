@@ -1,11 +1,12 @@
 import { init } from './engine/index.js'
 import { loadWasm } from './wasm-payload.js'
+import { createStartupSplash } from './splash.js'
 import { createRewardedFlow } from './rewarded.js'
 import { renderBoard, renderPad } from './boards.js'
 import { loadPrivateH5Test } from './h5-test.js'
 
 const $ = id => document.getElementById(id)
-let saveKey = 'logiverse.web.v1'
+let saveKey = 'logicosm.web.v1'
 const difficultyCosts = { beginner: 1, easy: 1, medium: 1, hard: 2, expert: 3 }
 let api, saved = '', model, selected = null, pencil = false, running = false, elapsed = 0, startClock = 0, busy = false
 let stale = false, placementLocked = false, adID = null
@@ -363,7 +364,7 @@ function render() {
   document.querySelector('.cosmic-nav').hidden=active
   $('streakButton').hidden=false
   $('leagueDeadline').hidden=true
-  if(model.mode==='today'&&!active)$('title').textContent='Logiverse'
+  if(model.mode==='today'&&!active)$('title').textContent='Logicosm'
   $('record').hidden=active||!has||!model.completed;$('webAbout').hidden=active||model.mode!=='profile'
   const dailyOpen=model.mode==='today'&&!active
   const exploreMode=['explore','worlds'].includes(model.mode),worldOpen=exploreMode&&!active,journeyOpen=model.mode==='journey'&&!active,practiceOpen=model.mode==='practice'&&!active
@@ -1022,7 +1023,7 @@ $('flipPiece').onclick=()=>{const state=pieceTransforms[brush]??{turn:0,flip:fal
 $('hint').onclick=()=>command('hint')
 // How to play: the shared rules, opened by the player or by itself on a first puzzle. Opening it
 // pauses the clock, and the game stays paused until the player taps Resume (CLAUDE.md).
-const rulesSeenKey=()=>`logiverse.web.rules-seen.${model.kind}`
+const rulesSeenKey=()=>`logicosm.web.rules-seen.${model.kind}`
 function showRules(){
   if(!model)return
   persistPaused();render()
@@ -1097,15 +1098,19 @@ $('ad').onclick=()=>{
     command('adCancel',{adID},false);adID=null;busy=false;render()
   }
 }
+const startup=createStartupSplash()
 try {
-  api=(await init({module:loadWasm(),getImports:()=>({})})).exports
+  api=(await init({module:loadWasm(startup.milestone),getImports:()=>({})})).exports
+  startup.milestone('compiled')
   saveKey=api.webSaveNamespace()
   saved=localStorage.getItem(saveKey)??''
   const fresh=!saved
+  startup.milestone('restoring')
   if(!command('adReset'))throw Error('Could not restore the local game')
-  if(fresh)command('viewMode',{mode:'today'})
+  if(fresh&&!command('viewMode',{mode:'today'}))throw Error('Could not open the local game')
   elapsed=model.elapsed
   render()
+  await startup.finish(model.reducedMotion)
   if('serviceWorker' in navigator)void navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'}).catch(error=>console.warn('Offline shell unavailable',error))
   void loadPrivateH5Test().then(provider=>{h5Test=provider;render()})
-}catch(e){status(`Web preview unavailable: ${e.message}`)}
+}catch(e){startup.fail();status(`Web preview unavailable: ${e.message}`)}

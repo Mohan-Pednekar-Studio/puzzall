@@ -27,6 +27,17 @@ final class GameCenterCatalogTests: XCTestCase {
                        GameCenterCatalog.leagueActivityID])
     }
 
+    func testProviderCatalogUsesTheNewAppNamespace() {
+        let ids = catalog.leaderboards.map(\.id) + catalog.achievements.map(\.id)
+            + catalog.activities.map(\.id) + catalog.challenges.map(\.id)
+            + catalog.challenges.map(\.leaderboard)
+        XCTAssertFalse(ids.isEmpty)
+        XCTAssertTrue(ids.allSatisfy { $0.hasPrefix("logicosm.") })
+        XCTAssertEqual(GameCenterCatalog.bestStreakLeaderboardID, "logicosm.streak.best")
+        XCTAssertEqual(GameCenterCatalog.todayActivityID, "logicosm.activity.today")
+        XCTAssertEqual(GameCenterCatalog.leagueActivityID, "logicosm.activity.league")
+    }
+
     func testCatalogWordingFollowsTheApp() {
         let text = catalog.leaderboards.map { $0.name + $0.description }
             + catalog.activities.map { $0.name + $0.description }

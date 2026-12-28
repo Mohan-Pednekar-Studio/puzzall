@@ -31,9 +31,9 @@
     "keyEveryDays": 7
   },
   "products": {
-    "plusMonthly": "com.mohanpednekar.logiverse.plus.monthly",
-    "plusYearly": "com.mohanpednekar.logiverse.plus.yearly",
-    "packPrefix": "com.mohanpednekar.logiverse.pack.",
-    "odyssey": "com.mohanpednekar.logiverse.odyssey"
+    "plusMonthly": "com.mohanpednekar.logicosm.plus.monthly",
+    "plusYearly": "com.mohanpednekar.logicosm.plus.yearly",
+    "packPrefix": "com.mohanpednekar.logicosm.pack.",
+    "odyssey": "com.mohanpednekar.logicosm.odyssey"
   }
 }

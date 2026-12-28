@@ -5,7 +5,7 @@ import {resolve} from 'node:path'
 import {createHash} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
 const root=resolve('dist/engine')
-const path=resolve(root,'LogiverseWeb.wasm'),packed=resolve(root,'LogiverseWeb.wasm.gz')
+const path=resolve(root,'LogicosmWeb.wasm'),packed=resolve(root,'LogicosmWeb.wasm.gz')
 const source=await readFile(path),gzip=await readFile(packed)
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 if(!source.length||source.length>256*1024*1024)throw Error('Unsupported native WASM size')

@@ -1,7 +1,7 @@
 # Canonical native online state (#149) — transport foundation
 
 **Not activated.** This change is a transport and revision/intent protocol, not a claim that
-Logiverse now syncs or prohibits offline play. All existing iPhone, iPad, Watch and web paths
+Logicosm now syncs or prohibits offline play. All existing iPhone, iPad, Watch and web paths
 remain unchanged. No login prompt, signing setting, entitlement, app record or live IAP is
 changed. `CanonicalCloudRollout.isEnabled` is false; no application path starts the adapter.
 
@@ -285,7 +285,7 @@ for existing revisions remains separate. A changed account locks old UI and scop
 only explicit provenance confirmation can initialize a different scope from ambiguous
 older local state. Before canonical initialization with an imported fingerprint, the native transport also
 requires an immutable Apple-private ownership claim. The custom schema needs a
-`LogiverseLegacyClaimV1` record type in `LogiverseCanonicalV1` with Bytes field
+`LogicosmLegacyClaimV1` record type in `LogicosmCanonicalV1` with Bytes field
 `ownerScope` (32-byte SHA-256 of the sorted canonical scope encoding). The record ID
 `legacy-<hex source SHA-256>` is independent of Game Center player identity. A confirmed
 eligible import journals the candidate, then CAS-creates the claim only if absent;
@@ -390,7 +390,7 @@ No capability, provisioning or signing changes are made here.
 Competitive mirror gap confirmed from source: `ProgressStore.reduceCanonicalSolo`
 stores a best absolute `CanonicalLeagueScore` per week and a ledger identity,
 but `LeagueGameCenter.submit` is still gated off, has only one recurring leaderboard
-ID (`logiverse.league.weekly`), context 0, no occurrence/rank/version validation,
+ID (`logicosm.league.weekly`), context 0, no occurrence/rank/version validation,
 and its legacy completion ignores the response. `LeagueView` suppresses the legacy
 standings and explicitly says rankings are not connected. The legacy `LeagueState.settle` generates deterministic synthetic rivals when no
 field is provided. The canonical route now explicitly holds any prior played
@@ -424,8 +424,8 @@ cancels publication and prevents stale UI acknowledgement.
 The native board map is now compiled only when the phone's explicit Dev and
 canonical-signing settings are both YES, using saved `rulesVersion:league` raw
 identities. The 18 verified internal IDs use
-`logiverse.internal.league.v1.<league>` (raw 1–8) and
-`logiverse.internal.league.v2.<league>` (raw 1–10). Raw 1–8 retain
+`logicosm.internal.league.v1.<league>` (raw 1–8) and
+`logicosm.internal.league.v2.<league>` (raw 1–10). Raw 1–8 retain
 asteroid, comet, moon, planet, magnetar, pulsar, quasar, singularity; raw 9
 is protostar and raw 10 hypergiant. The v2 ladder order is 1,2,3,4,9,10,6,5,7,8;
 board names and saved identities never follow that reordered position.
@@ -636,8 +636,8 @@ provider configuration has changed.
 ### Approved internal Apple configuration; runtime remains dormant
 
 The phone-only `ios/CanonicalInternal.entitlements` template and the provider's
-internal board mapping compile only with both `LOGIVERSE_DEV_MODE=YES` and
-`LOGIVERSE_CANONICAL_SIGNING=YES`. The internal TestFlight caller passes those two
+internal board mapping compile only with both `LOGICOSM_DEV_MODE=YES` and
+`LOGICOSM_CANONICAL_SIGNING=YES`. The internal TestFlight caller passes those two
 settings on distinct lines and requests same-run private container signing
 verification from the shared reusable workflow. Both settings default to NO;
 public, legacy, simulator and Watch archives retain their prior configuration
@@ -645,9 +645,9 @@ public, legacy, simulator and Watch archives retain their prior configuration
 is empty unless both flags are on. The source rollout remains false; signing
 does not activate gameplay or service requests.
 
-The separately approved iOS App ID `com.mohanpednekar.logiverse` now has Game
+The separately approved iOS App ID `com.mohanpednekar.logicosm` now has Game
 Center and CloudKit enabled with the exact isolated private container
-`iCloud.com.mohanpednekar.logiverse.canonical-internal`. Its private-only schema
+`iCloud.com.mohanpednekar.logicosm.canonical-internal`. Its private-only schema
 was verified deployed to Production, using the record types and fields in
 [canonical-internal-schema.json](canonical-internal-schema.json). Existing code
 uses exact record IDs and server change tags, not a public/shared database or

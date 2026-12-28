@@ -52,8 +52,8 @@ function workerInventory(worker){
   if(typeof version!=='string'||!/^[a-f0-9]{20}$/.test(version)||!Array.isArray(files)||!files.length||
     new Set(files).size!==files.length||!files.every(safeRuntimePath)||!checks||typeof checks!=='object'||
     Object.keys(checks).length!==files.length||!files.every(path=>Object.hasOwn(checks,path)&&validHash(checks[path])))fail('Unsafe or incomplete worker inventory')
-  for(const path of ['./index.html','./app.js','./boards.js','./style.css','./wasm-payload.js','./manifest.webmanifest',
-    './engine/index.js','./engine/wasm-payload.json','./icon-180.png','./icon-192.png','./icon-512.png','./icon.png',...leagueArtPaths.map(path=>'./'+path)])
+  for(const path of ['./index.html','./splash.js','./app.js','./boards.js','./style.css','./wasm-payload.js','./manifest.webmanifest',
+    './engine/index.js','./engine/wasm-payload.json','./icon-32.png','./brand-license.txt','./icon-180.png','./icon-192.png','./icon-512.png','./icon.png',...leagueArtPaths.map(path=>'./'+path)])
     if(!files.includes(path))fail('Missing required runtime asset: '+path)
   return {version,files,checks}
 }
@@ -153,7 +153,7 @@ export async function assembleSite({site,web,out,workerSha256,headersSha256,read
   const payload=await checkPayload(web,inventory)
   const stagedHeaders=mergeHeaders(await readFile(join(site,'_headers'),'utf8'),artifactHeaders.toString('utf8'))
   const stagedLanding=readyLanding(await readFile(join(site,'index.html'),'utf8'))
-  const staging=await mkdtemp(join(dirname(out),'.logiverse-stage-'))
+  const staging=await mkdtemp(join(dirname(out),'.logicosm-stage-'))
   try{
     for(const rel of siteFiles){
       await mkdir(dirname(join(staging,rel)),{recursive:true})

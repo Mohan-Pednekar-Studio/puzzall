@@ -59,7 +59,7 @@ public struct Achievement: Hashable, Sendable, Identifiable {
     public let category: Category
 
     /// The Game Center achievement id, for when mirroring is switched on.
-    public var gameCenterID: String { "logiverse.achievement.\(id.rawValue)" }
+    public var gameCenterID: String { "logicosm.achievement.\(id.rawValue)" }
 }
 
 /// What a player did. Each mode reports its own moments; the engine decides what they earn.

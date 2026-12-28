@@ -6,7 +6,7 @@ import Foundation
 // five star systems on one map. Each planet has a short run of landing sites, which are
 // ordinary seeded levels (`PackLevel`s in a `PuzzlePack` whose id starts with
 // `Expedition.packPrefix`), so they save, resume, unlock in order and stay the same forever
-// exactly like pack levels. The first system is free; the others are in Logiverse Odyssey, a
+// exactly like pack levels. The first system is free; the others are in Logicosm Odyssey, a
 // one-time purchase (`StoreRules.freeSystems`, `AccessPolicy.access(to:)`). Inside a system the
 // only paid gate on a site is the one every puzzle has, its difficulty.
 //

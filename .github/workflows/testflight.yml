@@ -24,6 +24,16 @@ jobs:
     outputs:
       attempt: ${{ steps.admit.outputs.attempt }}
     steps:
+      - name: Verify fresh Logicosm release identity before Mac admission
+        env:
+          APP_BUNDLE: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.logicosm' }}
+          DEV_GROUP: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Logicosm Dev' }}
+          NIGHTLY_GROUP: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'Logicosm Nightly' }}
+        run: |
+          test "$GITHUB_REPOSITORY" = mohanpednekar/logicosm
+          test "$APP_BUNDLE" = com.mohanpednekar.logicosm
+          test "$DEV_GROUP" = 'Logicosm Dev'
+          test "$NIGHTLY_GROUP" = 'Logicosm Nightly'
       - id: admit
         uses: mohanpednekar/.github/actions/mac-admission@main
         with:
@@ -93,26 +103,26 @@ jobs:
     if: ${{ !cancelled() && needs.admission.outputs.attempt == format('{0}', github.run_attempt) && needs.preflight.outputs.ship == 'true' && (inputs.internal_only || (needs.native-tests.result == 'success' && needs.swift-codeql.result == 'success')) }}
     uses: mohanpednekar/.github/.github/workflows/ios-testflight.yml@main
     with:
-      project: ios/PuzzleUniverse.xcodeproj
-      scheme: PuzzleUniverse
+      project: ios/Logicosm.xcodeproj
+      scheme: Logicosm
       xcodegen-dir: ios
       version-file: ios/project.yml
-      bundle-id: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.logiverse' }}
+      bundle-id: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.logicosm' }}
       # Keep the distinct Watch identifier; do not override every target with the phone ID.
       override-bundle-id: false
       ad-hoc-archive: true
       verify-watch-companion: true
-      dev-group: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Logiverse Dev' }}
+      dev-group: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Logicosm Dev' }}
       runner: ${{ vars.MAC_RUNNER || 'macos-26' }}
       branch: main
       pinned-sha: ${{ inputs.expected_sha }}
       admitted-attempt: ${{ needs.admission.outputs.attempt }}
       internal-only: ${{ inputs.internal_only }}
       # Dev requires exact Linux success. Candidates also require native + Swift validation.
-      # Dev mode is compiled into internal-only builds alone (see ios/PuzzleUniverse/DevMode).
+      # Dev mode is compiled into internal-only builds alone (see ios/Logicosm/DevMode).
       internal-build-settings: |-
-        LOGIVERSE_DEV_MODE=YES
-        LOGIVERSE_CANONICAL_SIGNING=YES
-      verify-internal-cloudkit-container: iCloud.com.mohanpednekar.logiverse.canonical-internal
+        LOGICOSM_DEV_MODE=YES
+        LOGICOSM_CANONICAL_SIGNING=YES
+      verify-internal-cloudkit-container: iCloud.com.mohanpednekar.logicosm.canonical-internal
     secrets: inherit
 

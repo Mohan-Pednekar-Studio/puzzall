@@ -2,11 +2,11 @@
 
 Sound effects accompany the same semantic events through an independently enabled, throttled iOS service. See [SOUND.md](SOUND.md); turning off haptics does not disable sound.
 
-The reference for every vibration in Logiverse: what happened, what it feels like, and why. Code names a **semantic event** (`.place`, `.lineComplete`, `.solved`), never a vibration, so the design lives in one place and new features pick from it rather than inventing their own buzz.
+The reference for every vibration in Logicosm: what happened, what it feels like, and why. Code names a **semantic event** (`.place`, `.lineComplete`, `.solved`), never a vibration, so the design lives in one place and new features pick from it rather than inventing their own buzz.
 
 - **Vocabulary and design:** `PuzzleCore/Sources/PuzzleCore/Haptics.swift` (`HapticEvent`, `HapticSpec`, `HapticGate`). It is platform-neutral, so the Android port maps the same events.
-- **iOS service:** `ios/PuzzleUniverse/Haptics/`. `Haptics.shared.play(.event)` is the only way app code asks for a vibration, and `stop(.event)` ends a long one early. `SystemHapticPlayer` is the only file that touches UIKit feedback generators or Core Haptics.
-- **watchOS service:** `ios/LogiverseWatch/Haptics/`, see *Apple Watch*.
+- **iOS service:** `ios/Logicosm/Haptics/`. `Haptics.shared.play(.event)` is the only way app code asks for a vibration, and `stop(.event)` ends a long one early. `SystemHapticPlayer` is the only file that touches UIKit feedback generators or Core Haptics.
+- **watchOS service:** `ios/LogicosmWatch/Haptics/`, see *Apple Watch*.
 - **Guard:** `tools/haptics.test.mjs` (runs in CI) fails if any other file calls a platform haptic API, if an event is missing from this document, or if this document's *Status* column is out of date.
 
 ## Principles
@@ -69,7 +69,7 @@ Exact intensities, timings, repeat limits and holds are in `HapticSpec.of(_:)`.
 | `countdownTick` | soft impact, 0.25: softer than any gameplay touch | Each second of the 10-second countdown before a multiplayer round. Solo games have no countdown | Something to count along with | Used: `GameModel.startCountdown` |
 | `countdownGo` | one sharp full tap with a short tail (fallback and Reduce Motion: rigid impact, 1.0) | A timed round begins and its board opens: the countdown ends, or *Start* is tapped on a league try | A starting gun. From here the clock counts | Used: `GameModel.startCountdown`, `GameModel.startLeagueTry` |
 | `clockTick` | soft impact, 0.2: the faintest event | Each second of a running game clock, solo, league or multiplayer. Silent before the first move, while paused, after the solve and with the app in the background. Solo ticks make no sound | Presence, never pressure | Used: `GameModel.secondPassed` |
-| `reward` | three quick sparkles (fallback and Reduce Motion: light impact) | A pack, Logiverse Odyssey or Logiverse Infinity is bought. A cancelled, pending or failed purchase plays nothing: the system's sheet or the page says what happened | Coins, not a trophy: buying is never celebrated like playing well | Used: `Purchases.buy` |
+| `reward` | three quick sparkles (fallback and Reduce Motion: light impact) | A pack, Logicosm Odyssey or Logicosm Infinity is bought. A cancelled, pending or failed purchase plays nothing: the system's sheet or the page says what happened | Coins, not a trophy: buying is never celebrated like playing well | Used: `Purchases.buy` |
 
 ### Celebrations
 

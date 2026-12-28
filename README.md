@@ -1,8 +1,8 @@
-# Logiverse
+# Logicosm
 
 **A universe of logic puzzles.**
 
-Logiverse brings classic logic, number, spatial and strategy puzzles together in one cosmic journey. Explore puzzle worlds, build a daily streak, discover new star systems and practice for weekly League play. New puzzles are generated from seeds, so there is always another challenge waiting.
+Logicosm brings classic logic, number, spatial and strategy puzzles together in one cosmic journey. Explore puzzle worlds, build a daily streak, discover new star systems and practice for weekly League play. New puzzles are generated from seeds, so there is always another challenge waiting.
 
 ## What you can play
 
@@ -30,7 +30,7 @@ Play with pencil notes, contextual hints, checks and undo in solo modes. Higher 
 
 Photons power solo attempts and assistance. The rechargeable Photon Core is what you spend; the Vault holds reserve Photons that can be transferred manually. Eternity unlocks premium puzzle content permanently, while Infinity includes that content during the subscription and adds ongoing benefits. TestFlight purchases go through Apple's sandbox and charge nothing; the ad is still a placeholder.
 
-Logiverse is designed for iPhone and iPad, with adaptive layouts, VoiceOver labels, Reduce Motion support, sound and haptic feedback. Home and Lock Screen widgets show today's challenges and your streak, and a Live Activity follows a daily puzzle in progress. On a Mac with Apple silicon it runs in a resizable window, and number puzzles play from the keyboard, there and on an iPad with one. The Apple Watch companion offers quick, one-handed mini puzzles, using touch gestures and the Digital Crown.
+Logicosm is designed for iPhone and iPad, with adaptive layouts, VoiceOver labels, Reduce Motion support, sound and haptic feedback. Home and Lock Screen widgets show today's challenges and your streak, and a Live Activity follows a daily puzzle in progress. On a Mac with Apple silicon it runs in a resizable window, and number puzzles play from the keyboard, there and on an iPad with one. The Apple Watch companion offers quick, one-handed mini puzzles, using touch gestures and the Digital Crown.
 
 ## Availability
 
@@ -47,7 +47,7 @@ An optional Watch-only diagnostic uses the same central macOS admission lease. R
 
 ## Getting started as a developer
 
-Logiverse uses a reusable, platform-neutral Swift puzzle engine and a native SwiftUI app.
+Logicosm uses a reusable, platform-neutral Swift puzzle engine and a native SwiftUI app.
 
 ### Run the engine tests
 
@@ -64,10 +64,10 @@ Install Xcode 16 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen),
 ```sh
 cd ios
 xcodegen generate
-open PuzzleUniverse.xcodeproj
+open Logicosm.xcodeproj
 ```
 
-Select your development team in Signing & Capabilities and run the iOS or Watch target. The internal target/directory name `PuzzleUniverse` is retained for compatibility; the displayed app name is Logiverse.
+Select your development team in Signing & Capabilities and run the iOS or Watch target. The native targets, project and displayed name use the fresh Logicosm identity. Preproduction state is not imported from the previous app or website.
 
 ### Repository
 

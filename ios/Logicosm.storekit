@@ -1,0 +1,97 @@
+{
+  "appPolicies": {
+    "eula": "",
+    "policies": [
+      {
+        "locale": "en_US",
+        "policyText": "",
+        "policyURL": ""
+      }
+    ]
+  },
+  "identifier": "4C1F3E2A",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "9.99",
+      "familyShareable": true,
+      "internalID": "6700000100",
+      "localizations": [
+        {
+          "description": "Every star system in Expedition, bought once.",
+          "displayName": "Logicosm Eternity",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.mohanpednekar.logicosm.odyssey",
+      "referenceName": "Logicosm Eternity (every expedition)",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_applicationInternalID": "6700000999",
+    "_developerTeamID": "",
+    "_failTransactionsEnabled": false,
+    "_lastSynchronizedDate": 0,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21500000",
+      "localizations": [],
+      "name": "Logicosm Infinity",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "24.99",
+          "familyShareable": true,
+          "groupNumber": 1,
+          "internalID": "6710000001",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Every pack, the whole daily archive, hints without ads.",
+              "displayName": "Logicosm Infinity (yearly)",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.mohanpednekar.logicosm.plus.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Logicosm Infinity (yearly)",
+          "subscriptionGroupID": "21500000",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "2.99",
+          "familyShareable": true,
+          "groupNumber": 2,
+          "internalID": "6710000002",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Every pack, the whole daily archive, hints without ads.",
+              "displayName": "Logicosm Infinity (monthly)",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.mohanpednekar.logicosm.plus.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Logicosm Infinity (monthly)",
+          "subscriptionGroupID": "21500000",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}
