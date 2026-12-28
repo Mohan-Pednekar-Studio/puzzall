@@ -43,6 +43,8 @@ Logiverse is designed for iPhone and iPad, with adaptive layouts, VoiceOver labe
 
 The App Store release and public beta are separate from internal TestFlight. Game Center friend features and genuine solo achievements are in internal testing. Unverified legacy League and Daily/streak rankings are disabled; shared native online progress and verified live rankings are still in development.
 
+An optional Watch-only diagnostic uses the same central macOS admission lease. Register a manual task in the central queue with workflow `native-validation.yml` and inputs `{"watch_only":"true"}` (optionally `"capture_watch":"true"` for screenshot export). It pins the newest confirmed signed Dev receipt, reruns the full Watch suite without the iPhone suite, and never promotes Nightly or writes a successful validation receipt. Scheduled Nightly and release candidates keep the full native suite; this diagnostic is not a release gate.
+
 ## Getting started as a developer
 
 Logiverse uses a reusable, platform-neutral Swift puzzle engine and a native SwiftUI app.
