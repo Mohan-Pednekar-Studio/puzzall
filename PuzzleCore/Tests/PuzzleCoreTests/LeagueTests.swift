@@ -54,7 +54,16 @@ final class LeagueTests: XCTestCase {
     func testTriesShrinkAsYouClimb() {
         XCTAssertEqual(LeagueRulesVersion.classic.order.map { LeagueRulesVersion.classic.tries(in: $0) }, [8, 7, 6, 5, 4, 3, 2, 1])
         XCTAssertEqual(LeagueRulesVersion.classic.order.map(\.displayName),
-                       ["Asteroid", "Comet", "Moon", "Planet", "Magnetar", "Pulsar", "Quasar", "Singularity"])
+                       ["Asteroid", "Comet", "Moon", "Planet", "Pulsar", "Supernova", "Quasar", "Singularity"])
+    }
+
+    func testExpandedDisplayNamesPreserveStableLeagueIdentities() {
+        XCTAssertEqual(League.allCases.map(\.displayName),
+                       ["Asteroid", "Comet", "Moon", "Planet", "Protostar", "Hypergiant",
+                        "Supernova", "Pulsar", "Quasar", "Singularity"])
+        XCTAssertEqual(League.allCases.map(\.rawValue), [1, 2, 3, 4, 9, 10, 6, 5, 7, 8])
+        XCTAssertEqual(League(rawValue: 6)?.displayName, "Supernova")
+        XCTAssertEqual(League(rawValue: 5)?.displayName, "Pulsar")
     }
 
     func testSingularityIsTheTopOneIn128() {
@@ -587,6 +596,22 @@ final class LeagueTests: XCTestCase {
         XCTAssertEqual(state.league, .asteroid)
     }
 
+    func testLocalPracticeSettlementDoesNotGrantSimulatedRewardsByDefault() throws {
+        let monday = LeagueRulesVersion.expansionMonday
+        var state = LeagueState()
+        state.join(today: monday)
+        for offset in 0..<7 {
+            let today = monday.offset(by: offset)
+            let attempt = try XCTUnwrap(state.open(today: today))
+            XCTAssertTrue(state.recordSolve(attempt, seconds: 1, aided: false, today: today))
+        }
+        let result = try XCTUnwrap(state.settle(today: monday.offset(by: 7), rivals: rivals(at: 300)).first)
+        XCTAssertEqual(result.next, .comet, "The local practice journey remains playable")
+        XCTAssertEqual(result.photonReward, 0)
+        XCTAssertNil(result.rankedPopulation)
+        XCTAssertTrue(state.settle(today: monday.offset(by: 7)).isEmpty, "No duplicate practice settlement")
+    }
+
     func testWeeklyRewardUsesDestinationAndDoublesOnlyFirstPromotion() throws {
         let monday = LeagueRulesVersion.expansionMonday
         var state = LeagueState()
@@ -598,12 +623,12 @@ final class LeagueTests: XCTestCase {
             XCTAssertTrue(state.recordSolve(attempt, seconds: 1, aided: false, today: today))
         }
         XCTAssertEqual(state.leagueBonus, 10)
-        let first = try XCTUnwrap(state.settle(today: monday.offset(by: 7), rivals: rivals(at: 300)).first)
+        let first = try XCTUnwrap(state.settle(today: monday.offset(by: 7), rivals: rivals(at: 300), allowSimulatedRewards: true).first)
         XCTAssertEqual(first.next, .comet)
         XCTAssertEqual(first.photonReward, 40)
         XCTAssertEqual(state.leagueBonus, 20)
         // Missed week -> relegation, no participation payout.
-        let missed = try XCTUnwrap(state.settle(today: monday.offset(by: 14), rivals: rivals(at: 300)).first)
+        let missed = try XCTUnwrap(state.settle(today: monday.offset(by: 14), rivals: rivals(at: 300), allowSimulatedRewards: true).first)
         XCTAssertEqual(missed.next, .asteroid)
         XCTAssertEqual(missed.photonReward, 0)
         state = try JSONDecoder().decode(LeagueState.self, from: JSONEncoder().encode(state))
@@ -612,10 +637,10 @@ final class LeagueTests: XCTestCase {
             let attempt = try XCTUnwrap(state.open(today: today))
             XCTAssertTrue(state.recordSolve(attempt, seconds: 1, aided: false, today: today))
         }
-        let repeated = try XCTUnwrap(state.settle(today: monday.offset(by: 21), rivals: rivals(at: 300)).first)
+        let repeated = try XCTUnwrap(state.settle(today: monday.offset(by: 21), rivals: rivals(at: 300), allowSimulatedRewards: true).first)
         XCTAssertEqual(repeated.next, .comet)
         XCTAssertEqual(repeated.photonReward, 20, "first-ever promotion reward cannot repeat")
-        XCTAssertTrue(state.settle(today: monday.offset(by: 21), rivals: rivals(at: 300)).isEmpty)
+        XCTAssertTrue(state.settle(today: monday.offset(by: 21), rivals: rivals(at: 300), allowSimulatedRewards: true).isEmpty)
     }
 
     func testLegacyReachedLeagueDoesNotReceiveFirstPromotionTwice() throws {
@@ -623,7 +648,7 @@ final class LeagueTests: XCTestCase {
         var legacy = LeagueState()
         legacy.join(today: monday)
         legacy.devSetLeague(.comet)
-        legacy.settle(today: monday.offset(by: 7), rivals: rivals(at: 300))
+        legacy.settle(today: monday.offset(by: 7), rivals: rivals(at: 300), allowSimulatedRewards: true)
         // Historical Comet -> Asteroid result proves the player already reached Comet.
         var object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(legacy)) as? [String: Any])
         object.removeValue(forKey: "promotionRewards")
@@ -633,7 +658,7 @@ final class LeagueTests: XCTestCase {
             let attempt = try XCTUnwrap(state.open(today: today))
             XCTAssertTrue(state.recordSolve(attempt, seconds: 1, aided: false, today: today))
         }
-        let result = try XCTUnwrap(state.settle(today: monday.offset(by: 14), rivals: rivals(at: 300)).first)
+        let result = try XCTUnwrap(state.settle(today: monday.offset(by: 14), rivals: rivals(at: 300), allowSimulatedRewards: true).first)
         XCTAssertEqual(result.next, .comet)
         XCTAssertEqual(result.photonReward, 20)
     }
@@ -643,14 +668,14 @@ final class LeagueTests: XCTestCase {
         var state = LeagueState()
         state.join(today: monday)
         state.devSetLeague(.magnetar) // a legacy rank carried across the ten-league cutover
-        state.settle(today: monday.offset(by: 21), rivals: rivals(at: 300))
+        state.settle(today: monday.offset(by: 21), rivals: rivals(at: 300), allowSimulatedRewards: true)
         XCTAssertEqual(state.league, .protostar)
         for i in 21..<28 {
             let today = monday.offset(by: i)
             let attempt = try XCTUnwrap(state.open(today: today))
             XCTAssertTrue(state.recordSolve(attempt, seconds: 1, aided: false, today: today))
         }
-        let result = try XCTUnwrap(state.settle(today: monday.offset(by: 28), rivals: rivals(at: 300)).first)
+        let result = try XCTUnwrap(state.settle(today: monday.offset(by: 28), rivals: rivals(at: 300), allowSimulatedRewards: true).first)
         XCTAssertEqual(result.next, .hypergiant)
         XCTAssertEqual(result.photonReward, 120, "classic rank is not proof of a previous promotion to Hypergiant")
     }

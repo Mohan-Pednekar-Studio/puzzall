@@ -9,15 +9,19 @@ import UIKit
 final class NavigationTourTests: XCTestCase {
     @MainActor
     func testDevToolsPreviewAndPersistentDockUseVisibleControls() {
+        continueAfterFailure = false
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-dev-mode", "-sample-dailies", "0", "-test-store", "-reset-test-store"]
         app.launch()
         let launcher = app.buttons["dev-mode-button"]
         XCTAssertTrue(launcher.waitForExistence(timeout: 10) && launcher.isHittable)
+        let initialTab = app.tabButton("Today")
+        XCTAssertTrue(initialTab.waitForExistence(timeout: 5) && initialTab.isHittable)
+        let originalFrame = initialTab.frame
         launcher.tap()
-        let useDev = app.switches["dev-save-toggle"]
+        let useDev = app.buttons["dev-save-toggle"]
         XCTAssertTrue(useDev.waitForExistence(timeout: 5) && useDev.isHittable)
-        if app.staticTexts["dev-save-active"].exists { useDev.flip() }
+        app.setVisibleDevSave(false)
         XCTAssertTrue(app.staticTexts["dev-save-normal"].waitForExistence(timeout: 10))
         let bank = app.descendants(matching: .any)["token-bank"]
         let before = bank.label
@@ -71,7 +75,7 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["dev-save-normal"].waitForExistence(timeout: 5))
         XCTAssertEqual(bank.label, before)
 
-        useDev.flip()
+        app.setVisibleDevSave(true)
         XCTAssertTrue(app.staticTexts["dev-save-active"].waitForExistence(timeout: 10))
         category.tap()
         app.buttons["Save & date"].tap()
@@ -112,24 +116,28 @@ final class NavigationTourTests: XCTestCase {
         category.tap()
         XCTAssertTrue(app.buttons["Advanced"].waitForExistence(timeout: 5))
         app.buttons["Advanced"].tap()
-        useDev.flip()
+        app.setVisibleDevSave(false)
         XCTAssertTrue(app.staticTexts["dev-save-normal"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Apply"].isHittable)
         app.buttons["dev-panel-close"].tap()
         XCTAssertTrue(launcher.waitForExistence(timeout: 5) && launcher.isHittable)
+        XCTAssertTrue(initialTab.waitForExistence(timeout: 5) && initialTab.isHittable)
+        XCTAssertEqual(initialTab.frame.minY, originalFrame.minY, accuracy: 1, "Closed Dev dock never displaces native navigation")
+        XCTAssertEqual(initialTab.frame.midX, originalFrame.midX, accuracy: 1)
     }
 
     @MainActor
     func testMinimizedDevToolsCanSolveActualPuzzleWithoutCoveringBoard() {
+        continueAfterFailure = false
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-dev-mode", "-sample-dailies", "0", "-test-store", "-reset-test-store"]
         app.launch()
         let launcher = app.buttons["dev-mode-button"]
         XCTAssertTrue(launcher.waitForExistence(timeout: 10) && launcher.isHittable)
         launcher.tap()
-        let toggle = app.switches["dev-save-toggle"]
+        let toggle = app.buttons["dev-save-toggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5) && toggle.isHittable)
-        if app.staticTexts["dev-save-normal"].exists { toggle.flip() }
+        app.setVisibleDevSave(true)
         XCTAssertTrue(app.staticTexts["dev-save-active"].waitForExistence(timeout: 10))
         let category = app.buttons["dev-category"]
         category.tap()
@@ -165,7 +173,11 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertLessThanOrEqual(pad.frame.maxY, restore.frame.minY + 2)
         attachScreenshot(app, "dev-tools-puzzle-minimized")
         let solve = app.buttons["dev-quick-solve"]
-        XCTAssertTrue(solve.waitForExistence(timeout: 10) && solve.isHittable)
+        guard solve.waitForExistence(timeout: 10) && solve.isHittable else {
+            XCTFail("The minimized dock must offer a visible Solve action for the loaded puzzle")
+            return
+        }
+        XCTAssertFalse(app.buttons["dev-quick-day"].exists)
         solve.tap()
         let home = app.buttons["Back to the universe"]
         XCTAssertTrue(home.waitForExistence(timeout: 15) && home.isHittable)
@@ -175,7 +187,7 @@ final class NavigationTourTests: XCTestCase {
         restore.tap()
         XCTAssertTrue(app.buttons["dev-category"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["dev-category"].label.contains("Daily ladder"))
-        toggle.flip()
+        app.setVisibleDevSave(false)
         XCTAssertTrue(app.staticTexts["dev-save-normal"].waitForExistence(timeout: 10))
         app.buttons["dev-panel-close"].tap()
         XCTAssertTrue(launcher.waitForExistence(timeout: 5))
@@ -183,6 +195,7 @@ final class NavigationTourTests: XCTestCase {
 
     @MainActor
     func testWeeklyLeaguePreviewOwnsOneOpenAttemptAndRetryBudget() {
+        continueAfterFailure = false
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-dev-mode", "-test-store", "-reset-test-store", "-sample-dailies", "0"]
         app.launch()
@@ -190,9 +203,9 @@ final class NavigationTourTests: XCTestCase {
         let dev = app.buttons["dev-mode-button"]
         XCTAssertTrue(dev.waitForExistence(timeout: 10) && dev.isHittable)
         dev.tap()
-        let useDev = app.switches["dev-save-toggle"]
+        let useDev = app.buttons["dev-save-toggle"]
         XCTAssertTrue(useDev.waitForExistence(timeout: 5) && useDev.isHittable)
-        if app.staticTexts["dev-save-normal"].exists { useDev.flip() }
+        app.setVisibleDevSave(true)
         XCTAssertTrue(app.staticTexts["dev-save-active"].waitForExistence(timeout: 10))
         // The dock lives outside the rebuilt game tabs; switching saves should
         // not dismiss it. Select the Save category explicitly.
@@ -227,27 +240,59 @@ final class NavigationTourTests: XCTestCase {
         app.buttons["dev-panel-close"].tap()
         let total = app.descendants(matching: .any)["league-week-points"]
         XCTAssertTrue(total.waitForExistence(timeout: 10))
+        let first = app.buttons["league-slot-1"], second = app.buttons["league-slot-2"]
+        // The native pentagon presents each weekday as its own button with a
+        // unique ID. Assert the actual first/second released slots before using
+        // the selected detail card below (not hidden legacy cards).
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        XCTAssertTrue(second.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons.matching(identifier: "league-slot-1").count, 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "league-slot-2").count, 1)
+        XCTAssertTrue(first.label.contains("Released") && second.label.contains("Released"))
+        app.assertReachable(second, "Second weekly challenge")
+        second.tap()
+        XCTAssertTrue(second.isSelected)
+        XCTAssertFalse(app.buttons["league-score-open-1"].exists)
+        XCTAssertFalse(app.buttons["league-event-horizon"].exists)
+        let secondOpen = app.buttons["league-score-open-2"]
+        app.assertReachable(secondOpen, "Selected second challenge's real Open card")
+        app.scrollToTop()
+        app.assertReachable(first, "First weekly challenge")
+        first.tap()
+        XCTAssertTrue(first.isSelected)
+        attachScreenshot(app, "weekly-league-orbit")
         let open = app.buttons["league-score-open-1"]
         app.assertReachable(open, "First scored League puzzle")
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: open)
         wait(for: [ready], timeout: 30)
         XCTAssertTrue(app.descendants(matching: .any)["league-reference-1"].exists)
-        XCTAssertTrue(app.staticTexts["league-slot-remaining-1"].label.contains("5"), "First Asteroid entry starts with five attempts")
+        XCTAssertTrue(app.descendants(matching: .any)["league-slot-remaining-1"].label.contains("5"), "First Asteroid entry starts with five attempts")
         open.tap()
         let start = app.buttons["league-start"]
         XCTAssertTrue(start.waitForExistence(timeout: 30))
-        let startReady = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: start)
-        wait(for: [startReady], timeout: 30)
+        // A fresh dev-save puzzle presents the same first-use rules as normal
+        // play. Dismiss the visible sheet before touching the Start card.
+        app.dismissFirstRules()
+        let startReady = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true AND hittable == true"), object: start)
+        guard XCTWaiter.wait(for: [startReady], timeout: 30) == .completed else {
+            XCTFail("The League Start button must be visible and enabled after the rules")
+            return
+        }
         XCTAssertTrue(app.descendants(matching: .any)["game-reference-time"].exists)
-        XCTAssertTrue(start.isHittable)
         start.tap()
-        XCTAssertTrue(start.waitForNonExistence(timeout: 5))
+        guard start.waitForNonExistence(timeout: 5) else {
+            XCTFail("Start must reveal the puzzle and begin the attempt")
+            return
+        }
         XCTAssertFalse(app.buttons["game-tool-hint"].exists)
         XCTAssertFalse(app.buttons["game-tool-check"].exists)
         XCTAssertFalse(app.buttons["game-tool-restart"].exists)
         app.goBack()
         let clock = app.descendants(matching: .any)["league-clock"]
         XCTAssertTrue(clock.waitForExistence(timeout: 10))
+        let activeSlot = app.buttons["league-slot-1"]
+        XCTAssertTrue(activeSlot.waitForExistence(timeout: 5))
+        XCTAssertTrue(activeSlot.label.contains("Open attempt"))
         XCTAssertFalse(app.buttons["league-score-open-1"].exists, "An open slot cannot be started again")
         let abandon = app.buttons["Abandon"]
         app.assertReachable(abandon, "Abandon the current attempt")
@@ -257,7 +302,7 @@ final class NavigationTourTests: XCTestCase {
         confirm.tap()
         let retry = app.buttons["league-score-open-1"]
         app.assertReachable(retry, "Retry after an abandoned attempt")
-        XCTAssertTrue(app.staticTexts["league-slot-remaining-1"].label.contains("4"), "Abandoning consumes exactly one attempt")
+        XCTAssertTrue(app.descendants(matching: .any)["league-slot-remaining-1"].label.contains("4"), "Abandoning consumes exactly one attempt")
 
         // The sandbox's explicit visual replay works in the weekly preview
         // too; it must not alter the real retry budget or weekly score.
@@ -272,16 +317,44 @@ final class NavigationTourTests: XCTestCase {
         let replayChoice = replayCategory.exists ? replayCategory : app.buttons["League controls"]
         XCTAssertTrue(replayChoice.waitForExistence(timeout: 5) && replayChoice.isHittable)
         replayChoice.tap()
-        let replay = app.buttons["Replay a promotion flight"]
+        let replay = app.buttons["dev-replay-promotion"]
         for _ in 0..<8 {
             if replay.exists && replay.isHittable { break }
             controls.swipeUp(velocity: .slow)
         }
-        XCTAssertTrue(replay.waitForExistence(timeout: 5) && replay.isHittable)
+        guard replay.waitForExistence(timeout: 5) && replay.isHittable else {
+            XCTFail("The dock must present a visible promotion replay control")
+            return
+        }
         replay.tap()
-        app.buttons["Asteroid to Comet"].tap()
+        let promotion = app.buttons["dev-replay-promotion-1"]
+        let cancel = app.buttons["dev-replay-cancel"]
         let flight = app.descendants(matching: .any)["space-flight"]
-        XCTAssertTrue(flight.waitForExistence(timeout: 10) && flight.isHittable)
+        guard promotion.waitForExistence(timeout: 10) && promotion.isHittable,
+              cancel.exists && cancel.isHittable else {
+            XCTFail("The replay chooser must present real visible choices")
+            return
+        }
+        XCTAssertEqual(promotion.label, "Asteroid to Comet")
+        attachScreenshot(app, "weekly-sandbox-promotion-chooser")
+        cancel.tap()
+        XCTAssertTrue(promotion.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(flight.exists, "Cancel must not queue a promotion replay")
+        guard replay.waitForExistence(timeout: 5) && replay.isHittable else {
+            XCTFail("The replay control must remain reachable after cancel")
+            return
+        }
+        replay.tap()
+        guard promotion.waitForExistence(timeout: 10) && promotion.isHittable else {
+            XCTFail("The Asteroid to Comet replay choice must be visible")
+            return
+        }
+        promotion.tap()
+        XCTAssertTrue(promotion.waitForNonExistence(timeout: 5), "Dismiss the chooser before the flight")
+        guard flight.waitForExistence(timeout: 10) && flight.isHittable else {
+            XCTFail("Selecting a promotion must play the actual flight")
+            return
+        }
         attachScreenshot(app, "weekly-sandbox-promotion-replay")
         flight.tap()
         if flight.waitForExistence(timeout: 2), flight.isHittable { flight.tap() }
@@ -291,13 +364,13 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(total.waitForExistence(timeout: 5) && total.isHittable)
         XCTAssertEqual(total.label, scoreBefore)
         app.assertReachable(retry, "Retry budget after the preview flight")
-        XCTAssertTrue(app.staticTexts["league-slot-remaining-1"].label.contains("4"))
+        XCTAssertTrue(app.descendants(matching: .any)["league-slot-remaining-1"].label.contains("4"))
         // This suite relaunches the app without wiping the optional sandbox.
         // Leave the normal save active after the actual weekly assertions.
         XCTAssertTrue(dev.waitForExistence(timeout: 5) && dev.isHittable)
         dev.tap()
         XCTAssertTrue(useDev.waitForExistence(timeout: 5) && useDev.isHittable)
-        useDev.flip()
+        app.setVisibleDevSave(false)
         XCTAssertTrue(app.staticTexts["dev-save-normal"].waitForExistence(timeout: 10))
         app.buttons["dev-panel-close"].tap()
     }
@@ -333,7 +406,7 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "token-bank").count, 1)
         attachScreenshot(app, "ui-compact-game")
         restart.tap()
-        let alert = app.alerts["Restart puzzle?"]
+        let alert = app.scrollViews["game-restart-dialog"]
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
         let cancel = alert.buttons["Cancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
@@ -429,7 +502,7 @@ final class NavigationTourTests: XCTestCase {
                 attachScreenshot(app, "adaptive-wide-\(tab.lowercased())")
             }
         } else {
-            XCTAssertFalse(app.hasVerticalTabRail, "Compact navigation keeps the bottom console")
+            XCTAssertFalse(app.hasVerticalTabRail, "Compact navigation keeps native tabs")
         }
     }
 
@@ -445,6 +518,14 @@ final class NavigationTourTests: XCTestCase {
         let bank = app.descendants(matching: .any)["token-bank"]
         XCTAssertTrue(sudoku.waitForExistence(timeout: 10) && sudoku.isHittable)
         XCTAssertTrue(lunar.isSelected)
+        // All five labels remain actual visible controls, including the locked
+        // levels. The celestial emblem is decorative, not a second AX element.
+        for (rank, title) in [("beginner", "Lunar"), ("easy", "Solar"), ("medium", "Stellar"), ("hard", "Galactic"), ("expert", "Cosmic")] {
+            let level = app.buttons["daily-level-\(rank)"]
+            app.assertOnScreen(level, title)
+            XCTAssertTrue(level.label.hasPrefix(title))
+            XCTAssertEqual(app.buttons.matching(identifier: "daily-level-\(rank)").count, 1)
+        }
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "10 of 10"), object: bank)], timeout: 10)
 
         func drag(_ element: XCUIElement, dx: CGFloat, dy: CGFloat = 0) {
@@ -480,11 +561,90 @@ final class NavigationTourTests: XCTestCase {
 
     @MainActor
     func testLeagueEmblemsInspectRulesWithoutChangingLeague() {
+        continueAfterFailure = false
         let app = launchLeague(["-sample-dailies", "0", "-sample-league", "planet"])
         let current = app.buttons["league-ladder-4"], locked = app.buttons["league-ladder-8"]
         XCTAssertTrue(current.waitForExistence(timeout: 10))
         XCTAssertTrue(current.isHittable && current.isSelected)
+        XCTAssertEqual(app.buttons.matching(identifier: "league-ladder-4").count, 1)
+        XCTAssertTrue(current.label.contains("Planet"))
+        let deadline = app.buttons["league-deadline"]
+        XCTAssertTrue(deadline.waitForExistence(timeout: 5) && deadline.isHittable)
+        deadline.tap()
+        XCTAssertTrue(app.staticTexts["League week closes"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        XCTAssertFalse(app.buttons["league-next"].exists)
+        XCTAssertFalse(app.buttons["league-previous"].exists)
+        let focus = app.descendants(matching: .any)["league-orbit-focus"]
+        XCTAssertTrue(focus.waitForExistence(timeout: 5))
+        XCTAssertTrue(focus.label.contains("Planet"))
+        // Start a genuine vertical scroll on the actual sphere. The orbit
+        // must not consume the enclosing catalogue scroll or open rules.
+        if app.frame.width < 600 {
+            let beforeVertical = focus.frame.minY
+            let from = current.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -120)))
+            // Wait for the actual scroll to settle; the required physical
+            // movement is unchanged and must come from the visible drag.
+            let scrolled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                focus.frame.minY < beforeVertical - 8
+            }, object: focus)
+            wait(for: [scrolled], timeout: 5)
+            XCTAssertLessThan(focus.frame.minY, beforeVertical - 8, "A vertical drag on the sphere scrolls the real page")
+            XCTAssertTrue(focus.label.contains("Planet"))
+            XCTAssertFalse(app.buttons["league-rules-done"].exists)
+            app.scrollToTop()
+            XCTAssertTrue(current.isHittable)
+            current.tap()
+            let currentRulesDone = app.buttons["league-rules-done"]
+            XCTAssertTrue(currentRulesDone.waitForExistence(timeout: 5) && currentRulesDone.isHittable)
+            currentRulesDone.tap()
+            XCTAssertTrue(focus.label.contains("Planet"))
+        }
+        let order = [("Asteroid", 1), ("Comet", 2), ("Moon", 3), ("Planet", 4), ("Protostar", 9),
+                     ("Hypergiant", 10), ("Supernova", 6), ("Pulsar", 5), ("Quasar", 7), ("Singularity", 8)]
+        func selectedIndex() -> Int {
+            let name = focus.label.replacingOccurrences(of: "Inspected league, ", with: "")
+            guard let index = order.firstIndex(where: { $0.0 == name }) else {
+                XCTFail("No visible orbit focus: \(focus.label)")
+                return 0
+            }
+            return index
+        }
+        func swipeTowardHigherTier() {
+            let settled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Settled"), object: focus)
+            wait(for: [settled], timeout: 6)
+            let index = selectedIndex()
+            let old = focus.label
+            let sphere = app.buttons["league-ladder-\(order[index].1)"]
+            guard sphere.waitForExistence(timeout: 5), sphere.isHittable else {
+                XCTFail("Centered \(order[index].0) is not a real hittable target: \(sphere.debugDescription)")
+                return
+            }
+            XCTAssertGreaterThanOrEqual(sphere.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(sphere.frame.height, 44)
+            XCTAssertEqual(sphere.frame.midX, focus.frame.midX, accuracy: 4, "Focused sphere is actually centered")
+            let start = sphere.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -app.frame.width * 0.32, dy: 0)))
+            if index < order.count - 1 {
+                let advanced = XCTNSPredicateExpectation(
+                    predicate: NSPredicate(format: "value == %@ AND label != %@", "Settled", old), object: focus)
+                wait(for: [advanced], timeout: 6)
+                XCTAssertGreaterThan(selectedIndex(), index, "A real left drag advances the bounded orbit")
+            } else {
+                XCTAssertEqual(selectedIndex(), index, "Orbit never wraps to Asteroid")
+                XCTAssertEqual(focus.value as? String, "Settled", "Outward drag leaves endpoint settled")
+            }
+            XCTAssertFalse(app.buttons["league-rules-done"].exists,
+                           "A real orbit swipe must not accidentally open a sphere’s rules")
+        }
+        for _ in 0..<8 where !focus.label.contains("Singularity") { swipeTowardHigherTier() }
+        XCTAssertTrue(focus.label.contains("Singularity"))
         XCTAssertTrue(locked.isHittable && locked.label.contains("not yet reached"))
+        // Two consecutive outward gestures exercise the endpoint without a
+        // timed grace or synthetic state reset; then the real tap must work.
+        swipeTowardHigherTier()
+        swipeTowardHigherTier()
         let play = app.buttons["league-play"]
         XCTAssertTrue(play.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(play.frame.minY, locked.frame.maxY, "The current puzzle is below the league emblems")
@@ -498,7 +658,12 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(attempts.label.contains("1"))
         attachScreenshot(app, "league-rules-singularity")
         done.tap()
-        XCTAssertTrue(current.waitForExistence(timeout: 5) && current.isSelected, "Inspecting rules did not join another league")
+        XCTAssertTrue(focus.label.contains("Singularity"), "Inspecting rules preserves the inspected focus")
+        app.openTab("Today")
+        app.openTab("League")
+        XCTAssertTrue(current.waitForExistence(timeout: 5) && current.isSelected, "Returning to League recenters the unchanged actual tier")
+        XCTAssertTrue(focus.label.contains("Planet"))
+        attachScreenshot(app, "league-carousel-current")
         XCTAssertTrue(play.isEnabled)
         XCTAssertFalse(app.descendants(matching: .any)["league-clock"].exists)
     }
@@ -515,17 +680,32 @@ final class NavigationTourTests: XCTestCase {
         let reserve = app.descendants(matching: .any)["photons-reserve"]
         let active = app.descendants(matching: .any)["photons-active"]
         let glimmer = app.buttons["photons-buy-glimmer"]
+        let sheet = app.scrollViews["photons-scroll"]
+        func reveal(_ element: XCUIElement, downward: Bool = false) {
+            for _ in 0..<5 {
+                if element.exists && element.isHittable { break }
+                if downward { sheet.swipeDown(velocity: .slow) }
+                else { sheet.swipeUp(velocity: .slow) }
+            }
+            XCTAssertTrue(element.waitForExistence(timeout: 5) && element.isHittable)
+        }
         XCTAssertTrue(active.waitForExistence(timeout: 10), "Photon shop opens from the visible Profile row")
         XCTAssertTrue(app.buttons["sheet-close"].isHittable)
         XCTAssertTrue(glimmer.waitForExistence(timeout: 10), "mock Glimmer pack exists")
-        XCTAssertTrue(glimmer.isHittable, "mock Glimmer pack is on screen")
+        reveal(glimmer)
         glimmer.tap()
+        reveal(reserve, downward: true)
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "50"), object: reserve)], timeout: 5)
+        reveal(glimmer)
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: glimmer)], timeout: 5)
         glimmer.tap()
+        reveal(reserve, downward: true)
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "100"), object: reserve)], timeout: 5)
+        reveal(active, downward: true)
         XCTAssertTrue(active.label.contains("10/10"))
-        XCTAssertFalse(app.buttons["photons-refill"].isEnabled, "no refill when active bank is full")
+        XCTAssertFalse(app.buttons["photons-refill"].exists, "No disabled transfer placeholder when Core is full")
+        XCTAssertTrue(app.staticTexts["photons-vault-state"].label.contains("Core full"))
+        attachScreenshot(app, "53-photon-wallet-full-vault")
         app.closeSheet()
         app.openTab("Today")
         app.buttons["daily-sudoku"].tap()
@@ -538,9 +718,57 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(active.waitForExistence(timeout: 5))
         XCTAssertTrue(active.label.contains("9/10"))
         XCTAssertTrue(reserve.label.contains("100"), "attempt never auto-spends reserve")
+        reveal(app.buttons["photons-refill"])
         app.buttons["photons-refill"].tap()
-        XCTAssertTrue(active.label.contains("10/10"))
-        XCTAssertTrue(reserve.label.contains("99"))
+        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "10/10"), object: active)], timeout: 5)
+        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "99"), object: reserve)], timeout: 5)
+        XCTAssertFalse(app.buttons["photons-refill"].exists)
+        attachScreenshot(app, "54-photon-wallet-refilled")
+    }
+
+    @MainActor
+    func testPhotonShopEmptyVaultAndUnavailablePacks() {
+        continueAfterFailure = false
+        let app = XCUIApplication.onTestDay()
+        app.launchArguments += ["-sample-dailies", "0", "-sample-photon-half-refill", "-sample-photon-packs-unavailable", "-test-store", "-reset-test-store"]
+        app.launch()
+        let hud = app.descendants(matching: .any)["token-bank"]
+        XCTAssertTrue(hud.waitForExistence(timeout: 10))
+        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "5 of 10"), object: hud)], timeout: 5)
+        app.assertOnScreen(hud, "The halfway refill countdown shares the visible compact balance")
+        XCTAssertFalse(hud.label.contains("Next Photon"), "The balance label remains concise; refill detail is its hint")
+        if hud.elementType == .button {
+            XCTAssertGreaterThanOrEqual(hud.frame.width, 44, "The compact shoulder retains its tap target")
+            XCTAssertGreaterThanOrEqual(hud.frame.height, 44, "The compact shoulder retains its tap target")
+            XCTAssertTrue(hud.isHittable)
+        }
+        attachScreenshot(app, "56-photon-refill-line")
+        app.openTab("Profile")
+        let open = app.buttons["profile-photons"]
+        app.assertReachable(open, "Photon wallet")
+        open.tap()
+        let active = app.descendants(matching: .any)["photons-active"]
+        XCTAssertTrue(active.waitForExistence(timeout: 10) && active.isHittable)
+        XCTAssertTrue(active.label.contains("5/10"))
+        let next = app.descendants(matching: .any)["photons-next-refill"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5) && next.isHittable)
+        XCTAssertTrue(next.label.contains("Next Photon in"))
+        XCTAssertLessThanOrEqual(active.frame.maxX, next.frame.minX + 1,
+                                 "At normal text size the refill readout uses the right side of Core")
+        XCTAssertLessThan(abs(active.frame.midY - next.frame.midY), max(active.frame.height, next.frame.height) / 2,
+                          "Refill sits beside, not below, the balance")
+        let vaultState = app.staticTexts["photons-vault-state"]
+        XCTAssertTrue(vaultState.isHittable && vaultState.label.contains("Vault empty"))
+        XCTAssertFalse(app.buttons["photons-refill"].exists)
+        let unavailable = app.staticTexts["photons-store-unavailable"]
+        XCTAssertTrue(unavailable.waitForExistence(timeout: 10))
+        let sheet = app.scrollViews["photons-scroll"]
+        for _ in 0..<3 where !unavailable.isHittable { sheet.swipeUp(velocity: .slow) }
+        XCTAssertTrue(unavailable.isHittable, "Unavailable packs are shown honestly, not a blank heading")
+        XCTAssertFalse(app.staticTexts["Get Photons"].exists)
+        XCTAssertFalse(app.buttons["photons-buy-glimmer"].exists)
+        attachScreenshot(app, "55-photon-wallet-empty-compact")
+        app.closeSheet()
     }
 
     @MainActor
@@ -556,6 +784,10 @@ final class NavigationTourTests: XCTestCase {
         let refill = app.buttons["photon-refill"]
         XCTAssertTrue(refill.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["ad-unlock-watch"].exists)
+        XCTAssertFalse(app.buttons["ad-unlock-shop"].exists)
+        XCTAssertFalse(app.buttons["ad-unlock-plus"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["shortfall-vault"].exists)
+        attachScreenshot(app, "ui-photon-admission-reserve")
         refill.tap()
         let play = app.buttons["ad-unlock-tokens"]
         XCTAssertTrue(play.isEnabled)
@@ -602,9 +834,28 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(ad.waitForExistence(timeout: 10))
         XCTAssertEqual(watchButtons.count, 1, "only a single visible ad action")
         XCTAssertTrue(ad.isHittable)
+        XCTAssertTrue(app.descendants(matching: .any)["shortfall-core"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["shortfall-next"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["shortfall-vault"].exists)
+        XCTAssertFalse(app.buttons["game-photon-shop"].exists)
+        XCTAssertTrue(app.buttons["game-photon-wait"].isHittable)
+        attachScreenshot(app, "ui-game-shortfall")
+        ad.tap()
+        let cancelAd = app.buttons["hint-ad-cancel"]
+        XCTAssertTrue(cancelAd.waitForExistence(timeout: 10))
+        cancelAd.tap()
+        XCTAssertTrue(cancelAd.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(core.label.contains("0 of 10"), "Cancelled flight never credits")
+        let resume = app.buttons["Resume"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 10))
+        resume.tap()
+        XCTAssertTrue(hint.isHittable)
+        hint.tap()
+        XCTAssertTrue(ad.waitForExistence(timeout: 10))
         ad.tap()
         let done = app.buttons["hint-ad-done"]
         XCTAssertTrue(done.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["hint-ad-plus"].exists)
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: done)], timeout: 12)
         XCTAssertTrue(done.isHittable)
         done.tap()
@@ -665,6 +916,89 @@ final class NavigationTourTests: XCTestCase {
     }
 
     @MainActor
+    func testMazeSwipesAndTapsUseLiteralEdges() throws {
+        // Pinned generated daily set; first two tiers are earned in the existing isolated test fixture.
+        let app = XCUIApplication()
+        app.launchArguments += ["-today", "2026-12-23", "-player-seed", "1",
+                                "-sample-dailies", "10", "-test-store", "-reset-test-store"]
+        app.launch()
+        app.openTab("Today")
+        let medium = app.buttons["daily-level-medium"]
+        XCTAssertTrue(medium.waitForExistence(timeout: 10) && medium.isHittable)
+        medium.tap()
+        XCTAssertTrue(medium.isSelected, "The real Stellar daily tier is selected")
+        let daily = app.buttons["daily-medium-maze"]
+        XCTAssertTrue(daily.waitForExistence(timeout: 10) && daily.isHittable)
+        XCTAssertTrue(daily.label.contains("Maze") && daily.label.contains("Stellar"))
+        daily.tap()
+        let cells = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "maze-cell-"))
+        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 30))
+        app.dismissFirstRules()
+        let n = 10
+        XCTAssertEqual(cells.count, n * n)
+        func cell(_ index: Int) -> XCUIElement { cells.matching(identifier: "maze-cell-\(index)").firstMatch }
+        let directions = [("north", -n), ("east", 1), ("south", n), ("west", -1)]
+        func opens(_ index: Int, _ direction: String) -> Bool {
+            guard let side = cell(index).label.components(separatedBy: "open to the ").last else { return false }
+            return side.contains(direction)
+        }
+        // A three-way junction has at least one straight-through pair. Choose it from
+        // the generated maze's accessible, on-screen corridors, not an injected board.
+        let joint = try XCTUnwrap((0..<n*n).first { i in
+            directions.filter { direction, offset in
+                (0..<n*n).contains(i + offset) && opens(i, direction)
+            }.count >= 3 && !cell(i).label.contains("entrance") && !cell(i).label.contains("exit")
+        })
+        let vertical = opens(joint,"north") && opens(joint,"south")
+        let a = joint + (vertical ? -n : -1), b = joint + (vertical ? n : 1)
+        let side = try XCTUnwrap(directions.first { direction,offset in
+            joint+offset != a && joint+offset != b && (0..<n*n).contains(joint+offset) && opens(joint,direction)
+        })
+        let c = joint+side.1
+        func center(_ index: Int) -> XCUICoordinate {
+            cell(index).coordinate(withNormalizedOffset: CGVector(dx: 0.5,dy: 0.5))
+        }
+        func swipe(_ from: Int, _ to: Int) {
+            XCTAssertTrue(cell(from).isHittable && cell(to).isHittable)
+            center(from).press(forDuration: 0.1, thenDragTo: center(to))
+        }
+        func tapEdge(_ a: Int, _ b: Int) {
+            let p = cell(a).frame, q = cell(b).frame, window = app.windows.firstMatch
+            window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: (p.midX+q.midX)/2-window.frame.minX,
+                                                                                  dy: (p.midY+q.midY)/2-window.frame.minY)).tap()
+        }
+        let undo = app.buttons["game-tool-undo"], clock = app.buttons["game-clock"]
+        XCTAssertTrue(clock.waitForExistence(timeout: 5) && clock.isHittable)
+        let idle = clock.label
+        XCTAssertTrue(idle.contains("0:00") && idle.contains("first move"), "The untouched puzzle clock waits at zero")
+        tapEdge(joint,c)
+        XCTAssertFalse(undo.isEnabled)
+        XCTAssertEqual(clock.label, idle, "Tapping the empty edge is a genuine no-op, including the idle clock")
+        XCTAssertTrue(clock.label.contains("0:00") && clock.label.contains("first move"))
+        swipe(a,b)
+        XCTAssertTrue(undo.isEnabled)
+        let running = NSPredicate(format: "label BEGINSWITH %@ AND NOT (label CONTAINS %@)", "Pause,", "first move")
+        wait(for: [XCTNSPredicateExpectation(predicate: running, object: clock)], timeout: 5)
+        XCTAssertFalse(clock.label.contains("first move"), "A real drawn edge starts the clock")
+        let drawn = cell(joint).label
+        XCTAssertTrue(drawn.contains("drawn " + (vertical ? "north, south" : "east, west")))
+        swipe(b,a)
+        XCTAssertEqual(cell(joint).label, drawn)
+        swipe(joint,c)
+        XCTAssertNotEqual(cell(joint).label, drawn)
+        tapEdge(joint,c)
+        XCTAssertEqual(cell(joint).label, drawn)
+        XCTAssertEqual(undo.label, "Undo")
+        undo.tap()
+        XCTAssertEqual(undo.label, "Undo, adds 1 second")
+        undo.tap()
+        XCTAssertEqual(cell(joint).label, drawn)
+        XCTAssertEqual(undo.label, "Undo, adds 5 seconds")
+        undo.tap()
+        XCTAssertTrue(cell(joint).label.contains("no drawn edges"))
+    }
+
+    @MainActor
     func testTokenStatusStaysVisibleAboveSoloBoard() {
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-sample-dailies", "0", "-test-store", "-reset-test-store"]
@@ -673,6 +1007,9 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(status.waitForExistence(timeout: 10))
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "10 of 10"), object: status)], timeout: 5)
         app.assertOnScreen(status, "balance near the top")
+        let normalFrame = status.frame
+        let usesShoulder = status.elementType == .button
+        attachScreenshot(app, "49-photon-hud-normal-full")
         app.buttons["daily-sudoku"].tap()
         let cell = app.descendants(matching: .any)["number-grid-cell-0"]
         XCTAssertTrue(cell.waitForExistence(timeout: 30))
@@ -687,23 +1024,52 @@ final class NavigationTourTests: XCTestCase {
         let clock = app.buttons["game-clock"]
         app.assertOnScreen(clock, "the clock that pauses")
         XCTAssertTrue(clock.isHittable)
+        let playingFrame = status.frame
+        if usesShoulder && status.elementType == .button {
+            XCTAssertEqual(playingFrame.midX, normalFrame.midX, accuracy: 1)
+            XCTAssertEqual(playingFrame.midY, normalFrame.midY, accuracy: 1)
+            XCTAssertEqual(playingFrame.width, normalFrame.width, accuracy: 1)
+            XCTAssertEqual(playingFrame.height, normalFrame.height, accuracy: 1)
+            // Both visible capsules use the same geometry within these
+            // symmetric accessible shoulder hit targets.
+            XCTAssertEqual(clock.frame.midY, playingFrame.midY, accuracy: 1)
+            XCTAssertEqual(clock.frame.width, playingFrame.width, accuracy: 1)
+            XCTAssertEqual(clock.frame.height, playingFrame.height, accuracy: 1)
+            XCTAssertGreaterThanOrEqual(clock.frame.height, 44)
+        }
         attachScreenshot(app, "50-game-top")
         clock.tap()
         let resume = app.buttons["Resume"]
         XCTAssertTrue(resume.waitForExistence(timeout: 5), "tapping the time pauses")
         XCTAssertTrue(clock.label.hasPrefix("Resume"))
+        app.assertOnScreen(status, "The paused game keeps its Photon HUD")
+        XCTAssertEqual(status.frame.midX, playingFrame.midX, accuracy: 1)
+        XCTAssertEqual(status.frame.midY, playingFrame.midY, accuracy: 1)
         attachScreenshot(app, "51-game-paused")
         clock.tap()
         XCTAssertTrue(resume.waitForNonExistence(timeout: 5), "tapping it again resumes")
+        // Until a real move, the solo clock must not start; opening the wallet
+        // before that would not need to hold an active clock. Exercise gameplay.
+        app.enterOneNumber()
+        let running = NSPredicate(format: "label BEGINSWITH %@ AND NOT (label CONTAINS %@)", "Pause,", "first move")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: running, object: clock)], timeout: 10),
+                       .completed, "A real move starts the solo clock")
         status.tap()
         let vault = app.descendants(matching: .any)["photons-reserve"]
         XCTAssertTrue(vault.waitForExistence(timeout: 5), "the counter opens Core, Vault and refill")
+        XCTAssertTrue(app.descendants(matching: .any)["photons-next-refill"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["sheet-close"].isHittable)
         attachScreenshot(app, "52-game-photons")
-        app.buttons["Close"].tap()
+        app.closeSheet()
         XCTAssertTrue(vault.waitForNonExistence(timeout: 5))
+        let held = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH %@", "Resume"), object: clock)
+        XCTAssertEqual(XCTWaiter.wait(for: [held], timeout: 10), .completed,
+                       "Opening the wallet preserves the running clock's hold")
+        XCTAssertTrue(resume.isHittable, "The board remains paused until the player resumes")
         app.goBack()
         XCTAssertTrue(status.waitForExistence(timeout: 5))
         XCTAssertTrue(status.label.contains("9 of 10"))
+        attachScreenshot(app, "49-photon-hud-normal-refilling")
     }
 
     @MainActor
@@ -747,9 +1113,8 @@ final class NavigationTourTests: XCTestCase {
         // scrolling.
         let resume = app.buttons["today-continue"]
         app.assertOnScreen(resume, "continue bar")
-        if !app.hasVerticalTabRail {
-            XCTAssertLessThanOrEqual(resume.frame.maxY, app.tabButton("Today").frame.minY, "Continue is clear of the large Today tab")
-            XCTAssertLessThan(app.tabButton("Today").frame.minY - resume.frame.maxY, 20, "and sits right above it")
+        if !app.hasVerticalTabRail && app.tabButton("Today").frame.midY > app.windows.firstMatch.frame.midY {
+            XCTAssertLessThanOrEqual(resume.frame.maxY, app.tabButton("Today").frame.minY + 1, "Continue is clear of the native tabs")
         } else {
             XCTAssertGreaterThan(resume.frame.midY, app.windows.firstMatch.frame.midY, "Continue is docked at the bottom")
         }
@@ -807,7 +1172,7 @@ final class NavigationTourTests: XCTestCase {
         attachScreenshot(app, "08-planet-records")
         app.goBack()
         app.buttons["profile-settings"].tap()
-        XCTAssertTrue(app.switches["Haptic feedback"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Haptic feedback"].waitForExistence(timeout: 5))
         attachScreenshot(app, "09-settings")
         app.goBack()
 
@@ -872,28 +1237,53 @@ final class NavigationTourTests: XCTestCase {
         attachScreenshot(app, "11-archive-by-puzzle")
     }
 
-    /// Today is the largest tab, in the middle; every tab can be pressed and says when it's chosen,
-    /// also at accessibility text sizes.
+    /// The default Classic console retains five real destinations, its large
+    /// Today centerpiece, and selected traits at normal/large text sizes.
     @MainActor
-    func testTheTabBarCentresOnToday() throws {
+    func testNativeTabsKeepStableSelectionAndReachability() throws {
         continueAfterFailure = true
         for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
             let app = XCUIApplication.onTestDay()
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
             app.launch()
+            XCTAssertTrue(app.tabButton("Today").waitForExistence(timeout: 10))
+            XCTAssertTrue(app.tabButton("Today").isSelected, "the app opens on Today")
+            chooseNavigationStyle("settings-nav-classic", in: app)
+            app.openTab("Today")
             let today = app.tabButton("Today"), window = app.windows.firstMatch.frame
-            XCTAssertTrue(today.waitForExistence(timeout: 10))
-            XCTAssertTrue(today.isSelected, "the app opens on Today")
             if app.hasVerticalTabRail {
                 XCTAssertEqual(today.frame.midY, window.midY, accuracy: 12, "Today sits in the middle of the rail")
+                let rail = ["Atlas", "Expedition", "Today", "Profile", "League"].map { app.tabButton($0) }
+                XCTAssertTrue(rail.allSatisfy { $0.exists && $0.isHittable })
+                let positions = rail.map { $0.frame.midY }
+                XCTAssertEqual(positions, positions.sorted(), "The same five routes retain their order on the wide rail")
             } else {
-                XCTAssertEqual(today.frame.midX, window.midX, accuracy: 1, "Today sits in the middle")
+                let atlas = app.tabButton("Atlas"), journey = app.tabButton("Expedition")
+                let profile = app.tabButton("Profile"), league = app.tabButton("League")
+                XCTAssertTrue([atlas, journey, profile, league].allSatisfy { $0.exists && $0.isHittable })
+                let positions = [atlas, journey, today, profile, league].map { $0.frame.midX }
+                XCTAssertTrue(positions == positions.sorted() || positions == positions.sorted(by: >),
+                              "The four main Classic tabs precede League (mirrored for RTL)")
+                XCTAssertEqual(today.frame.midX, window.midX, accuracy: 2, "Classic keeps Today centered")
+                // Measure the actual actionable tab frames, not a decorative
+                // container. A bottom console placed midway up the page can
+                // still be hittable while covering the map and daily controls.
+                XCTAssertLessThanOrEqual(window.maxY - atlas.frame.maxY, 44,
+                                         "Classic console sits at the bottom above the home indicator")
+                XCTAssertEqual(today.frame.maxY, atlas.frame.maxY, accuracy: 2)
+                XCTAssertEqual(atlas.frame.minY - today.frame.minY, 24, accuracy: 2,
+                               "Today rises only its original dome height")
+                XCTAssertTrue(today.isHittable)
             }
             for name in ["Atlas", "Expedition", "League", "Profile"] {
                 let tab = app.tabButton(name)
-                XCTAssertLessThan(tab.frame.height, today.frame.height, "Today is larger than \(name)")
+                XCTAssertLessThan(tab.frame.height, today.frame.height, "Classic and the wide rail retain Today’s original hierarchy")
                 XCTAssertGreaterThanOrEqual(tab.frame.width, 44, "\(name) is wide enough to press")
                 XCTAssertLessThanOrEqual(tab.frame.maxY, window.maxY, "\(name) is on screen")
+                XCTAssertTrue(tab.isHittable)
+                let copies = app.buttons.matching(identifier: tab.identifier)
+                XCTAssertEqual((0..<copies.count).filter { copies.element(boundBy: $0).isHittable }.count, 1,
+                               "Only one actual navigation control for \(name)")
                 tab.tap()
                 XCTAssertTrue(tab.isSelected, "\(name) shows it's chosen")
                 XCTAssertFalse(today.isSelected, "Today isn't")
@@ -902,6 +1292,148 @@ final class NavigationTourTests: XCTestCase {
             today.tap()
             XCTAssertTrue(today.isSelected, "back to Today")
         }
+    }
+
+    /// The native accessory opens the actual saved board from another tab. Its
+    /// close button only hides the suggestion; it cannot spend or erase progress.
+    @MainActor
+    func testNativeResumeAccessoryPreservesGame() throws {
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication.onTestDay()
+        app.launchArguments += ["-sample-dailies", "0", "-test-store", "-reset-test-store"]
+        app.launch()
+        XCTAssertTrue(app.tabButton("Today").waitForExistence(timeout: 10))
+        guard #available(iOS 26.1, *), !app.hasVerticalTabRail else {
+            throw XCTSkip("Native bottom accessory is available in compact layouts on iOS 26.1+")
+        }
+        chooseNavigationStyle("settings-nav-classic", in: app)
+        app.openTab("Today")
+        let resume = app.buttons["today-continue"]
+        XCTAssertFalse(resume.exists, "No filler accessory before a puzzle is played")
+        let daily = app.buttons["daily-sudoku"]
+        XCTAssertTrue(daily.waitForExistence(timeout: 10) && daily.isHittable)
+        daily.tap()
+        XCTAssertTrue(app.buttons["number-pad-9"].waitForExistence(timeout: 30))
+        app.dismissFirstRules()
+        let edited = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'number-grid-cell-' AND label CONTAINS ', empty'")).firstMatch
+        XCTAssertTrue(edited.waitForExistence(timeout: 10))
+        let editedID = edited.identifier
+        let beforeEntry = edited.label
+        app.enterOneNumber()
+        let enteredCell = app.descendants(matching: .any)[editedID]
+        let savedEntry = enteredCell.label
+        XCTAssertNotEqual(savedEntry, beforeEntry)
+        app.goBack()
+        XCTAssertTrue(resume.waitForExistence(timeout: 10) && resume.isHittable)
+        let bank = app.descendants(matching: .any)["token-bank"]
+        XCTAssertTrue(bank.waitForExistence(timeout: 5))
+        let balance = bank.label
+        XCTAssertTrue(balance.contains("9 of 10"))
+        app.openTab("Atlas")
+        XCTAssertTrue(resume.waitForExistence(timeout: 5) && resume.isHittable)
+        XCTAssertEqual(app.buttons.matching(identifier: "today-continue").count, 1)
+        XCTAssertEqual(bank.label, balance)
+        let classicToday = app.tabButton("Today")
+        let classicAtlas = app.tabButton("Atlas")
+        let window = app.windows.firstMatch.frame
+        XCTAssertTrue(classicAtlas.isHittable && classicToday.isHittable)
+        XCTAssertLessThanOrEqual(window.maxY - classicAtlas.frame.maxY, 44,
+                                 "Classic stays at the bottom with Continue")
+        XCTAssertEqual(classicToday.frame.maxY, classicAtlas.frame.maxY, accuracy: 2)
+        XCTAssertLessThanOrEqual(resume.frame.maxY, classicToday.frame.minY + 1,
+                                 "Continue sits above the actual dome")
+        XCTAssertLessThanOrEqual(classicToday.frame.minY - resume.frame.maxY, 16,
+                                 "Continue is adjacent to Classic, not floating in the page")
+        XCTAssertGreaterThan(resume.frame.minY, window.minY + window.height * 0.65)
+        attachScreenshot(app, "classic-tab-resume-accessory")
+        resume.tap()
+        let paused = app.buttons["Resume"].firstMatch
+        XCTAssertTrue(paused.waitForExistence(timeout: 30) && paused.isHittable)
+        XCTAssertFalse(app.tabButton("Atlas").exists && app.tabButton("Atlas").isHittable)
+        paused.tap()
+        XCTAssertTrue(enteredCell.waitForExistence(timeout: 10))
+        XCTAssertEqual(enteredCell.label, savedEntry, "Classic opens the actual saved board")
+        app.goBack()
+        XCTAssertTrue(app.tabButton("Atlas").isSelected)
+        XCTAssertEqual(bank.label, balance)
+        // Change only the presentation through the real Settings page while
+        // a saved, paid puzzle exists; the page and selected Profile survive.
+        chooseNavigationStyle("settings-nav-liquid-glass", in: app)
+        XCTAssertTrue(app.tabButton("Profile").isSelected)
+        XCTAssertEqual(app.buttons.matching(identifier: "today-continue").count, 1)
+        app.openTab("Atlas")
+        XCTAssertTrue(resume.waitForExistence(timeout: 5) && resume.isHittable)
+        let atlas = app.tabButton("Atlas")
+        XCTAssertEqual(bank.label, balance)
+        XCTAssertTrue(app.tabBars.firstMatch.exists, "Liquid Glass uses actual native tabs")
+        XCTAssertTrue(atlas.isHittable)
+        XCTAssertLessThanOrEqual(window.maxY - atlas.frame.maxY, 88,
+                                 "Native tabs also stay in the bottom region")
+        XCTAssertGreaterThan(resume.frame.minY, window.minY + window.height * 0.65)
+        XCTAssertLessThanOrEqual(resume.frame.maxY, atlas.frame.minY + 1,
+                                 "Native Continue does not cover an actionable tab")
+        attachScreenshot(app, "native-tab-resume-accessory")
+        resume.tap()
+        XCTAssertTrue(paused.waitForExistence(timeout: 30) && paused.isHittable)
+        XCTAssertFalse(atlas.exists && atlas.isHittable, "The game hides native tabs")
+        XCTAssertFalse(resume.exists && resume.isHittable, "The playing board has no accessory")
+        paused.tap()
+        XCTAssertTrue(enteredCell.waitForExistence(timeout: 10))
+        XCTAssertEqual(enteredCell.label, savedEntry, "Liquid Glass resumes the same entered cell after switching")
+        app.goBack()
+        XCTAssertTrue(atlas.waitForExistence(timeout: 10) && atlas.isSelected)
+        XCTAssertEqual(bank.label, balance, "Resume does not spend a second Photon")
+        XCTAssertTrue(resume.waitForExistence(timeout: 5) && resume.isHittable)
+        app.buttons["today-continue-hide"].tap()
+        XCTAssertTrue(resume.waitForNonExistence(timeout: 5))
+        app.openTab("Today")
+        XCTAssertTrue(daily.waitForExistence(timeout: 5) && daily.isHittable)
+        daily.tap()
+        XCTAssertTrue(paused.waitForExistence(timeout: 30) && paused.isHittable, "Hiding the accessory leaves the saved game intact")
+        app.goBack()
+        chooseNavigationStyle("settings-nav-classic", in: app)
+        XCTAssertEqual(bank.label, balance, "Style changes do not mutate the saved game balance")
+    }
+
+    @MainActor
+    private func chooseNavigationStyle(_ id: String, in app: XCUIApplication) {
+        if !app.tabButton("Profile").isSelected { app.openTab("Profile") }
+        let settings = app.buttons["profile-settings"]
+        // Explicitly enter Settings via the actual Profile control.
+        app.assertReachable(settings, "profile settings")
+        settings.tap()
+        let choice = app.buttons[id]
+        app.assertReachable(choice, "navigation style")
+        choice.tap()
+        XCTAssertTrue(choice.isSelected)
+        XCTAssertTrue(app.navigationBars["Settings"].exists, "Changing style leaves the Settings route in place")
+        app.goBack()
+        XCTAssertTrue(app.tabButton("Profile").isSelected, "Changing style does not select a different tab")
+    }
+
+    @MainActor
+    func testNavigationStylePreferencePersists() throws {
+        guard #available(iOS 26.0, *) else { throw XCTSkip("Liquid Glass requires iOS 26") }
+        let app = XCUIApplication.onTestDay()
+        app.launch()
+        XCTAssertTrue(app.tabButton("Today").waitForExistence(timeout: 10))
+        chooseNavigationStyle("settings-nav-liquid-glass", in: app)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.tabButton("Today").waitForExistence(timeout: 10))
+        app.openTab("Profile")
+        app.buttons["profile-settings"].tap()
+        let persisted = app.buttons["settings-nav-liquid-glass"]
+        app.assertReachable(persisted, "persisted navigation style")
+        XCTAssertTrue(persisted.isSelected, "Nondefault preference persists across launch")
+        let classic = app.buttons["settings-nav-classic"]
+        app.assertReachable(classic, "Classic navigation")
+        classic.tap()
+        XCTAssertTrue(classic.isSelected)
+        XCTAssertTrue(app.navigationBars["Settings"].exists)
+        app.goBack()
+        XCTAssertTrue(app.tabButton("Profile").isSelected)
     }
 
     /// The five dailies stay balanced, and on one screen, however far along the player is.
@@ -1255,12 +1787,18 @@ final class NavigationTourTests: XCTestCase {
         let app = launchLeague(["-sample-dailies", "0", "-sample-league", "planet", "-sample-league-played"])
         let current = app.descendants(matching: .any)["league-current"]
         XCTAssertTrue(current.waitForExistence(timeout: 10))
+        let notice = app.descendants(matching: .any)["league-practice-notice"]
+        app.assertOnScreen(notice, "practice is disclosed before play")
+        XCTAssertTrue(notice.label.contains("Simulated opponents"))
         XCTAssertTrue(current.label.contains("Planet"))
         // The place shows once the week's rivals are built.
-        let placed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "of 100"), object: current)
+        let placed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "of 100 simulated"), object: current)
         XCTAssertEqual(XCTWaiter.wait(for: [placed], timeout: 30), .completed, "the player's place this week")
         attachScreenshot(app, "12-league-standing")
         app.swipeUp()
+        let simulation = app.staticTexts["Simulation · this week"]
+        app.assertReachable(simulation, "standings are explicitly local simulation")
+        XCTAssertTrue(simulation.isHittable)
         attachScreenshot(app, "12-league-table")
     }
 
@@ -1274,7 +1812,11 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(current.label.contains("1 try a day"))
         app.assertReachable(app.buttons["league-play"], "Cosmic league play is free")
         app.buttons["league-play"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["league-game-label"].waitForExistence(timeout: 30))
+        let gameLabels = app.descendants(matching: .any).matching(identifier: "league-game-label")
+        XCTAssertTrue(gameLabels.firstMatch.waitForExistence(timeout: 30))
+        XCTAssertEqual(gameLabels.count, 1, "League context has one accessible label")
+        guard gameLabels.count == 1 else { return }
+        XCTAssertTrue(gameLabels.element.label.contains("practice"))
         XCTAssertTrue(app.buttons["rules-got-it"].waitForExistence(timeout: 10), "fresh Cosmic try presents its rules")
         app.dismissFirstRules()
         XCTAssertFalse(app.buttons["game-tool-hint"].exists)

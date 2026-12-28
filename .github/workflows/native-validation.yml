@@ -13,6 +13,10 @@ on:
         description: On-demand Watch screenshots instead of nightly promotion
         type: boolean
         default: false
+      watch_only:
+        description: Manual Watch test diagnostic on the latest confirmed Dev receipt, never promote
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -32,19 +36,32 @@ jobs:
     if: needs.admission.outputs.attempt == format('{0}', github.run_attempt)
     runs-on: ubuntu-latest
     outputs:
-      sha: ${{ steps.pin.outputs.sha || steps.capture.outputs.sha }}
+      sha: ${{ steps.pin.outputs.sha || steps.watch_pin.outputs.sha || steps.capture.outputs.sha }}
       version: ${{ steps.pin.outputs.version }}
       build: ${{ steps.pin.outputs.build }}
       run_id: ${{ steps.pin.outputs.run-id }}
     steps:
       - id: pin
-        if: ${{ !inputs.capture_watch }}
+        if: ${{ !inputs.capture_watch && !inputs.watch_only }}
         uses: mohanpednekar/.github/actions/pin-dev-receipt@main
         with:
           workflow: testflight.yml
           validation-workflow: native-validation.yml
+      # A diagnostic pins the latest signed Dev, even if already validated.
+      # No validation workflow filter: diagnostics cannot promote or emit a
+      # validated receipt and must not skip when an existing one matches.
+      - id: watch_pin
+        if: inputs.watch_only
+        uses: mohanpednekar/.github/actions/pin-dev-receipt@main
+        with:
+          workflow: testflight.yml
+      - name: Require a confirmed build for Watch diagnostic
+        if: inputs.watch_only && steps.watch_pin.outputs.sha == ''
+        run: |
+          echo "::error::No confirmed Dev receipt; no Watch diagnostic ran."
+          exit 1
       - id: capture
-        if: inputs.capture_watch
+        if: inputs.capture_watch && !inputs.watch_only
         env:
           SHA: ${{ inputs.expected_sha }}
         run: echo "sha=$SHA" >> "$GITHUB_OUTPUT"
@@ -56,10 +73,11 @@ jobs:
       admitted_attempt: ${{ needs.admission.outputs.attempt }}
       source_sha: ${{ needs.pin.outputs.sha }}
       capture_watch: ${{ inputs.capture_watch }}
+      watch_only: ${{ inputs.watch_only }}
 
   promote:
     needs: [admission, pin, native-tests]
-    if: needs.admission.outputs.attempt == format('{0}', github.run_attempt) && needs.native-tests.result == 'success' && !inputs.capture_watch
+    if: needs.admission.outputs.attempt == format('{0}', github.run_attempt) && needs.native-tests.result == 'success' && !inputs.capture_watch && !inputs.watch_only
     runs-on: ubuntu-latest
     steps:
       - name: Promote this exact tested Dev build, never newest

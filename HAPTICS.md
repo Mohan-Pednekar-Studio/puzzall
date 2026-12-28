@@ -40,7 +40,7 @@ Exact intensities, timings, repeat limits and holds are in `HapticSpec.of(_:)`.
 
 | Event | Pattern (iOS) | When | Why this one | Status |
 | --- | --- | --- | --- | --- |
-| `select` | selection tick | Focus moves to another cell of a number grid, or a peg, a disc or a jug is picked up; a reward is chosen in the sky, by tapping it or by a counter that flies to it | Apple's pattern for a value changing. Tapping what is already in focus changes nothing, so it plays nothing | Used: `GameModel.tap`, `SkyView` |
+| `select` | selection tick | Focus moves to another cell of a number grid, or a peg, a disc or a jug is picked up; a reward is chosen in the sky, by tapping it or by a counter that flies to it; the visible League tier changes during a user's horizontal drag | Apple's pattern for a value changing. Tapping what is already in focus changes nothing, so it plays nothing | Used: `GameModel.tap`, `SkyView`, `LadderStrip` |
 | `place` | rigid impact, 0.6 | A value is written into a cell; a nonogram, maze or shape-fit cell is filled by a tap or as the first cell of a stroke; a map region is painted; a queen, a bulb, a sun or a shade is placed | A small hard tile landing | Used: `GameModel.apply` |
 | `clear` | soft impact, 0.5 | A value is removed (erase, tap off, cycle to empty, a stroke that starts by erasing) | The same tile lifted: softer than placing it | Used: `GameModel.apply` |
 | `mark` | soft impact, 0.35 | A pencil note toggles; a nonogram cell, an Eight Queens square or a Light Up cell is crossed out; a Lone Numbers cell is circled as kept | A note is lighter than a commitment | Used: `GameModel.enter`, `GameModel.apply` |
@@ -65,7 +65,7 @@ Exact intensities, timings, repeat limits and holds are in `HapticSpec.of(_:)`.
 
 | Event | Pattern (iOS) | When | Why this one | Status |
 | --- | --- | --- | --- | --- |
-| `confirm` | medium impact, 0.7 | A puzzle opens, from anywhere: a daily planet, an Archive day, *Continue*, a difficulty, a pack level, an Expedition site, a league board, or *Next* on the completion screen. A route behind a lock opens what unlocks it instead, with no haptic | The one push that commits to something | Used: `GameStack` |
+| `confirm` | medium impact, 0.7 | A puzzle opens, from anywhere: a daily planet, an Archive day, *Continue*, a difficulty, a pack level, an Expedition site, a league board, or *Next* on the completion screen. A route behind a lock opens what unlocks it instead, with no haptic. The first actual drag departure from a fully settled owned League also uses this medium impact without sound | The one push that commits to something | Used: `GameStack`, `LadderStrip` |
 | `countdownTick` | soft impact, 0.25: softer than any gameplay touch | Each second of the 10-second countdown before a multiplayer round. Solo games have no countdown | Something to count along with | Used: `GameModel.startCountdown` |
 | `countdownGo` | one sharp full tap with a short tail (fallback and Reduce Motion: rigid impact, 1.0) | A timed round begins and its board opens: the countdown ends, or *Start* is tapped on a league try | A starting gun. From here the clock counts | Used: `GameModel.startCountdown`, `GameModel.startLeagueTry` |
 | `clockTick` | soft impact, 0.2: the faintest event | Each second of a running game clock, solo, league or multiplayer. Silent before the first move, while paused, after the solve and with the app in the background. Solo ticks make no sound | Presence, never pressure | Used: `GameModel.secondPassed` |
@@ -108,10 +108,11 @@ A flight's haptic lasts as long as the flight and is built from `FlightPath`, so
 
 Silence is a decision too. These play nothing:
 
-- **Navigation:** opening the app from a widget or the Live Activity, switching tabs or tapping the current one, opening or closing a sheet, page, planet, Settings, the sky, the Expedition map, *How to play*, the Infinity or Odyssey page or a purchase sheet; looking at another daily level; changing months or views in the Archive; putting *Continue* away. Apple's own tab bars and pages are silent.
+- **League orbit:** each actual selected-tier crossing during a player's horizontal drag plays a light `select` tick without sound, even before League entry. The initial actual departure from a fully settled owned league instead plays one medium `confirm` impact with its double-resistance detent; crossing through it during ordinary browsing remains light. The stronger event wins if both happen in one update. No haptic for vertical scrolling, clamped outward endpoints, inertia, settling, rules inspection or automatic recenter. The app's haptic preference and throttle apply.
+- **Navigation:** changing Classic/Liquid Glass presentation is silent, as is opening the app from a widget or the Live Activity, switching tabs or tapping the current one, opening or closing a sheet, page, planet, Settings, the sky, the Expedition map, *How to play*, the Infinity or Odyssey page or a purchase sheet; looking at another daily level; changing months or views in the Archive; putting *Continue* away. Apple's own tab bars and pages are silent.
 - **Moving the view:** scrolling, panning, zooming, looking around the sky, the ship travelling to a planet.
 - **Dead taps:** a given cell, an empty pit, a move that isn't allowed, Undo with nothing to undo. The board not changing says it.
-- **System controls:** switches, pickers and sliders already play Apple's own feedback. Only turning *Haptic feedback* on adds a `toggle`.
+- **System controls:** switches, pickers and sliders already play Apple's own feedback. The shared full-row preference buttons (audio and isolated Dev save) use no additional navigation or press haptic; turning *Haptic feedback* on still adds a `toggle`, turning it off is silent. Sound effects retain their existing enable preview and stop-on-disable behavior.
 - **Anything the player didn't touch:** ads, autosave, a freeze covering a missed day, tokens refilling, a week settling, an achievement for coming back after 30 days (its banner is enough). A flight is the exception: it fills the screen.
 - **Widgets and the Live Activity:** they only show; nothing on them is pressed or plays.
 - **Dev controls**, except dev mode's list of haptics.
@@ -158,7 +159,7 @@ Fall back to the primitive pattern when `Vibrator.areAllPrimitivesSupported` is 
 The simulator plays no haptics, so after a haptics change, try on an iPhone 8 or newer. In internal TestFlight builds, **🧪 Dev › Feel every haptic** plays each one, and **Space flights** and **Replay a promotion flight** show the flights with theirs.
 
 - Tapping cells, placing digits and toggling notes feel light and distinct from each other.
-- A nonogram or maze tap lands; a fast drag ticks evenly without a continuous buzz and warns once.
+- A nonogram tap lands and a fast drag ticks evenly without a continuous buzz. Maze draws play one paint (or conflict) event per accepted grouped swipe; a drawn edge tap plays clear. Empty taps, retraces, wall-only or cancelled gestures are silent. A solved swipe plays only its celebration.
 - Crossing out a square that a queen attacks never warns; leaving a queen there does.
 - Completing a row, column or box gives a rising double tap.
 - A peg jump or a sowing feels like a lift and a landing; a move that leaves nothing to do falls away softly.
@@ -182,7 +183,7 @@ The Watch boards (Tiny Latin Square, Binary Puzzle, Magic Square and Five Queens
 
 - **Verdicts wait for the player to stop.** Taps and the Digital Crown both step a cell through up to nine values. Each step clicks; a broken rule or a finished line is felt 0.35 s after the last one. A solve is felt at once.
 - **A running clock clicks once a second**, only while the board is on screen and the clock counts.
-- **The crown clicks by itself**, with the system's own detents, so turning it adds no `place` or `clear` on top.
+- **The crown clicks by itself**, with the system's own detents, so turning it adds no `place` or `clear` on top. Its local-board position persists between detents and is resynchronized by taps and Undo; moving focus back to the board adds no haptic.
 - Menus, rules, saving and resuming don't vibrate. The on-watch switch silences feedback and the crown's detents together.
 
 The replayable World collection archive menu is silent navigation. Existing confirm, reward, unlock, and packFinished events apply; token payment controls use the same confirmation haptic on accepted entry.
@@ -205,3 +206,9 @@ flight or inactive app stops the associated departure or arrival immediately.
 Reduce Motion keeps the original reduced haptic and a short cross-fade.
 
 Friend play reuses the game's events: a board command plays the input event it would in a solo game, a live race counts down with `countdownTick` and `countdownGo` and ticks with `clockTick`, a turn race plays `countdownGo` on Start and `solved` at the end, sending a puzzle or a hint plays `confirm`, and a SharePlay group solve plays the input events and `solved`. Nothing plays when another player's move arrives.
+
+League carousel user-drag tier crossings and the owned departure use the orbit haptics above; tier-rule inspection, selecting a weekly orbit planet and viewing the local deadline remain navigation only: no haptic. Opening/starting, resuming, abandoning and real settlement retain their existing semantic events.
+
+## Game-owned dialogs (#228)
+
+Presentation or cancellation is silent. A successful explicit Vault refill retains existing `.confirm`, a confirmed ad credit retains `.reward`, restart keeps the existing destructive event, and Check/mistake removal keeps its existing model feedback. No extra vibration for merely opening a shortage or purchase decision; existing independent sound/haptics settings and provider boundaries remain unchanged.

@@ -38,7 +38,8 @@ struct DevPanelView: View {
     // Only bench preferences persist; previews themselves never do.
     @AppStorage("logiverse.dev.tools.showAll") private var showAll = false
     @AppStorage("logiverse.dev.tools.category") private var savedCategory = DevCategory.context.rawValue
-    @State private var friendPreview: FriendPreview?
+    @State private var panelSheet: PanelSheet?
+    @State private var pendingPromotionReplay: League?
     @State private var preview: Preview?
 
     private var context: Set<DevScreen> { dev.context }
@@ -63,9 +64,12 @@ struct DevPanelView: View {
 
     private var panel: some View {
         VStack(spacing: 4) {
-            Toggle("Use the dev save", isOn: Binding(get: { dev.isActive }, set: { dev.setActive($0) }))
+            // One explicitly sized action, not a nested native switch whose
+            // AX hit point can miss after changing Dev categories.
+            GamePreferenceSwitch("Use the dev save",
+                isOn: Binding(get: { dev.isActive }, set: { dev.setActive($0) }),
+                identifier: "dev-save-toggle")
                 .font(.subheadline)
-                .accessibilityIdentifier("dev-save-toggle")
                 .padding(.horizontal, 12)
             HStack(spacing: 8) {
                 Picker("Controls", selection: $showAll) {
@@ -128,12 +132,14 @@ struct DevPanelView: View {
             .scrollContentBackground(.hidden)
             .accessibilityIdentifier("dev-controls")
         }
-        .sheet(item: $friendPreview) { preview in
-            switch preview {
+        .sheet(item: $panelSheet, onDismiss: replaySelectedPromotion) { item in
+            switch item {
             case .race:
                 TurnRaceScreen(puzzle: SharedPuzzle(kind: .sudoku, difficulty: .beginner, seed: 1), purpose: .practice)
             case .hint:
                 HelpAnswerScreen(match: Self.sampleHelp, item: nil)
+            case .promotion:
+                promotionReplaySheet
             }
         }
         .fullScreenCover(item: $preview) { item in
@@ -310,33 +316,64 @@ struct DevPanelView: View {
         }
     }
 
-    /// Game Center test controls. These act on the real Game Center account, so they are
-    /// explicit buttons: the dev save itself never reports.
+    /// Local friend previews only; an isolated Dev save must never write to Game Center.
     private var friendsSection: some View {
         Section {
             LabeledContent("Game Center", value: GameCenter.shared.isSignedIn ? GameCenter.shared.playerName : "Signed out")
-            Button("Report every achievement") { AchievementGameCenter.report(AchievementID.allCases) }
-                .disabled(!GameCenter.shared.isSignedIn)
-            Button("Reset Game Center achievements", role: .destructive) {
-                GKAchievement.resetAchievements { _ in }
-            }
-            .disabled(!GameCenter.shared.isSignedIn)
             // Friend screens on one device, with nothing sent.
-            Button("Try a friend race") { friendPreview = .race }
+            Button("Try a friend race") { panelSheet = .race }
             Button("Try a group solve") {
                 GroupPlay.shared.practice(SharedPuzzle(kind: .sudoku, difficulty: .beginner, seed: 1))
             }
-            Button("Try giving a hint") { friendPreview = .hint }
+            Button("Try giving a hint") { panelSheet = .hint }
         } header: {
             Text("Friends")
         } footer: {
-            Text("Reporting and resetting change your real Game Center account, not the dev save.")
+            Text("These previews do not send anything to your Game Center account.")
         }
     }
 
-    private enum FriendPreview: String, Identifiable {
-        case race, hint
+    private enum PanelSheet: String, Identifiable {
+        case race, hint, promotion
         var id: String { rawValue }
+    }
+
+    // A Menu inside the clipped dock Form can fail to present on iOS.
+    // Use a real, scrollable native sheet with explicit visible choices.
+    private var promotionReplaySheet: some View {
+        NavigationStack {
+            List {
+                ForEach(League.allCases.filter { $0 < .singularity }, id: \.self) { league in
+                    let next = league.up ?? league
+                    Button("\(league.displayName) to \(next.displayName)") {
+                        guard sandboxActive else { return }
+                        pendingPromotionReplay = league
+                        panelSheet = nil
+                    }
+                    .accessibilityIdentifier("dev-replay-promotion-\(league.rawValue)")
+                    .disabled(!sandboxActive)
+                }
+            }
+            .navigationTitle("Replay promotion")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { panelSheet = nil }
+                        .accessibilityIdentifier("dev-replay-cancel")
+                }
+            }
+        }
+    }
+
+    private func replaySelectedPromotion() {
+        guard let league = pendingPromotionReplay else { return }
+        pendingPromotionReplay = nil
+        guard sandboxActive else { return }
+        // Dismiss the chooser before minimizing the dock or presenting a flight.
+        minimize()
+        store.replayLeaguePromotion(from: league)
+        store.cueLeagueFlight()
+        dev.status = "Promotion flight queued on League."
     }
 
     private static var sampleHelp: FriendMatch {
@@ -351,6 +388,12 @@ struct DevPanelView: View {
             LabeledContent("League", value: state.hasJoined ? state.league.displayName : "Not joined yet")
             Button(state.rulesVersion.isScoreBased ? "Legacy league preview" : "Weekly league preview") { dev.toggleScorePreview() }
                 .accessibilityIdentifier("dev-league-score-preview")
+            Button("Replay a promotion flight") {
+                guard sandboxActive else { return }
+                pendingPromotionReplay = nil
+                panelSheet = .promotion
+            }
+            .accessibilityIdentifier("dev-replay-promotion")
             if !state.rulesVersion.isScoreBased { LabeledContent("Today's best", value: best?.clockString ?? "None") }
             HStack {
                 Button("Down a league") { dev.moveLeague(by: -1) }.disabled(state.league == .asteroid)
@@ -368,18 +411,6 @@ struct DevPanelView: View {
             .buttonStyle(.bordered) }
             Button("Skip to next Monday (ends the week)") { dev.skipToNextLeagueWeek() }
             Button("Show last week's result again") { dev.showLastLeagueResult() }
-            Menu("Replay a promotion flight") {
-                ForEach(League.allCases.filter { $0 < .singularity }, id: \.self) { league in
-                    let next = league.up ?? league
-                    Button("\(league.displayName) to \(next.displayName)") {
-                        guard sandboxActive else { return }
-                        minimize()
-                        store.replayLeaguePromotion(from: league)
-                        store.cueLeagueFlight()
-                        dev.status = "Promotion flight queued on League."
-                    }
-                }
-            }
             Button("Leave the league", role: .destructive) { dev.leaveLeague() }
         } header: { Text("League") } footer: {
             Text("A league try plays for real: open one from League and use Solve it. Tap Start first; its time is the real time since Start.")
@@ -458,6 +489,8 @@ private struct DevBenchPlacement: ViewModifier {
     enum Mode { case closed, minimized, expanded }
     let tab: AppTab
     @Environment(DevModeController.self) private var dev
+    @Environment(ProgressStore.self) private var store
+    @AppStorage(GameNavigationStyle.storageKey) private var navigationStyle: GameNavigationStyle = .classic
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var mode: Mode = .closed
 
@@ -470,6 +503,18 @@ private struct DevBenchPlacement: ViewModifier {
             let panelHeight = max(140, min(320, geometry.size.height * (typeSize.isAccessibilitySize ? 0.55 : 0.46)))
             let expandedWidth = wideViewport ? min(330, geometry.size.width * 0.36) : geometry.size.width
             let panelWidth = wide ? expandedWidth : geometry.size.width
+            let sideRail = AdaptiveDisplayLayout.usesSideBySide(width: Double(geometry.size.width), height: Double(geometry.size.height),
+                                                               accessibility: typeSize.isAccessibilitySize)
+            let navigation: AdaptiveNavigation = sideRail ? .leading : .bottom
+            let nativeBar = navigationStyle.usesNativeBar(navigation: navigation,
+                                                           liquidGlassAvailable: GameNavigationStyle.liquidGlassAvailable)
+            let hasResume = store.gameToContinue != nil && !dev.gameOnScreen
+            let nativeResume = nativeBar && NativeResumeAccessory.supported(navigation: navigation, typeSize: typeSize) && hasResume
+            let classicResume = navigationStyle.usesClassicResume(navigation: navigation, typeSize: typeSize,
+                                                                  liquidGlassAvailable: GameNavigationStyle.liquidGlassAvailable) && hasResume
+            // This only places the floating launcher; it never pads the game.
+            let barClearance = CosmicTabBar.height + 8 + (!sideRail && !nativeBar ? CosmicTabBar.rise : 0)
+                + (nativeResume ? 56 : classicResume ? 76 : 0)
             layout {
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -477,7 +522,7 @@ private struct DevBenchPlacement: ViewModifier {
                         if mode == .closed {
                             DevButton { mode = .expanded }
                                 .padding(.leading, 12)
-                                .padding(.bottom, dev.gameOnScreen ? 2 : CosmicTabBar.height + 8)
+                                .padding(.bottom, dev.gameOnScreen ? 2 : barClearance)
                                 .ignoresSafeArea(.container, edges: dev.gameOnScreen ? Edge.Set.bottom : Edge.Set())
                         }
                     }

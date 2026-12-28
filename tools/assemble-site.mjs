@@ -1,6 +1,7 @@
 // Assemble a checked browser artifact and the existing standalone landing into one static site.
 // Only explicit --ready inputs create live web-beta copy in the staged output. Never deploy here.
 import {createHash} from 'node:crypto'
+import {leagueArtPaths} from '../web/league-art-files.mjs'
 import {readFile,writeFile,readdir,lstat,realpath,mkdir,mkdtemp,copyFile,rename,rm} from 'node:fs/promises'
 import {resolve,relative,dirname,basename,join,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -52,7 +53,7 @@ function workerInventory(worker){
     new Set(files).size!==files.length||!files.every(safeRuntimePath)||!checks||typeof checks!=='object'||
     Object.keys(checks).length!==files.length||!files.every(path=>Object.hasOwn(checks,path)&&validHash(checks[path])))fail('Unsafe or incomplete worker inventory')
   for(const path of ['./index.html','./app.js','./boards.js','./style.css','./wasm-payload.js','./manifest.webmanifest',
-    './engine/index.js','./engine/wasm-payload.json','./icon-180.png','./icon-192.png','./icon-512.png','./icon.png'])
+    './engine/index.js','./engine/wasm-payload.json','./icon-180.png','./icon-192.png','./icon-512.png','./icon.png',...leagueArtPaths.map(path=>'./'+path)])
     if(!files.includes(path))fail('Missing required runtime asset: '+path)
   return {version,files,checks}
 }
@@ -67,7 +68,7 @@ function mergeHeaders(landing,artifact){
   }
   const required=['content-security-policy','x-content-type-options','referrer-policy','permissions-policy','cache-control']
   if(headers.size!==required.length||!required.every(k=>headers.has(k))||headers.get('x-content-type-options')!=='  X-Content-Type-Options: nosniff'||
-    headers.get('cache-control')!=='  Cache-Control: no-cache')fail('Unexpected artifact header inventory')
+    headers.get('cache-control')!=='  Cache-Control: no-cache, no-transform')fail('Unexpected artifact header inventory')
   const landingLines=source.split('\n').map(l=>l.trim())
   const nosniff=landingLines.filter(l=>l.toLowerCase().startsWith('x-content-type-options:'))
   if(!landingLines.includes('/*')||landingLines.includes('/web/*')||nosniff.length!==1||nosniff[0].toLowerCase()!=='x-content-type-options: nosniff'||

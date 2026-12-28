@@ -1,12 +1,45 @@
 import PuzzleCore
 import SwiftUI
 
-/// The five places in Logiverse, in the order they sit in the tab bar, with Today in the middle.
+/// Device-local presentation only. Never put this preference in player
+/// progress, a canonical transaction, or the Dev save.
+enum GameNavigationStyle: String, CaseIterable, Hashable {
+    case classic
+    case liquidGlass
+
+    static let storageKey = "logiverse.navigation.style"
+
+    var title: String { self == .classic ? "Classic" : "Liquid Glass" }
+
+    static var liquidGlassAvailable: Bool {
+        if #available(iOS 26.0, *) { return true }
+        return false
+    }
+
+    func effective(liquidGlassAvailable: Bool) -> Self {
+        self == .liquidGlass && liquidGlassAvailable ? .liquidGlass : .classic
+    }
+
+    func usesNativeBar(navigation: AdaptiveNavigation, liquidGlassAvailable: Bool) -> Bool {
+        !navigation.isSide && effective(liquidGlassAvailable: liquidGlassAvailable) == .liquidGlass
+    }
+
+    func usesClassicResume(navigation: AdaptiveNavigation, typeSize: DynamicTypeSize,
+                           liquidGlassAvailable: Bool) -> Bool {
+        !navigation.isSide && !typeSize.isAccessibilitySize &&
+            !usesNativeBar(navigation: navigation, liquidGlassAvailable: liquidGlassAvailable)
+    }
+}
+
+/// The five stable route IDs in Logiverse. Native navigation and the rail share one visual order.
 /// Each tab is short enough to take in at a glance on any iPhone; deeper content (a pack's levels,
 /// the archive, a planet's records, settings) opens on demand.
 enum AppTab: String, CaseIterable, Hashable {
     // Keep the existing route/identifier for saved navigation and deep links.
     case worlds, expedition, today, league, profile
+
+    /// Four main destinations followed by League, in either orientation.
+    static let nativeOrder: [AppTab] = [.worlds, .expedition, .today, .profile, .league]
 
     var title: String {
         switch self {
@@ -41,14 +74,16 @@ enum AppTab: String, CaseIterable, Hashable {
     }
 }
 
-/// The tab bar, drawn as the console of a spaceship: four tabs with their own art (`TabArt`) around
+/// Classic compact navigation and the wide-device rail use the original console artwork.
+/// Liquid Glass leaves the actual native TabView bar visible instead.
+/// The console used four tabs with their own art (`TabArt`) around
 /// Today, a large body (`LevelBody`) in a dome that rises out of the middle of the console. The
 /// chosen tab's emblem lifts off a lit landing pad, and the others wait dimmed. The system bar can't draw one tab larger than the rest, so this is our own;
 /// it keeps what the system bar gives for free: the tab bar and selected traits for VoiceOver, the
 /// large content viewer at accessibility text sizes, room for the home indicator, and a tap on the
 /// current tab to go back to its first page.
 ///
-/// It floats over the pages (see `clearsTabBar`) and is hidden during games.
+/// The root reserves its full silhouette once; it is hidden during games.
 /// Switching tabs is navigation: no haptic (see HAPTICS.md).
 struct CosmicTabBar: View {
     /// The bar's height above the home indicator.
@@ -72,7 +107,7 @@ struct CosmicTabBar: View {
     var body: some View {
         let layout = vertical ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 0))
         layout {
-            ForEach(AppTab.allCases, id: \.self) { tab in
+            ForEach(AppTab.nativeOrder, id: \.self) { tab in
                 Button { choose(tab) } label: { label(tab) }
                     .buttonStyle(PressableStyle())
                     .accessibilityLabel(title(for: tab))
@@ -232,21 +267,27 @@ private struct TodayBody: View {
     }
 }
 
-private struct ClearTabBar: ViewModifier {
-    @Environment(\.adaptiveNavigation) private var navigation
+/// All navigation surfaces reserve space once at the root or via the native bar.
+/// Keep old page call sites without double-insetting the Classic console.
+extension View {
+    func clearsTabBar() -> some View { self }
+}
 
-    func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom, spacing: 0) {
-            // A side rail already reserves its own space at the root.
-            if !navigation.isSide {
-                Color.clear.frame(height: CosmicTabBar.height).accessibilityHidden(true)
-            }
-        }
+enum NativeResumeAccessory {
+    static func supported(navigation: AdaptiveNavigation, typeSize: DynamicTypeSize) -> Bool {
+        guard !navigation.isSide, !typeSize.isAccessibilitySize else { return false }
+        if #available(iOS 26.1, *) { return true }
+        return false
     }
 }
 
-extension View {
-    /// The compact console floats over the content; a wide rail reserves space
-    /// at the root. Games don't need either inset.
-    func clearsTabBar() -> some View { modifier(ClearTabBar()) }
+private struct RootResumeAccessoryKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var usesRootResumeAccessory: Bool {
+        get { self[RootResumeAccessoryKey.self] }
+        set { self[RootResumeAccessoryKey.self] = newValue }
+    }
 }

@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {assembleSite} from './assemble-site.mjs'
+import {leagueArtPaths} from '../web/league-art-files.mjs'
 
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 const site=fileURLToPath(new URL('../site/',import.meta.url))
@@ -15,15 +16,16 @@ const headers=`/web/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
 `
 async function fixture(t){
   const root=await mkdtemp(join(tmpdir(),'logiverse-assembly-'))
   t.after(()=>rm(root,{recursive:true,force:true}))
   const web=join(root,'web'),out=join(root,'assembled')
   await mkdir(join(web,'engine'),{recursive:true})
+  await mkdir(join(web,'league-art'),{recursive:true})
   const names=['index.html','app.js','style.css','boards.js','wasm-payload.js','manifest.webmanifest',
-    'engine/index.js','icon-180.png','icon-192.png','icon-512.png','icon.png']
+    'engine/index.js','icon-180.png','icon-192.png','icon-512.png','icon.png',...leagueArtPaths]
   const files=Object.fromEntries(names.map(name=>['./'+name,Buffer.from('assembly fixture: '+name)]))
   // Tiny valid WASM header and deterministic gzip, for transport/assembly tests only.
   // The actual 70 MB native engine is verified independently in the checked browser artifact.
@@ -91,14 +93,21 @@ test('stages the exact runtime and worker, root header detaches and live copy on
   const privacy=await readFile(join(f.out,'privacy/index.html'),'utf8')
   assert.match(privacy,/local storage/)
   assert.match(privacy,/Cloudflare’s privacy policy/)
-  assert.match(privacy,/native iPhone, iPad or Apple Watch/)
+  assert.match(privacy,/Native iPhone, iPad and Apple Watch beta/)
+  assert.match(privacy,/new online-save system is not enabled in the public beta/)
+  assert.match(privacy,/Apple Game Center and sharing/)
+  assert.match(privacy,/optional Sky sharing through Apple CloudKit/)
+  assert.match(privacy,/public CloudKit database under a record keyed by your persistent Game Center player identifier/)
+  assert.match(privacy,/Live purchases and live advertising are not enabled in the public beta/)
+  assert.match(privacy,/Apple TestFlight may provide beta feedback, crash diagnostics and device information/)
+  assert.match(privacy,/Apple’s privacy policy/)
   const merged=await readFile(join(f.out,'_headers'),'utf8')
   assert.ok(merged.startsWith(originalHeaders.trimEnd()+'\n\n/web/*\n'))
   assert.match(merged,/\/web\/\*\n  ! Content-Security-Policy\n  ! Cache-Control\n  ! Referrer-Policy\n  Content-Security-Policy:/)
   for(const path of ['/web/','/web/app.js']){
     const actual=effectiveHeaders(merged,path)
     assert.deepEqual(actual.get('content-security-policy'),[headers.split('\n').find(l=>l.includes('Content-Security-Policy:')).split(': ').slice(1).join(': ')])
-    assert.deepEqual(actual.get('cache-control'),['no-cache'])
+    assert.deepEqual(actual.get('cache-control'),['no-cache, no-transform'])
     assert.deepEqual(actual.get('referrer-policy'),['no-referrer'])
     assert.deepEqual(actual.get('x-content-type-options'),['nosniff'])
   }
@@ -183,4 +192,25 @@ test('output ancestor aliases cannot redirect staging into the checked artifact'
   // to the input. Lexical checks alone would incorrectly allow the staged output.
   await assert.rejects(assembleSite({...f.options,out:join(alias,'engine','deployment')}),/outside both/)
   await absent(join(f.web,'engine','deployment'))
+})
+
+test('omitting an original League asset from the worker or changing its bytes fails closed',async t=>{
+  const f=await fixture(t),art='./league-art/8.png',original=f.files[art]
+  delete f.files[art]
+  await f.writeWorker()
+  await assert.rejects(assembleSite(f.options),/Missing required runtime asset: .\/league-art\/8.png/)
+  f.files[art]=original
+  await f.writeWorker()
+  const changed=Buffer.from(original);changed[0]^=1
+  await writeFile(join(f.web,art.slice(2)),changed)
+  await assert.rejects(assembleSite(f.options),/changed runtime asset: league-art\/8.png/)
+  await absent(f.out)
+})
+
+test('PWA assembly rejects a missing no-transform directive even when header digest is correct',async t=>{
+  const f=await fixture(t)
+  const altered=headers.replace('no-cache, no-transform','no-cache')
+  await writeFile(join(f.web,'_headers'),altered)
+  await assert.rejects(assembleSite({...f.options,headersSha256:sha(altered)}),/Unexpected artifact header inventory/)
+  await absent(f.out)
 })

@@ -3,6 +3,7 @@ import XCTest
 final class SlidingTilesUITests: XCTestCase {
     @MainActor
     func testSlidingTilesIsReachableOnlyInIsolatedDevFreePlay() {
+        continueAfterFailure = false
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-dev-mode", "-test-store", "-reset-test-store", "-sample-dailies", "0"]
         app.launch()
@@ -12,10 +13,11 @@ final class SlidingTilesUITests: XCTestCase {
         let dev = app.buttons["dev-mode-button"]
         XCTAssertTrue(dev.waitForExistence(timeout: 5) && dev.isHittable)
         dev.tap()
-        let toggle = app.switches["dev-save-toggle"]
+        let toggle = app.buttons["dev-save-toggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5) && toggle.isHittable)
-        if app.staticTexts["dev-save-active"].exists { toggle.flip() }
+        app.setVisibleDevSave(false)
         XCTAssertTrue(app.staticTexts["dev-save-normal"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["dev-save-active"].exists)
         app.buttons["dev-panel-close"].tap()
 
         app.openTab("Atlas")
@@ -31,8 +33,10 @@ final class SlidingTilesUITests: XCTestCase {
         dev.tap()
         XCTAssertTrue(toggle.waitForExistence(timeout: 5) && toggle.isHittable)
         XCTAssertTrue(app.staticTexts["dev-save-normal"].exists)
-        toggle.flip()
+        // The full visible row owns one action. Require the real save marker to change.
+        app.setVisibleDevSave(true)
         XCTAssertTrue(app.staticTexts["dev-save-active"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["dev-save-normal"].exists)
         app.buttons["dev-panel-close"].tap()
         app.openTab("Atlas")
         let shelf = app.buttons["worlds-free-play"]
@@ -66,10 +70,14 @@ final class SlidingTilesUITests: XCTestCase {
         XCTAssertTrue(dev.waitForExistence(timeout: 5) && dev.isHittable)
         dev.tap()
         XCTAssertTrue(toggle.waitForExistence(timeout: 5) && toggle.isHittable)
-        toggle.flip()
+        XCTAssertTrue(app.staticTexts["dev-save-active"].exists)
+        app.setVisibleDevSave(false)
         XCTAssertTrue(app.staticTexts["dev-save-normal"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["dev-save-active"].exists)
         app.buttons["dev-panel-close"].tap()
+        XCTAssertTrue(toggle.waitForNonExistence(timeout: 5))
         app.openTab("Atlas")
+        app.scrollToTop()
         XCTAssertTrue(normalShelf.waitForExistence(timeout: 10) && normalShelf.isHittable)
         XCTAssertTrue(normalShelf.label.contains("23"))
         normalShelf.tap()

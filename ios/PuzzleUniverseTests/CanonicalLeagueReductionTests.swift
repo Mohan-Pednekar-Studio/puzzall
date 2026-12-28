@@ -62,6 +62,14 @@ final class CanonicalLeagueReductionTests: XCTestCase {
         let reopened = try JSONDecoder().decode(SaveData.self, from: result.snapshot)
         XCTAssertEqual(reopened.league?.weeklyEntry?.firstWeek, week)
         XCTAssertEqual(reopened.league?.weeklyLedger?.openAttempt, attempt)
+        let abandonOffer = LeagueAbandonOffer(attempt: wrapped, generation: 11)
+        let openWrapped = reopened.league?.weeklyLedger?.openAttempt.map { LeagueAttempt(scored: .init(weekly: $0)) }
+        XCTAssertTrue(abandonOffer.matches(generation: 11, current: openWrapped, day: week.monday))
+        XCTAssertFalse(abandonOffer.matches(generation: 12, current: openWrapped, day: week.monday))
+        XCTAssertFalse(abandonOffer.matches(generation: 11, current: nil, day: week.monday))
+        XCTAssertFalse(abandonOffer.matches(generation: 11, current: openWrapped, day: week.next.monday))
+        XCTAssertFalse(abandonOffer.matches(generation: 11,
+            current: LeagueAttempt(day: week.monday, number: 2, league: .asteroid), day: week.monday))
         XCTAssertThrowsError(try ProgressStore.reduceCanonicalSolo(snapshot: result.snapshot, command: .start(.league(wrapped), seed: 0),
             operationID: UUID(), trustedDate: nextDay, authorityScope: scope, confirmedEvents: events, weeklyBoards: map))
         result = try ProgressStore.reduceCanonicalSolo(snapshot: result.snapshot,
@@ -165,9 +173,12 @@ final class CanonicalLeagueReductionTests: XCTestCase {
         // The board was disconnected for an hour. Server time, not active local time,
         // remains the lower bound for the score.
         let returned = date.addingTimeInterval(3600)
-        for cell in puzzle.givens.indices where puzzle.givens[cell] == nil {
+        let actions: [CanonicalBoardAction] = puzzle.kind == .maze
+            ? [.mazeDraw(cells: MazePath.solution(in: puzzle))]
+            : puzzle.givens.indices.filter { puzzle.givens[$0] == nil }.map { .set(cell: $0, value: puzzle.solution[$0]) }
+        for action in actions {
             result = try ProgressStore.reduceCanonicalSolo(snapshot: result.snapshot,
-                command: .board(id: puzzle.id, expectedAttempt: id, action: .set(cell: cell, value: puzzle.solution[cell])),
+                command: .board(id: puzzle.id, expectedAttempt: id, action: action),
                 operationID: UUID(), trustedDate: returned, activeElapsed: 0)
             if result.session.completed { break }
         }
@@ -226,9 +237,12 @@ final class CanonicalLeagueReductionTests: XCTestCase {
         var result = try ProgressStore.reduceCanonicalSolo(snapshot: refreshed.snapshot, command: .start(.league(attempt), seed: 0),
             operationID: id, trustedDate: date)
         let puzzle = result.session.puzzle
-        for cell in puzzle.givens.indices where puzzle.givens[cell] == nil {
+        let actions: [CanonicalBoardAction] = puzzle.kind == .maze
+            ? [.mazeDraw(cells: MazePath.solution(in: puzzle))]
+            : puzzle.givens.indices.filter { puzzle.givens[$0] == nil }.map { .set(cell: $0, value: puzzle.solution[$0]) }
+        for action in actions {
             result = try ProgressStore.reduceCanonicalSolo(snapshot: result.snapshot,
-                command: .board(id: puzzle.id, expectedAttempt: id, action: .set(cell: cell, value: puzzle.solution[cell])),
+                command: .board(id: puzzle.id, expectedAttempt: id, action: action),
                 operationID: UUID(), trustedDate: date.addingTimeInterval(30))
             if result.session.completed { break }
         }

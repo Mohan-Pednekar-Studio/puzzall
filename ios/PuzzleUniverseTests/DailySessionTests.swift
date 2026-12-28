@@ -44,9 +44,10 @@ final class DailySessionTests: XCTestCase {
         let extra = try XCTUnwrap(store.dailyExtras(day, tier: .easy).first { gridKinds.contains($0) })
         let extraBoard = DailyChallenge.puzzle(for: extra, day: day, tier: .easy)
         var extraSolve = GameSession(puzzle: extraBoard, dailyDay: day)
-        for cell in 0..<extraBoard.cellCount where extraBoard.givens[cell] == nil {
+        if extraBoard.kind == .maze { extraSolve.drawMaze(MazePath.solution(in: extraBoard)) }
+        else { for cell in 0..<extraBoard.cellCount where extraBoard.givens[cell] == nil {
             extraSolve.set(cell, to: extraBoard.solution[cell])
-        }
+        } }
         extraSolve.elapsed = 15
         XCTAssertTrue(extraSolve.completed)
         XCTAssertTrue(store.recordSolve(extraSolve))
@@ -389,7 +390,8 @@ final class DailySessionTests: XCTestCase {
                 _ = session.clearMistakes()
                 XCTAssertEqual(session.checksUsed, 1, "The actual unfinished board received Check")
             }
-            if puzzle.kind.isMoveBased {
+            if puzzle.kind == .maze { session.drawMaze(MazePath.solution(in: puzzle)) }
+            else if puzzle.kind.isMoveBased {
                 while !session.completed, let move = MoveRules.nextMove(in: puzzle, entries: session.entries, movesMade: session.movesMade) {
                     session.make(move)
                 }
@@ -616,6 +618,11 @@ final class ShoulderLayoutTests: XCTestCase {
         XCTAssertEqual(air.centerY, 38)
         XCTAssertEqual(air.targetHeight, 60)
         XCTAssertGreaterThanOrEqual(island.targetHeight, 44)
+        let shallow = try XCTUnwrap(ShoulderLayout(width: 350, height: 700, top: 51, leading: 0, trailing: 0))
+        XCTAssertGreaterThanOrEqual(shallow.targetHeight, 44)
+        XCTAssertGreaterThanOrEqual(shallow.itemWidth, 44)
+        XCTAssertGreaterThanOrEqual(shallow.centerY - shallow.targetHeight / 2, 0)
+        XCTAssertLessThanOrEqual(shallow.centerY + shallow.targetHeight / 2, 51)
         let notch = try XCTUnwrap(ShoulderLayout(width: 390, height: 763, top: 47, leading: 0, trailing: 0))
         XCTAssertEqual(notch.width, 110)
         XCTAssertEqual(notch.centerY, 23.5)
@@ -628,5 +635,66 @@ final class ShoulderLayoutTests: XCTestCase {
         XCTAssertNil(ShoulderLayout(width: 450, height: 630, top: 59, leading: 0, trailing: 0), "Short cover has asymmetric camera")
         XCTAssertNil(ShoulderLayout(width: 320, height: 600, top: 50, leading: 0, trailing: 0))
         XCTAssertNil(ShoulderLayout(width: 390, height: 780, top: 59, leading: 20, trailing: 0))
+    }
+}
+
+
+final class NativeNavigationTests: XCTestCase {
+    func testPresentationPreferenceAndFallback() {
+        XCTAssertEqual(GameNavigationStyle.allCases, [.classic, .liquidGlass])
+        XCTAssertEqual(GameNavigationStyle.classic.effective(liquidGlassAvailable: true), .classic)
+        XCTAssertEqual(GameNavigationStyle.liquidGlass.effective(liquidGlassAvailable: false), .classic)
+        XCTAssertEqual(GameNavigationStyle.liquidGlass.effective(liquidGlassAvailable: true), .liquidGlass)
+        XCTAssertFalse(GameNavigationStyle.classic.usesNativeBar(navigation: .bottom, liquidGlassAvailable: true))
+        XCTAssertTrue(GameNavigationStyle.liquidGlass.usesNativeBar(navigation: .bottom, liquidGlassAvailable: true))
+        XCTAssertFalse(GameNavigationStyle.liquidGlass.usesNativeBar(navigation: .bottom, liquidGlassAvailable: false))
+        XCTAssertFalse(GameNavigationStyle.liquidGlass.usesNativeBar(navigation: .leading, liquidGlassAvailable: true))
+        XCTAssertFalse(GameNavigationStyle.liquidGlass.usesNativeBar(navigation: .trailing, liquidGlassAvailable: true))
+        XCTAssertTrue(GameNavigationStyle.classic.usesClassicResume(navigation: .bottom, typeSize: .large, liquidGlassAvailable: true))
+        XCTAssertTrue(GameNavigationStyle.liquidGlass.usesClassicResume(navigation: .bottom, typeSize: .large, liquidGlassAvailable: false))
+        XCTAssertFalse(GameNavigationStyle.liquidGlass.usesClassicResume(navigation: .bottom, typeSize: .large, liquidGlassAvailable: true))
+        XCTAssertFalse(GameNavigationStyle.classic.usesClassicResume(navigation: .bottom, typeSize: .accessibility3, liquidGlassAvailable: true))
+        XCTAssertFalse(GameNavigationStyle.classic.usesClassicResume(navigation: .leading, typeSize: .large, liquidGlassAvailable: true))
+    }
+
+    func testNativeTabOrderKeepsRouteIDsAndTrailingLeague() {
+        XCTAssertEqual(AppTab.nativeOrder.map(\.rawValue), ["worlds", "expedition", "today", "profile", "league"])
+        XCTAssertEqual(Set(AppTab.nativeOrder), Set(AppTab.allCases))
+        XCTAssertFalse(NativeResumeAccessory.supported(navigation: .leading, typeSize: .large))
+        XCTAssertFalse(NativeResumeAccessory.supported(navigation: .trailing, typeSize: .large))
+        XCTAssertFalse(NativeResumeAccessory.supported(navigation: .bottom, typeSize: .accessibility3))
+        if #available(iOS 26.1, *) {
+            XCTAssertTrue(NativeResumeAccessory.supported(navigation: .bottom, typeSize: .large))
+        } else {
+            XCTAssertFalse(NativeResumeAccessory.supported(navigation: .bottom, typeSize: .large))
+        }
+    }
+}
+
+final class PhotonReadoutTests: XCTestCase {
+    func testPhotonReadoutUsesGameClockAndPreservesOverCapacity() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let bank = TokenBank(stored: 5, since: now.addingTimeInterval(-61))
+        XCTAssertEqual(PhotonRefillReadout(bank: bank, now: now)?.minutes, 59)
+        XCTAssertEqual(PhotonRefillReadout(bank: bank, now: now)?.compact, "+1 in 59m")
+        XCTAssertEqual(PhotonRefillReadout(bank: bank, now: now)?.spoken, "Next Photon in 59 minutes")
+        XCTAssertNil(PhotonRefillReadout(bank: TokenBank(stored: 10, since: now), now: now))
+        XCTAssertNil(PhotonRefillReadout(bank: TokenBank(stored: 12, since: now), now: now))
+    }
+
+    func testPhotonRefillRingTracksExactIntervalNotCapacityOrRoundedMinutes() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let half = TokenBank(stored: 5, since: now.addingTimeInterval(-1800))
+        XCTAssertEqual(try XCTUnwrap(PhotonRefillReadout(bank: half, now: now)).fraction, 0.5, accuracy: 0.000001)
+        let sameBalance = TokenBank(stored: 5, since: now.addingTimeInterval(-901))
+        XCTAssertEqual(try XCTUnwrap(PhotonRefillReadout(bank: sameBalance, now: now)).fraction, 901.0 / 3600, accuracy: 0.000001)
+        let infinity = TokenBank(stored: 5, since: now.addingTimeInterval(-600), plan: .infinity)
+        XCTAssertEqual(try XCTUnwrap(PhotonRefillReadout(bank: infinity, now: now)).fraction, 0.5, accuracy: 0.000001)
+        let next = now.addingTimeInterval(1800)
+        XCTAssertEqual(try XCTUnwrap(PhotonRefillReadout(bank: half, now: next)).fraction, 0, accuracy: 0.000001)
+        let last = TokenBank(stored: 9, since: now.addingTimeInterval(-1800))
+        XCTAssertNil(PhotonRefillReadout(bank: last, now: next), "Final refill leaves no next interval")
+        let future = TokenBank(stored: 5, since: now.addingTimeInterval(90))
+        XCTAssertEqual(try XCTUnwrap(PhotonRefillReadout(bank: future, now: now)).fraction, 0, "Clock rollback cannot show invented progress")
     }
 }

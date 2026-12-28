@@ -21,8 +21,23 @@ extension XCUIApplication {
         return app
     }
 
-    /// A tab's button in the app's own tab bar, by its title ("Atlas").
-    func tabButton(_ name: String) -> XCUIElement { buttons["tab-\(name == "Atlas" ? "worlds" : name.lowercased())"] }
+    /// Stable route identifiers on the native TabContent and wide rail. Older
+    /// system versions can expose only the native title, never a hidden control.
+    func tabButton(_ name: String) -> XCUIElement {
+        let id = "tab-\(name == "Atlas" ? "worlds" : name.lowercased())"
+        let matches = buttons.matching(identifier: id)
+        let identified = matches.firstMatch
+        if matches.count == 1 { return identified }
+        if matches.count > 1 {
+            // A hidden system item is never a playable Classic control.
+            for index in 0..<matches.count where matches.element(boundBy: index).isHittable {
+                return matches.element(boundBy: index)
+            }
+        }
+        let titles = name == "Expedition" ? ["Inception", "Probe", "Expedition", "Traverse", "Voyage", "Odyssey"] : [name]
+        let native = tabBars.buttons.matching(NSPredicate(format: "label IN %@", titles)).firstMatch
+        return native.exists ? native : identified
+    }
 
     /// Where the tab bar starts, or nil while it's hidden. Today rises above this, so measure a
     /// tab beside it.
@@ -32,18 +47,40 @@ extension XCUIApplication {
             abs(first.frame.midY - last.frame.midY) > 40
     }
 
-    private var tabBarTop: CGFloat? {
-        let side = tabButton("Atlas")
-        return side.exists && !hasVerticalTabRail ? side.frame.minY : nil
+    /// Snapshot the real visible navigation geometry once per assertion.
+    /// Repeated XCUI queries of each tab/frame are especially costly on the
+    /// hosted simulator (all three catalogue tours inspect every puzzle).
+    private struct NavigationBounds {
+        let window: CGRect
+        let rail: CGRect?
+        let tabBarTop: CGFloat?
+        let resume: CGRect?
+
+        func contentBottom(identifier: String, frame: CGRect) -> CGFloat? {
+            guard let resume, identifier != "today-continue" else { return tabBarTop }
+            if rail != nil && (frame.maxX <= resume.minX || frame.minX >= resume.maxX) { return nil }
+            return resume.minY
+        }
     }
 
-    /// Where a page's own content must end: at the tab bar, or at Today's Continue bar when that
-    /// is on show above it.
-    private func contentBottom(for element: XCUIElement) -> CGFloat? {
-        let bar = buttons["today-continue"]
-        guard bar.exists, bar.isHittable, element.identifier != bar.identifier else { return tabBarTop }
-        if hasVerticalTabRail && (element.frame.maxX <= bar.frame.minX || element.frame.minX >= bar.frame.maxX) { return nil }
-        return bar.frame.minY
+    private func navigationBounds() -> NavigationBounds {
+        let first = tabButton("Atlas"), last = tabButton("Profile")
+        let firstFrame = first.exists ? first.frame : nil
+        let lastFrame = last.exists ? last.frame : nil
+        let window = windows.firstMatch.frame
+        let rail: CGRect?
+        if let firstFrame, let lastFrame,
+           abs(firstFrame.midX - lastFrame.midX) < 8 && abs(firstFrame.midY - lastFrame.midY) > 40 {
+            rail = firstFrame
+        } else { rail = nil }
+        let tabTop = firstFrame.flatMap { frame -> CGFloat? in
+            guard rail == nil, frame.midY > window.midY else { return nil }
+            let today = tabButton("Today")
+            return today.exists && today.isHittable ? min(frame.minY, today.frame.minY) : frame.minY
+        }
+        let accessory = buttons["today-continue"]
+        let resume = accessory.exists && accessory.isHittable ? accessory.frame : nil
+        return NavigationBounds(window: window, rail: rail, tabBarTop: tabTop, resume: resume)
     }
 
     @MainActor
@@ -114,14 +151,45 @@ extension XCUIApplication {
         guard gotIt.waitForExistence(timeout: 3) else { return }
         // The accessibility element can exist while the sheet is still presenting.
         let visible = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: gotIt)
-        guard XCTWaiter.wait(for: [visible], timeout: 5) == .completed else {
-            XCTFail("rules button is not reachable: \(gotIt.debugDescription)", file: file, line: line)
-            return
+        if XCTWaiter.wait(for: [visible], timeout: 5) != .completed {
+            // A compact system sheet may need expanding (for example on a
+            // short screen). Use its actual visible grabber, never tap
+            // through the sheet or force an inaccessible action.
+            let grabber = buttons["Sheet Grabber"]
+            guard grabber.exists, grabber.isHittable else {
+                XCTFail("rules button is not reachable: \(gotIt.debugDescription)", file: file, line: line)
+                return
+            }
+            grabber.swipeUp(velocity: .slow)
+            let expanded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: gotIt)
+            guard XCTWaiter.wait(for: [expanded], timeout: 5) == .completed else {
+                XCTFail("rules button is not reachable after expanding: \(gotIt.debugDescription)", file: file, line: line)
+                return
+            }
         }
         XCTAssertTrue(gotIt.isHittable, "rules button is visible", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(gotIt.frame.height, 44, "Rules dismissal has a real touch target", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(gotIt.frame.width, 44, "Rules dismissal has a real touch target", file: file, line: line)
         gotIt.tap()
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: gotIt)
         XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed, "rules closed", file: file, line: line)
+    }
+
+    /// Use the game's single real Dev-save control, with one tap at most.
+    /// Its accessibility state and actual normal/Dev marker must agree.
+    @MainActor
+    func setVisibleDevSave(_ enabled: Bool, file: StaticString = #filePath, line: UInt = #line) {
+        let row = buttons["dev-save-toggle"]
+        guard row.waitForExistence(timeout: 5), row.isHittable else {
+            XCTFail("Dev save row is not visible", file: file, line: line); return
+        }
+        let expected = enabled ? "On" : "Off"
+        if row.value as? String != expected { row.tap() }
+        let marker = staticTexts[enabled ? "dev-save-active" : "dev-save-normal"]
+        XCTAssertTrue(marker.waitForExistence(timeout: 10), "Actual save changed", file: file, line: line)
+        XCTAssertEqual(row.value as? String, expected, file: file, line: line)
+        XCTAssertFalse(staticTexts[enabled ? "dev-save-normal" : "dev-save-active"].exists,
+                       "Only the selected save is active", file: file, line: line)
     }
 
     /// Makes one move on an open number puzzle, which starts its clock.
@@ -161,11 +229,31 @@ extension XCUIApplication {
     /// Scrolls down (never up) until `element` sits fully on screen above the tab bar, then checks it
     /// as `assertOnScreen` does. Lists that grow with the puzzle types scroll; walk them top to bottom.
     func assertReachable(_ element: XCUIElement, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
-        // Lazy grids only create a tile once it scrolls near the screen, so scroll before waiting.
-        let top = element.exists ? contentBottom(for: element) : tabBarTop
-        // Worlds lists every pack, so its last one is twenty-odd slow swipes away.
+        // Lazy grids only create a tile once it scrolls near the screen.
+        // Keep the full 40-gesture search for an off-screen target, but if a
+        // visible target repeatedly stays at the exact same clipped position,
+        // the scroll has reached its limit. Stop and preserve the final
+        // strict geometry failure instead of wasting 37 identical swipes.
+        var bounds: NavigationBounds?
+        var previousFrame: CGRect?
+        var stationary = 0
         for _ in 0..<40 {
-            if element.exists && element.isHittable && element.frame.maxY <= (top ?? .infinity) + 1 { break }
+            if element.exists && element.isHittable {
+                let frame = element.frame
+                if bounds == nil { bounds = navigationBounds() }
+                let top = bounds?.contentBottom(identifier: element.identifier, frame: frame)
+                if frame.maxY <= (top ?? .infinity) + 1 { break }
+                if frame.height > 0, let previousFrame, abs(previousFrame.minY - frame.minY) < 1 &&
+                    abs(previousFrame.maxY - frame.maxY) < 1 {
+                    stationary += 1
+                } else { stationary = 0 }
+                previousFrame = frame
+                if stationary >= 3 {
+                    // Re-read the actual native accessory before the final
+                    // assertion; it can settle while the last scroll ends.
+                    break
+                }
+            } else { previousFrame = nil; stationary = 0; bounds = nil }
             swipeUp(velocity: .slow)
         }
         assertOnScreen(element, what, file: file, line: line)
@@ -177,23 +265,26 @@ extension XCUIApplication {
     }
 
     func assertOnScreen(_ element: XCUIElement, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(what) exists", file: file, line: line)
+        guard element.waitForExistence(timeout: 10) else {
+            XCTFail("\(what) exists", file: file, line: line)
+            return
+        }
         XCTAssertTrue(element.isHittable, "\(what) is on screen", file: file, line: line)
-        if hasVerticalTabRail && !element.identifier.hasPrefix("tab-") {
-            let rail = tabButton("Atlas").frame
-            let window = windows.firstMatch.frame
-            if rail.midX < window.midX {
-                XCTAssertGreaterThanOrEqual(element.frame.minX + 1, rail.maxX, "\(what) clears leading rail", file: file, line: line)
+        let identifier = element.identifier, frame = element.frame
+        let bounds = navigationBounds()
+        if let rail = bounds.rail, !identifier.hasPrefix("tab-") {
+            if rail.midX < bounds.window.midX {
+                XCTAssertGreaterThanOrEqual(frame.minX + 1, rail.maxX, "\(what) clears leading rail", file: file, line: line)
             } else {
-                XCTAssertLessThanOrEqual(element.frame.maxX, rail.minX + 1, "\(what) clears trailing rail", file: file, line: line)
+                XCTAssertLessThanOrEqual(frame.maxX, rail.minX + 1, "\(what) clears trailing rail", file: file, line: line)
             }
         }
-        let top = contentBottom(for: element)
-        if let top {
-            XCTAssertLessThanOrEqual(element.frame.maxY, top + 1,
-                                     "\(what) ends above the bars at the bottom (\(element.frame) vs \(top))", file: file, line: line)
+        if let top = bounds.contentBottom(identifier: identifier, frame: frame) {
+            XCTAssertLessThanOrEqual(frame.maxY, top + 1,
+                                     "\(what) ends above the bars at the bottom (\(frame) vs \(top))", file: file, line: line)
         }
     }
+
 }
 
 extension XCTestCase {
@@ -206,11 +297,3 @@ extension XCTestCase {
     }
 }
 
-extension XCUIElement {
-    /// Flips a Settings toggle. On iOS 26 a tap at the middle of a Form toggle's row lands on its label
-    /// and leaves the switch as it was, so press the switch itself when the row exposes it.
-    func flip() {
-        let knob = switches.firstMatch
-        (knob.exists ? knob : self).tap()
-    }
-}

@@ -1,5 +1,6 @@
 import PuzzleCore
 import SwiftUI
+import UIKit
 
 extension League {
     var symbol: String {
@@ -8,8 +9,8 @@ extension League {
         case .comet: "sparkle"
         case .moon: "moon.fill"
         case .planet: "globe.europe.africa.fill"
-        case .magnetar: "bolt.fill"
-        case .pulsar: "dot.radiowaves.left.and.right"
+        case .magnetar: "dot.radiowaves.left.and.right"
+        case .pulsar: "sun.max.fill"
         case .quasar: "rays"
         case .singularity: "smallcircle.filled.circle.fill"
         case .protostar: "sparkle"
@@ -23,8 +24,8 @@ extension League {
         case .comet: Color(red: 0.45, green: 0.80, blue: 1.0)
         case .moon: Color(red: 0.82, green: 0.84, blue: 0.95)
         case .planet: Color(red: 0.40, green: 0.85, blue: 0.62)
-        case .magnetar: Color(red: 1.0, green: 0.78, blue: 0.35)
-        case .pulsar: Color(red: 1.0, green: 0.50, blue: 0.70)
+        case .magnetar: Color(red: 1.0, green: 0.50, blue: 0.70)
+        case .pulsar: Color(red: 1.0, green: 0.78, blue: 0.35)
         case .quasar: Color(red: 0.70, green: 0.55, blue: 1.0)
         case .singularity: Color(red: 0.95, green: 0.95, blue: 1.0)
         case .protostar: Color(red: 1.0, green: 0.58, blue: 0.30)
@@ -37,12 +38,12 @@ extension League {
 /// starts only here, so a player always knows when a solve counts (and that it has no Hint or
 /// Check). Everything shown comes from `LeagueState` and the seeded field in PuzzleCore.
 struct LeagueView: View {
+    @Environment(\.timeZone) private var timeZone
     let today: DayKey
     @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
     @Environment(ProgressStore.self) private var store
     @Environment(\.playGame) private var play
     @Environment(FlightDeck.self) private var deck
-    @Environment(\.shoulderHUD) private var shoulderHUD
     /// Where the week's result shows its league, for the promotion flight to land on.
     @State private var resultEmblem: CGRect?
     @State private var viewportFrame: CGRect?
@@ -63,6 +64,7 @@ struct LeagueView: View {
     private var day: DayKey { authority != nil ? store.currentLeagueDay : max(today, store.currentGameDay) }
 
     var body: some View {
+        let _ = timeZone
         if store.league.rulesVersion.isScoreBased,
            store.saveKey == ProgressStore.devSaveKey || authority?.weeklyLeagueConfigured == true {
             ScoredLeagueScreen()
@@ -95,9 +97,19 @@ struct LeagueView: View {
         let today = day
         let week = state.week ?? LeagueWeek(containing: today)
         let version = state.rulesVersion
+        let practiceOnly = authority == nil && store.saveKey != ProgressStore.devSaveKey
         return TabScreen {
-            TabHeader(title: "League", subtitle: subtitle(week))
-            LadderStrip(state: state) { rulesLeague = $0 }
+            VStack(spacing: 4) {
+                TabHeader(title: "League", subtitle: authority == nil ? "Practice · \(subtitle(week))" : subtitle(week)) {
+                    LeagueDeadlineFallback(week: week)
+                }
+                if practiceOnly {
+                    Text("Simulated opponents · no live rank or rewards")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("league-practice-notice")
+                }
+                LadderStrip(state: state) { rulesLeague = $0 }
+            }
             let standings = state.hasJoined && authority == nil
                 ? WeekStandings(state: state, week: week, today: today,
                                 field: fieldKey == key(week, state.league, version) ? field : nil) : nil
@@ -112,7 +124,7 @@ struct LeagueView: View {
                 if let result = state.unseenResult {
                     // Until its flight hides the screen, a promotion still shows the league it leaves.
                     ResultCard(result: result, shown: authority == nil && state.promotionToFly == result ? result.league : result.next,
-                               canonical: authority != nil,
+                               canonical: authority != nil, practiceOnly: practiceOnly,
                                // While a journey carries the screen, keep the place it lands back in.
                                emblemFrame: Binding(get: { resultEmblem }, set: { if deck.flight?.journey != true { resultEmblem = $0 } })) {
                         acknowledge(result)
@@ -125,7 +137,7 @@ struct LeagueView: View {
                 }
                 // The rank and benefit follow the current puzzle.
                 LeagueHero(league: state.league, version: version, joined: state.hasJoined, canonical: authority != nil,
-                           standings: standings, loading: state.hasJoined && authority == nil && standings == nil)
+                           practiceOnly: practiceOnly, standings: standings, loading: state.hasJoined && authority == nil && standings == nil)
             } trailing: {
                 if state.hasJoined, authority == nil {
                     StandingsCard(state: state, version: version, standings: standings)
@@ -144,13 +156,12 @@ struct LeagueView: View {
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { viewportFrame = $0 }
         .sheet(item: $rulesLeague) { league in
-            LeagueRulesSheet(league: league, version: version, canonical: authority != nil,
-                             current: state.hasJoined && state.league == league, reached: state.hasReached(league))
+            LeagueRulesSheet(league: league, version: version.order.contains(league) ? version : .expanded, canonical: authority != nil,
+                             practiceOnly: practiceOnly, current: state.hasJoined && state.league == league, reached: version.order.contains(league) && state.hasReached(league), upcoming: !version.order.contains(league))
                 .presentationDragIndicator(.visible)
                 .presentationBackground(.ultraThinMaterial)
         }
-        .shoulderReadout(ShoulderReadout(text: "\(max(1, day.days(to: week.sunday) + 1))d", symbol: "calendar",
-                                         label: "League week ends in \(max(1, day.days(to: week.sunday) + 1)) days"))
+        .leagueCountdown(week: week, store: store)
         .onAppear {
             isOnScreen = true
             flyIfPromoted()
@@ -161,14 +172,9 @@ struct LeagueView: View {
         .onChange(of: store.league.promotionToFly?.week) { flyIfPromoted() }
         .task(id: day) {
             guard authority == nil else { return }
-            LeagueGameCenter.authenticate()
-            // A finished week settles against the players who were on its board.
-            if let week = store.league.week, week < LeagueWeek(containing: day), store.saveKey != ProgressStore.devSaveKey {
-                _ = await LeagueGameCenter.players(week: week, league: store.league.league)
-            }
             await store.settleLeague(today: day)
             // Redraw at midnight: `day` then changes, and this task runs again for the new day.
-            let wait = day.offset(by: 1).date().timeIntervalSince(store.now())
+            let wait = store.leagueBoundary(day.offset(by: 1)).timeIntervalSince(store.now())
             try? await Task.sleep(for: .seconds(max(1, wait + 1)))
             if !Task.isCancelled { midnightTick += 1 }
         }
@@ -179,23 +185,16 @@ struct LeagueView: View {
                 LeagueField.rivals(week: week, league: league, version: version)
             }.value
             guard !Task.isCancelled else { return }
-            let real = store.saveKey != ProgressStore.devSaveKey
-            field = LeagueField.group(players: real ? LeagueGameCenter.cachedPlayers(week: week, league: league) : [],
-                                      rivals: built)
+            field = LeagueField.group(players: [], rivals: built)
             fieldKey = key(week, league, version)
-            guard real, let players = await LeagueGameCenter.players(week: week, league: league),
-                  !Task.isCancelled else { return }
-            field = LeagueField.group(players: players, rivals: built)
         }
     }
 
     private func key(_ week: LeagueWeek, _ league: League, _ version: LeagueRulesVersion) -> String { "\(week)-\(league.rawValue)-\(version.rawValue)" }
 
     private func subtitle(_ week: LeagueWeek) -> String {
-        let left = day.days(to: week.sunday)
-        let ends = left <= 0 ? "Ends tonight" : left == 1 ? "Ends tomorrow night" : "Ends in \(left + 1) days"
-        let weekName = "Week of \(week.monday.date().formatted(.dateTime.month(.abbreviated).day()))"
-        return shoulderHUD ? weekName : "\(weekName) · \(ends)"
+        let start = store.leagueBoundary(week.monday).formatted(.dateTime.month(.abbreviated).day())
+        return "Week of \(start)"
     }
 
     /// Opens the next try's board, hidden behind Start. Nothing is spent until the player taps
@@ -263,7 +262,8 @@ struct LeagueView: View {
             let key = ProgressStore.journeyKey(league: result.next)
             let journey = store.isFirstJourney(to: key)
             fly(from: result.league, to: result.next,
-                subtitle: "You finished \(ordinal(result.rank)) in \(result.league.displayName)", landing: landing,
+                subtitle: store.saveKey == ProgressStore.devSaveKey ? "Dev simulation: finished \(ordinal(result.rank))"
+                    : "Practice: finished \(ordinal(result.rank)) against simulated opponents", landing: landing,
                 journey: journey) {
                 // Hidden behind the flight, the result changes to the new league's body.
                 store.markLeaguePromotionFlown(result, generation: generation)
@@ -329,6 +329,7 @@ private struct ResultCard: View {
     /// The league whose body the card shows.
     let shown: League
     let canonical: Bool
+    let practiceOnly: Bool
     @Binding var emblemFrame: CGRect?
     let onDone: () -> Void
 
@@ -343,6 +344,9 @@ private struct ResultCard: View {
 
     private var detail: String {
         if result.leftLeague == true { return "No completed League puzzle last week. Complete one to rejoin Asteroid." }
+        if practiceOnly {
+            return "Practice: finished \(ordinal(result.rank)) against simulated opponents, with \(result.seconds.clockString) in all."
+        }
         if let population = result.rankedPopulation {
             return "Finished \(ordinal(result.rank)) of \(population) in \(result.league.displayName) · \(result.seconds.clockString)."
         }
@@ -358,7 +362,7 @@ private struct ResultCard: View {
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { emblemFrame = $0 }
                         .onDisappear { emblemFrame = nil }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Last week")
+                        Text(practiceOnly ? "Last week · practice" : "Last week")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.white.opacity(0.6))
                         Text(headline)
@@ -369,7 +373,7 @@ private struct ResultCard: View {
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.8))
                     .fixedSize(horizontal: false, vertical: true)
-                if let reward = result.photonReward, reward > 0 {
+                if !practiceOnly, let reward = result.photonReward, reward > 0 {
                     Label("+\(reward) Photons to Vault", systemImage: "sun.max.fill")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.hint)
@@ -397,6 +401,7 @@ private struct LeagueHero: View {
     let version: LeagueRulesVersion
     let joined: Bool
     let canonical: Bool
+    let practiceOnly: Bool
     /// This week's table so far; nil before joining, online, or while the rivals are built.
     let standings: WeekStandings?
     let loading: Bool
@@ -410,7 +415,7 @@ private struct LeagueHero: View {
                 HStack(alignment: .center, spacing: 14) {
                     LeagueEmblem(league: league, size: 60)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(joined ? "Your league" : "Join the league")
+                        Text(practiceOnly ? (joined ? "Practice league" : "Start practice") : (joined ? "Your league" : "Join the league"))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.white.opacity(0.65))
                         Text(league.displayName)
@@ -424,7 +429,7 @@ private struct LeagueHero: View {
                         VStack(alignment: .trailing, spacing: 0) {
                             Text(ordinal(player.rank))
                                 .font(.title.bold().monospacedDigit())
-                            Text("of \(LeagueRules.groupSize)")
+                            Text(practiceOnly ? "of \(LeagueRules.groupSize) simulated" : "of \(LeagueRules.groupSize)")
                                 .font(.caption2)
                                 .foregroundStyle(.white.opacity(0.65))
                         }
@@ -439,7 +444,7 @@ private struct LeagueHero: View {
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.78))
                     .fixedSize(horizontal: false, vertical: true)
-                if joined {
+                if joined, !practiceOnly {
                     Label("\(LeagueState.basePhotonReward(in: league)) extra Core capacity", systemImage: "sun.max.fill")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(Theme.hint)
@@ -460,7 +465,7 @@ private struct LeagueHero: View {
         let zone = player.rank <= bands.up ? "in the promotion zone"
             : player.rank > bands.up + bands.stay ? "in the drop zone" : "safe for now"
         let days = standings.days
-        return "\(player.seconds.clockString) over \(days) \(days == 1 ? "day" : "days"), \(zone). \(movement(bands))"
+        return "\(practiceOnly ? "Practice · " : "")\(player.seconds.clockString) over \(days) \(days == 1 ? "day" : "days"), \(zone). \(movement(bands))"
     }
 
     private func movement(_ bands: (up: Int, stay: Int, down: Int)) -> String {
@@ -559,8 +564,9 @@ private struct RoundCard: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
+                AttemptPips(remaining: left, maximum: state.triesPerDay, identifier: "league-legacy-remaining")
                 if let open, store.leagueTryStarted(open) {
-                    RunningClock(attempt: open, tries: tries(left))
+                    RunningClock(attempt: open, tries: "")
                 } else {
                     Text(status(day: day, left: left, open: open))
                         .font(.footnote)
@@ -583,18 +589,13 @@ private struct RoundCard: View {
         }
     }
 
-    private func tries(_ left: Int) -> String {
-        "\(left) of \(state.triesPerDay) \(state.triesPerDay == 1 ? "try" : "tries") left"
-    }
-
     private func status(day: LeagueDay, left: Int, open: LeagueAttempt?) -> String {
-        let tries = tries(left)
         // A board opened but not yet started: its clock waits for Start.
-        if open != nil { return "Not started yet · \(tries)" }
+        if open != nil { return "Not started yet" }
         if left == 0 {
-            return "No tries left · Next puzzle at midnight"
+            return "No tries left · Next puzzle \(store.leagueBoundary(today.offset(by: 1)).formatted(date: .abbreviated, time: .shortened))"
         }
-        return "\(tries) · No Hint or Check"
+        return "No Hint or Check"
     }
 
     private func primary(_ title: String, color: Color, id: String, action: @escaping () -> Void) -> some View {
@@ -697,7 +698,7 @@ private struct StandingsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(text: "This week")
+            SectionTitle(text: "Simulation · this week")
             if let standings {
                 if standings.days <= 0 {
                     note("The table starts once you've played today's puzzle.")
@@ -760,7 +761,7 @@ private struct StandingsCard: View {
                 .font(.subheadline.monospacedDigit().weight(.semibold))
                 .foregroundStyle(zone ?? .white.opacity(0.7))
                 .frame(width: 34, alignment: .trailing)
-            Text(row.name)
+            Text(row.isPlayer ? row.name : "Bot · \(row.name)")
                 .font(.subheadline.weight(row.isPlayer ? .bold : .regular))
                 .lineLimit(1)
             Spacer(minLength: 0)
@@ -772,7 +773,7 @@ private struct StandingsCard: View {
         .padding(.vertical, 9)
         .background(row.isPlayer ? state.league.color.opacity(0.22) : .clear)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(ordinal(row.rank)), \(row.name), \(row.seconds.clockString)\(up ? ", moving up" : down ? ", dropping" : "")")
+        .accessibilityLabel("\(ordinal(row.rank)), \(row.isPlayer ? row.name : "Bot · " + row.name), \(row.seconds.clockString)\(up ? ", moving up" : down ? ", dropping" : "")")
     }
 }
 
@@ -780,83 +781,507 @@ private struct StandingsCard: View {
 /// Leagues already reached are lit; the ones above wait in the dark.
 /// The complete ladder comes before the daily round. Locked nodes are still
 /// buttons: a player can inspect their rules without joining that league.
+// Ten saved tier identities on a true perspective orbit. Inspection is presentation only.
 private struct LadderStrip: View {
-    @Environment(\.adaptiveNavigation) private var navigation
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var width: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var focus: Double?
+    @State private var pull: Double = 0
+    @State private var dragStart: Double?
+    @State private var magnetic = false
+    @State private var settleID = UUID()
+    @State private var isSettling = false
+    @State private var settledOwned = false
+    @State private var blockedDrag = false
+    @GestureState private var orbitGestureActive = false
+    @State private var nativePanActive = false
     let state: LeagueState
     let inspect: (League) -> Void
 
-    private var order: [League] { state.rulesVersion.order }
-    private var count: Int {
-        if typeSize.isAccessibilitySize { return 2 }
-        if navigation.isSide && width >= CGFloat(order.count) * 62 { return order.count }
-        return width > 0 && width < 330 ? 4 : max(1, order.count / 2)
-    }
+    private let order = League.allCases
+    private var ownIndex: Double { Double(order.firstIndex(of: state.league) ?? 0) }
+    private var position: Double { focus ?? ownIndex }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 6), count: count), spacing: 8) {
-                ForEach(order, id: \.self) { league in
-                    node(league)
+        VStack(spacing: 3) {
+            if typeSize.isAccessibilitySize || typeSize >= .xxxLarge {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
+                    ForEach(order) { league in
+                        Button { inspect(league) } label: {
+                            VStack(spacing: 4) {
+                                Image("LeagueOrbit\(league.rawValue)")
+                                    .resizable().scaledToFit().frame(width: 46, height: 46)
+                                    .saturation(league == state.league ? 1 : reached(league) ? 0.5 : 0)
+                                    .accessibilityHidden(true)
+                                Text(league.displayName).font(.caption)
+                            }.frame(maxWidth: .infinity, minHeight: 76)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(leagueLabel(league))
+                        .accessibilityAddTraits(state.hasJoined && league == state.league ? .isSelected : [])
+                        .accessibilityIdentifier("league-ladder-\(league.rawValue)")
+                    }
+                }
+            } else {
+                GeometryReader { proxy in
+                    let scene = LeagueOrbitScene(focus: position, pull: pull, state: state, inspect: inspectSphere)
+                        .contentShape(Rectangle())
+                    if #available(iOS 18.0, *) {
+                        scene.gesture(LeagueOrbitPan { phase, dx, projected in
+                            switch phase {
+                            case .began:
+                                nativePanActive = true
+                                updateDrag(dx: dx, width: Double(proxy.size.width))
+                            case .changed:
+                                guard nativePanActive else { return }
+                                updateDrag(dx: dx, width: Double(proxy.size.width))
+                            case .ended:
+                                guard nativePanActive else { return }
+                                nativePanActive = false
+                                endDrag(dx: projected, width: Double(proxy.size.width))
+                            case .cancelled, .failed:
+                                guard nativePanActive else { return }
+                                nativePanActive = false
+                                cancelDrag()
+                            default: break
+                            }
+                        })
+                    } else {
+                        // Preserve the same orbit on iOS 17, where SwiftUI
+                        // cannot represent custom UIKit gesture recognizers.
+                        scene.simultaneousGesture(DragGesture(minimumDistance: 12)
+                            .updating($orbitGestureActive) { _, active, _ in active = true }
+                            .onChanged { value in
+                                guard abs(value.translation.width) > abs(value.translation.height) * 1.15 else { return }
+                                updateDrag(dx: Double(value.translation.width), width: Double(proxy.size.width))
+                            }
+                            .onEnded { value in
+                                endDrag(dx: Double(value.predictedEndTranslation.width), width: Double(proxy.size.width))
+                            })
+                    }
+                }
+                .aspectRatio(6.6 / 2.68, contentMode: .fit)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
+                Text(order[Int(position.rounded())].displayName)
+                    .font(.headline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 30)
+                    .accessibilityLabel("Inspected league, \(order[Int(position.rounded())].displayName)")
+                    .accessibilityValue(isSettling || dragStart != nil ? "Moving" : "Settled")
+                    .accessibilityIdentifier("league-orbit-focus")
+                    .accessibilityAdjustableAction { direction in
+                        guard !isSettling, dragStart == nil else { return }
+                        switch direction {
+                        case .increment: settle(position.rounded() + 1)
+                        case .decrement: settle(position.rounded() - 1)
+                        @unknown default: break
+                        }
+                    }
+            }
+        }
+        .onChange(of: orbitGestureActive) { _, active in
+            guard !active else { return }
+            // SwiftUI resets GestureState even when another scroll gesture
+            // cancels this one. Give normal onEnded its turn first; do not
+            // leave a cancelled drag stuck in the Moving state.
+            Task { @MainActor in
+                await Task.yield()
+                guard !orbitGestureActive else { return }
+                blockedDrag = false
+                if dragStart != nil { settle(position.rounded()) }
+            }
+        }
+        .onAppear { reset() }
+        .onDisappear { reset() }
+        .onChange(of: state.league) { _, _ in reset() }
+        .onChange(of: state.hasJoined) { _, _ in reset() }
+    }
+
+    private func inspectSphere(_ league: League) {
+        // The sphere only recognizes a tap, never a pan. This additional
+        // guard rejects activation during a moving or automatic transition.
+        guard !orbitGestureActive, !nativePanActive, dragStart == nil, !isSettling, !blockedDrag else { return }
+        inspect(league)
+    }
+
+    private func updateDrag(dx: Double, width: Double) {
+        // A gesture beginning in an automatic transition cannot acquire
+        // the already-final model focus or magnetic detent mid-gesture.
+        if isSettling { blockedDrag = true; return }
+        guard !blockedDrag else { return }
+        let previous = position
+        var departingOwned = false
+        if dragStart == nil {
+            guard LeagueOrbitGeometry.canDepart(from: position, drag: dx) else { return }
+            settleID = UUID()
+            dragStart = position
+            magnetic = settledOwned
+            settledOwned = false
+            departingOwned = magnetic
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) { pull = 0 }
+        }
+        guard let start = dragStart else { return }
+        let next = LeagueOrbitGeometry.focus(from: start, drag: dx, width: width, magnetic: magnetic)
+        focus = next
+        if let event = LeagueOrbitGeometry.dragFeedback(from: previous, to: next, departingOwned: departingOwned) {
+            Haptics.shared.play(event, playsSound: false)
+        }
+    }
+
+    private func endDrag(dx: Double, width: Double) {
+        if blockedDrag { blockedDrag = false; return }
+        guard let start = dragStart else { return }
+        settle(LeagueOrbitGeometry.focus(from: start, drag: dx, width: width, magnetic: magnetic).rounded())
+    }
+
+    private func cancelDrag() {
+        blockedDrag = false
+        if dragStart != nil { settle(position.rounded()) }
+    }
+
+    private func reached(_ league: League) -> Bool {
+        state.rulesVersion.order.contains(league) && state.hasReached(league)
+    }
+
+    private func leagueLabel(_ league: League) -> String {
+        let available = state.rulesVersion.order.contains(league)
+        return "\(league.displayName), " + (!available ? "unavailable this week" :
+            league == state.league ? (state.hasJoined ? "current league" : "entry league") :
+            reached(league) ? "reached" : "not yet reached")
+    }
+
+    private func settle(_ target: Double) {
+        let value = LeagueOrbitGeometry.bounded(target)
+        guard dragStart != nil || value != position else { return }
+        let id = UUID()
+        settleID = id
+        dragStart = nil; magnetic = false
+        let ownsTarget = state.hasJoined && value == ownIndex
+        settledOwned = false
+        if reduceMotion {
+            focus = value
+            pull = ownsTarget ? 1 : 0
+            isSettling = false
+            settledOwned = ownsTarget
+        } else {
+            isSettling = true
+            // Finish rotation before drawing the owned sphere forward.
+            // Animation model values jump immediately to their targets; the
+            // completed visual state alone enables the owned detent.
+            withAnimation(.easeOut(duration: 0.34), completionCriteria: .logicallyComplete) {
+                focus = value
+                pull = 0
+            } completion: {
+                guard settleID == id, dragStart == nil, focus == value else { return }
+                guard ownsTarget else { isSettling = false; return }
+                withAnimation(.easeOut(duration: 0.26), completionCriteria: .logicallyComplete) {
+                    pull = 1
+                } completion: {
+                    guard settleID == id, dragStart == nil, focus == value else { return }
+                    isSettling = false
+                    settledOwned = true
                 }
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .accessibilityIdentifier("league-ladder")
     }
 
-    private func node(_ league: League) -> some View {
-        let here = league == state.league
-        let reached = state.hasReached(league)
-        let available = reached || here
-        return Button { inspect(league) } label: {
-            VStack(spacing: 4) {
-                LeagueEmblem(league: league, size: here ? 46 : 36)
-                    .saturation(available ? 1 : 0)
-                    .opacity(available ? 1 : 0.48)
-                    .frame(height: 49)
-                Text(league.displayName)
-                    .font(.caption2.weight(here ? .bold : .medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.70)
-                    .foregroundStyle(available ? .white : .white.opacity(0.48))
-            }
-            .frame(maxWidth: .infinity, minHeight: 72)
-            .background(here ? league.color.opacity(0.19) : Theme.panel, in: RoundedRectangle(cornerRadius: 11))
-            .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(here ? league.color : Theme.panelStroke,
-                                                                      lineWidth: here ? 1.6 : 1))
-            .contentShape(Rectangle())
+    private func reset() {
+        settleID = UUID()
+        dragStart = nil; magnetic = false; focus = nil
+        isSettling = false; blockedDrag = false; nativePanActive = false
+        pull = state.hasJoined ? 1 : 0
+        settledOwned = state.hasJoined
+    }
+}
+
+/// Place actual measured button bounds at projected centers. Using .position
+/// on each node instead expands a SwiftUI layout wrapper to the entire orbit,
+/// which can make overlapping AX/hit regions swallow the real centered sphere.
+private struct LeagueOrbitLocation: LayoutValueKey {
+    static let defaultValue = CGPoint.zero
+}
+
+private struct LeagueOrbitPlacement: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions(by: CGSize(width: 320, height: 130))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let unit = bounds.width / 6.6
+        for subview in subviews {
+            let point = subview[LeagueOrbitLocation.self]
+            subview.place(at: CGPoint(x: bounds.midX + point.x * unit,
+                                      y: bounds.minY + (1.02 + point.y) * unit),
+                          anchor: .center, proposal: .unspecified)
         }
-        .buttonStyle(PressableStyle())
-        .accessibilityLabel("\(league.displayName), \(state.rulesVersion.difficulty(in: league).displayName)" +
-                            (here ? (state.hasJoined ? ", your league" : ", entry league") : (reached ? ", reached" : ", not yet reached")))
+    }
+}
+
+/// Native directional arbitration. Returning false before recognition
+/// gives a vertical touch to the surrounding ScrollView instead of merely
+/// ignoring its updates *after* a generic DragGesture has consumed it.
+@available(iOS 18.0, *)
+private final class LeagueOrbitHorizontalPanRecognizer: UIPanGestureRecognizer {}
+
+@available(iOS 18.0, *)
+private struct LeagueOrbitPan: UIGestureRecognizerRepresentable {
+    var action: (UIGestureRecognizer.State, Double, Double) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator()
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> LeagueOrbitHorizontalPanRecognizer {
+        let pan = LeagueOrbitHorizontalPanRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        pan.cancelsTouchesInView = true
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: LeagueOrbitHorizontalPanRecognizer, context: Context) {
+        // Window-space translations/velocity are in the same logical
+        // points as the unscaled orbit width. Project the final velocity
+        // briefly for inertia, never adding distance on cancellation.
+        let dx = Double(recognizer.translation(in: nil).x)
+        let projected = dx + Double(recognizer.velocity(in: nil).x) * 0.18
+        action(recognizer.state, dx, projected)
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+            let travel = pan.translation(in: nil)
+            // UIKit can still report zero translation at the recognition
+            // boundary. In that case its initial velocity supplies intent.
+            let direction = travel == .zero ? pan.velocity(in: nil) : travel
+            return abs(direction.x) > abs(direction.y) * 1.15
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+            // The actual enclosing native scrolling pan waits for our
+            // directional decision. Vertical motion fails immediately,
+            // horizontal motion owns the orbit, including at its endpoints.
+            guard let scroll = otherGestureRecognizer.view as? UIScrollView else { return false }
+            return scroll.panGestureRecognizer === otherGestureRecognizer
+        }
+    }
+}
+
+/// A native tap waits for the orbit and enclosing scroll's pan decision.
+/// This dependency, not callback order or a timed latch, excludes tap
+/// activation for a recognized drag even when the orbit cannot move.
+@available(iOS 18.0, *)
+private struct LeagueOrbitTap: UIGestureRecognizerRepresentable {
+    var action: () -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator()
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer {
+        let tap = UITapGestureRecognizer()
+        tap.delegate = context.coordinator
+        return tap
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UITapGestureRecognizer, context: Context) {
+        if recognizer.state == .ended { action() }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRequireFailureOf otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+            if otherGestureRecognizer is LeagueOrbitHorizontalPanRecognizer { return true }
+            guard let scroll = otherGestureRecognizer.view as? UIScrollView else { return false }
+            return scroll.panGestureRecognizer === otherGestureRecognizer
+        }
+    }
+}
+
+/// One real Button with a tap-only primitive style. No child DragGesture
+/// competes with page scrolling.
+private struct LeagueOrbitButtonStyle: PrimitiveButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let label = configuration.label
+            .contentShape(Rectangle())
+            // The Button's accessibility activation is the same real action,
+            // independent of pointer/touch recognition.
+            .accessibilityAction {
+                if isEnabled { configuration.trigger() }
+            }
+        if #available(iOS 18.0, *) {
+            label.gesture(LeagueOrbitTap {
+                if isEnabled { configuration.trigger() }
+            })
+        } else {
+            label.simultaneousGesture(TapGesture().onEnded {
+                if isEnabled { configuration.trigger() }
+            })
+        }
+    }
+}
+
+/// Animatable inputs preserve perspective during inertial settle instead of
+/// interpolating each sphere along unrelated straight lines.
+private struct LeagueOrbitScene: View, Animatable {
+    var focus: Double
+    var pull: Double
+    let state: LeagueState
+    let inspect: (League) -> Void
+
+    private struct Node: Identifiable {
+        let index: Int
+        let league: League
+        let point: LeagueOrbitGeometry.Point
+        var id: League { league }
+    }
+
+    var animatableData: AnimatablePair<Double, Double> {
+        get { .init(focus, pull) }
+        set { focus = newValue.first; pull = newValue.second }
+    }
+
+    private var nodes: [Node] {
+        League.allCases.enumerated().map { index, league in
+            Node(index: index, league: league,
+                 point: LeagueOrbitGeometry.project(index: Double(index), focus: focus, pull: pull,
+                    ownsFront: league == state.league && state.hasJoined))
+        }.sorted {
+            $0.point.depth == $1.point.depth ? $0.index < $1.index : $0.point.depth < $1.point.depth
+        }
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let unit = proxy.size.width / 6.6
+            let center = CGPoint(x: proxy.size.width / 2, y: unit * 1.02)
+            ZStack {
+                let track = Path { path in
+                    for index in 0...100 {
+                        let point = LeagueOrbitGeometry.project(index: Double(index) / 10,
+                            focus: focus, pull: pull, ownsFront: false)
+                        let projected = CGPoint(x: center.x + CGFloat(point.x) * unit,
+                                                y: center.y + CGFloat(point.y) * unit)
+                        if index == 0 { path.move(to: projected) } else { path.addLine(to: projected) }
+                    }
+                    path.closeSubpath()
+                }
+                // The same projected orbit line, with a soft atmospheric glow.
+                track.stroke(Color(red: 0.92, green: 0.42, blue: 0.65).opacity(0.25), lineWidth: 3)
+                    .blur(radius: 3)
+                    .accessibilityHidden(true).allowsHitTesting(false)
+                track.stroke(LinearGradient(colors: [Color.purple.opacity(0.36),
+                    Color(red: 1, green: 0.73, blue: 0.47).opacity(0.76)],
+                    startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                    .accessibilityHidden(true).allowsHitTesting(false)
+                // One real button per node. Depth order applies to both
+                // artwork and its actual touch target, not to full-screen wrappers.
+                LeagueOrbitPlacement {
+                    ForEach(nodes) { node in
+                        sphere(node, unit: unit)
+                            .layoutValue(key: LeagueOrbitLocation.self,
+                                         value: CGPoint(x: CGFloat(node.point.x), y: CGFloat(node.point.y)))
+                            .zIndex(node.point.depth)
+                    }
+                }
+            }
+            .background {
+                Image("LeagueOrbitMist")
+                    .resizable().scaledToFit()
+                    .frame(width: proxy.size.width, height: proxy.size.height * 1.35)
+                    .opacity(0.72)
+                    .accessibilityHidden(true).allowsHitTesting(false)
+            }
+        }
+    }
+
+    private func sphere(_ node: Node, unit: CGFloat) -> some View {
+        let league = node.league
+        let point = node.point
+        let here = league == state.league
+        let available = state.rulesVersion.order.contains(league)
+        let reached = available && state.hasReached(league)
+        let diameter = CGFloat(point.radius * 2) * unit
+        let tint = here ? 1.0 : reached ? 0.45 : 0
+        let fade = point.depth < 0 ? 0.56 : 1.0
+        let opacity = (here ? 1.0 : reached ? 0.85 : 0.66) * fade
+        let exactFront = Int(focus.rounded()) == node.index
+        let distance = abs(Double(node.index) - focus)
+        let nearFront = min(distance, Double(LeagueOrbitGeometry.tierCount) - distance) <= 1.1
+        return Button { inspect(league) } label: {
+            Image("LeagueOrbit\(league.rawValue)")
+                .resizable().scaledToFit()
+                .saturation(tint).opacity(opacity)
+                // Transparent object art uses the existing projected diameter.
+                // No badge, extra scale, disc, or circular clipping.
+                .frame(width: diameter, height: diameter)
+                .shadow(color: (here || reached ? league.color : Color.white).opacity(exactFront ? 0.30 : 0), radius: 8)
+                .frame(width: max(44, diameter), height: max(44, diameter))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(LeagueOrbitButtonStyle())
+        .overlay {
+            if !exactFront && nearFront && point.depth > 0 {
+                Text(league.displayName)
+                    .font(.caption2.weight(.medium)).lineLimit(1)
+                    .minimumScaleFactor(0.7).foregroundStyle(.white.opacity(opacity))
+                    .frame(width: max(52, diameter + 12))
+                    .fixedSize(horizontal: true, vertical: false)
+                    .offset(y: diameter / 2 + 9)
+                    .accessibilityHidden(true).allowsHitTesting(false)
+            }
+        }
+        .accessibilityLabel("\(league.displayName), " + (!available ? "unavailable this week" :
+            here ? (state.hasJoined ? "current league" : "entry league") : reached ? "reached" : "not yet reached"))
+        .accessibilityHint("Shows league rules")
         .accessibilityAddTraits(here && state.hasJoined ? .isSelected : [])
         .accessibilityIdentifier("league-ladder-\(league.rawValue)")
+        // The exact opposite sphere is eclipsed only at the settled own
+        // tier; all other nodes remain reachable when brought forward.
+        .accessibilityHidden(pull > 0.99 && point.depth < 0 && abs(point.x) < 0.01)
+    }
+}
+
+/// An abandonment is only valid for the exact still-open occurrence/attempt and save.
+struct LeagueAbandonOffer: Identifiable {
+    let attempt: LeagueAttempt
+    let generation: Int
+    let id = UUID()
+
+    func matches(generation currentGeneration: Int, current: LeagueAttempt?, day: DayKey) -> Bool {
+        generation == currentGeneration && current == attempt &&
+            attempt.scored?.weekly?.week.contains(day) == true
     }
 }
 
 /// Isolated score-only gameplay preview. The real provider is not activated by this view.
 private struct ScoredLeagueScreen: View {
+    @Environment(\.timeZone) private var timeZone
     @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
     @Environment(ProgressStore.self) private var store
     @Environment(\.playGame) private var play
     @State private var inspected: League?
-    @State private var abandoning: LeagueAttempt?
+    @State private var abandoning: LeagueAbandonOffer?
+    @State private var selectedSlot: Int?
     @State private var tick = 0
 
-    private func points(_ value: Int64) -> String {
-        (Double(value) / Double(LeagueScoring.scale)).formatted(.number.precision(.fractionLength(2)))
-    }
-
     var body: some View {
+        let _ = timeZone
         let _ = tick
         let _ = store.clockRevision
         let state = store.league
         let today = store.currentLeagueDay
         TabScreen {
-            TabHeader(title: "League", subtitle: authority == nil ? "Weekly score · Internal preview" : "Weekly score")
-            LadderStrip(state: state) { inspected = $0 }
+            VStack(spacing: 4) {
+                TabHeader(title: "League", subtitle: authority == nil ? "Weekly score · Internal preview" : "Weekly score") {
+                    LeagueDeadlineFallback(week: state.weeklyLedger?.week ?? LeagueWeek(containing: today))
+                }
+                LadderStrip(state: state) { inspected = $0 }
+            }
             if let authority {
                 Text(authority.leaguePublicationStatus).font(.caption).foregroundStyle(.secondary)
                 if let expired = store.latestLeagueNoContest {
@@ -865,19 +1290,28 @@ private struct ScoredLeagueScreen: View {
                 }
             }
             if let ledger = state.weeklyLedger, let entry = state.weeklyEntry {
-                Panel(tint: state.league.color) {
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text("Weekly score").font(.caption).foregroundStyle(.secondary)
-                            Text(points(ledger.total)).font(.title.bold().monospacedDigit())
-                                .accessibilityIdentifier("league-week-points")
-                        }
-                        Spacer()
-                        VStack(alignment: .trailing) {
-                            Text("Benchmark").font(.caption).foregroundStyle(.secondary)
-                            Text("\(WeeklyLeaguePolicy.benchmark(in: ledger.league)) pts").font(.headline)
-                        }
+                if ledger.week.contains(today) {
+                    let selection = ledger.announced.first { $0.number == selectedSlot }
+                        ?? ledger.openAttempt?.slot ?? ledger.announced.first
+                    WeeklyLeagueOrbit(ledger: ledger, entry: entry, today: today, selected: selection?.number, choose: { selectedSlot = $0 })
+                    if let selection {
+                        WeeklySlotCard(ledger: ledger, entry: entry, slot: selection, today: today,
+                            play: { play(.league($0)) }, abandon: { abandoning = LeagueAbandonOffer(attempt: $0, generation: store.saveGeneration) })
+                            .id("\(ledger.week.monday)|\(ledger.league.rawValue)|\(selection.number)|\(ledger.attempts[selection.number] ?? 0)|\(ledger.openAttempt?.identity ?? "")")
                     }
+                    // The sixth node is absent until all five real Cosmic solves are complete.
+                    if ledger.crossedEventHorizon, let singular = ledger.announced.first(where: { $0.number == 6 }) {
+                        Button { selectedSlot = singular.number } label: {
+                            Label("Event Horizon · Singular", systemImage: "sparkles")
+                                .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                        }.buttonStyle(.borderedProminent)
+                         .accessibilityIdentifier("league-event-horizon")
+                    }
+
+                } else {
+                    Text("Weekly score \((Double(ledger.total) / Double(LeagueScoring.scale)).formatted(.number.precision(.fractionLength(2))))")
+                        .font(.headline.monospacedDigit()).accessibilityIdentifier("league-week-points")
+                    Text("Awaiting verified weekly ranking. No rank or reward claimed.").font(.caption).foregroundStyle(.secondary)
                 }
                 if let honors = state.weeklyHonors, !honors.trophies.isEmpty {
                     Panel(tint: state.league.color) {
@@ -890,53 +1324,37 @@ private struct ScoredLeagueScreen: View {
                         }.font(.subheadline.monospacedDigit())
                     }
                 }
-                if ledger.week.contains(today) {
-                    ForEach(ledger.announced) { slot in
-                        WeeklySlotCard(ledger: ledger, entry: entry, slot: slot, today: today,
-                            play: { play(.league($0)) }, abandon: { abandoning = $0 })
-                    }
-                    if ledger.league == .singularity && !ledger.crossedEventHorizon {
-                        Panel(tint: .indigo) {
-                            HStack {
-                                ZStack {
-                                    Ellipse().stroke(.indigo.opacity(0.5), lineWidth: 2).frame(width: 54, height: 26)
-                                    Circle().fill(.black).frame(width: 32, height: 32)
-                                }.accessibilityHidden(true)
-                                VStack(alignment: .leading) {
-                                    Label("Event Horizon", systemImage: "lock.fill").font(.headline)
-                                    Text("\(ledger.completedSlots.count) / 5 Cosmic solved").font(.caption)
-                                    HStack(spacing: 5) {
-                                        ForEach(1...5, id: \.self) { i in
-                                            Circle().fill(ledger.completedSlots.contains(i) ? Theme.lineDone : Color.secondary.opacity(0.3)).frame(width: 8, height: 8)
-                                        }
-                                    }.accessibilityHidden(true)
-                                }
-                                Spacer()
-                            }.accessibilityElement(children: .combine)
-                             .accessibilityIdentifier("league-wildcard-locked")
-                        }
-                    }
-                } else {
-                    Text("Awaiting verified weekly ranking. No rank or reward claimed.").font(.caption).foregroundStyle(.secondary)
-                }
             } else {
                 Text("Weekly preview unavailable.").font(.caption).foregroundStyle(.secondary)
             }
         }
+        .leagueCountdown(week: state.weeklyLedger?.week ?? LeagueWeek(containing: today), store: store)
+        .onChange(of: state.weeklyLedger?.week) { _, _ in selectedSlot = nil }
         .sheet(item: $inspected) { league in
-            LeagueRulesSheet(league: league, version: .weeklyScored, canonical: true, current: state.league == league, reached: state.hasReached(league))
+            LeagueRulesSheet(league: league, version: .weeklyScored, canonical: true, practiceOnly: false, current: state.league == league, reached: state.hasReached(league))
                 .presentationDragIndicator(.visible)
         }
-        .confirmationDialog("Abandon this puzzle?", isPresented: Binding(get: { abandoning != nil }, set: { if !$0 { abandoning = nil } }), titleVisibility: .visible) {
-            Button("Abandon attempt", role: .destructive) {
-                if let attempt = abandoning {
-                    if let authority, let weekly = attempt.scored?.weekly {
-                        Task { _ = await authority.perform(.abandonWeeklyLeague(weekly), in: store) }
-                    } else { store.abandonScoredLeagueAttempt(attempt) }
+        .sheet(isPresented: Binding(get: { abandoning != nil }, set: { if !$0 { abandoning = nil } })) {
+            if let offer = abandoning {
+                GameDialogPanel(title: "Abandon this puzzle?", symbol: "flag.slash", tint: .orange,
+                                identifier: "league-abandon-dialog", close: { abandoning = nil }) {
+                    Text("This attempt still counts toward your weekly limit.").font(.subheadline).multilineTextAlignment(.center)
+                    GameDialogAction(title: "Abandon attempt", symbol: "flag.slash", tint: .orange) {
+                        guard abandoning?.id == offer.id else { return }
+                        abandoning = nil
+                        let current = store.league.weeklyLedger?.openAttempt.map { LeagueAttempt(scored: .init(weekly: $0)) }
+                        guard offer.matches(generation: store.saveGeneration, current: current, day: store.currentLeagueDay) else { return }
+                        if let authority, let weekly = offer.attempt.scored?.weekly {
+                            Task {
+                                let latest = store.league.weeklyLedger?.openAttempt.map { LeagueAttempt(scored: .init(weekly: $0)) }
+                                guard offer.matches(generation: store.saveGeneration, current: latest, day: store.currentLeagueDay) else { return }
+                                _ = await authority.perform(.abandonWeeklyLeague(weekly), in: store)
+                            }
+                        } else { store.abandonScoredLeagueAttempt(offer.attempt) }
+                    }
+                    GameDialogAction(title: "Cancel", primary: false) { abandoning = nil }
                 }
-                abandoning = nil
             }
-            Button("Cancel", role: .cancel) { abandoning = nil }
         }
         .task(id: today) {
             if let authority { _ = await authority.perform(.refresh, in: store) }
@@ -945,6 +1363,148 @@ private struct ScoredLeagueScreen: View {
             try? await Task.sleep(for: .seconds(max(1, boundary.timeIntervalSince(store.now()) + 0.1)))
             if !Task.isCancelled { tick += 1 }
         }
+    }
+}
+
+/// An open retry is the primary state even when a previous best solve is
+/// present or the final permitted attempt has already debited the try bank.
+struct LeagueOrbitSlotAppearance {
+    let label: String
+    let badgeSymbol: String?
+    let isLit: Bool
+    let isSuccess: Bool
+
+    init(active: Bool, solved: Bool, released: Bool, exhausted: Bool) {
+        isLit = active || (released && !exhausted)
+        isSuccess = solved && !active
+        if active {
+            label = solved ? "Open attempt, prior solve recorded" : "Open attempt"
+            badgeSymbol = "timer.circle.fill"
+        } else if solved {
+            label = exhausted ? "Solved, no attempts remaining" : "Solved"
+            badgeSymbol = "checkmark.circle.fill"
+        } else if !released {
+            label = "Locked"
+            badgeSymbol = "lock.circle.fill"
+        } else if exhausted {
+            label = "Exhausted"
+            badgeSymbol = "minus.circle.fill"
+        } else {
+            label = "Released"
+            badgeSymbol = nil
+        }
+    }
+}
+
+/// Weekly tournament uses the same clockwise five-point layout as Daily,
+/// but an angular gold route, named weekday badges and an earned score body.
+private struct WeeklyLeagueOrbit: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let ledger: WeeklyLeagueLedger
+    let entry: WeeklyLeagueEntry
+    let today: DayKey
+    let selected: Int?
+    let choose: (Int) -> Void
+    @State private var width: CGFloat = 300
+
+    private var slots: [WeeklyLeaguePolicy.Slot] { Array(ledger.announced.prefix(5)) }
+    private var height: CGFloat { min(370, max(270, width * 0.99)) }
+    private var usesList: Bool { typeSize.isAccessibilitySize || typeSize >= .xxxLarge }
+
+    var body: some View {
+        Group {
+            if usesList {
+                VStack(spacing: 8) {
+                    scoreBody
+                    ForEach(slots) { slot in node(slot, compact: false) }
+                }
+            } else {
+                ZStack {
+                    Path { path in
+                        for index in slots.indices {
+                            let point = position(index)
+                            if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                        }
+                        path.closeSubpath()
+                    }
+                    .stroke(Theme.hint.opacity(0.86), style: StrokeStyle(lineWidth: 1.6, lineJoin: .round))
+                    .shadow(color: Theme.hint.opacity(0.5), radius: 4)
+                    .accessibilityHidden(true)
+                    scoreBody.position(x: width / 2, y: height * 0.52)
+                    ForEach(slots) { slot in
+                        node(slot, compact: true).position(position(slot.number - 1))
+                    }
+                }
+                .frame(height: height)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = min($0, 440) }
+                .frame(maxWidth: 440)
+                .frame(maxWidth: .infinity)
+            }
+        }
+        // Child slot buttons and the score already own unique accessibility identifiers.
+    }
+
+    private func position(_ index: Int) -> CGPoint {
+        let angle = CGFloat(DailyOrbit.angle(index))
+        return CGPoint(x: width / 2 + cos(angle) * width * 0.34,
+                       y: height * 0.49 + sin(angle) * height * 0.29)
+    }
+
+    private var scoreBody: some View {
+        VStack(spacing: 3) {
+            Text("Weekly score").font(.caption2).foregroundStyle(.secondary)
+            Text((Double(ledger.total) / Double(LeagueScoring.scale)).formatted(.number.precision(.fractionLength(2))))
+                .font(.title2.bold().monospacedDigit()).minimumScaleFactor(0.7)
+                .accessibilityIdentifier("league-week-points")
+            Text("\(WeeklyLeaguePolicy.benchmark(in: ledger.league)) pts").font(.caption2).foregroundStyle(.secondary)
+        }
+        .padding(8)
+        .frame(width: usesList ? nil : width * 0.39, height: usesList ? nil : width * 0.34)
+        .background {
+            ZStack {
+                LeagueBody(league: ledger.league, size: min(150, width * 0.42), glow: 0.8).opacity(0.54)
+                Circle().fill(.black.opacity(0.75)).padding(4)
+                Circle().strokeBorder(Theme.hint.opacity(0.72), lineWidth: 1.5)
+            }.accessibilityHidden(true)
+        }
+    }
+
+    private func node(_ slot: WeeklyLeaguePolicy.Slot, compact: Bool) -> some View {
+        let released = today >= slot.releasedOn
+        let solved = ledger.completedSlots.contains(slot.number)
+        let active = ledger.openAttempt?.slot == slot
+        let exhausted = ledger.remaining(for: slot, entry: entry) == 0
+        let appearance = LeagueOrbitSlotAppearance(active: active, solved: solved, released: released, exhausted: exhausted)
+        let date = slot.releaseInstant
+        return Button { choose(slot.number) } label: {
+            VStack(spacing: 3) {
+                Text(date.formatted(.dateTime.weekday(.abbreviated)))
+                    .font(.caption2.bold()).padding(.horizontal, 7).padding(.vertical, 2)
+                    .background(.black.opacity(0.65), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Theme.hint.opacity(0.85)))
+                ZStack(alignment: .bottomTrailing) {
+                    PlanetBadge(kind: slot.family, size: compact ? min(44, width * 0.14) : 52)
+                        .saturation(appearance.isLit ? 1 : 0).opacity(appearance.isLit ? 1 : 0.6)
+                        .background {
+                            if selected == slot.number {
+                                Circle().strokeBorder(Theme.hint, lineWidth: 2).padding(-3)
+                            }
+                        }
+                    if let badge = appearance.badgeSymbol {
+                        Image(systemName: badge)
+                            .font(.caption).foregroundStyle(appearance.isSuccess ? Theme.lineDone : Theme.hint)
+                    }
+                }
+                Text(slot.family.displayName).font(.caption2.weight(.semibold))
+                    .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+                    .padding(.horizontal, 2)
+                    .background(.black.opacity(0.7), in: Capsule())
+            }
+            .frame(width: compact ? width * 0.30 : nil).frame(minHeight: 44)
+        }.buttonStyle(.plain)
+         .accessibilityLabel("\(slot.family.displayName), \(date.formatted(date: .abbreviated, time: .shortened)), \(appearance.label)")
+         .accessibilityAddTraits(selected == slot.number ? .isSelected : [])
+         .accessibilityIdentifier("league-slot-\(slot.number)")
     }
 }
 
@@ -961,39 +1521,56 @@ private struct WeeklySlotCard: View {
 
     var body: some View {
         let remaining = ledger.remaining(for: slot, entry: entry)
+        let maximum = WeeklyLeaguePolicy.maxAttempts(in: ledger.league, firstEntry: ledger.isRanked && entry.isFirst(ledger.week))
         let open = ledger.openAttempt.flatMap { $0.slot == slot ? $0 : nil }
         let released = today >= slot.releasedOn
         let solved = ledger.best[slot.number]
         Panel(tint: slot.family.color) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    PlanetBadge(kind: slot.family, size: 40)
-                    VStack(alignment: .leading) {
+                    PlanetBadge(kind: slot.family, size: 46)
+                    VStack(alignment: .leading, spacing: 3) {
                         Text(slot.family.displayName).font(.headline)
-                        Text("\(slot.tier.title) · \(slot.tier.benchmark) pts").font(.caption)
+                        HStack(spacing: 5) {
+                            Text(slot.tier.title).font(.caption.weight(.semibold))
+                            Label("\(slot.tier.benchmark) pts", systemImage: "star.fill")
+                                .font(.caption2.monospacedDigit()).foregroundStyle(Theme.hint)
+                                .accessibilityLabel("Benchmark \(slot.tier.benchmark) points")
+                        }
                     }
                     Spacer()
                     if let solved {
                         Text((Double(solved.score) / Double(LeagueScoring.scale)).formatted(.number.precision(.fractionLength(2))) + " pts")
                             .font(.headline.monospacedDigit()).foregroundStyle(Theme.lineDone)
                     } else {
-                        Text("#\(slot.number)").foregroundStyle(.secondary)
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("0 pts").font(.headline.monospacedDigit()).foregroundStyle(.secondary)
+                            Text("Not solved").font(.caption2).foregroundStyle(.secondary)
+                        }
                     }
                 }
                 if let value = open?.reference ?? reference ?? solved?.reference {
-                    Label("Reference \(value.seconds.clockString)", systemImage: "timer")
-                        .font(.caption).accessibilityIdentifier("league-reference-\(slot.number)")
+                    HStack(spacing: 12) {
+                        Label(value.seconds.clockString, systemImage: "stopwatch")
+                            .font(.subheadline.monospacedDigit())
+                            .accessibilityLabel("Reference time, \(value.seconds.clockString)")
+                            .accessibilityIdentifier("league-reference-\(slot.number)")
+                        AttemptPips(remaining: remaining, maximum: maximum, identifier: "league-slot-remaining-\(slot.number)")
+                    }
+                }
+                if open?.reference == nil && reference == nil && solved?.reference == nil {
+                    AttemptPips(remaining: remaining, maximum: maximum, identifier: "league-slot-remaining-\(slot.number)")
                 }
                 if let open {
                     let wrapped = LeagueAttempt(scored: .init(weekly: open))
-                    RunningClock(attempt: wrapped, tries: "\(remaining) left")
+                    RunningClock(attempt: wrapped, tries: "")
                     HStack {
                         Button("Resume") { play(wrapped) }.buttonStyle(.borderedProminent)
                         Spacer()
                         Button("Abandon", role: .destructive) { abandon(wrapped) }
                     }
                 } else if !released {
-                    Label("Opens \(slot.releasedOn.date().formatted(.dateTime.weekday(.wide))) UTC", systemImage: "lock.fill")
+                    Label("Opens \(slot.releaseInstant.formatted(date: .abbreviated, time: .shortened))", systemImage: "lock.fill")
                         .font(.caption).foregroundStyle(.secondary)
                 } else if remaining > 0 {
                     HStack {
@@ -1003,10 +1580,10 @@ private struct WeeklySlotCard: View {
                          .disabled(candidate == nil || ledger.openAttempt != nil)
                          .accessibilityIdentifier("league-score-open-\(slot.number)")
                         Spacer()
-                        Text("\(remaining) attempts left").font(.caption).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("league-slot-remaining-\(slot.number)")
                     }
-                    if candidate == nil && reference == nil && ledger.openAttempt == nil {
+                    if ledger.openAttempt != nil {
+                        Text("Another weekly puzzle has an open attempt.").font(.caption).foregroundStyle(.secondary)
+                    } else if candidate == nil && reference == nil {
                         Text("Preparing a valid board…").font(.caption).foregroundStyle(.secondary)
                     }
                 } else {
@@ -1028,16 +1605,66 @@ private struct WeeklySlotCard: View {
     }
 }
 
+/// The same exact schedule instant drives the graphical ring and its local
+/// deadline. Legacy practice retains its existing civil-day schedule.
+private struct LeagueDeadlineFallback: View {
+    @Environment(\.shoulderHUD) private var shoulderHUD
+    @Environment(ProgressStore.self) private var store
+    let week: LeagueWeek
+
+    var body: some View {
+        if !shoulderHUD {
+            LeagueCountdownPill(start: store.leagueBoundary(week.monday),
+                                end: store.leagueBoundary(week.next.monday))
+        }
+    }
+}
+
+private extension View {
+    @MainActor
+    func leagueCountdown(week: LeagueWeek, store: ProgressStore) -> some View {
+        let deadline = store.leagueBoundary(week.next.monday)
+        return shoulderReadout(ShoulderReadout(text: "League", symbol: "calendar",
+            label: "League week closes \(deadline.formatted(date: .abbreviated, time: .shortened))",
+            leagueWindow: .init(start: store.leagueBoundary(week.monday), end: deadline)))
+    }
+}
+
+private struct AttemptPips: View {
+    let remaining: Int
+    let maximum: Int
+    let identifier: String
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(0..<maximum, id: \.self) { index in
+                Circle()
+                    .fill(index < remaining ? Theme.hint : .clear)
+                    .overlay(Circle().strokeBorder(Theme.hint.opacity(0.8), lineWidth: 1))
+                    .frame(width: 11, height: 11)
+            }
+        }
+        .padding(7)
+        .background(Theme.panel, in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(remaining) of \(maximum) attempts remaining")
+        .accessibilityIdentifier(identifier)
+    }
+}
+
 /// Describes the selected league using the game's own emblem, colour, rule
 /// tiles and movement bar. Inspecting a locked league never starts a try.
 private struct LeagueRulesSheet: View {
+    @Environment(ProgressStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     let league: League
     let version: LeagueRulesVersion
     let canonical: Bool
+    let practiceOnly: Bool
     let current: Bool
     let reached: Bool
+    var upcoming = false
 
     private var count: Double { Double(version.order.count) }
     private var rank: Double { Double(version.rank(league)) }
@@ -1053,17 +1680,19 @@ private struct LeagueRulesSheet: View {
                 VStack(spacing: 16) {
                     LeagueEmblem(league: league, size: 84)
                     Text(league.displayName).font(.title.bold())
-                    Text(current ? "Your league" : reached ? "Unlocked" : league == .asteroid ? "Entry league" : "Not yet reached")
+                    Text(upcoming ? "Unavailable in this week · Expanded rules" : current ? "Your league" : reached ? "Unlocked" : league == .asteroid ? "Entry league" : "Not yet reached")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(league.color)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 10) {
                         ruleTile("Difficulty", value: version == .weeklyScored ? Set(WeeklyLeaguePolicy.tiers(in: league).map(\.title)).count == 1 ? WeeklyLeaguePolicy.tiers(in: league)[0].title : "Mixed" : version.difficulty(in: league).displayName, symbol: "chart.bar.xaxis", tint: league.color)
                         ruleTile(version == .weeklyScored ? "Attempts per puzzle" : version == .scored ? "Puzzles per day" : "Attempts per day", value: "\(version.tries(in: league))", symbol: "repeat", tint: league.color)
                         ruleTile("Undo penalty", value: "×\(LeagueRules.undoPenaltyMultiplier(in: league))", symbol: "arrow.uturn.backward", tint: .orange)
-                        ruleTile("Core capacity", value: "+\(LeagueState.basePhotonReward(in: league))", symbol: "sun.max.fill", tint: Theme.hint)
+                        if !practiceOnly {
+                            ruleTile("Core capacity", value: "+\(LeagueState.basePhotonReward(in: league))", symbol: "sun.max.fill", tint: Theme.hint)
+                        }
                     }
                     Panel(tint: league.color) {
                         VStack(alignment: .leading, spacing: 12) {
-                            SectionTitle(text: "Weekly movement")
+                            SectionTitle(text: practiceOnly ? "Practice movement" : "Weekly movement")
                             movementRow("Promote", value: canonical ? percent(count - rank) : "\(bands.up) of \(LeagueRules.groupSize)", symbol: "arrow.up", tint: Theme.lineDone)
                             movementRow("Stay", value: canonical ? percent(1) : "\(bands.stay) of \(LeagueRules.groupSize)", symbol: "minus", tint: .white)
                             movementRow("Drop", value: canonical ? percent(rank - 1) : "\(bands.down) of \(LeagueRules.groupSize)", symbol: "arrow.down", tint: Theme.conflict)
@@ -1074,20 +1703,25 @@ private struct LeagueRulesSheet: View {
                             }
                         }
                     }
-                    Panel(tint: league.color) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            SectionTitle(text: "Weekly reward")
-                            movementRow("If you finish in this league", value: "+\(LeagueState.basePhotonReward(in: league))", symbol: "sun.max.fill", tint: Theme.hint)
-                            movementRow("First promotion here", value: "×2", symbol: "arrow.up.circle", tint: Theme.lineDone)
-                            Text("Awarded to Vault after a week with a completed League puzzle, based on your next league.")
-                                .font(.caption).foregroundStyle(.secondary)
+                    if !practiceOnly {
+                        Panel(tint: league.color) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                SectionTitle(text: "Weekly reward")
+                                movementRow("If you finish in this league", value: "+\(LeagueState.basePhotonReward(in: league))", symbol: "sun.max.fill", tint: Theme.hint)
+                                movementRow("First promotion here", value: "×2", symbol: "arrow.up.circle", tint: Theme.lineDone)
+                                Text("Awarded to Vault after a week with a completed League puzzle, based on your next league.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
                         }
+                    } else {
+                        Text("Simulated results do not award Photons, Core capacity or competitive honors.")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                     Panel(tint: league.color) {
                         VStack(alignment: .leading, spacing: 10) {
                             SectionTitle(text: "How scoring works")
                             if version == .weeklyScored {
-                                movementRow("Weekly slots", value: "\(WeeklyLeaguePolicy.tiers(in: league).count)", symbol: "calendar", tint: league.color)
+                                movementRow("Weekly slots", value: "\(store.league.weeklyLedger?.league == league && store.league.weeklyLedger?.crossedEventHorizon == true ? 6 : WeeklyLeaguePolicy.ordinarySlotCount)", symbol: "calendar", tint: league.color)
                                 movementRow("Benchmark", value: "\(WeeklyLeaguePolicy.benchmark(in: league)) pts", symbol: "star.fill", tint: league.color)
                                 movementRow("All-slot score", value: "Higher wins", symbol: "chart.bar.fill", tint: league.color)
                             } else if version == .scored {
@@ -1100,7 +1734,10 @@ private struct LeagueRulesSheet: View {
                             }
                             movementRow("Puzzle entry", value: "Free", symbol: "checkmark.circle.fill", tint: Theme.lineDone)
                             movementRow("Hint and Check", value: "Unavailable", symbol: "lock.fill", tint: .white.opacity(0.65))
-                            Text(version == .weeklyScored ? "One slot opens each day Monday–Friday UTC. All stay open through Sunday. Best solve per slot counts; unsolved scores zero. Equal totals share rank." : version == .scored ? "One ranked attempt per puzzle. Equal totals share rank. The week ends at midnight UTC." : canonical ? "One new board per try. Real time continues until you finish; the week ends Sunday at midnight UTC." : "One new board per try. Real time continues until you finish; the week ends Sunday at midnight.")
+                            let week = store.league.weeklyLedger?.week ?? store.league.week ?? LeagueWeek(containing: store.currentLeagueDay)
+                            Label("Closes \(store.leagueBoundary(week.next.monday).formatted(date: .abbreviated, time: .shortened))", systemImage: "calendar")
+                                .font(.caption)
+                            Text(version == .weeklyScored ? "Five slots open on the dates shown. Best solve per slot counts; unsolved scores zero. Equal totals share rank." : version == .scored ? "One ranked attempt per puzzle. Equal totals share rank." : "One new board per try. Real time continues until you finish.")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }

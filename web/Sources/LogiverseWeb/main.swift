@@ -72,6 +72,7 @@ struct WebKind: Encodable {
     let id: String
     let name: String
     let credit: String?
+    let branded: Bool
 }
 struct WebReply: Encodable {
     let kind: String
@@ -110,8 +111,12 @@ struct WebReply: Encodable {
 
     let save: String
     let error: String?
+    let requiredPhotons: Int?
     let size: Int
     let entries: [Int?]
+    let mazeEdges: [MazeEdge]
+    let mazeNoOp: Bool
+    let nextMazeRemovalPenalty: Int
     let givens: [Int?]
     let notes: [[Int]]
     let conflicts: [Int]
@@ -130,6 +135,7 @@ struct WebReply: Encodable {
     let capacity: Int
     let vault: Int
     let nextRefill: Double?
+    let refillInterval: Double
     let hint: String?
     let hintCells: [Int]
     /// How far the hint paid for on this board is open ("look" or "rule"), or nil if none is.
@@ -152,7 +158,7 @@ func unlocked(_ state: WebSave, _ kind: PuzzleKind, _ difficulty: Difficulty) ->
     Difficulty.allCases.filter { $0 < difficulty }.allSatisfy { cleared(state, kind).contains($0) }
 }
 func reply(_ state: WebSave, now: Date, error: String? = nil, hint: Hint? = nil, depth: HintDepth = .look,
-           adCredit: Int? = nil, selectedKind: PuzzleKind? = nil, profileRequest: WebCommand? = nil) -> String {
+           adCredit: Int? = nil, selectedKind: PuzzleKind? = nil, profileRequest: WebCommand? = nil, mazeNoOp: Bool = false, requiredPhotons: Int? = nil) -> String {
     let s = state.session, b = state.bank.settled(at: now)
     let kind = s?.puzzle.kind ?? selectedKind ?? state.selectedKind ?? .sudoku
     let p = s?.puzzle
@@ -198,7 +204,7 @@ func reply(_ state: WebSave, now: Date, error: String? = nil, hint: Hint? = nil,
         return depth == .rule ? "rule" : "look"
     }
     return (try? encode(WebReply(kind: kind.rawValue, kindName: kind.displayName(regionCode: state.regionCode),
-        catalog: webSoloKinds.map { WebKind(id: $0.rawValue, name: $0.displayName(regionCode: state.regionCode), credit: $0.credit) },
+        catalog: webSoloKinds.map { WebKind(id: $0.rawValue, name: $0.displayName(regionCode: state.regionCode), credit: $0.credit, branded: $0.isBranded) },
         mode: mode, daily: daily, resume: suspended, activeDay: s?.dailyDay?.description,
         timed: s?.isTimed ?? true, chapter: journey.chapter, worlds: worlds, journey: exploration, practice: localLeague, referenceSeconds: referenceSeconds, themeHue: equipped?.cosmeticHue, themeKind: equipped?.kind.rawValue,
         profile: profile, streak: streak, reducedMotion: state.profile?.reducedMotion ?? false, haptics: state.profile?.haptics ?? true,
@@ -208,15 +214,16 @@ func reply(_ state: WebSave, now: Date, error: String? = nil, hint: Hint? = nil,
         pieces: p?.shapePieces.map { $0.map { [$0.row, $0.column] } } ?? [],
         magicConstant: p?.magicConstant, target: target,
         litCells: s.map { Rules.litCells(in: $0.puzzle, entries: $0.entries).sorted() } ?? [], legalMoves: s?.legalMoves ?? [], movesLeft: s?.movesLeft,
-        save: try encode(state), error: error,
-        size: s?.puzzle.size ?? 0, entries: s?.entries ?? [], givens: s?.puzzle.givens ?? [],
+        save: try encode(state), error: error, requiredPhotons: requiredPhotons,
+        size: s?.puzzle.size ?? 0, entries: s?.entries ?? [],
+        mazeEdges: (s?.mazeEdges ?? []).sorted { ($0.from, $0.to) < ($1.from, $1.to) }, mazeNoOp: mazeNoOp, nextMazeRemovalPenalty: s?.nextMazeRemovalPenaltySeconds ?? 0, givens: s?.puzzle.givens ?? [],
         notes: s?.notes.map { $0.sorted() } ?? [], conflicts: s?.conflicts.sorted() ?? [],
         completed: s?.completed ?? false, started: state.started, canUndo: s?.canUndo ?? false,
         puzzleID: s?.puzzle.id, difficulty: s?.puzzle.difficulty.rawValue,
         elapsed: max(s?.elapsed ?? 0, wallElapsed), undoPenalty: s?.isTimed == false ? 0 : s?.undoPenaltySeconds ?? 0,
         nextUndoPenalty: s?.isTimed == false ? 0 : s?.nextUndoPenaltySeconds ?? 0,
         erasePenalties: s.map { s in s.entries.indices.map { s.isTimed ? s.editPenaltySeconds($0, to: nil) : 0 } } ?? [], checkCount: s?.checkFinding?.count ?? 0, checkSeconds: s?.checkFinding?.seconds ?? 0,
-        core: b.stored, capacity: b.capacity, vault: b.reserve, nextRefill: b.nextRefill(at: now)?.timeIntervalSince1970,
+        core: b.stored, capacity: b.capacity, vault: b.reserve, nextRefill: b.nextRefill(at: now)?.timeIntervalSince1970, refillInterval: b.plan.refill,
         hint: hint?.text(at: depth), hintCells: hint?.cells(at: depth) ?? [], hintShown: hintShown,
         rules: kind.rules, solved: state.solved,
         best: s.flatMap { $0.puzzle.kind == .sudoku ? state.best[$0.puzzle.difficulty.rawValue] : state.bestByKind?["\($0.puzzle.kind.rawValue)-\($0.puzzle.difficulty.rawValue)"] },
@@ -255,6 +262,8 @@ struct WebCommand: Decodable {
     var cell: Int? = nil
     var cells: [Int]? = nil
     var gestureElapsed: Double? = nil
+    var mazePoints: [MazePoint]? = nil
+    var mazeEdge: MazeEdge? = nil
     var value: Int? = nil
     var elapsed: Double? = nil
     var cost: Int? = nil
@@ -272,6 +281,7 @@ func practiceReference(_ puzzle: Puzzle) -> Double {
 }
 func validSoloSession(_ s: GameSession) -> Bool {
     let p = s.puzzle
+    guard webSoloKinds.contains(p.kind) else { return false }
     if p.kind == .slidingTiles {
         guard webSoloKinds.contains(p.kind), s.dailyDay == nil, s.packLevel == nil, s.leagueAttempt == nil,
               PuzzleValidator.isReachableSlidingTilesPosition(s.entries) else { return false }
@@ -309,7 +319,7 @@ func validSoloSession(_ s: GameSession) -> Bool {
         pair.0.map { $0 == pair.1 } ?? validValues(pair.1)
     } && s.notes.allSatisfy(validNotes)
         && s.history.count <= 100_000 && s.history.allSatisfy { (0...1_000_000).contains($0.group) && (0..<p.cellCount).contains($0.cell) && p.givens[$0.cell] == nil && validValues($0.oldValue) && validNotes($0.oldNotes) }
-        && s.hintsUsed >= 0 && s.checksUsed >= 0 && s.elapsed.isFinite && s.elapsed >= 0
+        && s.hasValidMazeState && s.hintsUsed >= 0 && s.checksUsed >= 0 && s.elapsed.isFinite && s.elapsed >= 0
 }
 
 @JS func sudokuCommand(_ saved: String, _ command: String, _ timestamp: Double) -> String {
@@ -367,6 +377,29 @@ func validSoloSession(_ s: GameSession) -> Bool {
         profile.catchUp(state, today: today, at: now)
         state.profile = profile
     }
+    // Practice occurrence uses UTC, independent of the player's local Daily date.
+    // Expire only unfinished boards, retaining historical ledger/score bytes.
+    func expiredPractice(_ session: GameSession) -> Bool {
+        guard !session.completed, let week = session.leagueAttempt?.scored?.weekly?.week,
+              let day = WeeklyLeaguePolicy.utcDay(at: timestamp) else { return false }
+        return day > week.sunday
+    }
+    let expiredMessage = "This practice week ended. Start a puzzle from the new week."
+    if let parked = state.suspended {
+        let expired = parked.filter { expiredPractice($0.value.session) }
+        if !expired.isEmpty {
+            state.suspended = parked.filter { !expiredPractice($0.value.session) }
+            if c.type == "resume", let id = c.resumeID, expired[id] != nil {
+                return reply(state, now: now, error: expiredMessage)
+            }
+        }
+    }
+    if let session = state.session, expiredPractice(session) {
+        state.session = nil; state.started = false
+        state.hintEntries = nil; state.hintDepth = nil
+        state.mode = "practice"
+        return reply(state, now: now, error: expiredMessage)
+    }
     if c.type == "profileSnapshot" {
         return reply(state, now: now, profileRequest: c)
     }
@@ -381,7 +414,7 @@ func validSoloSession(_ s: GameSession) -> Bool {
         }
         let cost = AccessPolicy(entitlements: .none).attemptCost(old.puzzle.difficulty, retry: true)
         guard let bank = state.bank.spending(cost, at: now) else {
-            return reply(state, now: now, error: "Not enough Core Photons")
+            return reply(state, now: now, error: "Not enough Core Photons", requiredPhotons: cost)
         }
         state.bank = bank
         state.session = GameSession(puzzle: old.puzzle, dailyDay: old.dailyDay, packLevel: old.packLevel)
@@ -416,6 +449,12 @@ func validSoloSession(_ s: GameSession) -> Bool {
         guard state.session?.completed != false, let key = c.resumeID,
               let saved = state.suspended?[key], resumeKey(saved.session) == key,
               validSoloSession(saved.session) else { return reply(state, now: now, error: "Saved puzzle unavailable") }
+        if let attempt = saved.session.leagueAttempt?.scored?.weekly {
+            guard let practice = state.practice,
+                  practice.weeks?[practice.key(attempt.week.monday, attempt.league)]?.elapsed(attempt, at: timestamp) != nil else {
+                return reply(state, now: now, error: "Practice attempt unavailable at this time")
+            }
+        }
         state.session = saved.session; state.started = saved.started
         state.hintEntries = saved.hintEntries; state.hintDepth = saved.hintDepth
         state.suspended?.removeValue(forKey: key)
@@ -546,7 +585,7 @@ func validSoloSession(_ s: GameSession) -> Bool {
         if [.hard, .expert].contains(level.difficulty), var daily = state.daily, daily.freeAttempts(today) > 0 {
             daily.freeAttemptsUsed[today, default: 0] += 1; state.daily = daily
         } else {
-            guard let bank = state.bank.spending(cost, at: now) else { return reply(state, now: now, error: "Not enough Core Photons") }
+            guard let bank = state.bank.spending(cost, at: now) else { return reply(state, now: now, error: "Not enough Core Photons", requiredPhotons: cost) }
             state.bank = bank
         }
         state.journey = progress; verifiedPuzzle = puzzle; state.attempted.insert(key)
@@ -586,7 +625,7 @@ func validSoloSession(_ s: GameSession) -> Bool {
         if [.hard, .expert].contains(difficulty), progress.freeAttempts(today) > 0 {
             progress.freeAttemptsUsed[today, default: 0] += 1
         } else {
-            guard let bank = state.bank.spending(cost, at: now) else { return reply(state, now: now, error: "Not enough Core Photons") }
+            guard let bank = state.bank.spending(cost, at: now) else { return reply(state, now: now, error: "Not enough Core Photons", requiredPhotons: cost) }
             state.bank = bank
         }
         verifiedPuzzle = puzzle
@@ -611,7 +650,7 @@ func validSoloSession(_ s: GameSession) -> Bool {
             daily.freeAttemptsUsed[today, default: 0] += 1
             state.daily = daily
         } else {
-            guard let next = state.bank.spending(cost, at: now) else { return reply(state, now: now, error: "Not enough Core Photons") }
+            guard let next = state.bank.spending(cost, at: now) else { return reply(state, now: now, error: "Not enough Core Photons", requiredPhotons: cost) }
             state.bank = next
         }
         state.mode = "explore"
@@ -624,7 +663,16 @@ func validSoloSession(_ s: GameSession) -> Bool {
         return reply(state, now: now)
     }
     guard var session = state.session, !session.completed else { return reply(state, now: now, error: "No active puzzle") }
-    if let elapsed = c.elapsed, elapsed.isFinite, state.started, session.isTimed {
+    if let attempt = session.leagueAttempt?.scored?.weekly {
+        // A stale, missing or future-clock admission may not mutate even a
+        // single cell. UTC expiry is handled above; clock rollback preserves
+        // the board so it can resume when the admission is valid again.
+        guard let practice = state.practice,
+              let wall = practice.weeks?[practice.key(attempt.week.monday, attempt.league)]?.elapsed(attempt, at: timestamp) else {
+            return reply(state, now: now, error: "Practice attempt unavailable at this time")
+        }
+        session.elapsed = wall
+    } else if let elapsed = c.elapsed, elapsed.isFinite, state.started, session.isTimed {
         session.elapsed = max(session.elapsed, min(max(elapsed, 0), 31_536_000))
     }
     var hint: Hint?
@@ -632,7 +680,7 @@ func validSoloSession(_ s: GameSession) -> Bool {
     switch c.type {
     case "tick": break
     case "set", "note":
-        guard !session.puzzle.kind.isMoveBased, let cell = c.cell, session.entries.indices.contains(cell),
+        guard session.puzzle.kind != .maze, !session.puzzle.kind.isMoveBased, let cell = c.cell, session.entries.indices.contains(cell),
               c.value.map({ session.puzzle.symbols.contains($0) }) ?? true else { return reply(state, now: now, error: "Invalid cell") }
         let changed: Bool
         if c.type == "set" && session.puzzle.kind == .mapColouring { changed = session.setRegion(of: cell, to: c.value) }
@@ -641,20 +689,52 @@ func validSoloSession(_ s: GameSession) -> Bool {
         else { changed = false }
         if changed { state.started = true }
     case "paint":
-        guard [.nonogram, .maze, .shapeFit].contains(session.puzzle.kind), let cells = c.cells,
+        guard [.nonogram, .shapeFit].contains(session.puzzle.kind), let cells = c.cells,
               !cells.isEmpty, cells.count <= session.puzzle.cellCount else {
             return reply(state, now: now, error: "Invalid stroke")
         }
-        if session.isTimed, !state.started, let t = c.gestureElapsed, t.isFinite {
+        if session.leagueAttempt == nil, session.isTimed, !state.started, let t = c.gestureElapsed, t.isFinite {
             session.elapsed = max(0, min(t, 31_536_000))
         }
         do { session = try CanonicalBoardAction.paint(cells: cells, value: c.value).replay(on: session, admittedLeague: session.leagueAttempt != nil) }
         catch { return reply(state, now: now, error: "Invalid stroke") }
         state.started = true
+    case "mazeStroke", "mazeTap", "mazeDraw", "mazeRemove":
+        guard session.puzzle.kind == .maze else { return reply(state, now: now, error: "Invalid Maze action") }
+        let action: CanonicalBoardAction
+        switch c.type {
+        case "mazeStroke":
+            guard let points = c.mazePoints else { return reply(state, now: now, error: "Invalid Maze stroke") }
+            action = .mazeDraw(cells: MazePath.trace(points, in: session.puzzle))
+        case "mazeTap":
+            guard let point = c.mazePoints?.first,
+                  let edge = MazePath.edge(at: point, drawn: session.mazeEdges, in: session.puzzle) else {
+                return reply(state, now: now, mazeNoOp: true)
+            }
+            action = .mazeRemove(edge)
+        case "mazeDraw":
+            guard let cells = c.cells, cells.count == 2 else { return reply(state, now: now, error: "Invalid Maze direction") }
+            action = .mazeDraw(cells: cells)
+        default:
+            guard let edge = c.mazeEdge else { return reply(state, now: now, error: "Invalid Maze edge") }
+            action = .mazeRemove(edge)
+        }
+        guard let next = try? action.replay(on: session, admittedLeague: session.leagueAttempt != nil) else {
+            return reply(state, now: now, mazeNoOp: true)
+        }
+        session = next
+        if session.leagueAttempt == nil, session.isTimed, !state.started, let t = c.gestureElapsed, t.isFinite {
+            session.elapsed = max(0, min(t, 31_536_000))
+        }
+        state.hintEntries = nil; state.hintDepth = nil
+        state.started = true
     case "move":
         guard let from = c.cell, let to = c.to, session.legalMoves.contains(PuzzleMove(from: from, to: to)) else { return reply(state, now: now, error: "Invalid move") }
         if session.make(PuzzleMove(from: from, to: to)) { state.started = true }
-    case "undo": _ = session.undo()
+    case "undo":
+        if session.undo() != nil && session.puzzle.kind == .maze {
+            state.hintEntries = nil; state.hintDepth = nil
+        }
     case "hint":
         guard session.leagueAttempt == nil else { return reply(state, now: now, error: "Hints are unavailable in League practice") }
         guard let next = session.nextHint else { return reply(state, now: now, error: "No hint available") }
@@ -668,7 +748,7 @@ func validSoloSession(_ s: GameSession) -> Bool {
             depth = .rule
         } else {
             guard let bank = state.bank.spending(TokenBank.perHint, at: now) else {
-                return reply(state, now: now, error: "Not enough Core Photons")
+                return reply(state, now: now, error: "Not enough Core Photons", requiredPhotons: TokenBank.perHint)
             }
             state.bank = bank; session.recordHint()
             state.hintEntries = session.entries
@@ -678,20 +758,23 @@ func validSoloSession(_ s: GameSession) -> Bool {
     case "check":
         guard session.leagueAttempt == nil else { return reply(state, now: now, error: "Checks are unavailable in League practice") }
         guard let bank = state.bank.spending(TokenBank.perCheck, at: now) else {
-            return reply(state, now: now, error: "Not enough Core Photons")
+            return reply(state, now: now, error: "Not enough Core Photons", requiredPhotons: TokenBank.perCheck)
         }
         state.bank = bank; session.check()
-    case "fix": _ = session.takeBackMistakes()
+    case "fix":
+        guard session.leagueAttempt == nil else { return reply(state, now: now, error: "Checks are unavailable in League practice") }
+        _ = session.takeBackMistakes()
     default: return reply(state, now: now, error: "Unknown command")
     }
     if session.completed {
         var clearedDaily = false
         if let attempt = session.leagueAttempt?.scored {
             var practice = state.practice ?? WebLeaguePractice()
-            let result = practice.finish(attempt, session: session, at: timestamp)
-            if result == nil { _ = practice.abandon(attempt, at: timestamp) }
+            guard practice.finish(attempt, session: session, at: timestamp) != nil else {
+                return reply(state, now: now, error: "Practice score could not be confirmed")
+            }
             state.practice = practice; state.session = session
-            return reply(state, now: now, error: result == nil ? "Practice score expired" : nil)
+            return reply(state, now: now)
         }
         if let ref = session.packLevel {
             var journey = state.journey ?? WebJourneyProgress(); journey.finish(ref); state.journey = journey
@@ -744,4 +827,19 @@ func validSoloSession(_ s: GameSession) -> Bool {
 #else
     "logiverse.web.v1"
 #endif
+}
+
+
+/// Pure visual preview: no save decoding, game mutation, timer, history, or receipt.
+private struct WebMazeTrace: Decodable {
+    let size: Int
+    let layout: [Int]
+    let points: [MazePoint]
+}
+
+@JS func mazeTracePreview(_ request: String) -> String {
+    guard let input = try? JSONDecoder().decode(WebMazeTrace.self, from: Data(request.utf8)) else { return "[]" }
+    let path = MazePath.trace(input.points, size: input.size, layout: input.layout)
+    let edges = Set(zip(path, path.dropFirst()).map { MazeEdge($0.0, $0.1) })
+    return (try? encode(edges.sorted { ($0.from, $0.to) < ($1.from, $1.to) })) ?? "[]"
 }

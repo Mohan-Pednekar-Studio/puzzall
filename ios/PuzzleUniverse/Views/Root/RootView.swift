@@ -65,8 +65,9 @@ struct RootView: View {
                         shoulderReadout?.clock?.hold()
                         showPhotons = true
                     } label: {
-                        TokenStatus(compact: true, showsRefill: true)
-                            .hudCapsule()
+                        TokenStatus(compact: true, showsRefillProgress: true,
+                                    puzzleActive: shoulderReadout?.isActivePuzzle == true,
+                                    shoulderWidth: layout.pillWidth)
                             .frame(width: layout.itemWidth, height: layout.targetHeight)
                             .contentShape(Rectangle())
                     }
@@ -76,7 +77,8 @@ struct RootView: View {
                         if let clock = shoulderReadout.clock {
                             Button(action: clock.toggle) {
                                 // The whole shoulder takes the tap, not only the capsule.
-                                ClockPill(time: shoulderReadout.text, isPaused: clock.isPaused, isRunning: clock.isRunning)
+                                ClockPill(time: shoulderReadout.text, isPaused: clock.isPaused, isRunning: clock.isRunning,
+                                          shoulderWidth: layout.pillWidth)
                                     .frame(width: layout.itemWidth, height: layout.targetHeight)
                                     .contentShape(Rectangle())
                             }
@@ -84,9 +86,14 @@ struct RootView: View {
                             .accessibilityLabel(shoulderReadout.label)
                             .accessibilityIdentifier("game-clock")
                             .position(x: layout.width / 2, y: layout.centerY)
+                        } else if let week = shoulderReadout.leagueWindow {
+                            LeagueCountdownPill(start: week.start, end: week.end, shoulderWidth: layout.pillWidth,
+                                                targetWidth: layout.itemWidth, targetHeight: layout.targetHeight)
+                                .position(x: layout.width / 2, y: layout.centerY)
                         } else {
                             Label(shoulderReadout.text, systemImage: shoulderReadout.symbol)
                                 .font(.caption2.monospacedDigit().weight(.semibold))
+                                .foregroundStyle(.white.opacity(0.92))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
                                 .frame(width: layout.itemWidth)
@@ -196,19 +203,23 @@ private struct CanonicalDevGate: ViewModifier {
     }
 }
 
-/// The five tabs with the tab bar over them. The system tab view keeps each tab's place while the
-/// player looks at another; its own bar stays hidden in favour of `CosmicTabBar`.
+/// Keep a single system TabView and its five stacks for every presentation choice.
+/// Classic/rail use our original console; compact Liquid Glass exposes the native bar.
 private struct AppTabs: View {
     @Binding var tab: AppTab
     let today: DayKey
     @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
     @Environment(ProgressStore.self) private var store
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     /// The game open in each tab, if any. The bar hides while the tab on show has one.
     @State private var games: [AppTab: [GameRoute]] = [:]
     /// Bumped when the current tab is tapped again, which takes it back to its first page.
     @State private var visits: [AppTab: Int] = [:]
+    @State private var accessoryResume: AccessoryResumeRequest?
+    // The native accessory provides its content height; the floating system
+    // glass adds its own surrounding clearance.
+    @State private var nativeResumeHeight: CGFloat = 56
+    @AppStorage(GameNavigationStyle.storageKey) private var navigationStyle: GameNavigationStyle = .classic
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private func navigation(in viewport: CGSize) -> AdaptiveNavigation {
@@ -228,34 +239,55 @@ private struct AppTabs: View {
     private func tabContent(navigation: AdaptiveNavigation) -> some View {
         let isPlaying = !games[tab, default: []].isEmpty
         let musicRoute = games[tab]?.last
-        return TabView(selection: $tab) {
-            ForEach(AppTab.allCases, id: \.self) { place in
-                ZStack {
-                    GameStack(path: path(in: place)) { screen(place) }
-                        .id(visits[place, default: 0])
+        let nativeBar = navigationStyle.usesNativeBar(navigation: navigation,
+                                                       liquidGlassAvailable: GameNavigationStyle.liquidGlassAvailable)
+        let hasNativeAccessory = nativeBar && NativeResumeAccessory.supported(navigation: navigation, typeSize: typeSize)
+        let hasClassicAccessory = navigationStyle.usesClassicResume(navigation: navigation, typeSize: typeSize,
+                                                                    liquidGlassAvailable: GameNavigationStyle.liquidGlassAvailable)
+        let canOfferResume = !isPlaying && store.gameToContinue != nil && (authority?.mayMutate ?? true)
+        let showsNativeAccessory = hasNativeAccessory && canOfferResume
+        // A UIKit-backed TabView with its system bar hidden does not reliably
+        // honor a bottom safeAreaInset: its page can extend underneath the
+        // Classic console while the console is laid out near mid-screen.
+        // Keep the SAME TabView as the first child for every presentation.
+        // The compact Classic footer is a separate, intrinsically sized
+        // sibling, so the page receives only the space above it.
+        return VStack(spacing: 0) {
+            withNativeAccessory(tabs(hidesBar: !nativeBar || isPlaying), enabled: showsNativeAccessory)
+                .environment(\.adaptiveNavigation, navigation)
+                .environment(\.usesRootResumeAccessory, hasNativeAccessory || hasClassicAccessory)
+                .environment(\.nativeResumeAccessoryClearance,
+                             showsNativeAccessory ? max(72, nativeResumeHeight + 20) : 0)
+                .safeAreaInset(edge: navigation.edge, spacing: 0) {
+                    if !isPlaying && navigation.isSide {
+                        CosmicTabBar(selection: tab, level: store.currentDailyTier(today),
+                                     leagueNews: store.league.unseenResult != nil, vertical: true,
+                                     journeyChapter: store.journeyChapter) { choose($0) }
+                    }
                 }
-                .toolbar(.hidden, for: .tabBar)
-                .environment(\.shoulderTabActive, place == tab)
-                .tag(place)
-            }
-        }
-        .environment(\.adaptiveNavigation, navigation)
-        .safeAreaInset(edge: navigation.edge, spacing: 0) {
-            if navigation.isSide && !isPlaying {
-                CosmicTabBar(selection: tab, level: store.currentDailyTier(today),
-                             leagueNews: store.league.unseenResult != nil, vertical: true, journeyChapter: store.journeyChapter) { choose($0) }
-            }
-        }
-        .overlay(alignment: .bottom) {
-            ZStack(alignment: .bottom) {
-                if !navigation.isSide && !isPlaying {
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if !isPlaying && !nativeBar && !navigation.isSide {
+                VStack(spacing: 0) {
+                    if hasClassicAccessory, canOfferResume, let session = store.gameToContinue {
+                        resumeAccessory(session, native: false)
+                            .padding(.horizontal, 20)
+                            .padding(.bottom, 8)
+                            .frame(maxWidth: 720)
+                    }
+                    // The 56pt console and 24pt Today dome occupy exactly
+                    // their real silhouette. Only the background extends
+                    // through the home indicator, not the buttons.
                     CosmicTabBar(selection: tab, level: store.currentDailyTier(today),
-                                 leagueNews: store.league.unseenResult != nil, journeyChapter: store.journeyChapter) { choose($0) }
-                        .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.move(edge: .bottom).combined(with: .opacity))
+                                 leagueNews: store.league.unseenResult != nil,
+                                 journeyChapter: store.journeyChapter) { choose($0) }
+                        .padding(.top, CosmicTabBar.rise)
                 }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
             }
-            .animation(.easeOut(duration: 0.2), value: isPlaying)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .top) {
             if let authority, !isPlaying {
                 if authority.phase == .saving || authority.phase == .synchronizing {
@@ -298,6 +330,93 @@ private struct AppTabs: View {
         }
     }
 
+    private var selection: Binding<AppTab> {
+        Binding(get: { tab }, set: { place in
+            // Ignore repeated/programmatic writes of the selected value. The
+            // native tab owns reselection; only explicit Classic/rail taps reset visits.
+            guard place != tab, games[tab, default: []].isEmpty else { return }
+            choose(place)
+        })
+    }
+    private func title(for place: AppTab) -> String { place == .expedition ? store.journeyChapter.title : place.title }
+    private func news(for place: AppTab) -> Int { place == .league && store.league.unseenResult != nil ? 1 : 0 }
+
+    private func request(in place: AppTab) -> Binding<AccessoryResumeRequest?> {
+        Binding(get: { accessoryResume?.tab == place ? accessoryResume : nil }, set: { value in
+            if accessoryResume?.tab == place { accessoryResume = value }
+        })
+    }
+
+    private func tabPage(_ place: AppTab, hidesBar: Bool) -> some View {
+        GameStack(path: path(in: place), accessoryResume: request(in: place)) { screen(place) }
+            .id(visits[place, default: 0])
+            .toolbar(hidesBar ? .hidden : .visible, for: .tabBar)
+            .environment(\.shoulderTabActive, place == tab)
+    }
+
+    @ViewBuilder private func tabs(hidesBar: Bool) -> some View {
+        if #available(iOS 18.0, *) {
+            TabView(selection: selection) {
+                ForEach(AppTab.nativeOrder, id: \.self) { place in
+                    Tab(value: place) { tabPage(place, hidesBar: hidesBar) } label: {
+                        Label(title(for: place), systemImage: place.largeViewerSymbol)
+                    }
+                    .badge(news(for: place))
+                    .accessibilityIdentifier("tab-\(place.rawValue)")
+                }
+            }
+            .tabViewStyle(.tabBarOnly)
+        } else {
+            TabView(selection: selection) {
+                ForEach(AppTab.nativeOrder, id: \.self) { place in
+                    tabPage(place, hidesBar: hidesBar)
+                        .tabItem { Label(title(for: place), systemImage: place.largeViewerSymbol).accessibilityIdentifier("tab-\(place.rawValue)") }
+                        .badge(news(for: place))
+                        .tag(place)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func withNativeAccessory<T: View>(_ tabs: T, enabled: Bool) -> some View {
+        if #available(iOS 26.1, *) {
+            tabs.tabBarMinimizeBehavior(.never)
+                .tabViewBottomAccessory(isEnabled: enabled) {
+                    if let session = store.gameToContinue {
+                        resumeAccessory(session, native: true)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                                if height.isFinite && height > 0 { nativeResumeHeight = height }
+                            }
+                    }
+                }
+        } else if #available(iOS 26.0, *) {
+            tabs.tabBarMinimizeBehavior(.never)
+        } else { tabs }
+    }
+
+    /// Same exact, generation-fenced resume transaction on both compact bars.
+    private func resumeAccessory(_ session: GameSession, native: Bool) -> some View {
+        let generation = store.saveGeneration
+        let page = tab
+        return ContinueBar(session: session, native: native, resume: {
+            guard page == tab, generation == store.saveGeneration,
+                  store.gameToContinue?.puzzle.id == session.puzzle.id,
+                  games[page, default: []].isEmpty, authority?.mayMutate ?? true else { return }
+            accessoryResume = AccessoryResumeRequest(tab: page, puzzleID: session.puzzle.id, generation: generation)
+        }, hide: {
+            guard page == tab, generation == store.saveGeneration,
+                  store.gameToContinue?.puzzle.id == session.puzzle.id else { return }
+            if let authority {
+                Task {
+                    guard page == tab, generation == store.saveGeneration,
+                          store.gameToContinue?.puzzle.id == session.puzzle.id else { return }
+                    _ = await authority.perform(.hideContinue(id: session.puzzle.id), in: store)
+                }
+            } else { store.hideFromContinue(id: session.puzzle.id) }
+        })
+        .id(session.puzzle.id)
+    }
+
     @ViewBuilder
     private func screen(_ place: AppTab) -> some View {
         switch place {
@@ -315,6 +434,7 @@ private struct AppTabs: View {
 
     /// Switching tabs, and going back to a tab's first page, is navigation: no haptic.
     private func choose(_ place: AppTab) {
+        accessoryResume = nil
         if place == tab {
             visits[place, default: 0] += 1
         } else {
@@ -342,6 +462,14 @@ extension EnvironmentValues {
     }
 }
 
+/// A one-shot accessory request is fenced to the selected tab and current save.
+struct AccessoryResumeRequest: Equatable {
+    let tab: AppTab
+    let puzzleID: String
+    let generation: Int
+    let id = UUID()
+}
+
 /// A tab's navigation stack. Games push full screen over it, and the tab bar hides so the
 /// board has the whole screen.
 struct GameStack<Content: View>: View {
@@ -350,15 +478,18 @@ struct GameStack<Content: View>: View {
     @Environment(Purchases.self) private var purchases
     /// The game open over the tab's pages, if any.
     @Binding var path: [GameRoute]
+    @Binding private var accessoryResume: AccessoryResumeRequest?
+    @Environment(\.shoulderTabActive) private var activeTab
     /// A route the player can't open yet, and what would open it.
     @State private var locked: LockedRoute?
-    @State private var paymentRoute: LockedRoute?
+    @State private var paymentRoute: PresentedAdmission?
     @State private var pendingAttempts: [GameRoute: PendingAttempt] = [:]
     @State private var routeOwners: [GameRoute: UUID] = [:]
     private let content: Content
 
-    init(path: Binding<[GameRoute]>, @ViewBuilder content: () -> Content) {
+    init(path: Binding<[GameRoute]>, accessoryResume: Binding<AccessoryResumeRequest?> = .constant(nil), @ViewBuilder content: () -> Content) {
         _path = path
+        _accessoryResume = accessoryResume
         self.content = content()
     }
 
@@ -371,7 +502,10 @@ struct GameStack<Content: View>: View {
                     GameView(route: route, store: store, authorizeNewAttempt: { session in
                         guard let ticket else { return false }
                         return authorize(route, ticket: ticket, session: session)
-                    }, authority: authority, canonicalPayment: ticket?.payment ?? .tokens, isRouteCurrent: { owner != nil && routeOwners[route] == owner && path.last == route }) { next in
+                    }, authority: authority, canonicalPayment: ticket?.payment ?? .tokens,
+                              canonicalAdmissionAllowed: { ticket == nil || (pendingAttempts[route]?.id == ticket?.id &&
+                                  ticket?.evidence == admissionEvidence(route) && store.walletReady && purchases.hasLoaded &&
+                                  path.last == route && access(route).isPlayable) }, canonicalExpectedPhotonCost: ticket.map { $0.evidence.photonDebit(for: $0.payment) }, canonicalExpectedAdmissionDay: ticket?.evidence.day, isRouteCurrent: { owner != nil && routeOwners[route] == owner && path.last == route }) { next in
                         // "Next puzzle" from the completion screen replaces the current game.
                         if !path.isEmpty { path.removeLast() }
                         if let next {
@@ -393,6 +527,14 @@ struct GameStack<Content: View>: View {
             guard authority == nil else { return }
             if open(route) { Haptics.shared.play(.confirm, soundTheme: route.soundTheme(in: store)) }
         }))
+        .onChange(of: accessoryResume, initial: true) { _, request in
+            guard let request else { return }
+            accessoryResume = nil
+            guard activeTab, request.generation == store.saveGeneration, path.isEmpty,
+                  store.gameToContinue?.puzzle.id == request.puzzleID else { return }
+            let route = GameRoute.resume(request.puzzleID)
+            if open(route), authority == nil { Haptics.shared.play(.confirm, soundTheme: route.soundTheme(in: store)) }
+        }
         .onChange(of: path) { _, routes in
             pendingAttempts = pendingAttempts.filter { routes.contains($0.key) }
             routeOwners = routeOwners.filter { routes.contains($0.key) }
@@ -403,29 +545,41 @@ struct GameStack<Content: View>: View {
                 .presentationBackground(.ultraThinMaterial)
         }
         .sheet(item: $paymentRoute) { item in
-            let generation = store.saveGeneration
-            AdUnlockView(difficulty: item.route.attemptDifficulty, tokenCost: cost(item.route), allowVoucher: canVoucher(item.route), allowKey: canKey(item.route)) { payment in
-                guard generation == store.saveGeneration, paymentRoute?.id == item.id,
-                      access(item.route).isPlayable, purchases.hasLoaded, store.walletReady, path.last != item.route else { return }
+            AdUnlockView(evidence: item.evidence, isCurrent: { paymentRoute?.id == item.id &&
+                admissionEvidence(item.route) == item.evidence && access(item.route).isPlayable &&
+                purchases.hasLoaded && store.walletReady && path.last != item.route }) { payment, confirmed in
+                guard paymentRoute?.id == item.id, confirmed == item.evidence,
+                      confirmed == admissionEvidence(item.route), confirmed.allows(payment),
+                      access(item.route).isPlayable, purchases.hasLoaded, store.walletReady,
+                      path.last != item.route, authority?.mayMutate ?? true else { return false }
                 let affordable: Bool
                 switch payment {
-                case .tokens: affordable = store.tokensNow.stored >= cost(item.route)
+                case .tokens: affordable = store.tokensNow.stored >= confirmed.tokenCost
                 case .streakAttempt: affordable = canVoucher(item.route)
                 case .streakKey: affordable = canKey(item.route)
                 }
-                guard affordable else { return }
+                guard affordable else { return false }
                 paymentRoute = nil
-                if let authority {
-                    guard authority.mayMutate else { return }
-                    enqueue(item.route, payment: payment)
-                } else {
-                    enqueue(item.route, payment: payment)
+                enqueue(item.route, payment: payment, confirmed: confirmed)
+                if authority == nil {
                     Haptics.shared.play(.confirm, soundTheme: item.route.soundTheme(in: store))
                 }
+                return true
             }
-            .presentationDragIndicator(.visible)
-            .presentationBackground(.ultraThinMaterial)
         }
+    }
+
+    private func admissionEvidence(_ route: GameRoute) -> GameAdmissionEvidence? {
+        guard let entry = attempt(route) else { return nil }
+        return GameAdmissionEvidence(route: route, generation: store.saveGeneration,
+                                     day: store.currentGameDay, difficulty: entry.difficulty,
+                                     retry: entry.retry, attemptKey: entry.key, tokenCost: cost(route),
+                                     allowVoucher: canVoucher(route), allowKey: canKey(route))
+    }
+
+    private func presentPayment(_ route: GameRoute) {
+        guard let evidence = admissionEvidence(route) else { return }
+        paymentRoute = PresentedAdmission(evidence: evidence)
     }
 
     private func attempt(_ route: GameRoute) -> (difficulty: Difficulty, retry: Bool, key: String?)? {
@@ -458,7 +612,7 @@ struct GameStack<Content: View>: View {
                 return false
             }
             if attempt(route) != nil, (canVoucher(route) || canKey(route) || store.tokensNow.stored < cost(route)) {
-                paymentRoute = LockedRoute(lock: .difficulty, route: route)
+                presentPayment(route)
                 return false
             }
             // Canonical admission performs the debit and generates the board. No legacy
@@ -480,7 +634,7 @@ struct GameStack<Content: View>: View {
         if purchases.hasLoaded { store.setTokenPlan(purchases.hasPlus ? .infinity : .standard) }
         let tokenCost = cost(route)
         if canVoucher(route) || canKey(route) || store.tokensNow.stored < tokenCost {
-            paymentRoute = LockedRoute(lock: .difficulty, route: route)
+            presentPayment(route)
             return false
         }
         enqueue(route, payment: .tokens)
@@ -489,9 +643,9 @@ struct GameStack<Content: View>: View {
 
     /// Debit only once a valid board is actually generated. The ticket is unique even when
     /// a fixed route is closed and then reopened while its first generation is still running.
-    private func enqueue(_ route: GameRoute, payment: AttemptPayment) {
-        if attempt(route) != nil {
-            pendingAttempts[route] = PendingAttempt(payment: payment, generation: store.saveGeneration)
+    private func enqueue(_ route: GameRoute, payment: AttemptPayment, confirmed: GameAdmissionEvidence? = nil) {
+        if let evidence = confirmed ?? admissionEvidence(route) {
+            pendingAttempts[route] = PendingAttempt(payment: payment, evidence: evidence)
         }
         routeOwners[route] = UUID()
         path.append(route)
@@ -499,10 +653,12 @@ struct GameStack<Content: View>: View {
 
     private func authorize(_ route: GameRoute, ticket: PendingAttempt, session: GameSession) -> Bool {
         guard pendingAttempts[route]?.id == ticket.id, path.last == route,
-              ticket.generation == store.saveGeneration, purchases.hasLoaded, store.walletReady, access(route).isPlayable,
+              ticket.evidence.generation == store.saveGeneration, purchases.hasLoaded, store.walletReady, access(route).isPlayable,
+              ticket.evidence == admissionEvidence(route), ticket.evidence.allows(ticket.payment),
               let entry = attempt(route) else { return false }
         store.setTokenPlan(purchases.hasPlus ? .infinity : .standard)
         let tokenCost = purchases.policy(for: store).attemptCost(entry.difficulty, retry: entry.retry)
+        guard tokenCost == ticket.evidence.tokenCost else { return false }
         let paid: Bool
         switch ticket.payment {
         case .tokens: paid = store.spendTokens(tokenCost)
@@ -543,9 +699,43 @@ private extension GameRoute {
     }
 }
 
+/// Immutable terms shown for a single admission, also carried to the local debit.
+struct GameAdmissionEvidence: Equatable {
+    let route: GameRoute
+    let generation: Int
+    let day: DayKey
+    let difficulty: Difficulty
+    let retry: Bool
+    let attemptKey: String?
+    let tokenCost: Int
+    let allowVoucher: Bool
+    let allowKey: Bool
+
+    func photonDebit(for payment: AttemptPayment) -> Int {
+        switch payment {
+        case .tokens: tokenCost
+        case .streakAttempt, .streakKey: 0
+        }
+    }
+
+    func allows(_ payment: AttemptPayment) -> Bool {
+        switch payment {
+        case .tokens: tokenCost >= 0
+        case .streakAttempt: allowVoucher
+        case .streakKey: allowKey
+        }
+    }
+}
+
+private struct PresentedAdmission: Identifiable {
+    let evidence: GameAdmissionEvidence
+    var route: GameRoute { evidence.route }
+    let id = UUID()
+}
+
 private struct PendingAttempt {
     let payment: AttemptPayment
-    let generation: Int
+    let evidence: GameAdmissionEvidence
     let id = UUID()
 }
 
@@ -553,6 +743,20 @@ private struct LockedRoute: Identifiable {
     let lock: Lock
     let route: GameRoute
     let id = UUID()
+}
+
+/// Actual native Resume accessory footprint, zero when not presented. The
+/// minimum includes the system's surrounding glass clearance, not an extra
+/// card-sized gap when there is no saved puzzle.
+private struct NativeResumeAccessoryClearanceKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    var nativeResumeAccessoryClearance: CGFloat {
+        get { self[NativeResumeAccessoryClearanceKey.self] }
+        set { self[NativeResumeAccessoryClearanceKey.self] = newValue }
+    }
 }
 
 /// A tab's root screen: a compact header and its content. It scrolls when the content is longer
@@ -563,13 +767,16 @@ private struct LockedRoute: Identifiable {
 struct TabScreen<Bar: View, Content: View>: View {
     @Environment(\.shoulderHUD) private var shoulderHUD
     @Environment(\.adaptiveNavigation) private var navigation
+    @Environment(\.nativeResumeAccessoryClearance) private var nativeResumeAccessoryClearance
     private let title: String?
     private let bar: Bar?
+    private let reservesNativeResumeAccessory: Bool
     private let content: Content
 
-    init(title: String? = nil, bar: Bar?, @ViewBuilder content: () -> Content) {
+    init(title: String? = nil, bar: Bar?, reservesNativeResumeAccessory: Bool = false, @ViewBuilder content: () -> Content) {
         self.title = title
         self.bar = bar
+        self.reservesNativeResumeAccessory = reservesNativeResumeAccessory
         self.content = content()
     }
 
@@ -579,8 +786,8 @@ struct TabScreen<Bar: View, Content: View>: View {
                 content
             }
             .padding(.horizontal, 20)
-            // The last row scrolls clear of Today, which rises out of the tab bar, or of the bar.
-            .padding(.bottom, navigation.isSide ? 12 : (bar == nil ? CosmicTabBar.rise + 4 : 8))
+            // The native bar owns its safe area; Classic and the wide rail are reserved at the root.
+            .padding(.bottom, bar == nil ? 12 : 8)
             .frame(maxWidth: navigation.isSide && title == nil ? .infinity : 720)
             .frame(maxWidth: .infinity)
         }
@@ -600,6 +807,16 @@ struct TabScreen<Bar: View, Content: View>: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
+            // The native accessory floats above the actual Atlas scroll
+            // viewport. Reserving it at the scroll boundary, rather than
+            // padding an inner lazy grid, lets the final card scroll fully
+            // into the usable screen above the native glass.
+            if reservesNativeResumeAccessory && nativeResumeAccessoryClearance > 0 {
+                Color.clear.frame(height: nativeResumeAccessoryClearance)
+                    .accessibilityHidden(true).allowsHitTesting(false)
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if let bar { DockedBar(bar: bar).transition(.opacity) }
         }
         .clearsTabBar()
@@ -615,8 +832,8 @@ struct TabScreen<Bar: View, Content: View>: View {
 }
 
 extension TabScreen where Bar == Never {
-    init(title: String? = nil, @ViewBuilder content: () -> Content) {
-        self.init(title: title, bar: nil, content: content)
+    init(title: String? = nil, reservesNativeResumeAccessory: Bool = false, @ViewBuilder content: () -> Content) {
+        self.init(title: title, bar: nil, reservesNativeResumeAccessory: reservesNativeResumeAccessory, content: content)
     }
 }
 
@@ -630,7 +847,7 @@ private struct DockedBar<Bar: View>: View {
         bar
             .padding(.horizontal, 20)
             .padding(.top, 8)
-            .padding(.bottom, navigation.isSide ? 8 : CosmicTabBar.rise + 6)
+            .padding(.bottom, 8)
             .frame(maxWidth: navigation.isSide ? 520 : 720)
             .frame(maxWidth: .infinity, alignment: navigation.isSide ? .trailing : .center)
             .background {
@@ -658,12 +875,11 @@ extension EnvironmentValues {
 
 private struct PageRoomReader: ViewModifier {
     @State private var room: CGFloat = 0
-    @Environment(\.adaptiveNavigation) private var navigation
 
     func body(content: Content) -> some View {
         content
             .environment(\.pageRoom, room)
-            .onGeometryChange(for: CGFloat.self) { max($0.size.height - (navigation.isSide ? 0 : CosmicTabBar.height), 0) } action: { room = $0 }
+            .onGeometryChange(for: CGFloat.self) { max($0.size.height, 0) } action: { room = $0 }
     }
 }
 
@@ -684,6 +900,8 @@ struct ShoulderLayout: Equatable, Sendable {
     let targetHeight: CGFloat
     /// The most an item may take of its shoulder, clear of the edge and the cutout.
     var itemWidth: CGFloat { width - 10 }
+    /// The same visible capsule on both shoulders, within the existing hit targets.
+    var pillWidth: CGFloat { min(76, itemWidth) }
 
     init?(width: CGFloat, height: CGFloat, top: CGFloat, leading: CGFloat, trailing: CGFloat) {
         guard top >= 44, top <= 70, width >= 350, width <= 460, height > width * 1.55,
@@ -695,7 +913,7 @@ struct ShoulderLayout: Equatable, Sendable {
         let shoulder = (width - cutout) / 2
         guard shoulder >= 60 else { return nil }
         self.width = shoulder
-        let centerY = island ? top - 30 : top / 2
+        let centerY = min(max(island ? top - 30 : top / 2, 22), top - 22)
         self.centerY = centerY
         self.targetHeight = 2 * min(centerY, top - centerY)
     }
@@ -709,6 +927,80 @@ struct ShoulderReadout: Equatable, Sendable {
     var identifier = "shoulder-context"
     /// Set for a game's clock, which is also its pause button.
     var clock: ShoulderClock?
+    /// Independent of the clock: untimed and paused boards are still active puzzles.
+    var isActivePuzzle = false
+    var leagueWindow: LeagueCountdownWindow?
+}
+
+struct LeagueCountdownWindow: Equatable, Sendable {
+    let start: Date
+    let end: Date
+}
+
+/// A quiet graphical remaining-week indicator. The exact date and time
+/// are available on tap, with the same target size as the Photon control.
+struct LeagueCountdownPill: View {
+    @Environment(ProgressStore.self) private var store
+    @Environment(\.timeZone) private var timeZone
+    @Environment(\.locale) private var locale
+    @State private var showDeadline = false
+    let start: Date
+    let end: Date
+    var shoulderWidth: CGFloat? = nil
+    var targetWidth: CGFloat? = nil
+    var targetHeight: CGFloat = 44
+
+    private var localDeadline: String {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.timeZone = timeZone
+        formatter.dateStyle = .full
+        formatter.timeStyle = .short
+        return formatter.string(from: end)
+    }
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { _ in
+            let _ = store.clockRevision
+            let remaining = max(0, end.timeIntervalSince(store.now()))
+            let fraction = max(0, min(1, remaining / max(1, end.timeIntervalSince(start))))
+            let minutes = Int(ceil(remaining / 60))
+            let timeLeft = minutes >= 1440 ? "\(minutes / 1440)d \((minutes % 1440) / 60)h" :
+                minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes)m"
+            Button { showDeadline = true } label: {
+                HStack(spacing: 4) {
+                    ZStack {
+                        Circle().stroke(.white.opacity(0.22), lineWidth: 2)
+                        Circle().trim(from: 0, to: CGFloat(fraction))
+                            .stroke(Theme.hint, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                        Image(systemName: "trophy.fill").font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(Theme.hint)
+                    }.frame(width: 17, height: 17)
+                    Text(timeLeft).font(.caption2.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.75)
+                }
+                .hudCapsule(shoulderWidth: shoulderWidth)
+                .frame(width: targetWidth, height: targetHeight)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel("League deadline")
+            .accessibilityValue("\(timeLeft) remaining, closes \(localDeadline)")
+            .accessibilityIdentifier("league-deadline")
+        }
+        .popover(isPresented: $showDeadline) {
+            VStack(spacing: 12) {
+                Image(systemName: "trophy.fill").font(.title2).foregroundStyle(Theme.hint)
+                Text("League week closes").font(.headline)
+                Text(localDeadline)
+                    .multilineTextAlignment(.center).font(.subheadline.monospacedDigit())
+                Button("Done") { showDeadline = false }.frame(minHeight: 44)
+            }
+            .padding(20)
+            .presentationCompactAdaptation(.popover)
+        }
+    }
 }
 
 struct ShoulderClock: Equatable, Sendable {
@@ -731,6 +1023,7 @@ struct ClockPill: View {
     let time: String
     let isPaused: Bool
     let isRunning: Bool
+    var shoulderWidth: CGFloat? = nil
 
     var body: some View {
         HStack(spacing: 6) {
@@ -744,17 +1037,25 @@ struct ClockPill: View {
         .foregroundStyle(.white)
         .lineLimit(1)
         .minimumScaleFactor(0.7)
-        .hudCapsule()
+        .hudCapsule(shoulderWidth: shoulderWidth)
     }
 }
 
 extension View {
-    /// The capsule that marks a readout at the top of the screen as something to tap.
-    func hudCapsule() -> some View {
-        padding(.horizontal, 11)
-            .padding(.vertical, 6)
-            .background(.white.opacity(0.16), in: Capsule())
-            .overlay(Capsule().strokeBorder(.white.opacity(0.4)))
+    /// Use the original timer's outlined glass for both puzzle shoulders.
+    /// The bare, non-gameplay Photon readout reserves identical geometry.
+    func hudCapsule(shoulderWidth: CGFloat? = nil, visible: Bool = true) -> some View {
+        Group {
+            if let shoulderWidth {
+                padding(.horizontal, 6)
+                    .frame(width: shoulderWidth, height: 32)
+            } else {
+                padding(.horizontal, 11)
+                    .padding(.vertical, 6)
+            }
+        }
+        .background(.white.opacity(visible ? 0.16 : 0), in: Capsule())
+        .overlay(Capsule().strokeBorder(.white.opacity(visible ? 0.4 : 0)))
     }
 }
 
@@ -799,10 +1100,14 @@ struct TokenStatus: View {
     var compact = false
     /// Adds the minutes to the next Photon to a compact counter.
     var showsRefill = false
+    /// The cutout shoulder shows an unobtrusive, text-free refill countdown.
+    var showsRefillProgress = false
+    var puzzleActive = false
+    var shoulderWidth: CGFloat = 76
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { timeline in
-            TokenStatusContent(compact: compact, showsRefill: showsRefill, tick: timeline.date)
+        TimelineView(.periodic(from: .now, by: showsRefillProgress ? 15 : 30)) { timeline in
+            TokenStatusContent(compact: compact, showsRefill: showsRefill, showsRefillProgress: showsRefillProgress, puzzleActive: puzzleActive, shoulderWidth: shoulderWidth, tick: timeline.date)
         }
     }
 }
@@ -812,7 +1117,11 @@ struct TokenStatus: View {
 private struct TokenStatusContent: View {
     let compact: Bool
     let showsRefill: Bool
+    let showsRefillProgress: Bool
+    let puzzleActive: Bool
+    let shoulderWidth: CGFloat
     let tick: Date
+    @ScaledMetric(relativeTo: .caption) private var photonSunSize: CGFloat = 16
     @Environment(ProgressStore.self) private var store
     @Environment(Purchases.self) private var purchases
 
@@ -820,25 +1129,53 @@ private struct TokenStatusContent: View {
         let _ = tick
         let _ = store.clockRevision
         let bank = store.tokensNow
-        let remaining = bank.nextRefill(at: store.now()).map {
-            max(1, Int(($0.timeIntervalSince(store.now()) / 60).rounded(.up)))
-        }
-        HStack(spacing: 4) {
-            Image(systemName: "sun.max.fill")
-                .foregroundStyle(Theme.hint)
-                .accessibilityHidden(true)
-            Text((purchases.hasLoaded && store.walletReady) ? (compact ? "\(bank.stored)" : "\(bank.stored)/\(bank.capacity)") : "…")
-                .fontWeight(.semibold)
-                .monospacedDigit()
-            if !compact, purchases.hasLoaded, store.walletReady, bank.reserve > 0 {
+        let ready = purchases.hasLoaded && store.walletReady
+        let next = ready ? PhotonRefillReadout(bank: bank, now: store.now()) : nil
+        // The cutout shoulder shows just the spendable balance. Refill details
+        // remain in the wallet and its accessibility hint, not a second HUD line.
+        let readout = HStack(spacing: 4) {
+            balance(bank, ready: ready)
+            if !compact, ready, bank.reserve > 0 {
                 Text("+\(bank.reserve.formatted()) Vault")
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(.white.opacity(0.86))
                     .monospacedDigit()
             }
-            if !compact || showsRefill, let remaining, purchases.hasLoaded, store.walletReady {
-                Text(compact ? "\(remaining)m" : "+1 in \(remaining)m")
-                    .foregroundStyle(.white.opacity(0.65))
+            if !compact || showsRefill, let next {
+                Text(compact ? "\(next.minutes)m" : next.compact)
+                    .foregroundStyle(.white.opacity(0.86))
                     .monospacedDigit()
+            }
+        }
+        Group {
+            if showsRefillProgress {
+                // Reserve the same geometry in both states. During gameplay use
+                // the timer's existing glass and outline, never a second style.
+                readout
+                    .padding(.bottom, 5)
+                    .overlay(alignment: .bottom) {
+                        GeometryReader { geometry in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(.white.opacity(0.27))
+                                if let next, next.fraction > 0 {
+                                    Capsule().fill(Theme.hint)
+                                        .frame(width: geometry.size.width * CGFloat(next.fraction))
+                                }
+                                if let next {
+                                    PhotonRefillTip()
+                                        .position(x: max(2, min(geometry.size.width - 2,
+                                                                geometry.size.width * CGFloat(next.fraction))),
+                                                  y: geometry.size.height / 2)
+                                }
+                            }
+                            .opacity(next == nil ? 0 : 1)
+                        }
+                        .frame(height: 2)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    }
+                    .hudCapsule(shoulderWidth: shoulderWidth, visible: puzzleActive)
+            } else {
+                readout
             }
         }
         .font(.caption2)
@@ -846,9 +1183,58 @@ private struct TokenStatusContent: View {
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel((purchases.hasLoaded && store.walletReady) ? "\(bank.stored) of \(bank.capacity) photons" + (bank.reserve > 0 ? ", \(bank.reserve) in Vault" : "") : "Loading photons")
-        .accessibilityHint((purchases.hasLoaded && store.walletReady) ? (remaining.map { "One more in \($0) minutes" } ?? "Photon bank full") : "")
+        .accessibilityLabel(ready ? "\(bank.stored) of \(bank.capacity) photons" + (bank.reserve > 0 ? ", \(bank.reserve) in Vault" : "") : "Loading photons")
+        .accessibilityHint(ready ? (next?.spoken ?? (bank.stored > bank.capacity ? "Extra Photons retained" : "Photon bank full")) : "")
         .accessibilityIdentifier("token-bank")
+    }
+
+    private func balance(_ bank: TokenBank, ready: Bool) -> some View {
+        HStack(alignment: .center, spacing: 3) {
+            Group {
+                if showsRefillProgress {
+                    Image(systemName: "sun.max.fill")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: photonSunSize, height: photonSunSize)
+                } else {
+                    Image(systemName: "sun.max.fill")
+                        .font(.caption2)
+                }
+            }
+            .foregroundStyle(Theme.hint)
+            .accessibilityHidden(true)
+            ZStack {
+                // Reserve the width of a full balance so 10/10 → 9/10 does
+                // not move the sun or resize the active puzzle capsule.
+                if showsRefillProgress {
+                    Text("\(bank.capacity)/\(bank.capacity)")
+                        .hidden()
+                        .accessibilityHidden(true)
+                }
+                Text(ready ? "\(bank.stored)/\(bank.capacity)" : "…")
+            }
+            .font(showsRefillProgress ? .callout.weight(.semibold) : (compact ? .caption.weight(.bold) : .caption2.weight(.semibold)))
+            .monospacedDigit()
+        }
+    }
+}
+
+/// A small purely decorative glint at the acknowledged refill frontier.
+private struct PhotonRefillTip: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
+            let pulse = reduceMotion ? 0.5 : (sin(context.date.timeIntervalSinceReferenceDate * .pi) + 1) / 2
+            Circle()
+                .fill(Theme.hint)
+                .frame(width: 3.5, height: 3.5)
+                .scaleEffect(1 + CGFloat(pulse) * 0.18)
+                .shadow(color: Theme.hint.opacity(0.35 + pulse * 0.35), radius: CGFloat(1 + pulse * 1.6))
+        }
+        .frame(width: 6, height: 6)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

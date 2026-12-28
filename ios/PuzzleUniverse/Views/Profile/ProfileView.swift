@@ -345,6 +345,7 @@ struct SettingsView: View {
     @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
     @Environment(ProgressStore.self) private var store
     @Environment(Purchases.self) private var purchases
+    @AppStorage(GameNavigationStyle.storageKey) private var navigationStyle: GameNavigationStyle = .classic
     @State private var confirmReset = false
     @State private var storeMessage: String?
 
@@ -354,17 +355,15 @@ struct SettingsView: View {
             Section("Gameplay") {
                 Toggle("Highlight rule conflicts", isOn: $store.settings.highlightConflicts)
                 Toggle("Highlight row, column & box", isOn: $store.settings.highlightPeers)
-                Toggle("Haptic feedback", isOn: $store.settings.haptics)
+                GamePreferenceSwitch("Haptic feedback", isOn: $store.settings.haptics)
                     // Turning haptics on gives a taste of them; turning them off stays silent.
                     .onChange(of: store.settings.haptics) { _, isOn in if isOn { Haptics.shared.play(.toggle, playsSound: false) } }
-                Toggle("Sound effects", isOn: $store.settings.sounds)
-                    .accessibilityIdentifier("settings-sounds")
+                GamePreferenceSwitch("Sound effects", isOn: $store.settings.sounds, identifier: "settings-sounds")
                     .onChange(of: store.settings.sounds) { _, enabled in
                         if enabled { GameSounds.shared.play(.toggle) }
                         else { GameSounds.shared.stopAll() }
                     }
-                Toggle("Music", isOn: $store.settings.music)
-                    .accessibilityIdentifier("settings-music")
+                GamePreferenceSwitch("Music", isOn: $store.settings.music, identifier: "settings-music")
                 HStack {
                     Text("Music volume")
                     Slider(value: $store.settings.ambientVolume, in: 0...1)
@@ -372,6 +371,37 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings-music-volume")
                 }
                 .foregroundStyle(store.settings.music ? Color.primary : Color.secondary)
+            }
+            Section {
+                ForEach(GameNavigationStyle.allCases, id: \.self) { style in
+                    let supported = style == .classic || GameNavigationStyle.liquidGlassAvailable
+                    let selected = navigationStyle.effective(liquidGlassAvailable: GameNavigationStyle.liquidGlassAvailable) == style
+                    Button {
+                        guard supported else { return }
+                        navigationStyle = style
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: style == .classic ? "sparkles" : "rectangle.bottomthird.inset.filled")
+                                .foregroundStyle(Theme.hint)
+                            Text(style.title).foregroundStyle(Color.primary)
+                            Spacer()
+                            if selected { Image(systemName: "checkmark").foregroundStyle(Theme.hint) }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!supported)
+                    .accessibilityLabel(style.title)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier(style == .classic ? "settings-nav-classic" : "settings-nav-liquid-glass")
+                }
+            } header: {
+                Text("Navigation")
+            } footer: {
+                Text(GameNavigationStyle.liquidGlassAvailable
+                    ? "Liquid Glass uses the Apple tab bar. Wide layouts retain the side rail."
+                    : "Liquid Glass requires iOS 26 or later. Classic is used on this device.")
             }
             Section {
                 SkyPicker(today: store.currentGameDay)
@@ -424,6 +454,57 @@ struct SettingsView: View {
                 store.resetAll()
             }
         }
+    }
+}
+
+/// One real, full-width action. A nested native Toggle in a Form can expose
+/// an accessibility hit point that misses its switch (also after scrolling).
+/// The visual track is decorative; the Button alone owns the interaction.
+/// The Dev dock uses this same reliable row, without changing its save gate.
+struct GamePreferenceSwitch: View {
+    let title: String
+    @Binding var isOn: Bool
+    var identifier: String
+
+    init(_ title: String, isOn: Binding<Bool>, identifier: String? = nil) {
+        self.title = title
+        self._isOn = isOn
+        self.identifier = identifier ?? title
+    }
+
+    var body: some View {
+        Button {
+            isOn.toggle()
+        } label: {
+            HStack(spacing: 12) {
+                Text(title)
+                    .foregroundStyle(Color.primary)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Capsule()
+                    .fill(isOn ? Color.green : Color.secondary.opacity(0.35))
+                    .overlay(alignment: isOn ? .trailing : .leading) {
+                        Circle()
+                            .fill(.white)
+                            .overlay {
+                                Image(systemName: isOn ? "checkmark" : "xmark")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(Color.black)
+                            }
+                            .frame(width: 24, height: 24)
+                            .padding(3)
+                    }
+                    .frame(width: 52, height: 30)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(isOn ? "On" : "Off")
+        .accessibilityHint(isOn ? "Turns off" : "Turns on")
+        .accessibilityIdentifier(identifier)
     }
 }
 

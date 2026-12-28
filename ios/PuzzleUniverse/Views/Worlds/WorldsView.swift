@@ -19,7 +19,7 @@ struct WorldsView: View {
 
     var body: some View {
         let complete = catalog.packs.reduce(0) { $0 + (WorldCollectionID.parse(store.activeWorldCollection($1, catalog: catalog).id)?.cycle ?? 0) }
-        TabScreen {
+        TabScreen(reservesNativeResumeAccessory: true) {
             TabHeader(title: "Atlas") {
                 if !shoulderHUD {
                     Label("\(complete)", systemImage: "rosette")
