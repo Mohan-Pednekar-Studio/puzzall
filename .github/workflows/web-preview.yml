@@ -1,10 +1,10 @@
-name: Logiverse web preview
+name: Sutark web preview
 on:
   pull_request:
-    paths: ['web/**', 'PuzzleCore/**', 'site/**', 'ios/PuzzleUniverse/Resources/Assets.xcassets/LeagueOrbit*.imageset/**', 'tools/assemble-site.mjs', 'tools/publish-web-branch.sh', 'tools/web-publish.test.mjs', '.github/workflows/web-preview.yml']
+    paths: ['web/**', 'PuzzleCore/**', 'site/**', 'ios/Sutark/Resources/Assets.xcassets/LeagueOrbit*.imageset/**', 'tools/assemble-site.mjs', 'tools/publish-web-branch.sh', 'tools/web-publish.test.mjs', '.github/workflows/web-preview.yml']
   push:
     branches: [main]
-    paths: ['web/**', 'PuzzleCore/**', 'site/**', 'ios/PuzzleUniverse/Resources/Assets.xcassets/LeagueOrbit*.imageset/**', 'tools/assemble-site.mjs', 'tools/publish-web-branch.sh', 'tools/web-publish.test.mjs', '.github/workflows/web-preview.yml']
+    paths: ['web/**', 'PuzzleCore/**', 'site/**', 'ios/Sutark/Resources/Assets.xcassets/LeagueOrbit*.imageset/**', 'tools/assemble-site.mjs', 'tools/publish-web-branch.sh', 'tools/web-publish.test.mjs', '.github/workflows/web-preview.yml']
   workflow_dispatch:
     inputs:
       internal_puzzles:
@@ -40,13 +40,12 @@ jobs:
           set -eu
           node embed-resources.mjs
           if [ "${{ inputs.internal_puzzles }}" = true ]; then
-            LOGIVERSE_INTERNAL_PUZZLES=true swift package --swift-sdk swift-6.4.4-RELEASE_wasm js -c release
+            SUTARK_INTERNAL_PUZZLES=true swift package --swift-sdk swift-6.4.4-RELEASE_wasm js -c release
           else
             swift package --swift-sdk swift-6.4.4-RELEASE_wasm js -c release
           fi
           mkdir -p dist/engine
-          cp index.html style.css app.js wasm-payload.js boards.js rewarded.js h5-test.js manifest.webmanifest dist/
-          cp ../ios/PuzzleUniverse/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png dist/icon.png
+          cp index.html style.css splash.js app.js wasm-payload.js boards.js rewarded.js h5-test.js manifest.webmanifest dist/
           python3 build-icons.py
           node stage-league-art.mjs
           cp -a .build/plugins/PackageToJS/outputs/Package/. dist/engine/
@@ -57,7 +56,7 @@ jobs:
           cp -a dist/engine/node_modules/@bjorn3/browser_wasi_shim/dist dist/engine/vendor/browser_wasi_shim/
           rm -rf dist/engine/node_modules
           test -s dist/engine/vendor/browser_wasi_shim/dist/index.js
-          gzip -n -9 -c dist/engine/LogiverseWeb.wasm > dist/engine/LogiverseWeb.wasm.gz
+          gzip -n -9 -c dist/engine/SutarkWeb.wasm > dist/engine/SutarkWeb.wasm.gz
           node pack-wasm.mjs
           node build-offline-shell.mjs
           test -s dist/service-worker.js
@@ -65,7 +64,7 @@ jobs:
           if [ "${{ inputs.internal_puzzles }}" = true ]; then rm -f dist/_headers; fi
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.internal_puzzles && 'logiverse-web-internal-puzzles' || 'logiverse-web-preview' }}
+          name: ${{ inputs.internal_puzzles && 'sutark-web-internal-puzzles' || 'sutark-web-preview' }}
           path: web/dist
           if-no-files-found: error
       # Exercise internal-only puzzles in PRs without changing the standard artifact.
@@ -74,17 +73,17 @@ jobs:
         working-directory: web
         run: |
           set -eu
-          LOGIVERSE_INTERNAL_PUZZLES=true swift package --swift-sdk swift-6.4.4-RELEASE_wasm js -c release
+          SUTARK_INTERNAL_PUZZLES=true swift package --swift-sdk swift-6.4.4-RELEASE_wasm js -c release
           rm -f dist/engine/payload-*.bin dist/engine/wasm-payload.json
           cp -a .build/plugins/PackageToJS/outputs/Package/. dist/engine/
-          gzip -n -9 -c dist/engine/LogiverseWeb.wasm > dist/engine/LogiverseWeb.wasm.gz
+          gzip -n -9 -c dist/engine/SutarkWeb.wasm > dist/engine/SutarkWeb.wasm.gz
           node pack-wasm.mjs
           node build-offline-shell.mjs
           rm -f dist/_headers
       - uses: actions/upload-artifact@v4
         if: ${{ github.event_name == 'pull_request' }}
         with:
-          name: logiverse-web-internal-puzzles
+          name: sutark-web-internal-puzzles
           path: web/dist
           if-no-files-found: error
   browser:
@@ -101,16 +100,16 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.internal_puzzles && 'logiverse-web-internal-puzzles' || 'logiverse-web-preview' }}
+          name: ${{ inputs.internal_puzzles && 'sutark-web-internal-puzzles' || 'sutark-web-preview' }}
           path: web/dist
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - name: Visible standard or explicit internal preview tests
         env:
-          LOGIVERSE_INTERNAL_PUZZLES: ${{ inputs.internal_puzzles }}
+          SUTARK_INTERNAL_PUZZLES: ${{ inputs.internal_puzzles }}
         run: |
-          if [ "$LOGIVERSE_INTERNAL_PUZZLES" = true ]; then
+          if [ "$SUTARK_INTERNAL_PUZZLES" = true ]; then
             npx playwright test --grep 'shared WASM engine and resources|internal Sliding Tiles'
           else
             npm run test:browser
@@ -118,12 +117,12 @@ jobs:
       - uses: actions/download-artifact@v4
         if: ${{ github.event_name == 'pull_request' }}
         with:
-          name: logiverse-web-internal-puzzles
+          name: sutark-web-internal-puzzles
           path: web/dist-internal
       - name: Internal Sliding Tiles visible puzzle regression
         if: ${{ github.event_name == 'pull_request' }}
         env:
-          LOGIVERSE_INTERNAL_PUZZLES: "true"
+          SUTARK_INTERNAL_PUZZLES: "true"
         run: |
           rm -rf dist
           mv dist-internal dist
@@ -131,7 +130,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: logiverse-browser-screens
+          name: sutark-browser-screens
           path: web/test-results/**/*.png
           if-no-files-found: warn
   deployment:
@@ -149,7 +148,7 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.internal_puzzles && 'logiverse-web-internal-puzzles' || 'logiverse-web-preview' }}
+          name: ${{ inputs.internal_puzzles && 'sutark-web-internal-puzzles' || 'sutark-web-preview' }}
           path: web/dist
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx playwright install --with-deps chromium webkit
@@ -169,7 +168,7 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v4
         with:
-          name: logiverse-web-preview
+          name: sutark-web-preview
           path: web/dist
       - name: Validate generated-branch publishing safety
         run: node --test tools/web-publish.test.mjs
@@ -179,27 +178,27 @@ jobs:
           # The standard engine uses the same released catalogue as the native public admission gate.
           # The isolated internal engine never contains the deployment headers.
           test -s web/dist/_headers
-          if grep -qi 'name="logiverse-h5-test-publisher"' web/dist/index.html; then exit 1; fi
+          if grep -qi 'name="sutark-h5-test-publisher"' web/dist/index.html; then exit 1; fi
           worker="$(sha256sum web/dist/service-worker.js | cut -d' ' -f1)"
           headers="$(sha256sum web/dist/_headers | cut -d' ' -f1)"
           node tools/assemble-site.mjs --ready --site site --web web/dist \
-            --out "$RUNNER_TEMP/logiverse-public-site" --worker-sha256 "$worker" --headers-sha256 "$headers"
-          node -e 'const fs=require("node:fs");fs.writeFileSync(process.argv[1],JSON.stringify({profile:"beta",sourceSha:process.env.GITHUB_SHA,features:{releasedCatalogue:"releasedKindsV1",devMode:false,internalPuzzles:false,mockPurchases:false,livePurchases:false,testAds:false,liveAds:false,rankedCompetition:false,localLeaguePractice:true,nativeSync:false}},null,2)+"\n")' "$RUNNER_TEMP/logiverse-public-site/web/release-features.json"
+            --out "$RUNNER_TEMP/sutark-public-site" --worker-sha256 "$worker" --headers-sha256 "$headers"
+          node -e 'const fs=require("node:fs");fs.writeFileSync(process.argv[1],JSON.stringify({profile:"beta",sourceSha:process.env.GITHUB_SHA,features:{releasedCatalogue:"releasedKindsV1",devMode:false,internalPuzzles:false,mockPurchases:false,livePurchases:false,testAds:false,liveAds:false,rankedCompetition:false,localLeaguePractice:true,nativeSync:false}},null,2)+"\n")' "$RUNNER_TEMP/sutark-public-site/web/release-features.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: logiverse-public-site
-          path: ${{ runner.temp }}/logiverse-public-site
+          name: sutark-public-site
+          path: ${{ runner.temp }}/sutark-public-site
           if-no-files-found: error
 
   publish-public:
     name: Publish checked public beta to hosting branch
-    if: ${{ github.ref == 'refs/heads/main' && !inputs.internal_puzzles && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ github.repository == 'mohanpednekar/sutark' && vars.SUTARK_PUBLIC_WEB_READY == 'true' && github.ref == 'refs/heads/main' && !inputs.internal_puzzles && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     needs: assemble-public
     runs-on: ubuntu-latest
     permissions:
       contents: write
     concurrency:
-      group: logiverse-public-site-publish
+      group: sutark-public-site-publish
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
@@ -210,7 +209,7 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v4
         with:
-          name: logiverse-public-site
-          path: ${{ runner.temp }}/logiverse-public-site
+          name: sutark-public-site
+          path: ${{ runner.temp }}/sutark-public-site
       - name: Update generated hosting branch only
-        run: bash tools/publish-web-branch.sh "$RUNNER_TEMP/logiverse-public-site" "$GITHUB_SHA"
+        run: bash tools/publish-web-branch.sh "$RUNNER_TEMP/sutark-public-site" "$GITHUB_SHA"

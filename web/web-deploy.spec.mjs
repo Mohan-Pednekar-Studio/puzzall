@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test'
 import {createHash} from 'node:crypto'
+import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {leagueArtPaths} from './league-art-files.mjs'
 
@@ -30,6 +31,8 @@ test('exact nested /web/ runtime respects production CSP, installs and preserves
   expect(manifestResponse.ok()).toBe(true)
   const manifest=await manifestResponse.json()
   expect(manifest.display).toBe('standalone')
+  expect(manifest.name).toBe('SuTark: Logic Puzzles')
+  expect(manifest.short_name).toBe('SuTark')
   for(const size of [192,512,1024]){
     const icon=manifest.icons.find(i=>i.sizes===size+'x'+size)
     expect(icon).toBeTruthy()
@@ -37,7 +40,11 @@ test('exact nested /web/ runtime respects production CSP, installs and preserves
     expect(png.ok()).toBe(true)
     const bytes=await png.body()
     expect(bytes.readUInt32BE(16)).toBe(size);expect(bytes.readUInt32BE(20)).toBe(size)
+    expect(bytes.equals(readFileSync(new URL('./brand/app-icon-dark-'+size+'.png',import.meta.url)))).toBe(true)
   }
+  const favicon=await page.request.get('/web/icon-32.png')
+  expect(favicon.ok()).toBe(true)
+  expect((await favicon.body()).equals(readFileSync(new URL('./brand/app-icon-dark-32.png',import.meta.url)))).toBe(true)
   const touch=await page.request.get('/web/icon-180.png')
   expect(touch.ok()).toBe(true)
   const touchBytes=await touch.body()
@@ -50,7 +57,7 @@ test('exact nested /web/ runtime respects production CSP, installs and preserves
   // but fetch it without a redirected response or mismatched URL metadata.
   const cachedIndex=await page.evaluate(async()=>{
     const registration=await navigator.serviceWorker.getRegistration()
-    const prefix='logiverse-preview-'+registration.scope+'-'
+    const prefix='sutark-preview-'+registration.scope+'-'
     const keys=(await caches.keys()).filter(key=>key.startsWith(prefix))
     if(keys.length!==1)return null
     const response=await (await caches.open(keys[0])).match(new URL('index.html',registration.scope).href)
@@ -76,15 +83,15 @@ test('exact nested /web/ runtime respects production CSP, installs and preserves
   expect(raw.length).toBe(payload.sourceBytes)
   expect(createHash('sha256').update(raw).digest('hex')).toBe(payload.sourceSha256)
   expect(raw.subarray(0,4).toString('hex')).toBe('0061736d')
-  const rawResponse=await page.request.get('/web/engine/LogiverseWeb.wasm')
+  const rawResponse=await page.request.get('/web/engine/SutarkWeb.wasm')
   expect(rawResponse.status()).toBe(404)
   const worker=await page.request.get('/web/service-worker.js')
   expect(worker.ok()).toBe(true)
   const workerSource=await worker.text()
-  for(const path of ['./engine/index.js','./engine/wasm-payload.json','./wasm-payload.js','./engine/vendor/browser_wasi_shim/dist/index.js','./icon-192.png','./icon-512.png',...leagueArtPaths.map(path=>'./'+path),...payload.parts.map(p=>'./engine/'+p.file)])expect(workerSource).toContain(path)
+  for(const path of ['./engine/index.js','./engine/wasm-payload.json','./wasm-payload.js','./splash.js','./brand-license.txt','./icon-32.png','./engine/vendor/browser_wasi_shim/dist/index.js','./icon-192.png','./icon-512.png',...leagueArtPaths.map(path=>'./'+path),...payload.parts.map(p=>'./engine/'+p.file)])expect(workerSource).toContain(path)
   expect(workerSource).not.toContain('/test/adapters/')
   expect(workerSource).not.toContain('package.json')
-  expect(workerSource).not.toContain('LogiverseWeb.wasm')
+  expect(workerSource).not.toContain('SutarkWeb.wasm')
   await page.getByRole('button',{name:'Sudoku planet',exact:true}).click()
   await page.getByRole('dialog',{name:'Sudoku',exact:true}).getByRole('button',{name:'Lunar',exact:true}).click()
   await page.getByRole('button',{name:'Got it',exact:true}).click()
@@ -151,12 +158,13 @@ test('corrupted same-size compressed engine bytes fail closed through the actual
   await page.goto('/web/')
   await expect(page.locator('#status')).toContainText('Web preview unavailable',{timeout:60000})
   await expect(page.getByRole('button',{name:'Atlas',exact:true})).toBeDisabled()
+  await expect(page.locator('#startupSplash')).toBeHidden()
   expect(intercepted).toBe(true)
 })
 
 test('an injected analytics beacon blocks the upgrade; clean HTML recovers the installed legacy redirected shell and real save',async({page,context})=>{
   test.setTimeout(240000)
-  const testCookie={name:'logiverse-test-worker',value:'legacy',url:'http://127.0.0.1:4173'}
+  const testCookie={name:'sutark-test-worker',value:'legacy',url:'http://127.0.0.1:4173'}
   await context.addCookies([testCookie])
   await page.goto('/web/?seed=42')
   await expect(page.getByRole('button',{name:'Atlas',exact:true})).toBeEnabled({timeout:60000})
@@ -165,7 +173,7 @@ test('an injected analytics beacon blocks the upgrade; clean HTML recovers the i
   // Response, not a simulated error or a manually edited game save.
   const oldKey=await page.evaluate(async()=>{
     const registration=await navigator.serviceWorker.getRegistration()
-    const prefix='logiverse-preview-'+registration.scope+'-'
+    const prefix='sutark-preview-'+registration.scope+'-'
     const keys=(await caches.keys()).filter(key=>key.startsWith(prefix))
     if(keys.length!==1)return null
     const cached=await (await caches.open(keys[0])).match(new URL('index.html',registration.scope).href)
@@ -189,7 +197,7 @@ test('an injected analytics beacon blocks the upgrade; clean HTML recovers the i
   const clean=await page.request.get('/web/')
   expect(clean.ok()).toBe(true)
   const cleanHash=createHash('sha256').update(await clean.body()).digest('hex')
-  const transformCookie={name:'logiverse-test-transform',value:'beacon',url:'http://127.0.0.1:4173'}
+  const transformCookie={name:'sutark-test-transform',value:'beacon',url:'http://127.0.0.1:4173'}
   await context.addCookies([{...testCookie,value:'current'},transformCookie])
   const transformed=await page.request.get('/web/')
   expect(transformed.ok()).toBe(true)
@@ -219,7 +227,7 @@ test('an injected analytics beacon blocks the upgrade; clean HTML recovers the i
   expect(installationOutcome).toBe('redundant')
   await expect.poll(()=>probe.evaluate(async old=>{
     const reg=await navigator.serviceWorker.getRegistration('/web/')
-    const keys=(await caches.keys()).filter(key=>key.startsWith('logiverse-preview-'+reg.scope+'-'))
+    const keys=(await caches.keys()).filter(key=>key.startsWith('sutark-preview-'+reg.scope+'-'))
     return !reg.installing&&!reg.waiting&&keys.length===1&&keys[0]===old
   },oldKey),{timeout:60000}).toBe(true)
   await expect(page.getByLabel('Photon Core')).toHaveText('9/10')
@@ -236,7 +244,7 @@ test('an injected analytics beacon blocks the upgrade; clean HTML recovers the i
   await expect.poll(()=>probe.evaluate(async old=>{
     const registration=await navigator.serviceWorker.getRegistration('/web/')
     if(!registration||registration.waiting||registration.active?.state!=='activated')return false
-    const keys=(await caches.keys()).filter(key=>key.startsWith('logiverse-preview-'+registration.scope+'-'))
+    const keys=(await caches.keys()).filter(key=>key.startsWith('sutark-preview-'+registration.scope+'-'))
     if(keys.length!==1||keys[0]===old)return false
     const cached=await (await caches.open(keys[0])).match(new URL('index.html',registration.scope).href)
     return cached?.redirected===false

@@ -176,11 +176,12 @@ export function client(credentials, fetcher = fetch) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const { ASC_KEY_ID: keyId, ASC_ISSUER_ID: issuerId, ASC_KEY_P8: key } = process.env;
+  if (process.env.BUNDLE_ID && process.env.BUNDLE_ID !== 'com.mohanpednekar.sutark') throw new Error('Refusing a different app identity');
   if (!keyId || !issuerId || !key) throw new Error('Set ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8');
   const catalog = JSON.parse(readFileSync(new URL('../PuzzleCore/Sources/PuzzleCore/Resources/gamecenter.json', import.meta.url), 'utf8'));
   const { failures } = await setUp({
     catalog,
-    bundleId: process.env.BUNDLE_ID || 'com.mohanpednekar.logiverse',
+    bundleId: process.env.BUNDLE_ID || 'com.mohanpednekar.sutark',
     request: client({ keyId, issuerId, key: key.includes('BEGIN') ? key : Buffer.from(key, 'base64').toString() }),
     apply: process.argv.includes('--apply'),
   });

@@ -11,6 +11,15 @@ final class MonetisationTests: XCTestCase {
         XCTAssertEqual(StoreRules.bundled.freeLevelsPerPack, 3)
     }
 
+    func testCatalogUsesTheNewAppProductNamespace() {
+        for rules in [StoreRules.standard, StoreRules.bundled] {
+            XCTAssertEqual(rules.products.plusMonthly, "com.mohanpednekar.sutark.plus.monthly")
+            XCTAssertEqual(rules.products.plusYearly, "com.mohanpednekar.sutark.plus.yearly")
+            XCTAssertEqual(rules.products.packPrefix, "com.mohanpednekar.sutark.pack.")
+            XCTAssertEqual(rules.odysseyProductID, "com.mohanpednekar.sutark.odyssey")
+        }
+    }
+
     func testDecodeIgnoresUnknownDifficultiesAndRejectsNegatives() throws {
         func json(_ change: (inout [String: Any]) -> Void) throws -> Data {
             var object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(rules)) as? [String: Any])

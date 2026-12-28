@@ -161,7 +161,7 @@ extension LeagueScoringTests {
         let day = DayKey(year: 2026, month: 12, day: 28)
         let ledger = ScoredLeagueWeek(week: LeagueWeek(containing: day), league: .asteroid, playerKey: 42)
         XCTAssertNil(ScoredLeaguePublication(ledger: ledger, verifiedBoardID: "old-time-board"))
-        XCTAssertNil(ScoredLeaguePublication(ledger: ledger, verifiedBoardID: "logiverse.internal.league.score.v3.1"))
+        XCTAssertNil(ScoredLeaguePublication(ledger: ledger, verifiedBoardID: "sutark.internal.league.score.v3.1"))
         XCTAssertEqual(ScoredLeaguePublication.maximumScore(in: .singularity), 4_200_000)
     }
 }
@@ -177,7 +177,7 @@ extension LeagueScoringTests {
         let reference = LeagueScoring.reference(for: session.puzzle)
         session.elapsed = reference.seconds
         XCTAssertNotNil(ledger.finish(attempt, session: session, at: start + reference.seconds))
-        let pub = try XCTUnwrap(ScoredLeaguePublication(ledger: ledger, verifiedBoardID: "logiverse.internal.league.score.v3.1"))
+        let pub = try XCTUnwrap(ScoredLeaguePublication(ledger: ledger, verifiedBoardID: "sutark.internal.league.score.v3.1"))
         let occurrence = pub.occurrence
         let during = occurrence.start.addingTimeInterval(300)
         func entry(_ player: UInt64, _ score: Int) -> ScoredLeaguePublication.Entry {

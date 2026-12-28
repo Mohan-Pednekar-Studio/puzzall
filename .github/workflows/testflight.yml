@@ -24,6 +24,16 @@ jobs:
     outputs:
       attempt: ${{ steps.admit.outputs.attempt }}
     steps:
+      - name: Verify fresh Sutark release identity before Mac admission
+        env:
+          APP_BUNDLE: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.sutark' }}
+          DEV_GROUP: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Sutark Dev' }}
+          NIGHTLY_GROUP: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'Sutark Nightly' }}
+        run: |
+          test "$GITHUB_REPOSITORY" = mohanpednekar/sutark
+          test "$APP_BUNDLE" = com.mohanpednekar.sutark
+          test "$DEV_GROUP" = 'Sutark Dev'
+          test "$NIGHTLY_GROUP" = 'Sutark Nightly'
       - id: admit
         uses: mohanpednekar/.github/actions/mac-admission@main
         with:
@@ -93,26 +103,26 @@ jobs:
     if: ${{ !cancelled() && needs.admission.outputs.attempt == format('{0}', github.run_attempt) && needs.preflight.outputs.ship == 'true' && (inputs.internal_only || (needs.native-tests.result == 'success' && needs.swift-codeql.result == 'success')) }}
     uses: mohanpednekar/.github/.github/workflows/ios-testflight.yml@main
     with:
-      project: ios/PuzzleUniverse.xcodeproj
-      scheme: PuzzleUniverse
+      project: ios/Sutark.xcodeproj
+      scheme: Sutark
       xcodegen-dir: ios
       version-file: ios/project.yml
-      bundle-id: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.logiverse' }}
+      bundle-id: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.sutark' }}
       # Keep the distinct Watch identifier; do not override every target with the phone ID.
       override-bundle-id: false
       ad-hoc-archive: true
       verify-watch-companion: true
-      dev-group: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Logiverse Dev' }}
+      dev-group: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Sutark Dev' }}
       runner: ${{ vars.MAC_RUNNER || 'macos-26' }}
       branch: main
       pinned-sha: ${{ inputs.expected_sha }}
       admitted-attempt: ${{ needs.admission.outputs.attempt }}
       internal-only: ${{ inputs.internal_only }}
       # Dev requires exact Linux success. Candidates also require native + Swift validation.
-      # Dev mode is compiled into internal-only builds alone (see ios/PuzzleUniverse/DevMode).
+      # Dev mode is compiled into internal-only builds alone (see ios/Sutark/DevMode).
       internal-build-settings: |-
-        LOGIVERSE_DEV_MODE=YES
-        LOGIVERSE_CANONICAL_SIGNING=YES
-      verify-internal-cloudkit-container: iCloud.com.mohanpednekar.logiverse.canonical-internal
+        SUTARK_DEV_MODE=YES
+        SUTARK_CANONICAL_SIGNING=YES
+      verify-internal-cloudkit-container: iCloud.com.mohanpednekar.sutark.canonical-internal
     secrets: inherit
 

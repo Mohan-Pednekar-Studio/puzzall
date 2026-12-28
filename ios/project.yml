@@ -1,4 +1,4 @@
-name: PuzzleUniverse
+name: Sutark
 options:
   bundleIdPrefix: com.mohanpednekar
   deploymentTarget:
@@ -19,39 +19,39 @@ settings:
     MARKETING_VERSION: 0.1.0
     CURRENT_PROJECT_VERSION: 1
     SWIFT_VERSION: "5.0"
-    LOGIVERSE_BUNDLE_ID: com.mohanpednekar.logiverse
-    # Dev mode (see ios/PuzzleUniverse/DevMode/DevMode.swift). The TestFlight workflow passes
-    # LOGIVERSE_DEV_MODE=YES to internal-only archives alone; every other build leaves it NO.
-    LOGIVERSE_DEV_MODE: "NO"
+    SUTARK_BUNDLE_ID: com.mohanpednekar.sutark
+    # Dev mode (see ios/Sutark/DevMode/DevMode.swift). The TestFlight workflow passes
+    # SUTARK_DEV_MODE=YES to internal-only archives alone; every other build leaves it NO.
+    SUTARK_DEV_MODE: "NO"
     # Separate signing opt-in, passed only by the guarded internal upload caller.
     # Defaults remain off; the runtime rollout is a separate source gate.
-    LOGIVERSE_CANONICAL_SIGNING: "NO"
+    SUTARK_CANONICAL_SIGNING: "NO"
     # AdMob. These are Google's public sample IDs, which only ever serve test ads.
-    LOGIVERSE_ADMOB_APP_ID: ca-app-pub-3940256099942544~1458002511
-    LOGIVERSE_ADMOB_REWARDED_UNIT: ca-app-pub-3940256099942544/1712485313
+    SUTARK_ADMOB_APP_ID: ca-app-pub-3940256099942544~1458002511
+    SUTARK_ADMOB_REWARDED_UNIT: ca-app-pub-3940256099942544/1712485313
     CODE_SIGN_STYLE: Automatic
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 
 targets:
-  PuzzleUniverse:
+  Sutark:
     type: application
     platform: iOS
     sources:
-      - path: PuzzleUniverse
+      - path: Sutark
       - path: Shared
     dependencies:
       - package: PuzzleCore
       - package: GoogleMobileAds
       # Google's OMID JS executor references JSContext in simulator builds.
       - sdk: JavaScriptCore.framework
-      - target: LogiverseWatch
+      - target: SutarkWatch
         embed: true
-      - target: LogiverseWidgets
+      - target: SutarkWidgets
         embed: true
     info:
-      path: PuzzleUniverse/Info.plist
+      path: Sutark/Info.plist
       properties:
-        CFBundleDisplayName: Logiverse
+        CFBundleDisplayName: SuTark
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.puzzle-games
@@ -60,20 +60,20 @@ targets:
         LSSupportsGameMode: true
         ITSAppUsesNonExemptEncryption: false
         # Asked for only when the player taps to see friends (Friends, from Profile).
-        NSGKFriendListUsageDescription: Logiverse shows your Game Center friends so you can play puzzles with them and compare times.
-        GADApplicationIdentifier: $(LOGIVERSE_ADMOB_APP_ID)
-        LogiverseRewardedAdUnit: $(LOGIVERSE_ADMOB_REWARDED_UNIT)
+        NSGKFriendListUsageDescription: SuTark shows your Game Center friends so you can play puzzles with them and compare times.
+        GADApplicationIdentifier: $(SUTARK_ADMOB_APP_ID)
+        SutarkRewardedAdUnit: $(SUTARK_ADMOB_REWARDED_UNIT)
         SKAdNetworkItems:
           - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
         # Empty unless both internal flags are passed. Never use a default container.
-        LogiverseCanonicalContainer: $(LOGIVERSE_CANONICAL_CONTAINER_EFFECTIVE)
+        SutarkCanonicalContainer: $(SUTARK_CANONICAL_CONTAINER_EFFECTIVE)
         UILaunchScreen:
           UIColorName: LaunchBackground
         UIApplicationSupportsIndirectInputEvents: true
         NSSupportsLiveActivities: true
         CFBundleURLTypes:
-          - CFBundleURLName: com.mohanpednekar.logiverse
-            CFBundleURLSchemes: [logiverse]
+          - CFBundleURLName: com.mohanpednekar.sutark
+            CFBundleURLSchemes: [sutark]
         UIRequiresFullScreen: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -84,29 +84,29 @@ targets:
           - UIInterfaceOrientationLandscapeRight
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(LOGIVERSE_BUNDLE_ID)
-        PRODUCT_NAME: PuzzleUniverse
-        # Compiles in dev mode when LOGIVERSE_DEV_MODE is YES (internal TestFlight builds only).
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(LOGIVERSE_DEV_MODE_CONDITION_$(LOGIVERSE_DEV_MODE)) $(LOGIVERSE_CANONICAL_INTERNAL_CONDITION_$(LOGIVERSE_DEV_MODE)_$(LOGIVERSE_CANONICAL_SIGNING))
-        LOGIVERSE_CANONICAL_INTERNAL_CONDITION_NO_NO: ""
-        LOGIVERSE_CANONICAL_INTERNAL_CONDITION_NO_YES: ""
-        LOGIVERSE_CANONICAL_INTERNAL_CONDITION_YES_NO: ""
-        LOGIVERSE_CANONICAL_INTERNAL_CONDITION_YES_YES: LOGIVERSE_CANONICAL_INTERNAL
-        LOGIVERSE_DEV_MODE_CONDITION_YES: LOGIVERSE_DEV_MODE
-        LOGIVERSE_DEV_MODE_CONDITION_NO: ""
+        PRODUCT_BUNDLE_IDENTIFIER: $(SUTARK_BUNDLE_ID)
+        PRODUCT_NAME: Sutark
+        # Compiles in dev mode when SUTARK_DEV_MODE is YES (internal TestFlight builds only).
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(SUTARK_DEV_MODE_CONDITION_$(SUTARK_DEV_MODE)) $(SUTARK_CANONICAL_INTERNAL_CONDITION_$(SUTARK_DEV_MODE)_$(SUTARK_CANONICAL_SIGNING))
+        SUTARK_CANONICAL_INTERNAL_CONDITION_NO_NO: ""
+        SUTARK_CANONICAL_INTERNAL_CONDITION_NO_YES: ""
+        SUTARK_CANONICAL_INTERNAL_CONDITION_YES_NO: ""
+        SUTARK_CANONICAL_INTERNAL_CONDITION_YES_YES: SUTARK_CANONICAL_INTERNAL
+        SUTARK_DEV_MODE_CONDITION_YES: SUTARK_DEV_MODE
+        SUTARK_DEV_MODE_CONDITION_NO: ""
         # Every build shares a keychain group with the widgets. Only the phone target can carry
         # the isolated CloudKit/Game Center entitlement template, and only when both explicit
         # internal archive settings are YES.
-        CODE_SIGN_ENTITLEMENTS: $(LOGIVERSE_CANONICAL_ENTITLEMENTS_$(LOGIVERSE_DEV_MODE)_$(LOGIVERSE_CANONICAL_SIGNING))
-        LOGIVERSE_CANONICAL_ENTITLEMENTS_NO_NO: Logiverse.entitlements
-        LOGIVERSE_CANONICAL_ENTITLEMENTS_NO_YES: Logiverse.entitlements
-        LOGIVERSE_CANONICAL_ENTITLEMENTS_YES_NO: Logiverse.entitlements
-        LOGIVERSE_CANONICAL_ENTITLEMENTS_YES_YES: CanonicalInternal.entitlements
-        LOGIVERSE_CANONICAL_CONTAINER_EFFECTIVE: $(LOGIVERSE_CANONICAL_CONTAINER_$(LOGIVERSE_DEV_MODE)_$(LOGIVERSE_CANONICAL_SIGNING))
-        LOGIVERSE_CANONICAL_CONTAINER_NO_NO: ""
-        LOGIVERSE_CANONICAL_CONTAINER_NO_YES: ""
-        LOGIVERSE_CANONICAL_CONTAINER_YES_NO: ""
-        LOGIVERSE_CANONICAL_CONTAINER_YES_YES: iCloud.com.mohanpednekar.logiverse.canonical-internal
+        CODE_SIGN_ENTITLEMENTS: $(SUTARK_CANONICAL_ENTITLEMENTS_$(SUTARK_DEV_MODE)_$(SUTARK_CANONICAL_SIGNING))
+        SUTARK_CANONICAL_ENTITLEMENTS_NO_NO: Sutark.entitlements
+        SUTARK_CANONICAL_ENTITLEMENTS_NO_YES: Sutark.entitlements
+        SUTARK_CANONICAL_ENTITLEMENTS_YES_NO: Sutark.entitlements
+        SUTARK_CANONICAL_ENTITLEMENTS_YES_YES: CanonicalInternal.entitlements
+        SUTARK_CANONICAL_CONTAINER_EFFECTIVE: $(SUTARK_CANONICAL_CONTAINER_$(SUTARK_DEV_MODE)_$(SUTARK_CANONICAL_SIGNING))
+        SUTARK_CANONICAL_CONTAINER_NO_NO: ""
+        SUTARK_CANONICAL_CONTAINER_NO_YES: ""
+        SUTARK_CANONICAL_CONTAINER_YES_NO: ""
+        SUTARK_CANONICAL_CONTAINER_YES_YES: iCloud.com.mohanpednekar.sutark.canonical-internal
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -114,110 +114,110 @@ targets:
         # The ad SDK needs its Objective-C categories linked.
         OTHER_LDFLAGS: $(inherited) -ObjC
         SUPPORTS_MACCATALYST: NO
-  LogiverseWatch:
+  SutarkWatch:
     type: application
     platform: watchOS
     sources:
-      - path: LogiverseWatch
+      - path: SutarkWatch
     dependencies:
       - package: PuzzleCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(LOGIVERSE_BUNDLE_ID).watchkitapp
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(LOGIVERSE_DEV_MODE_CONDITION_$(LOGIVERSE_DEV_MODE))
-        LOGIVERSE_DEV_MODE_CONDITION_YES: LOGIVERSE_DEV_MODE
-        LOGIVERSE_DEV_MODE_CONDITION_NO: ""
+        PRODUCT_BUNDLE_IDENTIFIER: $(SUTARK_BUNDLE_ID).watchkitapp
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(SUTARK_DEV_MODE_CONDITION_$(SUTARK_DEV_MODE))
+        SUTARK_DEV_MODE_CONDITION_YES: SUTARK_DEV_MODE
+        SUTARK_DEV_MODE_CONDITION_NO: ""
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Logiverse
+        INFOPLIST_KEY_CFBundleDisplayName: SuTark
         INFOPLIST_KEY_WKApplication: YES
-        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: $(LOGIVERSE_BUNDLE_ID)
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: $(SUTARK_BUNDLE_ID)
         INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "4"
         SKIP_INSTALL: YES
-  LogiverseWatchUITests:
+  SutarkWatchUITests:
     type: bundle.ui-testing
     platform: watchOS
     sources:
-      - path: LogiverseWatchUITests
+      - path: SutarkWatchUITests
     dependencies:
-      - target: LogiverseWatch
+      - target: SutarkWatch
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(LOGIVERSE_BUNDLE_ID).watchkitapp.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: $(SUTARK_BUNDLE_ID).watchkitapp.uitests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: LogiverseWatch
-  PuzzleUniverseTests:
+        TEST_TARGET_NAME: SutarkWatch
+  SutarkTests:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - path: PuzzleUniverseTests
+      - path: SutarkTests
     dependencies:
-      - target: PuzzleUniverse
+      - target: Sutark
       - package: PuzzleCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.mohanpednekar.logiverse.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.mohanpednekar.sutark.tests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_HOST: $(BUILT_PRODUCTS_DIR)/PuzzleUniverse.app/PuzzleUniverse
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Sutark.app/Sutark
         BUNDLE_LOADER: $(TEST_HOST)
 
-  PuzzleUniverseUITests:
+  SutarkUITests:
     type: bundle.ui-testing
     platform: iOS
     sources:
-      - path: PuzzleUniverseUITests
+      - path: SutarkUITests
     dependencies:
-      - target: PuzzleUniverse
+      - target: Sutark
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.mohanpednekar.logiverse.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.mohanpednekar.sutark.uitests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: PuzzleUniverse
+        TEST_TARGET_NAME: Sutark
 
   # Home and Lock Screen widgets and the Live Activity.
-  LogiverseWidgets:
+  SutarkWidgets:
     type: app-extension
     platform: iOS
     sources:
-      - path: LogiverseWidgets
+      - path: SutarkWidgets
       - path: Shared
-      - path: PuzzleUniverse/Theme/LevelBody.swift
+      - path: Sutark/Theme/LevelBody.swift
     dependencies:
       - package: PuzzleCore
     info:
-      path: LogiverseWidgets/Info.plist
+      path: SutarkWidgets/Info.plist
       properties:
-        CFBundleDisplayName: Logiverse
+        CFBundleDisplayName: SuTark
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(LOGIVERSE_BUNDLE_ID).widgets
+        PRODUCT_BUNDLE_IDENTIFIER: $(SUTARK_BUNDLE_ID).widgets
         TARGETED_DEVICE_FAMILY: "1,2"
-        CODE_SIGN_ENTITLEMENTS: LogiverseWidgets/LogiverseWidgets.entitlements
+        CODE_SIGN_ENTITLEMENTS: SutarkWidgets/SutarkWidgets.entitlements
         SKIP_INSTALL: YES
 
 schemes:
-  LogiverseWatch:
+  SutarkWatch:
     build:
       targets:
-        LogiverseWatch: all
+        SutarkWatch: all
     test:
       targets:
-        - LogiverseWatchUITests
-  PuzzleUniverse:
+        - SutarkWatchUITests
+  Sutark:
     build:
       targets:
-        PuzzleUniverse: all
+        Sutark: all
     run:
       # Local App Store products for running from Xcode. Nothing here exists in App Store
       # Connect yet; TestFlight builds use the in-app test store instead (see Purchases.live()).
-      storeKitConfiguration: Logiverse.storekit
+      storeKitConfiguration: Sutark.storekit
     test:
       targets:
-        - PuzzleUniverseTests
-        - PuzzleUniverseUITests
+        - SutarkTests
+        - SutarkUITests
