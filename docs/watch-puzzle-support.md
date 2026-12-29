@@ -11,7 +11,7 @@ Watch practice is a distinct, free local game, never a smaller board substituted
 | Light Up | 4×4 puzzle; actual numbered walls and light from current bulbs |
 | Lone Numbers | 4×4 puzzle; original visible numbers, shade/circle states |
 | Cage Math | 3×3 genuine arithmetic cages; dashed boundary, target and operator |
-| Maze | Next: path drawing/removal and undo per edge; not a number grid |
+| Maze | Genuine 5×5 passage maze; swipe draws and tap removes only existing edges |
 | Sliding Tiles | Excluded from all Watch distribution pending the clearance decision in puzzle-clearance.md |
 | Peg Solitaire | 5×5 cut-corner holes, real peg jumps and marked goal |
 | Tower of Hanoi, Water Jugs | Three pegs with real top-disc moves and ringed target; three measured jugs with real pours/capacity/target |
@@ -31,3 +31,5 @@ Third slice adds 3×3 Cage Math, 4×4 Jigsaw Sudoku and 4×4 Sum Cages. Original
 Fourth slice adds true miniature 4×4 Sudoku. Seeded search and singles-only clue removal use the existing Latin/region solver with four 2×2 boxes; no hardcoded puzzles. The validator, conflicts, completed groups, notes and hint cells use the correct size; the native Watch draws box boundaries and names them for VoiceOver. Phone 9×9 generation and calibrated/ranked/relay admission remain unchanged; the tiny board has a separate local ID. The 128-seed full actual tap/undo/round-trip tests now include Sudoku, with explicit box-only conflict and invalid-Latin-grid regressions. Actual native compilation and device legibility remain outstanding.
 
 Fifth slice adds Map Colouring using actual connected procedural maps and existing four-colour validation. Tap or Crown changes a whole region through GameSession.setRegion, one Undo group. Dense gapless map uses public region borders, distinct colour/symbol combinations, accessible region/colour names and a given marker; progress counts regions, not squares. The engine tests 128 seeds for whole-region edit, Undo, solution and save round-trip. No changes to regular phone sizes, canonical relay or ranked gameplay; device visuals remain unverified.
+
+Sixth slice adds Maze using actual generated perfect mazes. The tiny board draws real wall masks and literal traversed edges; swipe traces the legal prefix, duplicate strokes do nothing, a tap removes only an existing edge, and undo/removal accounting comes from GameSession. The board offers equivalent VoiceOver named edge actions and announces actual open directions. 128-seed actual edge-path validation and real visible-coordinate Watch gesture regression are included. Native proof pending.

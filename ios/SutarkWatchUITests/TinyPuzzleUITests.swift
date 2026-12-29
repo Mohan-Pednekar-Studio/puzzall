@@ -289,6 +289,40 @@ final class TinyPuzzleUITests: XCTestCase {
         }
     }
 
+    func testWatchMazeDrawsOnlyOnSwipeAndRemovesOnlyOnTap() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let open = app.buttons["tiny-picker-maze"]
+        for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeUp() }
+        for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeDown() }
+        XCTAssertTrue(open.exists && open.isHittable)
+        open.tap()
+        let replace = app.buttons["Start new"]
+        if replace.waitForExistence(timeout: 2) { replace.tap() }
+        let cells = (0..<25).map { app.descendants(matching: .any)["tiny-maze-cell-\($0)"].firstMatch }
+        XCTAssertTrue(cells.last!.waitForExistence(timeout: 15))
+        let from = try XCTUnwrap(cells.indices.first { cells[$0].label.contains("entrance") })
+        let openLabel = cells[from].label
+        let directions = [("east", 1), ("north", -5), ("south", 5)]
+        let choice = try XCTUnwrap(directions.first {
+            (0..<25).contains(from + $0.1) && openLabel.contains($0.0)
+        })
+        let to = from + choice.1
+        let start = cells[from].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = cells[to].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let midpoint = start.withOffset(CGVector(dx: (cells[to].frame.midX - cells[from].frame.midX) / 2,
+                                                 dy: (cells[to].frame.midY - cells[from].frame.midY) / 2))
+        XCTAssertTrue(cells[from].label.contains("No drawn edges"))
+        midpoint.tap() // An empty edge must do nothing.
+        XCTAssertTrue(cells[from].label.contains("No drawn edges"))
+        start.press(forDuration: 0.05, thenDragTo: end)
+        XCTAssertTrue(cells[from].label.contains("Drawn " + choice.0))
+        start.press(forDuration: 0.05, thenDragTo: end)
+        XCTAssertTrue(cells[from].label.contains("Drawn " + choice.0))
+        midpoint.tap()
+        XCTAssertTrue(cells[from].label.contains("No drawn edges"))
+    }
+
     func testWatchMovePuzzleSelectionUndoAndResumeUsesVisibleControls() throws {
         let app = XCUIApplication()
         app.launch()

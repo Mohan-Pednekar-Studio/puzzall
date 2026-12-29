@@ -34,7 +34,7 @@ final class TinyPuzzleTests: XCTestCase {
 
     func testWatchOnlyTypesUseCheckedBoardsAndCountProgress() throws {
         XCTAssertEqual(TinyPuzzle.canonicalCases.map(\.size), [3, 4, 3, 5])
-        XCTAssertEqual(TinyPuzzle.allCases.count, 20)
+        XCTAssertEqual(TinyPuzzle.allCases.count, 21)
         for type in TinyPuzzle.allCases {
             XCTAssertNil(type.symbols[0], "\(type) starts from empty")
             XCTAssertEqual(type.symbols.count, Set(type.symbols.map { $0 ?? -1 }).count)
@@ -63,7 +63,7 @@ final class TinyPuzzleTests: XCTestCase {
     }
 
     func testNewWatchClueGridsAreActuallyPlayableAndRoundTrip() throws {
-        let added = TinyPuzzle.allCases.filter { !TinyPuzzle.canonicalCases.contains($0) && !$0.kind.isMoveBased && $0 != .map }
+        let added = TinyPuzzle.allCases.filter { !TinyPuzzle.canonicalCases.contains($0) && !$0.kind.isMoveBased && $0 != .map && $0 != .maze }
         XCTAssertEqual(Set(added), [.futoshiki, .kropki, .skyscrapers, .nonogram, .lightUp, .loneNumbers, .cageMath, .jigsawSudoku, .sumCages, .sudoku])
         for type in added {
             for seed in UInt64(1)...128 {
@@ -216,6 +216,36 @@ final class TinyPuzzleTests: XCTestCase {
         }
         XCTAssertEqual(PuzzleGenerator.generate(kind: .mapColouring, difficulty: .easy, seed: 1).size, 6)
         XCTAssertFalse(TinyPuzzle.canonicalCases.contains(.map))
+    }
+
+    func testWatchMazeUsesLiteralSwipeEdgesAndTapRemoval() throws {
+        for seed in UInt64(1)...128 {
+            let puzzle = TinyPuzzle.maze.generate(seed: seed)
+            XCTAssertEqual(puzzle, TinyPuzzle.maze.generate(seed: seed))
+            XCTAssertEqual(puzzle.size, 5)
+            XCTAssertTrue(PuzzleValidator.validate(puzzle).isValid)
+            var session = GameSession(puzzle: puzzle)
+            let route = MazePath.solution(in: puzzle)
+            XCTAssertGreaterThan(route.count, 2)
+            let a = route[0], b = route[1], edge = MazeEdge(a, b)
+            let stroke = [a, b].map { MazePoint(x: Double($0 % 5) + 0.5, y: Double($0 / 5) + 0.5) }
+            XCTAssertEqual(MazePath.trace(stroke, in: puzzle), [a, b])
+            XCTAssertFalse(TinyPuzzle.maze.tap(a, session: &session))
+            XCTAssertFalse(session.removeMaze(edge))
+            XCTAssertTrue(session.drawMaze([a, b]))
+            XCTAssertEqual(session.mazeEdges, [edge])
+            XCTAssertFalse(session.drawMaze([a, b]))
+            XCTAssertTrue(session.removeMaze(edge))
+            XCTAssertTrue(session.mazeEdges.isEmpty)
+            XCTAssertEqual(session.mazeRemovals, 1)
+            XCTAssertFalse(session.removeMaze(edge))
+            XCTAssertTrue(session.drawMaze(route))
+            XCTAssertTrue(session.completed)
+            XCTAssertTrue(session.hasValidMazeState)
+            XCTAssertEqual(try JSONDecoder().decode(GameSession.self, from: JSONEncoder().encode(session)), session)
+        }
+        XCTAssertEqual(PuzzleGenerator.generate(kind: .maze, difficulty: .easy, seed: 1).size, 7)
+        XCTAssertFalse(TinyPuzzle.canonicalCases.contains(.maze))
     }
 
     func testPhoneSizesAreUnchanged() {

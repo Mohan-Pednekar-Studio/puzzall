@@ -350,6 +350,7 @@ private struct TinyPuzzleView: View {
                state.session.puzzle.kind == state.type.kind,
                state.session.puzzle.size == state.type.size,
                state.session.entries.count == state.session.puzzle.cellCount,
+               state.session.hasValidMazeState,
                PuzzleValidator.validate(state.session.puzzle).isValid {
                 type = state.type
                 game = state.session
@@ -425,7 +426,12 @@ private struct TinyPuzzleView: View {
             let boardHeight = max(0, proxy.size.height - footer - 2)
             let boardWidth = max(0, min(proxy.size.width - 4, boardHeight * 1.35))
             VStack(spacing: 2) {
-                if type.kind.isMoveBased {
+                if type == .maze {
+                    TinyMazeBoard(session: game, side: min(boardWidth, boardHeight)) { action, duration in
+                        editMaze(action, duration: duration, expected: game)
+                    }
+                    .frame(width: boardWidth, height: boardHeight)
+                } else if type.kind.isMoveBased {
                     TinyMoveBoard(game: game, size: CGSize(width: boardWidth, height: boardHeight),
                                   selection: selectedCell, tap: tapMoveTarget)
                 } else {
@@ -466,7 +472,7 @@ private struct TinyPuzzleView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .contentShape(Rectangle())
             .onAppear {
-                if !type.kind.isMoveBased { synchronizeCrown(); focusCrown() }
+                if !type.kind.isMoveBased && type != .maze { synchronizeCrown(); focusCrown() }
             }
             // Opening the menu or the rules leaves the board: its verdict goes with it.
             .onDisappear {
@@ -526,6 +532,7 @@ private struct TinyPuzzleView: View {
     }
 
     private func progressText(_ session: GameSession) -> String {
+        if type == .maze { return "\(session.mazeEdges.count) edges" }
         if type.kind.isMoveBased {
             if session.isStuck { return "Undo" }
             if let left = session.movesLeft { return "\(left) left" }
@@ -624,6 +631,28 @@ private struct TinyPuzzleView: View {
         focusCrown()
     }
 
+    private func editMaze(_ action: CanonicalBoardAction, duration: TimeInterval, expected: GameSession) {
+        guard WatchPracticeAccess.isAllowed, type == .maze, onBoard, !showRules,
+              scenePhase == .active, var current = game, current.puzzle == expected.puzzle,
+              current.history == expected.history, !current.completed else { return }
+        let firstMove = !ClockStart.isRunning(current)
+        let removing: Bool
+        let changed: Bool
+        switch action {
+        case .mazeDraw(let cells): changed = current.drawMaze(cells); removing = false
+        case .mazeRemove(let edge): changed = current.removeMaze(edge); removing = true
+        default: return
+        }
+        guard changed else { return }
+        if firstMove, !removing, duration.isFinite { current.elapsed += max(0, duration) }
+        verdict?.cancel(); stepping = nil; selectedCell = nil
+        clockArmed = !current.completed
+        game = current
+        persist()
+        if current.completed { recordSolve(type); play(.solved) }
+        else { play(removing ? .clear : .move) }
+    }
+
     private func tapMoveTarget(_ target: Int) {
         guard WatchPracticeAccess.isAllowed, type.kind.isMoveBased,
               var current = game, !current.completed else { return }
@@ -691,10 +720,10 @@ private struct TinyPuzzleView: View {
         guard WatchPracticeAccess.isAllowed, var current = game, let cell = current.undo() else { return }
         verdict?.cancel()
         stepping = nil
-        selectedCell = type.kind.isMoveBased ? nil : cell
+        selectedCell = type.kind.isMoveBased || type == .maze ? nil : cell
         clockArmed = true
         game = current
-        if !type.kind.isMoveBased { synchronizeCrown(); focusCrown() }
+        if !type.kind.isMoveBased && type != .maze { synchronizeCrown(); focusCrown() }
         persist()
         play(.undo)
     }
@@ -728,7 +757,7 @@ private struct TinyRulesView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("tiny-rules-description")
             Divider()
-            Text(type.kind.isMoveBased
+            Text(type == .maze ? "Swipe to draw · Tap to remove" : type.kind.isMoveBased
                  ? ([.sowing, .storehouse].contains(type) ? "Tap a tile or pit" : "Tap source then destination")
                  : "Tap to cycle · Crown to edit")
                 .font(.caption2)
