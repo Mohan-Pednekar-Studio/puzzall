@@ -4,7 +4,7 @@ import SwiftUI
 // The presentation uses real measured views, not a second puzzle selection.
 // Frames are in global coordinates until the overlay converts them to its own.
 enum BrandLaunchPart: Hashable {
-    case mark, wordmark, title, ring, middle, planet(Int)
+    case mark, wordmark, title, titleHindi, ring, middle, planet(Int)
     var isSource: Bool { self == .mark || self == .wordmark }
 }
 
@@ -73,6 +73,98 @@ extension View {
     }
 }
 
+/// The authored lettering layers share a 1200×629 transparent canvas.
+/// Use the same tight crops in the header and in motion, so the actual
+/// letterforms, not their transparent padding, determine the layout.
+enum BrandTitleScript: CaseIterable, Hashable {
+    case roman, hindi
+
+    var asset: String { self == .roman ? "BrandWordmarkRoman" : "BrandWordmarkHindi" }
+    var crop: CGRect {
+        switch self {
+        case .roman: CGRect(x: 25, y: 17, width: 1145, height: 324)
+        case .hindi: CGRect(x: 263, y: 314, width: 491, height: 218)
+        }
+    }
+    var target: BrandLaunchPart { self == .roman ? .title : .titleHindi }
+    var aspect: CGFloat { crop.width / crop.height }
+
+    static func showsHindi(in locale: Locale) -> Bool {
+        locale.region?.identifier == "IN"
+    }
+
+    func sourceFrame(in canvas: CGRect) -> CGRect {
+        let scale = min(canvas.width / 1200, canvas.height / 629)
+        let x = canvas.midX - 600 * scale
+        let y = canvas.midY - 314.5 * scale
+        return CGRect(x: x + crop.minX * scale, y: y + crop.minY * scale,
+                      width: crop.width * scale, height: crop.height * scale)
+    }
+}
+
+struct BrandTitleGlyph: View {
+    let script: BrandTitleScript
+
+    var body: some View {
+        GeometryReader { proxy in
+            let scale = min(proxy.size.width / script.crop.width, proxy.size.height / script.crop.height)
+            Color.clear.overlay(alignment: .topLeading) {
+                Image(script.asset)
+                    .resizable()
+                    .frame(width: 1200 * scale, height: 629 * scale)
+                    .offset(x: -script.crop.minX * scale, y: -script.crop.minY * scale)
+            }
+            .clipped()
+        }
+        .aspectRatio(script.aspect, contentMode: .fit)
+        .allowsHitTesting(false)
+    }
+}
+
+/// Only the Today title is branded; the original full lockup stays on the splash.
+/// The trailing streak/tutorial controls get their normal space first.
+struct BrandScreenTitle: View {
+    @Environment(\.locale) private var locale
+    let title: String
+
+    var body: some View {
+        Group {
+            if BrandTitleScript.showsHindi(in: locale) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: 9) {
+                        glyph(.roman, height: 36)
+                        glyph(.hindi, height: 27)
+                    }
+                    .fixedSize()
+                    glyph(.roman, height: 36).fixedSize()
+                    compactRoman
+                }
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    glyph(.roman, height: 36).fixedSize()
+                    compactRoman
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier("today-brand-wordmark")
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private var compactRoman: some View {
+        BrandTitleGlyph(script: .roman)
+            .brandLaunchFrame(.title)
+            .frame(maxWidth: BrandTitleScript.roman.aspect * 36, maxHeight: 36, alignment: .leading)
+    }
+
+    private func glyph(_ script: BrandTitleScript, height: CGFloat) -> some View {
+        BrandTitleGlyph(script: script)
+            .frame(width: script.aspect * height, height: height)
+            .brandLaunchFrame(script.target)
+    }
+}
+
 /// Fixed one-shot presentation; no game state writes and no synthetic slate.
 struct BrandOrbitSweep {
     static let holdDuration = 0.28
@@ -88,10 +180,7 @@ struct BrandOrbitSweep {
     init?(pieces: [BrandLaunchPart: BrandLaunchPiece], viewport: CGRect) {
         let necessary: [BrandLaunchPart] = [.mark, .wordmark, .title, .ring, .middle] + (0..<5).map { .planet($0) }
         guard !viewport.isEmpty, necessary.allSatisfy({ part in
-            guard let frame = pieces[part]?.frame else { return false }
-            return !frame.isEmpty && !frame.isInfinite && !frame.isNull
-                && frame.minX.isFinite && frame.minY.isFinite && frame.width.isFinite && frame.height.isFinite
-                && viewport.insetBy(dx: -2, dy: -2).contains(frame)
+            Self.validFrame(pieces[part]?.frame, viewport: viewport)
         }), let middle = pieces[.middle]?.art, case .emblem = middle,
               (0..<5).allSatisfy({ index in
                   guard let art = pieces[.planet(index)]?.art else { return false }
@@ -100,7 +189,16 @@ struct BrandOrbitSweep {
                   default: return false
                   }
               }) else { return nil }
-        self.pieces = pieces.filter { necessary.contains($0.key) }
+        // Hindi is optional and must be an actual visible chosen header layer.
+        let includesHindi = Self.validFrame(pieces[.titleHindi]?.frame, viewport: viewport)
+        self.pieces = pieces.filter { necessary.contains($0.key) || ($0.key == .titleHindi && includesHindi) }
+    }
+
+    static func validFrame(_ frame: CGRect?, viewport: CGRect) -> Bool {
+        guard let frame else { return false }
+        return !frame.isEmpty && !frame.isInfinite && !frame.isNull
+            && frame.minX.isFinite && frame.minY.isFinite && frame.width.isFinite && frame.height.isFinite
+            && viewport.insetBy(dx: -2, dy: -2).contains(frame)
     }
 
     func frame(_ part: BrandLaunchPart) -> CGRect { pieces[part]?.frame ?? .zero }
@@ -173,14 +271,16 @@ struct BrandLaunchHost<Content: View>: View {
         .onPreferenceChange(BrandLaunchGeometryKey.self) { latest in
             // A route, day, entitlement, or layout change can invalidate the
             // measured destination mid-sweep. Never land on stale art.
-            if let sweep, sweep.pieces.contains(where: { part, piece in
+            if let sweep, (sweep.pieces[.titleHindi] == nil
+                && BrandOrbitSweep.validFrame(latest[.titleHindi]?.frame, viewport: viewport)
+                || sweep.pieces.contains(where: { part, piece in
                 guard !part.isSource else { return false }
                 guard let next = latest[part], next.art == piece.art else { return true }
                 return abs(next.frame.midX - piece.frame.midX) > 2
                     || abs(next.frame.midY - piece.frame.midY) > 2
                     || abs(next.frame.width - piece.frame.width) > 2
                     || abs(next.frame.height - piece.frame.height) > 2
-            }) { complete() }
+            })) { complete() }
             pieces = latest
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { next in
@@ -267,7 +367,6 @@ private struct BrandSweepArtwork: View, Animatable {
             let local: (CGPoint) -> CGPoint = { CGPoint(x: $0.x - origin.x, y: $0.y - origin.y) }
             let mark = sweep.frame(.mark)
             let startWord = sweep.frame(.wordmark)
-            let endWord = sweep.frame(.title)
             let ring = sweep.frame(.ring)
             let t = BrandRevealMotion.smooth(progress)
             let artBlend = BrandRevealMotion.interval(progress, from: 0.38, to: 0.83)
@@ -328,13 +427,34 @@ private struct BrandSweepArtwork: View, Animatable {
                     .opacity(finishFade)
                 }
 
-                Image("BrandWordmark").resizable().scaledToFit()
-                    .frame(width: BrandOrbitSweep.lerp(startWord.width, endWord.width, progress),
-                           height: BrandOrbitSweep.lerp(startWord.height, endWord.height, progress))
-                    .position(local(BrandOrbitSweep.point(from: CGPoint(x:startWord.midX,y:startWord.midY),
-                                                          to: CGPoint(x:endWord.midX,y:endWord.midY),
-                                                          progress: progress, arc: 18)))
-                    .opacity(finishFade)
+                // Fade the non-title strokes at their original location.
+                // Each authored script then follows a separate arc to its
+                // own measured destination; an absent script fades away.
+                ZStack {
+                    Image("BrandWordmarkAccents").resizable().scaledToFit()
+                    Image("BrandWordmarkDescriptor").resizable().scaledToFit()
+                }
+                .frame(width: startWord.width, height: startWord.height)
+                .position(local(CGPoint(x: startWord.midX, y: startWord.midY)))
+                .opacity(1 - BrandRevealMotion.interval(progress, from: 0.05, to: 0.35))
+
+                ForEach(BrandTitleScript.allCases, id: \.self) { script in
+                    let start = script.sourceFrame(in: startWord)
+                    let hasTarget = sweep.pieces[script.target] != nil
+                    let end = hasTarget ? sweep.frame(script.target)
+                        : start.offsetBy(dx: 28, dy: -22)
+                    let travel = script == .roman ? progress
+                        : BrandRevealMotion.clamp((progress - 0.12) / 0.88)
+                    BrandTitleGlyph(script: script)
+                        .frame(width: BrandOrbitSweep.lerp(start.width, end.width, travel),
+                               height: BrandOrbitSweep.lerp(start.height, end.height, travel))
+                        .position(local(BrandOrbitSweep.point(
+                            from: CGPoint(x: start.midX, y: start.midY),
+                            to: CGPoint(x: end.midX, y: end.midY),
+                            progress: travel, arc: script == .roman ? 18 : -25)))
+                        .opacity(hasTarget ? finishFade
+                            : 1 - BrandRevealMotion.interval(progress, from: 0.16, to: 0.72))
+                }
             }
             .opacity(BrandRevealMotion.interval(progress, from: 0, to: 0.10))
         }

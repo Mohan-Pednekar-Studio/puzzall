@@ -37,7 +37,15 @@ final class BrandLoadingTests: XCTestCase {
         for index in 0..<5 {
             pieces[.planet(index)] = .init(frame: frame.offsetBy(dx: CGFloat(index * 20), dy: 100), art: .locked)
         }
+        let romanOnly = BrandOrbitSweep(pieces: pieces, viewport: viewport)
+        XCTAssertNotNil(romanOnly)
+        XCTAssertNil(romanOnly?.pieces[.titleHindi])
+        let hindi = CGRect(x: 112, y: 80, width: 60, height: 27)
+        pieces[.titleHindi] = .init(frame: hindi)
+        XCTAssertEqual(BrandOrbitSweep(pieces: pieces, viewport: viewport)?.frame(.titleHindi), hindi)
+        pieces[.titleHindi] = .init(frame: hindi.offsetBy(dx: 500, dy: 0))
         XCTAssertNotNil(BrandOrbitSweep(pieces: pieces, viewport: viewport))
+        XCTAssertNil(BrandOrbitSweep(pieces: pieces, viewport: viewport)?.pieces[.titleHindi])
         XCTAssertEqual(Set(BrandOrbitSweep.roles.filter { $0 >= 0 }), Set(0...5))
         let start = CGPoint(x: 10, y: 20), end = CGPoint(x: 200, y: 300)
         XCTAssertEqual(BrandOrbitSweep.point(from: start, to: end, progress: 0), start)
@@ -46,6 +54,28 @@ final class BrandLoadingTests: XCTestCase {
         XCTAssertNil(BrandOrbitSweep(pieces: pieces, viewport: viewport))
         pieces.removeValue(forKey: .planet(3))
         XCTAssertNil(BrandOrbitSweep(pieces: pieces, viewport: viewport))
+    }
+
+    func testBrandTitleLocaleUsesRegionNotLanguage() {
+        for identifier in ["en_IN", "hi_IN", "mr_IN", "kn_IN"] {
+            XCTAssertTrue(BrandTitleScript.showsHindi(in: Locale(identifier: identifier)), identifier)
+        }
+        for identifier in ["en_US", "hi_GB", "en_GB", "sa_NP", "en"] {
+            XCTAssertFalse(BrandTitleScript.showsHindi(in: Locale(identifier: identifier)), identifier)
+        }
+    }
+
+    func testSeparateScriptCropsStartAtExactSplashLayerPositions() {
+        let canvas = CGRect(x: 40, y: 80, width: 300, height: 157.25)
+        let roman = BrandTitleScript.roman.sourceFrame(in: canvas)
+        let hindi = BrandTitleScript.hindi.sourceFrame(in: canvas)
+        XCTAssertEqual(roman, CGRect(x: 46.25, y: 84.25, width: 286.25, height: 81))
+        XCTAssertEqual(hindi, CGRect(x: 105.75, y: 158.5, width: 122.75, height: 54.5))
+        XCTAssertNotEqual(roman.midY, hindi.midY)
+        XCTAssertEqual(BrandTitleScript.roman.target, .title)
+        XCTAssertEqual(BrandTitleScript.hindi.target, .titleHindi)
+        XCTAssertEqual(roman.width / roman.height, BrandTitleScript.roman.aspect, accuracy: 1e-10)
+        XCTAssertEqual(hindi.width / hindi.height, BrandTitleScript.hindi.aspect, accuracy: 1e-10)
     }
 
     func testReadyAndVisibleActiveGenerationGatePreventsDuplicateOrStaleFinish() {

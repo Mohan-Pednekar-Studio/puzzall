@@ -24,3 +24,10 @@ Baseline: **e8c386fe6779dfcc418973e77882497c9fd3c510**, after League #232. This 
 5. **Watch and journey presentation/animations** — audit actual tiny boards and connection/status screens, verify full native post-merge screen tour. Keep existing approved League presentation and later cinematic work separate; deadline dialog remains its own true readout.
 
 An app-owned sheet is not automatically defective merely because it uses a system sheet presenter. Audit actual content density, consistency and action semantics, preserve native focus/keyboard/assistive affordances, and require real screenshot evidence before declaring the remaining groups done.
+
+
+### Today title and launch transition
+
+The Today header uses the approved decorative Latin **SuTark** lettering only, with **सुतर्क** on its right when the device's locale region is India and both wordmarks fit without squeezing the existing streak/tutorial controls. No geographic permissions, IP lookup, storefront lookup or language test is used. Compact headers fall back to the Latin name alone. The date belongs to the Daily Challenge section, not the brand title. The full splash lockup remains unchanged.
+
+During the one-shot launch sweep, the two authored script layers travel independently from the full lockup to their measured header destinations. Optional Devanagari fades if there is no visible destination; descriptor and ornament layers fade rather than landing in the title. The existing constellation-to-orbit motion, actual-save readiness, fallback, Reduce Motion and accessibility behavior remain intact. The same glyph crops are used during motion and at rest. No new haptic or gameplay interaction is introduced.

@@ -1335,13 +1335,7 @@ struct TabHeader<Trailing: View>: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 if reportsBrandTitle {
-                    Image("BrandWordmark")
-                        .resizable().scaledToFit()
-                        .frame(maxWidth: 152, maxHeight: 78)
-                        .brandLaunchFrame(.title)
-                        .accessibilityLabel(title)
-                        .accessibilityIdentifier("today-brand-wordmark")
-                        .accessibilityAddTraits(.isHeader)
+                    BrandScreenTitle(title: title)
                 } else {
                     Text(title)
                         .font(.system(.largeTitle, design: .rounded, weight: .heavy))
@@ -1361,6 +1355,7 @@ struct TabHeader<Trailing: View>: View {
             }
             Spacer(minLength: 0)
             trailing
+                .layoutPriority(reportsBrandTitle ? 1 : 0)
         }
         .padding(.top, 2)
     }
