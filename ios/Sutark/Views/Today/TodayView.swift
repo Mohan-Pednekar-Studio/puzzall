@@ -37,7 +37,7 @@ struct TodayView: View {
             }
             .id(last.puzzle.id)
         }) {
-            TabHeader(title: "SuTark", subtitle: today.date().formatted(date: .abbreviated, time: .omitted), reportsBrandTitle: true) {
+            TabHeader(title: "SuTark", reportsBrandTitle: true) {
                 if TutorialAvailability.isEnabled && !store.initialTutorialClaimed && store.totalSolved == 0 && store.gameToContinue == nil {
                     TutorialLessonLink(kind: .latinSquare, starter: true) {
                         Image(systemName: "lightbulb.fill")
@@ -90,7 +90,13 @@ struct TodayView: View {
 
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
-                    SectionTitle(text: "Daily Challenge").layoutPriority(1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        SectionTitle(text: "Daily Challenge")
+                        Text(today.date().formatted(date: .abbreviated, time: .omitted))
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.65))
+                    }
+                    .layoutPriority(1)
                     if let opportunity = PuzzleReminderSnapshot.read(store: store, purchases: purchases, authority: authority).daily,
                        opportunity.isActionable(at: store.now()) {
                         ViewThatFits(in: .horizontal) {
