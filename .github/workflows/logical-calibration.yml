@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   sample:
-    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'measure-logical-difficulty'
+    if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'measure-logical-difficulty' || github.event.label.name == 'measure-logical-difficulty-deep')
     runs-on: ubuntu-latest
     container: swift:6.0-noble
     timeout-minutes: 25
@@ -22,7 +22,7 @@ jobs:
       matrix:
         shard: [0, 1, 2, 3]
     env:
-      LOGICAL_CALIBRATION_SEEDS: ${{ inputs.seed_count || 3 }}
+      LOGICAL_CALIBRATION_SEEDS: ${{ inputs.seed_count || (github.event.label.name == 'measure-logical-difficulty-deep' && 10 || 3) }}
       LOGICAL_CALIBRATION_SHARD: ${{ matrix.shard }}
       LOGICAL_CALIBRATION_SHARDS: 4
     steps:
@@ -43,7 +43,7 @@ jobs:
     needs: sample
     runs-on: ubuntu-latest
     env:
-      LOGICAL_CALIBRATION_SEEDS: ${{ inputs.seed_count || 3 }}
+      LOGICAL_CALIBRATION_SEEDS: ${{ inputs.seed_count || (github.event.label.name == 'measure-logical-difficulty-deep' && 10 || 3) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

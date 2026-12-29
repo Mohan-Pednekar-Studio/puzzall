@@ -20,3 +20,13 @@ test('fail closed on missing or contradictory sample evidence', () => {
   assert.throws(() => report([r,row('beginner','4','measured','expert')].join('\n')));
   assert.throws(() => report(row('beginner','4','outsideProofBudget','expert')));
 });
+
+
+test('anchors preserve full seed identity and distinguish effort from proof work', () => {
+  const a = 'CALIBRATION_V1 maze beginner 18446744073709551615 measured easy depth=0 decisive=3 effort=50 operations=20';
+  const b = 'CALIBRATION_V1 maze expert 18446744073709551614 measured easy depth=0 decisive=7 effort=100 operations=30';
+  const summary = report([b,a].join('\n')).families.maze;
+  assert.equal(summary.anchors.easy.smallestProof.seed, '18446744073709551615');
+  assert.equal(summary.anchors.easy.longestEffort.seed, '18446744073709551614');
+  assert.throws(() => report(a, {expectedFamilies: Number.NaN}));
+});

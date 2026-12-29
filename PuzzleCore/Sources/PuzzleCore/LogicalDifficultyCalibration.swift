@@ -389,12 +389,30 @@ public enum LogicalDifficultyCalibration {
                 var limited = clues
                 for (index, line) in lines.enumerated() {
                     for (cells, clue) in [(line, clues[index][0]), (Array(line.reversed()), clues[index][1])] {
+                        if clue > 0 {
+                            // At position i, a height h can leave at most
+                            // n-h visible taller towers later, and at most
+                            // i+1 towers before/including itself. So
+                            // h <= n+i+1-clue. This elementary visibility
+                            // bound prevents inflating a straightforward
+                            // edge-clue deduction into hypothetical logic.
+                            for (i,cell) in cells.enumerated() {
+                                let ceiling = min(n, n+i+1-clue)
+                                masks[cell] &= LogicalDifficultyCalibration.all(ceiling)
+                            }
+                        }
                         if clue == 1 { masks[cells[0]] &= Mask(1) << n }
                         if clue == n {
                             for (i, cell) in cells.enumerated() { masks[cell] &= Mask(1) << (i + 1) }
                         }
                     }
-                    if line.filter({ masks[$0].nonzeroBitCount > 1 }).count > unresolvedLimit {
+                    let open = line.filter { masks[$0].nonzeroBitCount > 1 }
+                    var combinations = 1
+                    for cell in open { combinations = min(82, combinations*masks[cell].nonzeroBitCount) }
+                    // A line with several nearly forced cells can still have
+                    // a small support table. Do not force a higher band just
+                    // because there happen to be four instead of three blanks.
+                    if open.count > unresolvedLimit && !(unresolvedLimit > 1 && combinations <= 81) {
                         limited[index] = [0, 0]
                     }
                 }
@@ -535,6 +553,63 @@ public enum LogicalDifficultyCalibration {
         }
     }
 
+    /// Candidate pairs/triples in an all-different unit give an elementary
+    /// combined deduction: exactly k possible symbols in k cells reserve
+    /// those symbols. This is not a guessed branch. Limit to ordinary
+    /// small-domain boards; large permutation boards have their own anchors.
+    private static func smallHallSets(_ work: inout [Mask], unit: [Int]) -> Bool {
+        let eligible = unit.filter { (2...3).contains(work[$0].nonzeroBitCount) }
+        func reserve(_ cells: [Int], _ symbols: Mask, work: inout [Mask]) -> Bool {
+            let set = Set(cells)
+            for i in unit where !set.contains(i) {
+                work[i] &= ~symbols
+                if work[i] == 0 { return false }
+            }
+            return true
+        }
+        for (i,a) in eligible.enumerated() {
+            for (j,b) in eligible.enumerated() where j > i {
+                let pair = work[a] | work[b]
+                if pair.nonzeroBitCount == 2 {
+                    if !reserve([a,b], pair, work: &work) { return false }
+                }
+                for c in eligible.dropFirst(j+1) {
+                    // Earlier pair elimination can leave a singleton; don't
+                    // count the same already-forced cell as a new clue.
+                    if work[a].nonzeroBitCount < 2 || work[b].nonzeroBitCount < 2 || work[c].nonzeroBitCount < 2 { continue }
+                    let symbols = work[a] | work[b] | work[c]
+                    if symbols.nonzeroBitCount == 3 && !reserve([a,b,c], symbols, work: &work) { return false }
+                }
+            }
+        }
+        return true
+    }
+
+    /// If every possible location of a symbol in an all-different unit lies
+    /// in another unit, the latter cannot put that symbol elsewhere. Classic
+    /// row/box and region/line interactions, independent of board size.
+    private static func intersectUnits(_ work: inout [Mask], model: Model) -> Bool {
+        let sets = model.units.map { Set($0) }
+        for (i,unit) in model.units.enumerated() {
+            for j in model.units.indices where j != i {
+                let overlap = sets[i].intersection(sets[j])
+                if overlap.count <= 1 { continue }
+                let apart = unit.filter { !overlap.contains($0) }
+                let other = model.units[j].filter { !overlap.contains($0) }
+                if apart.isEmpty || other.isEmpty { continue }
+                let outsideSymbols = apart.reduce(Mask(0)) { $0 | work[$1] }
+                let insideSymbols = overlap.reduce(Mask(0)) { $0 | work[$1] }
+                let reserved = insideSymbols & ~outsideSymbols
+                if reserved == 0 { continue }
+                for cell in other {
+                    work[cell] &= ~reserved
+                    if work[cell] == 0 { return false }
+                }
+            }
+        }
+        return true
+    }
+
     /// Fixed-point direct deductions, then optional hidden singles and
     /// constraint intersections. Repeat applications are not a higher tier.
     private static func propagate(_ work: inout [Mask], model: Model, combined: Bool,
@@ -557,8 +632,10 @@ public enum LogicalDifficultyCalibration {
                         if cells.isEmpty { return .contradiction }
                         if cells.count == 1 { work[cells[0]] = bit }
                     }
+                    if model.n <= 9 && !smallHallSets(&work, unit: unit) { return .contradiction }
                 }
             }
+            if combined && model.n <= 9 && !intersectUnits(&work, model: model) { return .contradiction }
             guard (combined ? model.combinedRule(&work) : model.directRule(&work)), !work.contains(0) else { return .contradiction }
             if work.allSatisfy({ $0.nonzeroBitCount == 1 }) {
                 return model.check(work.map { $0.trailingZeroBitCount }) ? .solved : .contradiction

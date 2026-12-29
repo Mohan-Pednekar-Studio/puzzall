@@ -110,6 +110,7 @@ enum MoveDifficultyProof {
                 var frontier: [(state: State, path: [Step])] = [(state, [])]
                 var seen: Set<State> = [state]
                 var chosen: [Step]? = nil
+                var bestGain = 0, bestLength = 1, tied = false
                 for level in 1...horizon where moves + level <= movesAllowed {
                     var next = [(state: State, path: [Step])]()
                     for node in frontier {
@@ -120,23 +121,35 @@ enum MoveDifficultyProof {
                             next.append((step.state, node.path + [step]))
                         }
                     }
-                    let improved = next.filter { rank($0.state) < prior }
-                    if let best = improved.map({ rank($0.state) }).min() {
-                        let ties = improved.filter { rank($0.state) == best }
-                        if ties.count == 1 { chosen = ties[0].path }
-                        // Multiple improving endpoints: no speculative tie
-                        // break using the hidden answer or precomputed route.
-                        break
+                    // If a visible local plan actually finishes, any route to
+                    // the same target state is equivalent. Otherwise compare
+                    // the rate of improvement in the public goal metric, not
+                    // the hidden shortest route. A two/three-move plan can
+                    // resolve poor or tied greedy choices. No arbitrary
+                    // selection among equally promising *distinct* endpoints.
+                    if let finish = next.first(where: { $0.state == target }) {
+                        chosen = finish.path; tied = false; break
+                    }
+                    for endpoint in next {
+                        let gain = prior - rank(endpoint.state)
+                        guard gain > 0 else { continue }
+                        let lhs = gain * bestLength, rhs = bestGain * level
+                        if chosen == nil || lhs > rhs || (lhs == rhs && level < bestLength) {
+                            bestGain = gain; bestLength = level; chosen = endpoint.path; tied = false
+                        } else if lhs == rhs && level == bestLength {
+                            tied = true
+                        }
                     }
                     frontier = next
                     if frontier.isEmpty { break }
                 }
+                if tied { chosen = nil }
                 guard let plan = chosen, let end = plan.last else { break }
                 state = end.state; moves += plan.count
                 if plan.count > 1 { work.decisions += 1 }
             }
             if state == target {
-                return Result(status: .measured, band: horizon == 1 ? .beginner : .easy,
+                return Result(status: .measured, band: work.decisions == 0 ? .beginner : .easy,
                               decisions: work.decisions, operations: limit-work.budget)
             }
         }
