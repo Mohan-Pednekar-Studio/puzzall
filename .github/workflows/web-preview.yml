@@ -192,7 +192,7 @@ jobs:
 
   publish-public:
     name: Publish checked public beta to hosting branch
-    if: ${{ github.repository == 'mohanpednekar/pentastellar' && vars.PENTASTELLAR_PUBLIC_WEB_READY == 'true' && github.ref == 'refs/heads/main' && !inputs.internal_puzzles && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ (github.repository == 'mohanpednekar/pentastellar' || github.repository == 'Mohan-Pednekar-Studio/pentastellar') && github.repository_id == '1504612837' && vars.PENTASTELLAR_PUBLIC_WEB_READY == 'true' && github.ref == 'refs/heads/main' && !inputs.internal_puzzles && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     needs: assemble-public
     runs-on: ubuntu-latest
     permissions:

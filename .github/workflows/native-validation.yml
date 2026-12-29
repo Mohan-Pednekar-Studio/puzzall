@@ -32,12 +32,14 @@ jobs:
           DEV_GROUP: ${{ vars.TESTFLIGHT_DEV_GROUP || 'PentaStellar Dev' }}
           NIGHTLY_GROUP: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'PentaStellar Nightly' }}
         run: |
-          test "$GITHUB_REPOSITORY" = mohanpednekar/pentastellar
+          set -eu
+          case "$GITHUB_REPOSITORY" in mohanpednekar/pentastellar|Mohan-Pednekar-Studio/pentastellar) ;; *) exit 1 ;; esac
+          test "$GITHUB_REPOSITORY_ID" = '1504612837'
           test "$APP_BUNDLE" = com.mohanpednekar.pentastellar
           test "$DEV_GROUP" = 'PentaStellar Dev'
           test "$NIGHTLY_GROUP" = 'PentaStellar Nightly'
       - id: admit
-        uses: mohanpednekar/.github/actions/mac-admission@c0d77a668d6353e35ab4d1fc9d43cda1a06c0b56
+        uses: mohanpednekar/.github/actions/mac-admission@9181459f7a64eedcdef1e5236ccee9e332a63e35
         with:
           queue-id: ${{ inputs.queue_id }}
           expected-sha: ${{ inputs.expected_sha }}

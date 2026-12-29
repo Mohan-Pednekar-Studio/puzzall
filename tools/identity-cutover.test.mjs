@@ -37,11 +37,16 @@ test('fresh storefront and Game Center catalogs do not target prior app',()=>{
   }
 })
 test('new release and native entrypoints fail closed before external cutover',()=>{
-  for(const name of ['testflight','native-validation']){
+  for(const name of ['testflight','native-validation','swift-review','screenshots']){
     const workflow=read('.github/workflows/'+name+'.yml')
-    assert.match(workflow,/test "\$GITHUB_REPOSITORY" = mohanpednekar\/pentastellar[\s\S]*test "\$APP_BUNDLE" = com\.mohanpednekar\.pentastellar[\s\S]*test "\$DEV_GROUP" = 'PentaStellar Dev'[\s\S]*actions\/mac-admission@c0d77a668d6353e35ab4d1fc9d43cda1a06c0b56/)
+    assert.ok(workflow.includes('case "$GITHUB_REPOSITORY" in mohanpednekar/pentastellar|Mohan-Pednekar-Studio/pentastellar) ;; *) exit 1 ;; esac'))
+    assert.ok(workflow.includes('test "$GITHUB_REPOSITORY_ID" = \'1504612837\''))
+    assert.match(workflow,/actions\/mac-admission@9181459f7a64eedcdef1e5236ccee9e332a63e35/)
+    if(['testflight','native-validation'].includes(name))assert.match(workflow,/test "\$APP_BUNDLE" = com\.mohanpednekar\.pentastellar[\s\S]*test "\$DEV_GROUP" = 'PentaStellar Dev'/)
   }
-  assert.match(read('.github/workflows/web-preview.yml'),/github\.repository == 'mohanpednekar\/pentastellar' && vars\.PENTASTELLAR_PUBLIC_WEB_READY == 'true'/)
+  const identity="(github.repository == 'mohanpednekar/pentastellar' || github.repository == 'Mohan-Pednekar-Studio/pentastellar') && github.repository_id == '1504612837'"
+  for(const name of ['testflight-bootstrap','web-preview','store-setup','game-center-setup','xcode-cloud-discovery'])assert.ok(read('.github/workflows/'+name+'.yml').includes(identity),name)
+  assert.ok(read('.github/workflows/web-preview.yml').includes(identity+" && vars.PENTASTELLAR_PUBLIC_WEB_READY == 'true'"))
   assert.match(read('tools/publish-web-branch.sh'),/^branch=pentastellar-web-public$/m)
   for(const page of ['site/index.html','site/ios/index.html','site/watch/index.html','site/README.md']){
     const source=read(page)
