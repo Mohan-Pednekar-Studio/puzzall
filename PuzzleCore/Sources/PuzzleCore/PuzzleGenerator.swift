@@ -155,7 +155,7 @@ public enum PuzzleValidator {
 
         let rulesOK: Bool
         switch p.kind {
-        case .sudoku: rulesOK = n == 9 && Sudoku.isValidSolution(p.solution)
+        case .sudoku: rulesOK = n == 9 ? Sudoku.isValidSolution(p.solution) : TinySudoku.valid(p)
         case .futoshiki: rulesOK = Futoshiki.isValidSolution(n: n, p.solution, inequalities: p.inequalities)
         case .takuzu: rulesOK = Takuzu.isValidSolution(n: n, p.solution)
         case .nonogram:
@@ -211,7 +211,12 @@ public enum PuzzleValidator {
 
         let count: Int
         switch p.kind {
-        case .sudoku: count = Sudoku.countSolutions(p.givens.map { $0 ?? 0 })
+        case .sudoku:
+            if rulesOK && p.givens.allSatisfy({ $0.map { (1...n).contains($0) } ?? true }) {
+                let grid = p.givens.map { $0 ?? 0 }
+                count = n == 9 ? Sudoku.countSolutions(grid)
+                    : JigsawSudoku.countSolutions(n: n, grid: grid, layout: TinySudoku.layout)
+            } else { count = 0 }
         case .futoshiki: count = Futoshiki.countSolutions(n: n, grid: p.givens.map { $0 ?? 0 }, inequalities: p.inequalities)
         case .takuzu: count = Takuzu.countSolutions(p.givens.map { $0 ?? -1 }, n: n)
         case .nonogram: count = Nonogram.countSolutions(n: n, rows: p.rowClues, cols: p.columnClues)
@@ -255,7 +260,9 @@ public enum PuzzleValidator {
             let logicOK: Bool
             switch p.kind {
             case .sudoku:
-                logicOK = Sudoku.solvableWithSingles(p.givens.map { $0 ?? 0 })
+                let grid = p.givens.map { $0 ?? 0 }
+                logicOK = n == 9 ? Sudoku.solvableWithSingles(grid)
+                    : JigsawSudoku.solvableByLogic(n: n, grid: grid, layout: TinySudoku.layout)
             case .futoshiki:
                 logicOK = Futoshiki.solvableByLogic(n: n, grid: p.givens.map { $0 ?? 0 }, inequalities: p.inequalities)
             case .takuzu:
@@ -321,7 +328,9 @@ public enum Rules {
     /// Cells that currently break a rule, for highlighting in the UI.
     public static func conflicts(in p: Puzzle, entries: [Int?]) -> Set<Int> {
         switch p.kind {
-        case .sudoku: Sudoku.conflicts(entries)
+        case .sudoku:
+            p.size == 9 ? Sudoku.conflicts(entries) :
+                TinySudoku.matches(p) && entries.count == 16 ? JigsawSudoku.conflicts(in: p, entries: entries) : []
         case .futoshiki: Futoshiki.conflicts(n: p.size, entries, inequalities: p.inequalities)
         case .takuzu: Takuzu.conflicts(n: p.size, entries)
         case .nonogram: Nonogram.conflicts(n: p.size, entries, rows: p.rowClues, cols: p.columnClues)
@@ -358,10 +367,8 @@ public enum Rules {
         var groups = (0..<n).map { r in (0..<n).map { r * n + $0 } }
         groups += (0..<n).map { c in (0..<n).map { $0 * n + c } }
         if p.kind == .sudoku {
-            for b in 0..<9 {
-                let r0 = (b / 3) * 3, c0 = (b % 3) * 3
-                groups.append((0..<9).map { (r0 + $0 / 3) * n + c0 + $0 % 3 })
-            }
+            if n == 9 { groups += Array(Sudoku.units.suffix(9)) }
+            else if TinySudoku.matches(p) { groups += TinySudoku.boxes }
         }
         if p.kind == .jigsawSudoku { groups += Regions.groups(p.layout ?? []) }
         if p.kind == .sumCages { groups += SumCages.boxes(n) + (p.cages ?? []).map(\.cells) }

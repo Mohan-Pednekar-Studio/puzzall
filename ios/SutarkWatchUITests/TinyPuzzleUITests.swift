@@ -234,7 +234,7 @@ final class TinyPuzzleUITests: XCTestCase {
     func testWatchCageAndRegionCluesAreAccessibleAndPlayable() {
         let app = XCUIApplication()
         app.launch()
-        for (type, count, clue) in [("cageMath", 9, "Cage"), ("jigsawSudoku", 16, "Irregular region"), ("sumCages", 16, "Cage")] {
+        for (type, count, clue) in [("cageMath", 9, "Cage"), ("jigsawSudoku", 16, "Irregular region"), ("sumCages", 16, "Cage"), ("sudoku", 16, "Box")] {
             let open = app.buttons["tiny-picker-\(type)"]
             for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeUp() }
             for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeDown() }

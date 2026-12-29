@@ -5,7 +5,7 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
     case latin, binary, magic, queens
     case futoshiki, kropki, skyscrapers, nonogram, lightUp, loneNumbers
     case peg, sowing, storehouse, hanoi, jugs
-    case cageMath, jigsawSudoku, sumCages
+    case cageMath, jigsawSudoku, sumCages, sudoku
     /// The dormant canonical relay currently exposes entries only, not clue
     /// metadata. New local practice families may never enter that path until
     /// a matched presentation schema and device handoff are verified.
@@ -19,13 +19,13 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         // The n-queens problem on five squares. Never the bare word "Queens" (see the clearance doc).
         case .queens: "Five Queens"
         case .futoshiki, .kropki, .skyscrapers, .nonogram, .lightUp, .loneNumbers,
-             .peg, .sowing, .storehouse, .hanoi, .jugs, .cageMath, .jigsawSudoku, .sumCages: kind.displayName
+             .peg, .sowing, .storehouse, .hanoi, .jugs, .cageMath, .jigsawSudoku, .sumCages, .sudoku: kind.displayName
         }
     }
     public var size: Int {
         switch self {
         case .latin, .magic, .futoshiki, .skyscrapers, .sowing, .hanoi, .jugs, .cageMath: 3
-        case .binary, .kropki, .nonogram, .lightUp, .loneNumbers, .storehouse, .jigsawSudoku, .sumCages: 4
+        case .binary, .kropki, .nonogram, .lightUp, .loneNumbers, .storehouse, .jigsawSudoku, .sumCages, .sudoku: 4
         case .queens, .peg: 5
         }
     }
@@ -49,6 +49,7 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         case .cageMath: "1–3 once per line; each outlined cage must match its target and operation"
         case .jigsawSudoku: "1–4 once in each row, column, and outlined irregular region"
         case .sumCages: "1–4 once per line and 2×2 box; each dashed cage adds to its total, with no repeats"
+        case .sudoku: "1–4 once in every row, column and 2×2 box"
         }
     }
     public var kind: PuzzleKind {
@@ -71,6 +72,7 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         case .cageMath: .cageMath
         case .jigsawSudoku: .jigsawSudoku
         case .sumCages: .sumCages
+        case .sudoku: .sudoku
         }
     }
 
@@ -79,7 +81,7 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
     public var symbols: [Int?] {
         switch self {
         case .latin, .futoshiki, .skyscrapers, .cageMath: [nil, 1, 2, 3]
-        case .kropki, .jigsawSudoku, .sumCages: [nil, 1, 2, 3, 4]
+        case .kropki, .jigsawSudoku, .sumCages, .sudoku: [nil, 1, 2, 3, 4]
         case .binary, .nonogram, .lightUp, .loneNumbers: [nil, 1, 0]
         case .magic: [nil] + (1...9).map(Optional.some)
         case .queens: [nil, 1, 0]
@@ -108,6 +110,10 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
             return puzzle
         case .latin, .binary:
             return generateSmallGrid(seed: seed)
+        case .sudoku:
+            let puzzle = TinySudoku.generate(seed: seed)
+            precondition(PuzzleValidator.validate(puzzle).isValid)
+            return puzzle
         case .peg, .sowing, .storehouse, .hanoi, .jugs:
             let puzzle = PuzzleGenerator.generate(kind: kind, difficulty: .beginner, seed: seed)
             precondition(puzzle.size == size && PuzzleValidator.validate(puzzle).isValid)

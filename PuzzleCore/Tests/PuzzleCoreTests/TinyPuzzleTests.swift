@@ -34,7 +34,7 @@ final class TinyPuzzleTests: XCTestCase {
 
     func testWatchOnlyTypesUseCheckedBoardsAndCountProgress() throws {
         XCTAssertEqual(TinyPuzzle.canonicalCases.map(\.size), [3, 4, 3, 5])
-        XCTAssertEqual(TinyPuzzle.allCases.count, 18)
+        XCTAssertEqual(TinyPuzzle.allCases.count, 19)
         for type in TinyPuzzle.allCases {
             XCTAssertNil(type.symbols[0], "\(type) starts from empty")
             XCTAssertEqual(type.symbols.count, Set(type.symbols.map { $0 ?? -1 }).count)
@@ -64,7 +64,7 @@ final class TinyPuzzleTests: XCTestCase {
 
     func testNewWatchClueGridsAreActuallyPlayableAndRoundTrip() throws {
         let added = TinyPuzzle.allCases.filter { !TinyPuzzle.canonicalCases.contains($0) && !$0.kind.isMoveBased }
-        XCTAssertEqual(Set(added), [.futoshiki, .kropki, .skyscrapers, .nonogram, .lightUp, .loneNumbers, .cageMath, .jigsawSudoku, .sumCages])
+        XCTAssertEqual(Set(added), [.futoshiki, .kropki, .skyscrapers, .nonogram, .lightUp, .loneNumbers, .cageMath, .jigsawSudoku, .sumCages, .sudoku])
         for type in added {
             for seed in UInt64(1)...128 {
                 let puzzle = type.generate(seed: seed)
@@ -146,6 +146,39 @@ final class TinyPuzzleTests: XCTestCase {
             }
             XCTAssertTrue(witnessedUndo, "\(type) must have nontrivial reversible play")
         }
+    }
+
+    func testMiniSudokuHasActualTwoByTwoBoxesAndSeparateIdentity() throws {
+        let tiny = TinyPuzzle.sudoku.generate(seed: 7)
+        let phone = PuzzleGenerator.generate(kind: .sudoku, difficulty: .easy, seed: 7)
+        XCTAssertEqual(tiny.size, 4)
+        XCTAssertEqual(phone.size, 9)
+        XCTAssertNotEqual(tiny.id, phone.id)
+        XCTAssertTrue(PuzzleValidator.validate(tiny).isValid)
+        XCTAssertTrue(PuzzleValidator.validate(phone).isValid)
+        XCTAssertEqual(Rules.groups(of: tiny).count, 12)
+        XCTAssertEqual(Array(Rules.groups(of: tiny).suffix(4)), [[0, 1, 4, 5], [2, 3, 6, 7], [8, 9, 12, 13], [10, 11, 14, 15]])
+        // A repeated number on a diagonal of the same box is a rule violation
+        // even though there is no repeated number in a row or column.
+        var entries = Array<Int?>(repeating: nil, count: 16)
+        entries[0] = 1
+        entries[5] = 1
+        XCTAssertEqual(Rules.conflicts(in: tiny, entries: entries), [0, 5])
+        let merelyLatin = (0..<16).map { ($0 / 4 + $0 % 4) % 4 + 1 }
+        let invalid = Puzzle(kind: .sudoku, difficulty: .easy, seed: 7, size: 4,
+                             givens: merelyLatin.map(Optional.some), solution: merelyLatin,
+                             layout: TinySudoku.layout)
+        XCTAssertFalse(PuzzleValidator.validate(invalid).isValid)
+        let malformed = Puzzle(kind: .sudoku, difficulty: .easy, seed: 7, size: 4,
+                               givens: tiny.givens, solution: tiny.solution)
+        XCTAssertFalse(PuzzleValidator.validate(malformed).isValid)
+        let session = GameSession(puzzle: tiny)
+        let hint = try XCTUnwrap(Hints.next(for: session))
+        XCTAssertTrue((hint.area + hint.focus).allSatisfy { (0..<16).contains($0) })
+        XCTAssertEqual(FriendHint.choices(for: tiny).count, 12)
+        XCTAssertEqual(FriendHint(area: .box, index: 3).cells(for: tiny), [10, 11, 14, 15])
+        XCTAssertFalse(FriendHint(area: .box, index: 4).isValid(for: tiny))
+        XCTAssertFalse(TinyPuzzle.canonicalCases.contains(.sudoku))
     }
 
     func testPhoneSizesAreUnchanged() {

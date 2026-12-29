@@ -970,7 +970,7 @@ private struct TinyBoard: View {
     @ViewBuilder
     private var clueLayer: some View {
         let n = display.size
-        if display.kind == .jigsawSudoku, display.layout.count == n * n {
+        if (display.kind == .jigsawSudoku || display.kind == .sudoku), display.layout.count == n * n {
             boundaryPath(ids: display.layout, inset: 0)
                 .stroke(Color.white.opacity(0.8), lineWidth: 2)
                 .accessibilityHidden(true)
@@ -1110,6 +1110,9 @@ private struct TinyBoard: View {
         if display.kind == .jigsawSudoku, display.layout.indices.contains(index) {
             return ", Irregular region \(display.layout[index] + 1)"
         }
+        if display.kind == .sudoku, display.layout.indices.contains(index) {
+            return ", Box \(display.layout[index] + 1)"
+        }
         if let cageIndex = display.cages.firstIndex(where: { $0.cells.contains(index) }) {
             let cage = display.cages[cageIndex]
             let box = display.kind == .sumCages ? ", Box \((r / 2) * (n / 2) + c / 2 + 1)" : ""
@@ -1153,6 +1156,7 @@ private struct TinyBoard: View {
         case .skyscrapers: "Numbers once per line, count visible towers"
         case .cageMath: "One through three per line; follow each cage operation and target"
         case .jigsawSudoku: "One through four per row, column, and outlined region"
+        case .sudoku: "One through four per row, column and two by two box"
         case .sumCages: "One through four per row, column and box; follow each cage total"
         default: "Each row and column contains 1, 2, 3"
         }
