@@ -34,6 +34,11 @@ extension League {
     }
 }
 
+private enum LeagueCarouselMotion: Equatable {
+    case prepared(LeagueResult)
+    case landed(LeagueResult)
+}
+
 /// The League tab: today's league puzzle, this week's standings and the ladder. League play
 /// starts only here, so a player always knows when a solve counts (and that it has no Hint or
 /// Check). Everything shown comes from `LeagueState` and the seeded field in PuzzleCore.
@@ -50,7 +55,7 @@ struct LeagueView: View {
     @State private var isOnScreen = false
     /// Whether a promotion flight from this screen is in the air.
     @State private var isFlying = false
-    @State private var carouselArrival: LeagueResult?
+    @State private var carouselMotion: LeagueCarouselMotion?
     /// The others in this week's group; rivals are built off the main thread (each day's reference needs its puzzle).
     @State private var field: [LeagueRival] = []
     @State private var fieldKey = ""
@@ -72,7 +77,7 @@ struct LeagueView: View {
                 // The persistent Dev dock queues a deliberate visual replay
                 // while minimizing. Weekly preview must consume that cue too.
                 .onAppear { isOnScreen = true; flyIfPromoted() }
-                .onDisappear { isOnScreen = false }
+                .onDisappear { isOnScreen = false; carouselMotion = nil }
                 .onChange(of: deck.isActive) { _, active in if active { flyIfPromoted() } }
                 .onChange(of: store.leagueFlightCue) { flyIfPromoted() }
         } else if let authority, authority.weeklyLeagueConfigured {
@@ -109,7 +114,7 @@ struct LeagueView: View {
                         .font(.caption).foregroundStyle(.secondary)
                         .accessibilityIdentifier("league-practice-notice")
                 }
-                LadderStrip(state: state, arrival: carouselArrival) { rulesLeague = $0 }
+                LadderStrip(state: state, motion: carouselMotion) { rulesLeague = $0 }
             }
             let standings = state.hasJoined && authority == nil
                 ? WeekStandings(state: state, week: week, today: today,
@@ -295,12 +300,21 @@ struct LeagueView: View {
                              leagueCue: .init(league: to, direction: descent ? .descent : .ascent),
                              departure: descent ? nil : (journey ? .voyage : .launch),
                              arrival: descent ? .relegated : Self.arrival(to: to),
-                             onHidden: onHidden,
+                             onHidden: {
+                                 // Stage the prior focus while the flight still covers the page.
+                                 // A separate acknowledgement transaction can then animate it.
+                                 if store.saveGeneration == generation, let settledResult {
+                                     carouselMotion = .prepared(settledResult)
+                                 }
+                                 onHidden()
+                             },
                              onFinish: {
                                  isFlying = false
-                                 if deck.isActive, deck.landingAt != nil, store.saveGeneration == generation,
+                                 if deck.isActive, deck.landingAt != nil, isOnScreen, store.saveGeneration == generation,
                                     let settledResult, store.league.league == settledResult.next {
-                                     carouselArrival = settledResult
+                                     carouselMotion = .landed(settledResult)
+                                 } else {
+                                     carouselMotion = nil
                                  }
                                  // Let the deck finish updating its current flight before trying
                                  // the next pending promotion.
@@ -318,7 +332,7 @@ struct LeagueView: View {
                 guard await authority.perform(.acknowledgeLeague(expected: result.week), in: store) else { return }
                 if result.outcome == .up {
                     Haptics.shared.play(Self.arrival(to: result.next), grandeur: Self.grandeur(to: result.next))
-                } else if let event = Self.haptic(for: result.outcome) { Haptics.shared.play(event) }
+                } else if result.leftLeague != true, let event = Self.haptic(for: result.outcome) { Haptics.shared.play(event) }
             }
             return
         }
@@ -807,7 +821,7 @@ private struct LadderStrip: View {
     @GestureState private var orbitGestureActive = false
     @State private var nativePanActive = false
     let state: LeagueState
-    var arrival: LeagueResult? = nil
+    var motion: LeagueCarouselMotion? = nil
     let inspect: (League) -> Void
 
     private let order = League.allCases
@@ -907,17 +921,30 @@ private struct LadderStrip: View {
         .onDisappear { reset() }
         .onChange(of: state.league) { _, _ in reset() }
         .onChange(of: state.hasJoined) { _, _ in reset() }
-        .onChange(of: arrival) { _, result in
-            guard let result, state.hasJoined, state.league == result.next,
-                  let previous = order.firstIndex(of: result.league), !reduceMotion,
-                  !typeSize.isAccessibilitySize, typeSize < .xxxLarge else { return }
-            // The finished result film returns to the real new league.
-            // Rotate from its previous place without a fake detent or rank.
-            reset()
-            focus = Double(previous)
-            pull = 0
-            settledOwned = false
-            settle(ownIndex)
+        .onChange(of: motion) { _, motion in
+            guard state.hasJoined, !reduceMotion,
+                  !typeSize.isAccessibilitySize, typeSize < .xxxLarge else { reset(); return }
+            switch motion {
+            case .some(.prepared(let result)):
+                guard state.league == result.next, let previous = order.firstIndex(of: result.league) else { reset(); return }
+                // This update arrives under the opaque film. No synthetic drag or haptic.
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    reset()
+                    focus = Double(previous)
+                    pull = 0
+                    settledOwned = false
+                }
+            case .some(.landed(let result)):
+                guard state.league == result.next,
+                      let previous = order.firstIndex(of: result.league),
+                      position == Double(previous), dragStart == nil else { reset(); return }
+                // A later, acknowledged landing animates from the already-rendered prior focus.
+                settle(ownIndex)
+            case nil:
+                reset()
+            }
         }
     }
 
