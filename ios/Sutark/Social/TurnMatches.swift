@@ -35,12 +35,14 @@ final class TurnMatches {
 
     private(set) var items: [Item] = []
     private(set) var failed = false
+    /// Only a successful read for this account and revision can supply a Profile activity count.
+    private(set) var confirmedScope: SocialAccountScope?
     @ObservationIgnored private var readFence = SocialReadFence()
 
     private init() {}
 
     func resetForAccount(_ key: String?) {
-        if readFence.update(identity: key) { items = []; failed = false }
+        if readFence.update(identity: key) { items = []; failed = false; confirmedScope = nil }
     }
 
     func refresh() async {
@@ -48,6 +50,7 @@ final class TurnMatches {
         resetForAccount(key)
         guard let key, let scope = GameCenter.accountScope, scope.identity == key,
               let token = readFence.begin(identity: key) else { return }
+        confirmedScope = nil
         do {
             let games = try await GKTurnBasedMatch.loadMatches()
             guard readFence.accepts(token, actualIdentity: GameCenter.actualAccount) else { return }
@@ -69,11 +72,14 @@ final class TurnMatches {
                 loaded.append((last, Item(game: game, match: match, scope: scope, hintText: hintText)))
             }
             guard readFence.accepts(token, actualIdentity: GameCenter.actualAccount) else { return }
+            guard GameCenter.isCurrent(scope) else { return }
             items = loaded.sorted { $0.0 > $1.0 }.map(\.1)
             failed = false
+            confirmedScope = scope
         } catch {
-            guard readFence.accepts(token, actualIdentity: GameCenter.actualAccount) else { return }
-            items = []; failed = true
+            guard readFence.accepts(token, actualIdentity: GameCenter.actualAccount),
+                  GameCenter.isCurrent(scope) else { return }
+            items = []; failed = true; confirmedScope = nil
         }
     }
 
