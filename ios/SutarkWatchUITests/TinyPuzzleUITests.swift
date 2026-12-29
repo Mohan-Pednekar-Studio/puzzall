@@ -323,6 +323,34 @@ final class TinyPuzzleUITests: XCTestCase {
         XCTAssertTrue(cells[from].label.contains("No drawn edges"))
     }
 
+    func testWatchKnightUsesNextNumberAndLegalLandingOnly() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let open = app.buttons["tiny-picker-knight"]
+        for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeUp() }
+        for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeDown() }
+        XCTAssertTrue(open.exists && open.isHittable)
+        open.tap()
+        let replace = app.buttons["Start new"]
+        if replace.waitForExistence(timeout: 2) { replace.tap() }
+        let cells = (0..<25).map { app.buttons["tiny-cell-\($0)"] }
+        XCTAssertTrue(cells.last!.waitForExistence(timeout: 15))
+        let next = app.staticTexts["tiny-progress"].label.replacingOccurrences(of: "Next: ", with: "")
+        XCTAssertNotNil(Int(next))
+        let landing = try XCTUnwrap(cells.first { $0.isEnabled && $0.isHittable &&
+            ($0.value as? String)?.contains("legal knight landing") == true })
+        landing.tap()
+        XCTAssertTrue((landing.value as? String)?.hasPrefix(next) == true)
+        let undo = bar(app, "tiny-undo")
+        if undo.exists && undo.isEnabled {
+            undo.tap()
+            XCTAssertTrue((landing.value as? String)?.hasPrefix("Empty") == true)
+            XCTAssertEqual(app.staticTexts["tiny-progress"].label, "Next: " + next)
+        } else {
+            XCTAssertTrue(app.staticTexts["tiny-progress"].label.contains("Solved"))
+        }
+    }
+
     func testWatchMovePuzzleSelectionUndoAndResumeUsesVisibleControls() throws {
         let app = XCUIApplication()
         app.launch()

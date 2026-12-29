@@ -34,7 +34,7 @@ final class TinyPuzzleTests: XCTestCase {
 
     func testWatchOnlyTypesUseCheckedBoardsAndCountProgress() throws {
         XCTAssertEqual(TinyPuzzle.canonicalCases.map(\.size), [3, 4, 3, 5])
-        XCTAssertEqual(TinyPuzzle.allCases.count, 21)
+        XCTAssertEqual(TinyPuzzle.allCases.count, 22)
         for type in TinyPuzzle.allCases {
             XCTAssertNil(type.symbols[0], "\(type) starts from empty")
             XCTAssertEqual(type.symbols.count, Set(type.symbols.map { $0 ?? -1 }).count)
@@ -63,7 +63,7 @@ final class TinyPuzzleTests: XCTestCase {
     }
 
     func testNewWatchClueGridsAreActuallyPlayableAndRoundTrip() throws {
-        let added = TinyPuzzle.allCases.filter { !TinyPuzzle.canonicalCases.contains($0) && !$0.kind.isMoveBased && $0 != .map && $0 != .maze }
+        let added = TinyPuzzle.allCases.filter { !TinyPuzzle.canonicalCases.contains($0) && !$0.kind.isMoveBased && $0 != .map && $0 != .maze && $0 != .knight }
         XCTAssertEqual(Set(added), [.futoshiki, .kropki, .skyscrapers, .nonogram, .lightUp, .loneNumbers, .cageMath, .jigsawSudoku, .sumCages, .sudoku])
         for type in added {
             for seed in UInt64(1)...128 {
@@ -246,6 +246,49 @@ final class TinyPuzzleTests: XCTestCase {
         }
         XCTAssertEqual(PuzzleGenerator.generate(kind: .maze, difficulty: .easy, seed: 1).size, 7)
         XCTAssertFalse(TinyPuzzle.canonicalCases.contains(.maze))
+    }
+
+    func testWatchKnightTourUsesOnlyNextLegalKnightJump() throws {
+        var hasIllegalExample = false
+        var hasUndoExample = false
+        for seed in UInt64(1)...128 {
+            let puzzle = TinyPuzzle.knight.generate(seed: seed)
+            XCTAssertEqual(puzzle, TinyPuzzle.knight.generate(seed: seed))
+            XCTAssertEqual(puzzle.size, 5)
+            XCTAssertTrue(PuzzleValidator.validate(puzzle).isValid)
+            var session = GameSession(puzzle: puzzle)
+            let first = try XCTUnwrap(TinyKnightTour.nextNumber(size: 5, entries: session.entries))
+            let cell = try XCTUnwrap(puzzle.solution.firstIndex(of: first))
+            XCTAssertTrue(TinyKnightTour.canPlace(size: 5, entries: session.entries, cell: cell))
+            if let illegal = session.entries.indices.first(where: {
+                session.entries[$0] == nil && !TinyKnightTour.canPlace(size: 5, entries: session.entries, cell: $0)
+            }) {
+                XCTAssertFalse(TinyPuzzle.knight.tap(illegal, session: &session))
+                XCTAssertEqual(session.entries, puzzle.givens)
+                hasIllegalExample = true
+            }
+            XCTAssertFalse(TinyPuzzle.knight.setSymbol(first, at: cell, session: &session))
+            XCTAssertTrue(TinyPuzzle.knight.tap(cell, session: &session))
+            XCTAssertEqual(session.entries[cell], first)
+            if !session.completed {
+                XCTAssertEqual(session.undo(), cell)
+                XCTAssertEqual(session.entries, puzzle.givens)
+                hasUndoExample = true
+            }
+            var count = 0
+            while !session.completed && count < 25 {
+                let number = try XCTUnwrap(TinyKnightTour.nextNumber(size: 5, entries: session.entries))
+                let target = try XCTUnwrap(puzzle.solution.firstIndex(of: number))
+                XCTAssertTrue(TinyPuzzle.knight.tap(target, session: &session))
+                count += 1
+            }
+            XCTAssertTrue(session.completed)
+            XCTAssertEqual(try JSONDecoder().decode(GameSession.self, from: JSONEncoder().encode(session)), session)
+        }
+        XCTAssertTrue(hasIllegalExample)
+        XCTAssertTrue(hasUndoExample)
+        XCTAssertEqual(PuzzleGenerator.generate(kind: .knightsTour, difficulty: .medium, seed: 1).size, 6)
+        XCTAssertFalse(TinyPuzzle.canonicalCases.contains(.knight))
     }
 
     func testPhoneSizesAreUnchanged() {

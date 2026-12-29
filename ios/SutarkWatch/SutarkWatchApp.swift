@@ -431,6 +431,8 @@ private struct TinyPuzzleView: View {
                         editMaze(action, duration: duration, expected: game)
                     }
                     .frame(width: boardWidth, height: boardHeight)
+                } else if type == .knight {
+                    TinyBoard(game: game, width: boardWidth, height: boardHeight, selectedCell: selectedCell, tap: tap)
                 } else if type.kind.isMoveBased {
                     TinyMoveBoard(game: game, size: CGSize(width: boardWidth, height: boardHeight),
                                   selection: selectedCell, tap: tapMoveTarget)
@@ -472,7 +474,7 @@ private struct TinyPuzzleView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .contentShape(Rectangle())
             .onAppear {
-                if !type.kind.isMoveBased && type != .maze { synchronizeCrown(); focusCrown() }
+                if !type.kind.isMoveBased && type != .maze && type != .knight { synchronizeCrown(); focusCrown() }
             }
             // Opening the menu or the rules leaves the board: its verdict goes with it.
             .onDisappear {
@@ -533,6 +535,9 @@ private struct TinyPuzzleView: View {
 
     private func progressText(_ session: GameSession) -> String {
         if type == .maze { return "\(session.mazeEdges.count) edges" }
+        if type == .knight, let next = TinyKnightTour.nextNumber(size: session.puzzle.size, entries: session.entries) {
+            return "Next: \(next)"
+        }
         if type.kind.isMoveBased {
             if session.isStuck { return "Undo" }
             if let left = session.movesLeft { return "\(left) left" }
@@ -627,8 +632,7 @@ private struct TinyPuzzleView: View {
         guard type.tap(cell, session: &current) else { return }
         selectedCell = cell
         commitCell(current, cell: cell, previousGroups: previousGroups)
-        synchronizeCrown()
-        focusCrown()
+        if type != .knight { synchronizeCrown(); focusCrown() }
     }
 
     private func editMaze(_ action: CanonicalBoardAction, duration: TimeInterval, expected: GameSession) {
@@ -720,10 +724,10 @@ private struct TinyPuzzleView: View {
         guard WatchPracticeAccess.isAllowed, var current = game, let cell = current.undo() else { return }
         verdict?.cancel()
         stepping = nil
-        selectedCell = type.kind.isMoveBased || type == .maze ? nil : cell
+        selectedCell = type.kind.isMoveBased || type == .maze || type == .knight ? nil : cell
         clockArmed = true
         game = current
-        if !type.kind.isMoveBased && type != .maze { synchronizeCrown(); focusCrown() }
+        if !type.kind.isMoveBased && type != .maze && type != .knight { synchronizeCrown(); focusCrown() }
         persist()
         play(.undo)
     }
@@ -757,7 +761,7 @@ private struct TinyRulesView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("tiny-rules-description")
             Divider()
-            Text(type == .maze ? "Swipe to draw · Tap to remove" : type.kind.isMoveBased
+            Text(type == .maze ? "Swipe to draw · Tap to remove" : type == .knight ? "Tap the next legal knight jump" : type.kind.isMoveBased
                  ? ([.sowing, .storehouse].contains(type) ? "Tap a tile or pit" : "Tap source then destination")
                  : "Tap to cycle · Crown to edit")
                 .font(.caption2)
@@ -916,9 +920,12 @@ private struct TinyBoard: View {
         if display.kind == .mapColouring, let selectedCell, display.layout.indices.contains(selectedCell),
            display.layout.indices.contains(index) {
             selected = display.layout[index] == display.layout[selectedCell] && !display.completed
+        } else if display.kind == .knightsTour {
+            selected = index == TinyKnightTour.previousCell(size: display.size, entries: display.entries) && !display.completed
         } else {
             selected = index == selectedCell && !display.completed
         }
+        let landing = display.kind == .knightsTour && TinyKnightTour.canPlace(size: display.size, entries: display.entries, cell: index)
         return Button { tap(index) } label: {
             ZStack {
                 if display.kind == .mapColouring {
@@ -928,8 +935,8 @@ private struct TinyBoard: View {
                 } else {
                     RoundedRectangle(cornerRadius: 5).fill(tileColor(index, given: given))
                     RoundedRectangle(cornerRadius: 5)
-                        .strokeBorder(conflict ? Color.orange : selected ? Color.cyan : Color.accentColor.opacity(given ? 0.1 : 0.45),
-                                      lineWidth: conflict || selected ? 2 : 1)
+                        .strokeBorder(conflict ? Color.orange : selected ? Color.cyan : landing ? Color.mint.opacity(0.85) : Color.accentColor.opacity(given ? 0.1 : 0.45),
+                                      lineWidth: conflict || selected || landing ? 2 : 1)
                 }
                 tileContents(index, value: value, given: given)
                     .offset(y: display.cages.contains(where: { $0.cells.min() == index }) ? cellHeight * 0.13 : 0)
@@ -938,9 +945,9 @@ private struct TinyBoard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(given || display.completed)
+        .disabled(given || display.completed || (display.kind == .knightsTour && !landing))
         .accessibilityLabel("Row \(index / display.size + 1), column \(index % display.size + 1)")
-        .accessibilityValue(symbol(value, index: index) + (given ? ", given" : "") + (conflict ? ", conflict" : "") + cellClue(index))
+        .accessibilityValue(symbol(value, index: index) + (given ? ", given" : "") + (conflict ? ", conflict" : "") + cellClue(index) + (landing ? ", legal knight landing" : ""))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("tiny-cell-\(index)")
     }
@@ -1217,6 +1224,7 @@ private struct TinyBoard: View {
         case .jigsawSudoku: "One through four per row, column, and outlined region"
         case .sudoku: "One through four per row, column and two by two box"
         case .mapColouring: "Colour each region; neighbouring regions must differ"
+        case .knightsTour: "Fill the next missing number with a legal knight jump"
         case .sumCages: "One through four per row, column and box; follow each cage total"
         default: "Each row and column contains 1, 2, 3"
         }

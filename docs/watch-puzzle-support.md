@@ -16,7 +16,7 @@ Watch practice is a distinct, free local game, never a smaller board substituted
 | Peg Solitaire | 5×5 cut-corner holes, real peg jumps and marked goal |
 | Tower of Hanoi, Water Jugs | Three pegs with real top-disc moves and ringed target; three measured jugs with real pours/capacity/target |
 | Sowing, Storehouse Sowing | Actual 3×3 ring and two-row pits/storehouse, legal pit moves and seed counts |
-| Knight's Tour | Next: select and extend legal knight path, not arbitrary number cycling |
+| Knight's Tour | True 5×5 numbered tour; tap the next missing number's legal chess-knight landing |
 | Map Colouring | 5×5 connected regions; one tap/Crown action colours the full region with one Undo |
 | Shape Fit | Next: actual piece selection, rotation/flip and fit controls |
 | Jigsaw Sudoku, Sum Cages | 4×4 genuine irregular regions and 2×2 boxes with actual cage totals; distinct solid/dashed boundaries |
@@ -33,3 +33,5 @@ Fourth slice adds true miniature 4×4 Sudoku. Seeded search and singles-only clu
 Fifth slice adds Map Colouring using actual connected procedural maps and existing four-colour validation. Tap or Crown changes a whole region through GameSession.setRegion, one Undo group. Dense gapless map uses public region borders, distinct colour/symbol combinations, accessible region/colour names and a given marker; progress counts regions, not squares. The engine tests 128 seeds for whole-region edit, Undo, solution and save round-trip. No changes to regular phone sizes, canonical relay or ranked gameplay; device visuals remain unverified.
 
 Sixth slice adds Maze using actual generated perfect mazes. The tiny board draws real wall masks and literal traversed edges; swipe traces the legal prefix, duplicate strokes do nothing, a tap removes only an existing edge, and undo/removal accounting comes from GameSession. The board offers equivalent VoiceOver named edge actions and announces actual open directions. 128-seed actual edge-path validation and real visible-coordinate Watch gesture regression are included. Native proof pending.
+
+Seventh slice adds the genuine seeded 5×5 Knight’s Tour. Each turn is the smallest missing number, not a hidden solution step; only chess-knight landings consistent with the visible preceding and immediate succeeding numbers are selectable. Tap places that number, no Crown cycling, Undo restores the prior position. Board highlights geometric legal landings and the previous knight cell, no solution coordinates. 128 seeds exercise actual legal/illegal input, undo, solve and round-trip; visible Watch test taps a legitimate landing. Phone generation and canonical/ranked scope unchanged; native verification remains pending.

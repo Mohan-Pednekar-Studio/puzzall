@@ -5,7 +5,7 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
     case latin, binary, magic, queens
     case futoshiki, kropki, skyscrapers, nonogram, lightUp, loneNumbers
     case peg, sowing, storehouse, hanoi, jugs
-    case cageMath, jigsawSudoku, sumCages, sudoku, map, maze
+    case cageMath, jigsawSudoku, sumCages, sudoku, map, maze, knight
     /// The dormant canonical relay currently exposes entries only, not clue
     /// metadata. New local practice families may never enter that path until
     /// a matched presentation schema and device handoff are verified.
@@ -19,14 +19,14 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         // The n-queens problem on five squares. Never the bare word "Queens" (see the clearance doc).
         case .queens: "Five Queens"
         case .futoshiki, .kropki, .skyscrapers, .nonogram, .lightUp, .loneNumbers,
-             .peg, .sowing, .storehouse, .hanoi, .jugs, .cageMath, .jigsawSudoku, .sumCages, .sudoku, .map, .maze: kind.displayName
+             .peg, .sowing, .storehouse, .hanoi, .jugs, .cageMath, .jigsawSudoku, .sumCages, .sudoku, .map, .maze, .knight: kind.displayName
         }
     }
     public var size: Int {
         switch self {
         case .latin, .magic, .futoshiki, .skyscrapers, .sowing, .hanoi, .jugs, .cageMath: 3
         case .binary, .kropki, .nonogram, .lightUp, .loneNumbers, .storehouse, .jigsawSudoku, .sumCages, .sudoku: 4
-        case .queens, .peg, .map, .maze: 5
+        case .queens, .peg, .map, .maze, .knight: 5
         }
     }
     public var instruction: String {
@@ -52,6 +52,7 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         case .sudoku: "1–4 once in every row, column and 2×2 box"
         case .map: "Fill each region with one of four colours. Neighbours sharing a border must differ"
         case .maze: "Swipe through open passages to the exit. Tap a drawn edge to remove it"
+        case .knight: "Tap the next missing number's square. Every step is a chess knight's jump; given numbers are fixed"
         }
     }
     public var kind: PuzzleKind {
@@ -77,6 +78,7 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         case .sudoku: .sudoku
         case .map: .mapColouring
         case .maze: .maze
+        case .knight: .knightsTour
         }
     }
 
@@ -89,7 +91,7 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         case .binary, .nonogram, .lightUp, .loneNumbers: [nil, 1, 0]
         case .magic: [nil] + (1...9).map(Optional.some)
         case .queens: [nil, 1, 0]
-        case .peg, .sowing, .storehouse, .hanoi, .jugs, .maze: [nil]
+        case .peg, .sowing, .storehouse, .hanoi, .jugs, .maze, .knight: [nil]
         }
     }
 
@@ -139,7 +141,7 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
                 preconditionFailure("A miniature map must have playable regions")
             }
             return best
-        case .peg, .sowing, .storehouse, .hanoi, .jugs, .maze:
+        case .peg, .sowing, .storehouse, .hanoi, .jugs, .maze, .knight:
             let puzzle = PuzzleGenerator.generate(kind: kind, difficulty: .beginner, seed: seed)
             precondition(puzzle.size == size && PuzzleValidator.validate(puzzle).isValid)
             return puzzle
@@ -208,6 +210,7 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
     public func tap(_ index: Int, session: inout GameSession) -> Bool {
         guard !kind.isMoveBased, self != .maze, session.puzzle.kind == kind, session.puzzle.size == size,
               session.entries.indices.contains(index) else { return false }
+        if self == .knight { return TinyKnightTour.place(cell: index, session: &session) }
         let current = session.entries[index]
         let position = symbols.firstIndex(of: current) ?? -1
         return setSymbol(symbols[(position + 1) % symbols.count], at: index, session: &session)
@@ -217,7 +220,7 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
     /// the full region and is one Undo group, never a single square.
     @discardableResult
     public func setSymbol(_ value: Int?, at index: Int, session: inout GameSession) -> Bool {
-        guard !kind.isMoveBased, self != .maze, session.puzzle.kind == kind, session.puzzle.size == size,
+        guard !kind.isMoveBased, self != .maze, self != .knight, session.puzzle.kind == kind, session.puzzle.size == size,
               session.entries.indices.contains(index), symbols.contains(value) else { return false }
         return self == .map ? session.setRegion(of: index, to: value) : session.set(index, to: value)
     }
