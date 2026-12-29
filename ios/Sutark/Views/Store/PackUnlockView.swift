@@ -30,6 +30,8 @@ struct UnlockSheet: View {
             PlusView(reason: "SuTark Infinity adds skies, deeper stats and extra daily challenges for fun. Competitive play is equal for everyone.")
         case .odyssey:
             OdysseyView(reason: "This star system is in SuTark Eternity. Your route and everything you've explored are kept.")
+        case .undiscovered(let kind):
+            UndiscoveredNotice(kind: kind)
         case .unavailable:
             Text("There's no puzzle for that day.")
                 .padding(40)
@@ -39,6 +41,28 @@ struct UnlockSheet: View {
                 .padding(40)
                 .overlay(alignment: .topTrailing) { SheetCloseButton() }
         }
+    }
+}
+
+/// A family the player hasn't discovered. Opening the frontier is navigation: no haptic.
+private struct UndiscoveredNotice: View {
+    let kind: PuzzleKind
+    @Environment(ProgressStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("Discover \(kind.displayName) in Odyssey first.")
+                .multilineTextAlignment(.center)
+            Button("Show the frontier") {
+                dismiss()
+                store.frontierRequest += 1
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("undiscovered-open-frontier")
+        }
+        .padding(40)
+        .overlay(alignment: .topTrailing) { SheetCloseButton() }
     }
 }
 
