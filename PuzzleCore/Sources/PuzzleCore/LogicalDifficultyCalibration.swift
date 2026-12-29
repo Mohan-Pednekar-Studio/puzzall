@@ -399,9 +399,13 @@ public enum LogicalDifficultyCalibration {
                     for mask in 0..<(1 << open.count) {
                         var candidate = values
                         for (i,index) in open.enumerated() { candidate[index] = (mask >> i) & 1 }
-                        guard candidate.filter({ $0 == 1 }).count == size/2,
-                              !(0..<(size-2)).contains(where: { candidate[$0] == candidate[$0+1] && candidate[$0+1] == candidate[$0+2] }),
-                              !other.contains(candidate) else { continue }
+                        let ones = candidate.filter { $0 == 1 }.count
+                        var hasTriple = false
+                        for i in 0..<(size - 2) {
+                            let value = candidate[i]
+                            if value == candidate[i + 1] && value == candidate[i + 2] { hasTriple = true; break }
+                        }
+                        guard ones == size / 2, !hasTriple, !other.contains(candidate) else { continue }
                         for (i,index) in open.enumerated() { supports[i] |= 1 << candidate[index] }
                     }
                     if supports.contains(0) { return false }
