@@ -34,6 +34,11 @@ extension League {
     }
 }
 
+private enum LeagueCarouselMotion: Equatable {
+    case prepared(LeagueResult)
+    case landed(LeagueResult)
+}
+
 /// The League tab: today's league puzzle, this week's standings and the ladder. League play
 /// starts only here, so a player always knows when a solve counts (and that it has no Hint or
 /// Check). Everything shown comes from `LeagueState` and the seeded field in PuzzleCore.
@@ -50,6 +55,7 @@ struct LeagueView: View {
     @State private var isOnScreen = false
     /// Whether a promotion flight from this screen is in the air.
     @State private var isFlying = false
+    @State private var carouselMotion: LeagueCarouselMotion?
     /// The others in this week's group; rivals are built off the main thread (each day's reference needs its puzzle).
     @State private var field: [LeagueRival] = []
     @State private var fieldKey = ""
@@ -71,7 +77,7 @@ struct LeagueView: View {
                 // The persistent Dev dock queues a deliberate visual replay
                 // while minimizing. Weekly preview must consume that cue too.
                 .onAppear { isOnScreen = true; flyIfPromoted() }
-                .onDisappear { isOnScreen = false }
+                .onDisappear { isOnScreen = false; carouselMotion = nil }
                 .onChange(of: deck.isActive) { _, active in if active { flyIfPromoted() } }
                 .onChange(of: store.leagueFlightCue) { flyIfPromoted() }
         } else if let authority, authority.weeklyLeagueConfigured {
@@ -108,7 +114,7 @@ struct LeagueView: View {
                         .font(.caption).foregroundStyle(.secondary)
                         .accessibilityIdentifier("league-practice-notice")
                 }
-                LadderStrip(state: state) { rulesLeague = $0 }
+                LadderStrip(state: state, motion: carouselMotion) { rulesLeague = $0 }
             }
             let standings = state.hasJoined && authority == nil
                 ? WeekStandings(state: state, week: week, today: today,
@@ -123,7 +129,7 @@ struct LeagueView: View {
                 }
                 if let result = state.unseenResult {
                     // Until its flight hides the screen, a promotion still shows the league it leaves.
-                    ResultCard(result: result, shown: authority == nil && state.promotionToFly == result ? result.league : result.next,
+                    ResultCard(result: result, shown: authority == nil && state.transitionToFly == result ? result.league : result.next,
                                canonical: authority != nil, practiceOnly: practiceOnly,
                                // While a journey carries the screen, keep the place it lands back in.
                                emblemFrame: Binding(get: { resultEmblem }, set: { if deck.flight?.journey != true { resultEmblem = $0 } })) {
@@ -169,7 +175,7 @@ struct LeagueView: View {
         .onDisappear { isOnScreen = false }
         .onChange(of: deck.isActive) { _, active in if active { flyIfPromoted() } }
         .onChange(of: store.leagueFlightCue) { flyIfPromoted() }
-        .onChange(of: store.league.promotionToFly?.week) { flyIfPromoted() }
+        .onChange(of: store.league.transitionToFly?.week) { flyIfPromoted() }
         .task(id: day) {
             guard authority == nil else { return }
             await store.settleLeague(today: day)
@@ -243,13 +249,13 @@ struct LeagueView: View {
                 journey: store.isFirstJourney(to: ProgressStore.journeyKey(league: to), replay: true), onHidden: {})
             return
         }
-        guard !weeklyPreview, let result = store.league.promotionToFly else { return }
+        guard !weeklyPreview, let result = store.league.transitionToFly else { return }
         let generation = store.saveGeneration
         Task {
             // Let the screen settle first, so the flight lifts off from the result as it shows.
             try? await Task.sleep(for: .seconds(0.6))
             guard deck.isActive, isOnScreen, !isFlying, !store.flightsHeld, store.saveGeneration == generation,
-                  store.league.promotionToFly == result else { return }
+                  store.league.transitionToFly == result else { return }
             // The emblem draws its body a quarter larger than its frame (`LeagueEmblem`).
             // The current puzzle now leads the page. If the result has scrolled
             // below the visible viewport, use the flight's centered fallback,
@@ -260,13 +266,13 @@ struct LeagueView: View {
             }
             // The first promotion to a league is a journey: the whole screen flies into space.
             let key = ProgressStore.journeyKey(league: result.next)
-            let journey = store.isFirstJourney(to: key)
+            let journey = result.outcome == .up && store.isFirstJourney(to: key)
             fly(from: result.league, to: result.next,
                 subtitle: store.saveKey == ProgressStore.devSaveKey ? "Dev simulation: finished \(ordinal(result.rank))"
                     : "Practice: finished \(ordinal(result.rank)) against simulated opponents", landing: landing,
-                journey: journey) {
+                journey: journey, descent: result.outcome == .down, settledResult: result) {
                 // Hidden behind the flight, the result changes to the new league's body.
-                store.markLeaguePromotionFlown(result, generation: generation)
+                store.markLeagueTransitionFlown(result, generation: generation)
                 if journey, store.saveGeneration == generation { store.markJourneyFlown(key) }
             }
         }
@@ -280,20 +286,36 @@ struct LeagueView: View {
     /// What landing in `league` feels like.
     static func arrival(to league: League) -> HapticEvent { grandeur(to: league).isGrand ? .promotedGrand : .promoted }
 
-    private func fly(from: League, to: League, subtitle: String, landing: CGRect?, journey: Bool, onHidden: @escaping () -> Void) {
+    private func fly(from: League, to: League, subtitle: String, landing: CGRect?, journey: Bool,
+                     descent: Bool = false, settledResult: LeagueResult? = nil, onHidden: @escaping () -> Void) {
         isFlying = true
         let generation = store.saveGeneration
         // Drawn as `LeagueEmblem` draws them, so nothing changes as the flight lands.
         deck.fly(SpaceFlight(route: .travel(from: FlightBody { LeagueBody(league: from, size: $0) },
                                             to: FlightBody { LeagueBody(league: to, size: $0) }),
-                             title: "Promoted to \(to.displayName)", subtitle: subtitle,
-                             grandeur: Self.grandeur(to: to), journey: journey,
+                             title: descent ? "Returning to \(to.displayName)" : "Promoted to \(to.displayName)", subtitle: subtitle,
+                             grandeur: descent ? .quiet : Self.grandeur(to: to), journey: journey,
                              // The arrival stays on screen until the player taps.
                              waitsForTap: true,
-                             departure: journey ? .voyage : .launch, arrival: Self.arrival(to: to),
-                             onHidden: onHidden,
+                             leagueCue: .init(league: to, direction: descent ? .descent : .ascent),
+                             departure: descent ? nil : (journey ? .voyage : .launch),
+                             arrival: descent ? .relegated : Self.arrival(to: to),
+                             onHidden: {
+                                 // Stage the prior focus while the flight still covers the page.
+                                 // A separate acknowledgement transaction can then animate it.
+                                 if store.saveGeneration == generation, let settledResult {
+                                     carouselMotion = .prepared(settledResult)
+                                 }
+                                 onHidden()
+                             },
                              onFinish: {
                                  isFlying = false
+                                 if deck.isActive, deck.landingAt != nil, isOnScreen, store.saveGeneration == generation,
+                                    let settledResult, store.league.league == settledResult.next {
+                                     carouselMotion = .landed(settledResult)
+                                 } else {
+                                     carouselMotion = nil
+                                 }
                                  // Let the deck finish updating its current flight before trying
                                  // the next pending promotion.
                                  Task { @MainActor in
@@ -310,17 +332,20 @@ struct LeagueView: View {
                 guard await authority.perform(.acknowledgeLeague(expected: result.week), in: store) else { return }
                 if result.outcome == .up {
                     Haptics.shared.play(Self.arrival(to: result.next), grandeur: Self.grandeur(to: result.next))
-                } else if let event = Self.haptic(for: result.outcome) { Haptics.shared.play(event) }
+                } else if result.leftLeague != true, let event = Self.haptic(for: result.outcome) { Haptics.shared.play(event) }
             }
             return
         }
         // Onward tapped before the flight took off: the climb is still felt, once.
-        if store.league.promotionToFly == result {
-            store.markLeaguePromotionFlown(result, generation: store.saveGeneration)
-            Haptics.shared.play(Self.arrival(to: result.next), grandeur: Self.grandeur(to: result.next))
+        if store.league.transitionToFly == result {
+            store.markLeagueTransitionFlown(result, generation: store.saveGeneration)
+            if result.outcome == .up {
+                Haptics.shared.play(Self.arrival(to: result.next), grandeur: Self.grandeur(to: result.next))
+            } else {
+                Haptics.shared.play(.relegated)
+            }
         }
         store.acknowledgeLeagueResult()
-        if let event = Self.haptic(for: result.outcome) { Haptics.shared.play(event) }
     }
 }
 
@@ -796,6 +821,7 @@ private struct LadderStrip: View {
     @GestureState private var orbitGestureActive = false
     @State private var nativePanActive = false
     let state: LeagueState
+    var motion: LeagueCarouselMotion? = nil
     let inspect: (League) -> Void
 
     private let order = League.allCases
@@ -895,6 +921,31 @@ private struct LadderStrip: View {
         .onDisappear { reset() }
         .onChange(of: state.league) { _, _ in reset() }
         .onChange(of: state.hasJoined) { _, _ in reset() }
+        .onChange(of: motion) { _, motion in
+            guard state.hasJoined, !reduceMotion,
+                  !typeSize.isAccessibilitySize, typeSize < .xxxLarge else { reset(); return }
+            switch motion {
+            case .some(.prepared(let result)):
+                guard state.league == result.next, let previous = order.firstIndex(of: result.league) else { reset(); return }
+                // This update arrives under the opaque film. No synthetic drag or haptic.
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    reset()
+                    focus = Double(previous)
+                    pull = 0
+                    settledOwned = false
+                }
+            case .some(.landed(let result)):
+                guard state.league == result.next,
+                      let previous = order.firstIndex(of: result.league),
+                      position == Double(previous), dragStart == nil else { reset(); return }
+                // A later, acknowledged landing animates from the already-rendered prior focus.
+                settle(ownIndex)
+            case nil:
+                reset()
+            }
+        }
     }
 
     private func inspectSphere(_ league: League) {

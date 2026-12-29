@@ -25,7 +25,17 @@ enum DevPreviewFlight {
         return SpaceFlight(route: .travel(from: FlightBody { LeagueBody(league: league, size: $0) },
                                           to: FlightBody { LeagueBody(league: next, size: $0) }),
                            title: "Promoted to \(next.displayName)", subtitle: "Preview only",
-                           grandeur: .promotion(next), journey: journey, waitsForTap: true)
+                           grandeur: .promotion(next), journey: journey, waitsForTap: true,
+                           leagueCue: .init(league: next, direction: .ascent))
+    }
+
+    static func demotion(from league: League) -> SpaceFlight? {
+        guard let next = league.down else { return nil }
+        return SpaceFlight(route: .travel(from: FlightBody { LeagueBody(league: league, size: $0) },
+                                          to: FlightBody { LeagueBody(league: next, size: $0) }),
+                           title: "Returning to \(next.displayName)", subtitle: "Preview only",
+                           grandeur: .quiet, waitsForTap: true,
+                           leagueCue: .init(league: next, direction: .descent))
     }
 }
 
@@ -73,6 +83,16 @@ struct DevVisualPreview: View {
                         }
                     }
                     .accessibilityIdentifier("dev-preview-league-flight")
+                    Menu("Demotion flight") {
+                        ForEach(League.allCases.filter { $0.down != nil }) { league in
+                            Button(league.displayName) {
+                                if let flight = DevPreviewFlight.demotion(from: league) {
+                                    deck.fly(flight)
+                                }
+                            }
+                        }
+                    }
+                    .accessibilityIdentifier("dev-preview-demotion-flight")
                     Text("Preview only").font(.caption).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

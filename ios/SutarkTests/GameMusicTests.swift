@@ -181,4 +181,53 @@ final class GameMusicTests: XCTestCase {
         XCTAssertEqual(player.starts.count, 2)
     }
 
+    @MainActor
+    private func waitForFilm(_ music: GameMusic, _ phase: LeagueFilmCue.Phase) async {
+        for _ in 0..<100 {
+            if music.playingFilm?.phase == phase { return }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        XCTFail("The film phase never started")
+    }
+
+    @MainActor
+    func testLeagueFilmPhasesUseDedicatedScoreAndRestoreActualTheme() async {
+        let player = MusicRecorder()
+        let music = GameMusic(player: player, renderer: { Data($0.rawValue.utf8) },
+                              filmRenderer: { Data(String(describing: $0.phase).utf8) })
+        music.setActive(true)
+        music.preferences(enabled: true, volume: 0.27)
+        await waitFor(music, .cosmic)
+        let id = UUID(), stale = UUID()
+        music.beginAnticipation(id, grandeur: .voyageComplete,
+                                cue: .init(league: .singularity, direction: .ascent))
+        await waitForFilm(music, .travel)
+        music.filmPhase(stale, .landing)
+        XCTAssertEqual(music.playingFilm?.phase, .travel)
+        music.approach(id)
+        music.filmPhase(id, .arrival)
+        await waitForFilm(music, .arrival)
+        music.setTheme(.water)
+        XCTAssertEqual(music.playingFilm?.phase, .arrival, "underlying route does not cut the held film")
+        music.preferences(enabled: true, volume: 0.1)
+        XCTAssertEqual(player.volumes.last ?? -1, 0.1, accuracy: 0.001)
+        music.filmPhase(id, .landing)
+        await waitForFilm(music, .landing)
+        music.endAnticipation(id)
+        await waitFor(music, .water)
+        XCTAssertNil(music.playingFilm)
+        XCTAssertEqual(player.starts, [Data("cosmic".utf8), Data("travel".utf8), Data("arrival".utf8),
+                                      Data("landing".utf8), Data("water".utf8)])
+        XCTAssertTrue(player.volumes.allSatisfy { $0 <= 0.27 })
+        music.beginAnticipation(stale, grandeur: .quiet,
+                                cue: .init(league: .asteroid, direction: .descent))
+        await waitForFilm(music, .travel)
+        music.routeLost()
+        music.filmPhase(stale, .arrival)
+        XCTAssertNil(music.playingFilm)
+        music.routeConnected()
+        await waitFor(music, .water)
+        XCTAssertNil(music.playingFilm, "an interrupted film never resumes unexpectedly")
+    }
+
 }

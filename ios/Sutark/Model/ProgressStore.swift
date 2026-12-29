@@ -2322,6 +2322,14 @@ final class ProgressStore {
         if state != data.league { data.league = state }
     }
 
+    /// Local presentation receipt only; it never settles or awards a result.
+    func markLeagueTransitionFlown(_ result: LeagueResult, generation: Int) {
+        guard saveGeneration == generation else { return }
+        var state = league
+        state.markTransitionFlown(result)
+        if state != data.league { data.league = state }
+    }
+
     /// Dev mode: a promotion flight to show on League, from this league to the next. Not saved.
     private(set) var leagueFlightReplay: League?
     /// Changes when a League screen already showing should look at `leagueFlightReplay`.

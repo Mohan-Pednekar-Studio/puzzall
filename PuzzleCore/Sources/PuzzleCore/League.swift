@@ -855,13 +855,25 @@ public struct LeagueState: Codable, Hashable, Sendable {
     /// The newest result, when it's a promotion the player hasn't been flown through yet: the
     /// space flight from the old league to the new one plays once, the first time it shows.
     public var promotionToFly: LeagueResult? {
-        guard let last = unseenResult, last.outcome == .up,
-              flownResult.map({ $0 < last.week }) ?? true else { return nil }
+        guard let last = transitionToFly, last.outcome == .up else { return nil }
+        return last
+    }
+
+    /// A settled result with an actual destination change. An inactive Asteroid
+    /// exit is not a demotion flight; it is neutral, as is staying.
+    public var transitionToFly: LeagueResult? {
+        guard let last = unseenResult, last.leftLeague != true, last.league != last.next,
+              last.outcome != .stay, flownResult.map({ $0 < last.week }) ?? true else { return nil }
         return last
     }
 
     public mutating func markPromotionFlown(_ result: LeagueResult) {
         guard promotionToFly == result else { return }
+        markTransitionFlown(result)
+    }
+
+    public mutating func markTransitionFlown(_ result: LeagueResult) {
+        guard transitionToFly == result else { return }
         flownResult = result.week
     }
 }

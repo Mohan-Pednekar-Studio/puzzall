@@ -41,6 +41,8 @@ struct SpaceFlight: Identifiable {
     var journey = false
     /// Stops on arrival until the player taps.
     var waitsForTap = false
+    /// Result-film soundtrack only; other flights retain their usual ambient score.
+    var leagueCue: LeagueFilmCue?
     /// Played at take-off and on arrival, or nothing (see HAPTICS.md). `launch`, `voyage` and
     /// `gather` last as long as the flight and end if it's skipped.
     var departure: HapticEvent?
@@ -112,7 +114,7 @@ final class FlightDeck {
         arrivedAt = nil
         landingAt = nil
         self.flight = flight
-        music.beginAnticipation(flight.id, grandeur: flight.grandeur)
+        music.beginAnticipation(flight.id, grandeur: flight.grandeur, cue: flight.leagueCue)
         if let event = flight.departure {
             let base = event == .voyage ? FlightPath.journeyDuration : FlightPath.duration
             haptics.play(event, grandeur: flight.grandeur, timeScale: flight.duration(reduceMotion: false) / base)
@@ -158,6 +160,7 @@ final class FlightDeck {
         hide(id)
         guard self.flight?.id == id else { return }
         arrivedAt = .now
+        music.filmPhase(id, .arrival)
         if let event = flight.departure { haptics.stop(event) }
         if let event = flight.arrival {
             lastArrival = event
@@ -171,6 +174,7 @@ final class FlightDeck {
         if !flight.waitsForTap { finish() } else if arrivedAt == nil { arrive(id) } else if landingAt == nil {
             stopLastArrival()
             landingAt = .now
+            music.filmPhase(id, .landing)
         }
     }
 
@@ -254,14 +258,15 @@ private struct SpaceBackdrop: View {
     var body: some View {
         let g = flight.grandeur
         let calm = SpaceFlightView.settling(moment, flight: flight)
+        let idle = SpaceFlightView.arrivalTime(moment, flight: flight)
         GeometryReader { geo in
             ZStack {
                 Theme.space
-                RadialGradient(colors: [sky.glow.opacity(g.glow * (1 + (reduceMotion ? 0 : 0.2) * calm * sin(min(moment.waited, 1.5) * 2))), .clear],
+                RadialGradient(colors: [sky.glow.opacity(g.glow * (1 + (reduceMotion ? 0 : 0.2) * calm * sin(idle * 2))), .clear],
                                center: UnitPoint(x: 0.5, y: SpaceFlightView.eyeLine), startRadius: 0,
                                endRadius: max(geo.size.width, geo.size.height) * (0.5 + 0.2 * g.level))
                 if !reduceMotion {
-                    StarStreaks(progress: moment.p, drift: 0.015 * min(moment.waited, 1.5), share: g.stars, stretch: g.streaks)
+                    StarStreaks(progress: moment.p, drift: 0.015 * idle, share: g.stars, stretch: g.streaks)
                 }
             }
         }
@@ -329,9 +334,15 @@ struct SpaceFlightView: View {
         return FlightPath.ease(m.p, 0.68, 0.74) * (1 - FlightPath.ease(m.p, 0.80, 0.88))
     }
 
-    /// Seconds the arrival's extras have been turning.
+    /// The League tableau stays gently alive until acknowledge. Other existing
+    /// films retain their previous short animation. Landing freezes the clock.
+    static func arrivalTime(_ m: FlightMoment, flight: SpaceFlight) -> Double {
+        max(0, flight.leagueCue == nil ? min(m.waited, 1.5) : m.waited)
+    }
+
     private func idle(_ m: FlightMoment) -> Double {
-        flight.waitsForTap ? min(m.waited, 1.5) : max(0, m.p - 0.68) * flight.duration(reduceMotion: reduceMotion)
+        flight.waitsForTap ? Self.arrivalTime(m, flight: flight)
+            : max(0, m.p - 0.68) * flight.duration(reduceMotion: reduceMotion)
     }
 
     @ViewBuilder
@@ -404,7 +415,7 @@ struct SpaceFlightView: View {
     private func bodies(_ m: FlightMoment, size: CGSize, origin: CGPoint, cover: Double, journey: Bool) -> some View {
         let p = m.p
         // The new body breathes while the flight waits.
-        let breathe = 1 + 0.03 * min(m.waited / 0.6, 1) * (1 - m.landed) * sin(min(m.waited, 1.5) * 2.2)
+        let breathe = 1 + 0.03 * min(m.waited / 0.6, 1) * (1 - m.landed) * sin(Self.arrivalTime(m, flight: flight) * 2.2)
         switch flight.route {
         case .travel(let from, let to):
             show(to, FlightPath.arriving(at: p), size: size, origin: origin, cover: cover, breathe: breathe)
@@ -419,7 +430,7 @@ struct SpaceFlightView: View {
             show(middle, FlightPath.gathering(at: p), size: size, origin: origin, cover: cover, breathe: breathe)
                 .opacity(inside)
             // While it waits, the others keep circling slowly.
-            let drift = 0.25 * min(m.waited, 1.5)
+            let drift = 0.25 * Self.arrivalTime(m, flight: flight)
             ForEach(others.indices, id: \.self) { index in
                 let pose = FlightPath.companion(index, of: others.count, at: p)
                 let rest = Self.rest(size) * pose.scale
