@@ -162,6 +162,38 @@ public enum OdysseyDiscovery {
         return .charted
     }
 
+    /// A read-only summary of the existing graph. It never unlocks or changes a
+    /// destination: it just groups the choices a player can actually take now.
+    public struct Guidance: Sendable, Equatable {
+        public let ready: [Destination]
+        public let nextRing: Ring?
+        public let nextLocked: [Destination]
+        public let marks: Int
+        public let missingMarks: Int
+        public let missingDepth: Int
+        public let hiddenCount: Int
+        public let discoveredCount: Int
+
+        public var complete: Bool { discoveredCount == OdysseyDiscovery.catalogue.count }
+    }
+
+    public static func guidance(discovered: Set<PuzzleKind>, cleared: [PuzzleKind: Set<Difficulty>]) -> Guidance {
+        let ready = destinations.filter { state(of: $0, discovered: discovered, cleared: cleared) == .charted }
+        let locked = destinations.filter { state(of: $0, discovered: discovered, cleared: cleared) == .locked }
+        let nextRing = locked.map(\.ring).min()
+        let marks = marks(discovered: discovered, cleared: cleared)
+        let missingDepth: Int
+        if let depth = nextRing?.requiredDepth {
+            missingDepth = max(0, depth.families - families(clearedAtLeast: depth.difficulty, discovered: discovered, cleared: cleared))
+        } else { missingDepth = 0 }
+        return Guidance(ready: ready, nextRing: nextRing,
+                        nextLocked: locked.filter { $0.ring == nextRing }, marks: marks,
+                        missingMarks: max(0, (nextRing?.requiredMarks ?? 0) - marks),
+                        missingDepth: missingDepth,
+                        hiddenCount: destinations.filter { state(of: $0, discovered: discovered, cleared: cleared) == .hidden }.count,
+                        discoveredCount: catalogue.filter(discovered.contains).count)
+    }
+
     // MARK: The free discovery puzzle
 
     /// Never change it: it is in save data.

@@ -66,9 +66,14 @@ already there, its lowest calibrated band and a free angle on its ring; add its 
 frozen table in `OdysseyDiscoveryTests` and its boards to `DailyPinTests`. Never edit an
 existing destination.
 
-In the app (`ProgressStore.discoveryEnabled`, internal builds): the Odyssey tab has a
-Discoveries button opening the frontier; Atlas shows Resume, Discovered with mastery,
-Collections and Undiscovered. An undiscovered family can't be started from Atlas, a
+In the app (`ProgressStore.discoveryEnabled`, internal builds): Odyssey opens directly
+on the discovery frontier. Its current chapter, count and chart orient the player;
+one reachable free discovery is primary, other reachable ones remain selectable,
+and the next unmet mastery gate leads directly to Atlas. The graph summary is
+read-only and uses the original admission rules. Farther signals are collapsed
+under Full frontier; Cosmos journey opens the existing planet map with history,
+landing sites and advance, and has a direct return to discoveries. Atlas shows
+Resume, Discovered with mastery, Collections and Undiscovered. An undiscovered family can't be started from Atlas, a
 collection or a map site (something already started stays playable). Daily may still offer
 it as a trial, and League is unaffected. Public builds, the web app and the dormant
 canonical host keep every family open.

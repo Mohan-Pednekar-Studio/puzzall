@@ -13,11 +13,13 @@ import SwiftUI
 /// site starts a game (`confirm`, through `playGame`), and a solve that charts a system the player
 /// can enter is an `unlock` (in `GameModel.commit`).
 struct ExpeditionView: View {
+    var openAtlas: () -> Void = {}
     @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
     @Environment(ProgressStore.self) private var store
     @Environment(FlightDeck.self) private var deck
     @Environment(\.shoulderHUD) private var shoulderHUD
     @Environment(\.adaptiveNavigation) private var navigation
+    @Environment(\.nativeResumeAccessoryClearance) private var nativeResumeAccessoryClearance
     @State private var viewportWidth: CGFloat = 0
     @State private var focusRequest = 0
     @Environment(Purchases.self) private var purchases
@@ -27,8 +29,7 @@ struct ExpeditionView: View {
     @State private var chosenCosmos: ExpeditionCosmos.ID?
     @State private var showOdyssey = false
     @State private var showJourneyAtlas = false
-    @State private var showFrontier = false
-    @State private var pendingDiscovery: PackLevelRef?
+    @State private var showJourneyMap = false
     @Environment(\.shoulderTabActive) private var tabActive
     @State private var zoom: CGFloat = 0.85
     @GestureState private var pinch: CGFloat = 1
@@ -49,11 +50,26 @@ struct ExpeditionView: View {
     }
 
     var body: some View {
+        Group {
+            if store.discoveryEnabled && !showJourneyMap {
+                DiscoveryFrontierView(openAtlas: openAtlas, openMap: { showJourneyMap = true }) { ref in
+                    play(.expedition(ref))
+                }
+            } else {
+                journeyMap
+            }
+        }
+        .onAppear { showRequestedFrontier() }
+        .onChange(of: store.frontierRequest) { _, _ in showRequestedFrontier() }
+        .onChange(of: tabActive) { _, _ in showRequestedFrontier() }
+    }
+
+    private var journeyMap: some View {
         let policy = purchases.policy(for: store)
         let location = store.expeditionLocation(policy: policy, in: cosmos)
         let next = cosmos.suggestedPlanet(solved: { store.solvedLevels(in: $0) }, canEnter: { policy.access(to: $0).isPlayable })
         let suggested: PuzzleKind? = store.solvedLevels(in: cosmos.packID(for: next)).count < cosmos.siteDifficulties(for: next).count && !isUncharted(next) ? next : nil
-        GeometryReader { geometry in
+        return GeometryReader { geometry in
             // Create the scroll container with its real two-axis starting offset.
             // A ScrollViewReader request after layout can be silently ignored for
             // a positioned marker in a ZStack. The camera uses its map coordinates
@@ -92,22 +108,6 @@ struct ExpeditionView: View {
         .onAppear {
             selected = nil
             focusRequest += 1
-            showRequestedFrontier()
-        }
-        .onChange(of: store.frontierRequest) { _, _ in showRequestedFrontier() }
-        .onChange(of: tabActive) { _, _ in showRequestedFrontier() }
-        .sheet(isPresented: $showFrontier, onDismiss: {
-            if let ref = pendingDiscovery {
-                pendingDiscovery = nil
-                play(.expedition(ref))
-            }
-        }) {
-            DiscoveryFrontierView { ref in
-                showFrontier = false
-                pendingDiscovery = ref
-            }
-            .presentationDragIndicator(.visible)
-            .presentationBackground(.ultraThinMaterial)
         }
         .background { CosmosBackdropColor() }
         .safeAreaInset(edge: .top, spacing: 0) { header }
@@ -125,6 +125,12 @@ struct ExpeditionView: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .frame(width: max(240, CGFloat(panes.trailing)))
                 .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if nativeResumeAccessoryClearance > 0 {
+                Color.clear.frame(height: nativeResumeAccessoryClearance)
+                    .accessibilityHidden(true).allowsHitTesting(false)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -161,7 +167,7 @@ struct ExpeditionView: View {
         guard tabActive, store.discoveryEnabled, store.frontierRequest > store.frontierHandled else { return }
         store.frontierHandled = store.frontierRequest
         selected = nil
-        showFrontier = true
+        showJourneyMap = false
     }
 
     /// What stands between the player and a system. Odyssey comes first: without it, charting the
@@ -217,14 +223,12 @@ struct ExpeditionView: View {
             }
             if store.discoveryEnabled {
                 // Opening the frontier is navigation: no haptic.
-                Button { showFrontier = true } label: {
+                Button { selected = nil; showJourneyMap = false } label: {
                     HStack {
-                        Label("Discoveries", systemImage: "scope")
+                        Label("Back to discoveries", systemImage: "chevron.left")
                         Spacer()
                         let ready = store.chartedDestinations.count
-                        Text(ready > 0 ? "\(ready) ready" : "\(store.discoveredCount) of \(OdysseyDiscovery.catalogue.count)")
-                            .font(.caption)
-                        Image(systemName: "chevron.right")
+                        if ready > 0 { Text("\(ready) ready").font(.caption) }
                     }
                     .padding(.horizontal, 14).frame(minHeight: 44)
                     .background(Theme.panel, in: Capsule())
@@ -369,7 +373,7 @@ struct ExpeditionView: View {
                     }
                     Text("Discover \(kind.displayName) on the frontier to land here.")
                         .font(.subheadline)
-                    Button("Show the frontier") { showFrontier = true }
+                    Button("Back to discoveries") { selected = nil; showJourneyMap = false }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("expedition-undiscovered")
                 }
