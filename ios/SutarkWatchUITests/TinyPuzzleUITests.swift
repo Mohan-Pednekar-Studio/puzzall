@@ -194,6 +194,43 @@ final class TinyPuzzleUITests: XCTestCase {
         }
     }
 
+    func testAddedCluePuzzlesUseVisibleIconButtonsAndRealBoardCells() {
+        let app = XCUIApplication()
+        app.launch()
+        let cases: [(String, Int, String, String)] = [
+            ("futoshiki", 9, "Empty", "1"), ("kropki", 16, "Empty", "1"),
+            ("skyscrapers", 9, "Empty", "1"), ("nonogram", 16, "Empty", "Filled"),
+            ("lightUp", 16, "Empty", "Bulb"), ("loneNumbers", 16, "Unmarked", "Shaded")
+        ]
+        for (type, count, blank, filled) in cases {
+            let open = app.buttons["tiny-picker-\(type)"]
+            // A lazy grid may not expose a puzzle until it scrolls on screen.
+            // Navigate only through the visible picker, in either direction.
+            for _ in 0..<8 where !open.exists || !open.isHittable { app.swipeUp() }
+            for _ in 0..<8 where !open.exists || !open.isHittable { app.swipeDown() }
+            XCTAssertTrue(open.exists && open.isHittable, type)
+            open.tap()
+            let replace = app.buttons["Start new"]
+            if replace.waitForExistence(timeout: 2) { replace.tap() }
+            let cells = (0..<count).map { app.buttons["tiny-cell-\($0)"] }
+            XCTAssertTrue(cells[count - 1].waitForExistence(timeout: 15), type)
+            XCTAssertTrue(cells.allSatisfy { $0.exists && app.frame.contains($0.frame) }, type)
+            guard let editable = cells.first(where: { $0.isEnabled && $0.isHittable &&
+                (($0.value as? String)?.contains(blank) == true) }) else {
+                XCTFail("No actual visible editable cell on \(type)"); return
+            }
+            let before = editable.value as? String
+            editable.tap()
+            let edited = editable.value as? String
+            XCTAssertNotEqual(edited, before, type)
+            if filled == "1" { XCTAssertTrue(edited?.hasPrefix("1") == true, type) }
+            else { XCTAssertTrue(edited?.contains(filled) == true, type) }
+            bar(app, "tiny-undo").tap()
+            XCTAssertEqual(editable.value as? String, before, type)
+            bar(app, "Puzzle menu").tap()
+        }
+    }
+
     /// watchOS can list a toolbar button more than once; use the copy on screen.
     private func bar(_ app: XCUIApplication, _ label: String) -> XCUIElement {
         let matches = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", label, label))

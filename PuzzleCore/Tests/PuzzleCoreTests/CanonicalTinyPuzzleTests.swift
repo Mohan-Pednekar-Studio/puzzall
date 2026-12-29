@@ -4,7 +4,7 @@ import XCTest
 
 final class CanonicalTinyPuzzleTests: XCTestCase {
     func testAllFourModesUseActualTinyBoardAndProjectionWithoutSolutionHistory() throws {
-        for type in TinyPuzzle.allCases {
+        for type in TinyPuzzle.canonicalCases {
             var state = CanonicalTinyPractice()
             let begin = CanonicalWatchOperation(id: UUID(), expectedRevision: 0, expectedAttempt: nil, action: .begin(type, replace: false))
             XCTAssertTrue(try state.apply(begin, seed: 42, elapsed: 0).isEmpty)
@@ -43,6 +43,18 @@ final class CanonicalTinyPuzzleTests: XCTestCase {
             let json = String(decoding: data, as: UTF8.self)
             XCTAssertFalse(json.contains("\"solution\""))
             XCTAssertFalse(json.contains("\"history\""))
+        }
+    }
+
+    func testNewLocalClueFamiliesCannotEnterDormantCanonicalPresentation() throws {
+        for type in TinyPuzzle.allCases where !TinyPuzzle.canonicalCases.contains(type) {
+            var practice = CanonicalTinyPractice()
+            let start = CanonicalWatchOperation(id: UUID(), expectedRevision: 0, expectedAttempt: nil,
+                                                action: .begin(type, replace: false))
+            XCTAssertThrowsError(try practice.apply(start, seed: 7, elapsed: 0))
+            XCTAssertEqual(practice.revision, 0)
+            XCTAssertNil(practice.board)
+            XCTAssertTrue(practice.solved.isEmpty)
         }
     }
 

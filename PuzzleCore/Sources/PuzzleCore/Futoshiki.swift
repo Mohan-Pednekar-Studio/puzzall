@@ -156,9 +156,9 @@ enum Futoshiki {
 
     // MARK: Generation
 
-    static func generate(difficulty: Difficulty, seed: UInt64) -> Puzzle {
+    static func generate(difficulty: Difficulty, seed: UInt64, size: Int? = nil) -> Puzzle {
         var rng = SeededRandom(seed: seed)
-        let n = size(for: difficulty)
+        let n = size ?? Self.size(for: difficulty)
         let solution = randomLatinSquare(n: n, rng: &rng)
 
         // Every orthogonally adjacent pair, oriented by the solution.

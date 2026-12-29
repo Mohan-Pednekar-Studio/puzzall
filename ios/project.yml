@@ -119,6 +119,7 @@ targets:
     platform: watchOS
     sources:
       - path: SutarkWatch
+      - path: Shared/PuzzleProgressGlyph.swift
     dependencies:
       - package: PuzzleCore
     settings:

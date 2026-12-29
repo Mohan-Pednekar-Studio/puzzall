@@ -14,11 +14,11 @@ public struct CanonicalTinyPractice: Codable, Equatable, Sendable {
     public init() {}
 
     public func validate() throws {
-        guard solved.values.allSatisfy({ $0 >= 0 }) else { throw CanonicalSyncError.malformedState }
+        guard solved.keys.allSatisfy({ TinyPuzzle.canonicalCases.contains($0) }), solved.values.allSatisfy({ $0 >= 0 }) else { throw CanonicalSyncError.malformedState }
         guard let board else { return }
         let session = board.session
         let count = board.type.size * board.type.size
-        guard session.puzzle.kind == board.type.kind, session.puzzle.size == board.type.size,
+        guard TinyPuzzle.canonicalCases.contains(board.type), session.puzzle.kind == board.type.kind, session.puzzle.size == board.type.size,
               session.puzzle.givens.count == count, session.puzzle.solution.count == count,
               session.entries.count == count, session.notes.count == count,
               session.entries.allSatisfy({ board.type.symbols.contains($0) }),
@@ -38,6 +38,7 @@ public struct CanonicalTinyPractice: Codable, Equatable, Sendable {
         var events = Set<String>()
         switch operation.action {
         case let .begin(type, replace):
+            guard TinyPuzzle.canonicalCases.contains(type) else { throw CanonicalSyncError.invalidIntent }
             if let board, !board.session.completed, !replace { throw CanonicalSyncError.invalidIntent }
             board = Board(attempt: operation.id, type: type, session: GameSession(puzzle: type.generate(seed: seed)))
         default:
@@ -122,9 +123,9 @@ public struct CanonicalTinyPresentation: Codable, Equatable, Sendable {
     public let board: Board?
     public let solved: [TinyPuzzle: Int]
     public var isValid: Bool {
-        guard solved.values.allSatisfy({ $0 >= 0 }) else { return false }
+        guard solved.keys.allSatisfy({ TinyPuzzle.canonicalCases.contains($0) }), solved.values.allSatisfy({ $0 >= 0 }) else { return false }
         guard let board else { return true }
-        return board.entries.count == board.type.size * board.type.size &&
+        return TinyPuzzle.canonicalCases.contains(board.type) && board.entries.count == board.type.size * board.type.size &&
             board.entries.allSatisfy({ board.type.symbols.contains($0) }) &&
             board.given.allSatisfy({ board.entries.indices.contains($0) }) &&
             board.conflicts.allSatisfy({ board.entries.indices.contains($0) }) &&
