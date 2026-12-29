@@ -3,7 +3,7 @@ import XCTest
 
 final class TinyPuzzleTests: XCTestCase {
     func testValidatedDeterministicTinyBoardsAndPlayableSolution() throws {
-        for type in TinyPuzzle.allCases {
+        for type in TinyPuzzle.canonicalCases {
             for seed in UInt64(1)...128 {
                 let puzzle = type.generate(seed: seed)
                 XCTAssertEqual(puzzle, type.generate(seed: seed))
@@ -33,7 +33,8 @@ final class TinyPuzzleTests: XCTestCase {
     }
 
     func testWatchOnlyTypesUseCheckedBoardsAndCountProgress() throws {
-        XCTAssertEqual(TinyPuzzle.allCases.map(\.size), [3, 4, 3, 5])
+        XCTAssertEqual(TinyPuzzle.canonicalCases.map(\.size), [3, 4, 3, 5])
+        XCTAssertEqual(TinyPuzzle.allCases.count, 10)
         for type in TinyPuzzle.allCases {
             XCTAssertNil(type.symbols[0], "\(type) starts from empty")
             XCTAssertEqual(type.symbols.count, Set(type.symbols.map { $0 ?? -1 }).count)
@@ -61,10 +62,48 @@ final class TinyPuzzleTests: XCTestCase {
         XCTAssertEqual(TinyPuzzle.queens.progress(session).done, placed)
     }
 
+    func testNewWatchClueGridsAreActuallyPlayableAndRoundTrip() throws {
+        let added = TinyPuzzle.allCases.filter { !TinyPuzzle.canonicalCases.contains($0) }
+        XCTAssertEqual(Set(added), [.futoshiki, .kropki, .skyscrapers, .nonogram, .lightUp, .loneNumbers])
+        for type in added {
+            for seed in UInt64(1)...128 {
+                let puzzle = type.generate(seed: seed)
+                XCTAssertEqual(puzzle, type.generate(seed: seed), "\(type) seed \(seed)")
+                XCTAssertEqual(puzzle.kind, type.kind)
+                XCTAssertEqual(puzzle.size, type.size)
+                XCTAssertTrue(PuzzleValidator.validate(puzzle).isValid, "\(type) seed \(seed)")
+                var session = GameSession(puzzle: puzzle)
+                let empty = puzzle.givens.indices.filter { puzzle.givens[$0] == nil }
+                let first = try XCTUnwrap(empty.first)
+                if let given = puzzle.givens.firstIndex(where: { $0 != nil }) {
+                    XCTAssertFalse(type.tap(given, session: &session))
+                }
+                XCTAssertFalse(type.tap(-1, session: &session))
+                XCTAssertTrue(type.tap(first, session: &session))
+                XCTAssertEqual(session.entries[first], 1)
+                XCTAssertEqual(session.undo(), first)
+                XCTAssertNil(session.entries[first])
+                for cell in empty where !session.completed {
+                    for _ in 0..<type.symbols.count where !session.completed && session.entries[cell] != puzzle.solution[cell] {
+                        XCTAssertTrue(type.tap(cell, session: &session))
+                    }
+                }
+                XCTAssertTrue(session.completed, "\(type) seed \(seed)")
+                XCTAssertEqual(try JSONDecoder().decode(GameSession.self, from: JSONEncoder().encode(session)), session)
+            }
+        }
+    }
+
     func testPhoneSizesAreUnchanged() {
         XCTAssertEqual(PuzzleGenerator.generate(kind: .queens, difficulty: .easy, seed: 1).size, 6)
         XCTAssertEqual(PuzzleGenerator.generate(kind: .magicSquare, difficulty: .easy, seed: 1).size, 3)
         XCTAssertEqual(PuzzleGenerator.generate(kind: .latinSquare, difficulty: .easy, seed: 1).size, 5)
         XCTAssertEqual(PuzzleGenerator.generate(kind: .takuzu, difficulty: .easy, seed: 1).size, 6)
+        XCTAssertEqual(PuzzleGenerator.generate(kind: .futoshiki, difficulty: .easy, seed: 1).size, 4)
+        XCTAssertEqual(PuzzleGenerator.generate(kind: .kropki, difficulty: .easy, seed: 1).size, 4)
+        XCTAssertEqual(PuzzleGenerator.generate(kind: .skyscrapers, difficulty: .easy, seed: 1).size, 4)
+        XCTAssertEqual(PuzzleGenerator.generate(kind: .nonogram, difficulty: .easy, seed: 1).size, 5)
+        XCTAssertEqual(PuzzleGenerator.generate(kind: .lightUp, difficulty: .easy, seed: 1).size, 7)
+        XCTAssertEqual(PuzzleGenerator.generate(kind: .loneNumbers, difficulty: .easy, seed: 1).size, 5)
     }
 }

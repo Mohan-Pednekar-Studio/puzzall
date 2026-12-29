@@ -3,6 +3,11 @@ import Foundation
 /// Watch-sized boards. Separate from the phone difficulty ladder and pack seeds.
 public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Identifiable {
     case latin, binary, magic, queens
+    case futoshiki, kropki, skyscrapers, nonogram, lightUp, loneNumbers
+    /// The dormant canonical relay currently exposes entries only, not clue
+    /// metadata. New local practice families may never enter that path until
+    /// a matched presentation schema and device handoff are verified.
+    public static let canonicalCases: [TinyPuzzle] = [.latin, .binary, .magic, .queens]
     public var id: String { rawValue }
     public var title: String {
         switch self {
@@ -11,12 +16,13 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         case .magic: "Magic Square"
         // The n-queens problem on five squares. Never the bare word "Queens" (see the clearance doc).
         case .queens: "Five Queens"
+        case .futoshiki, .kropki, .skyscrapers, .nonogram, .lightUp, .loneNumbers: kind.displayName
         }
     }
     public var size: Int {
         switch self {
-        case .latin, .magic: 3
-        case .binary: 4
+        case .latin, .magic, .futoshiki, .skyscrapers: 3
+        case .binary, .kropki, .nonogram, .lightUp, .loneNumbers: 4
         case .queens: 5
         }
     }
@@ -26,6 +32,12 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         case .binary: "2 suns and 2 moons per row and column; each row and column is unique"
         case .magic: "1–9 once each; every row, column and diagonal adds up to 15"
         case .queens: "One queen in each row and column, and no two queens on a diagonal"
+        case .futoshiki: "1–3 once per line; follow the inequality signs"
+        case .kropki: "1–4 once per line. White: consecutive; black: double. No dot: neither. 1–2 white"
+        case .skyscrapers: "1–3 once per line; edge clues count visible towers"
+        case .nonogram: "Fill groups of squares matching the row and column clues"
+        case .lightUp: "Light every open square; bulbs cannot see each other; numbered walls count bulbs"
+        case .loneNumbers: "Shade repeats; shaded neighbours cannot touch, and the remaining cells stay connected"
         }
     }
     public var kind: PuzzleKind {
@@ -34,6 +46,12 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         case .binary: .takuzu
         case .magic: .magicSquare
         case .queens: .queens
+        case .futoshiki: .futoshiki
+        case .kropki: .kropki
+        case .skyscrapers: .skyscrapers
+        case .nonogram: .nonogram
+        case .lightUp: .lightUp
+        case .loneNumbers: .loneNumbers
         }
     }
 
@@ -41,8 +59,9 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
     /// Queens put a queen first, then a cross (a note that a square holds none).
     public var symbols: [Int?] {
         switch self {
-        case .latin: [nil, 1, 2, 3]
-        case .binary: [nil, 1, 0]
+        case .latin, .futoshiki, .skyscrapers: [nil, 1, 2, 3]
+        case .kropki: [nil, 1, 2, 3, 4]
+        case .binary, .nonogram, .lightUp, .loneNumbers: [nil, 1, 0]
         case .magic: [nil] + (1...9).map(Optional.some)
         case .queens: [nil, 1, 0]
         }
@@ -69,6 +88,32 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
             return puzzle
         case .latin, .binary:
             return generateSmallGrid(seed: seed)
+        case .futoshiki, .kropki, .skyscrapers, .nonogram, .lightUp, .loneNumbers:
+            var candidateSeed = seed
+            // A miniature puzzle still needs more than one genuine placement.
+            // Derive new procedural candidates rather than keeping a trivial board.
+            for attempt in 0..<64 {
+                let puzzle: Puzzle
+                switch self {
+                case .futoshiki: puzzle = Futoshiki.generate(difficulty: .easy, seed: candidateSeed, size: size)
+                case .kropki: puzzle = Kropki.generate(difficulty: .easy, seed: candidateSeed, size: size)
+                case .skyscrapers: puzzle = Skyscrapers.generate(difficulty: .easy, seed: candidateSeed, size: size)
+                case .nonogram: puzzle = Nonogram.generate(difficulty: .easy, seed: candidateSeed, size: size)
+                case .lightUp: puzzle = LightUp.generate(difficulty: .easy, seed: candidateSeed, size: size)
+                case .loneNumbers: puzzle = LoneNumbers.generate(difficulty: .easy, seed: candidateSeed, size: size)
+                default: preconditionFailure("Not a clue grid")
+                }
+                let byMark = [.nonogram, .lightUp, .loneNumbers].contains(self)
+                let placements = puzzle.givens.indices.filter {
+                    puzzle.givens[$0] == nil && (!byMark || puzzle.solution[$0] == 1)
+                }.count
+                if placements >= 2 || attempt == 63 {
+                    precondition(placements > 0 && PuzzleValidator.validate(puzzle).isValid)
+                    return puzzle
+                }
+                candidateSeed = Seeds.combine(candidateSeed, 0x54494E59)
+            }
+            preconditionFailure("Bounded Watch candidate loop must return")
         }
     }
 

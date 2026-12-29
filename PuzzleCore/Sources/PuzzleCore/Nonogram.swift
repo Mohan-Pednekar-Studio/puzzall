@@ -133,9 +133,9 @@ enum Nonogram {
 
     /// Random noise smoothed by a majority filter, so the result reads as shapes
     /// rather than static, then accepted only if the clues pin down one picture.
-    static func generate(difficulty: Difficulty, seed: UInt64, attemptLimit: Int = 400) -> Puzzle {
+    static func generate(difficulty: Difficulty, seed: UInt64, attemptLimit: Int = 400, size: Int? = nil) -> Puzzle {
         var rng = SeededRandom(seed: seed)
-        let n = size(for: difficulty)
+        let n = size ?? Self.size(for: difficulty)
         let needsLineLogic = difficulty < .hard
 
         for _ in 0..<max(0, attemptLimit) {
