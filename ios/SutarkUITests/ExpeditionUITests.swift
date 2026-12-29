@@ -98,7 +98,9 @@ final class ExpeditionUITests: XCTestCase {
                           "The same shop compares all three plans")
         }
         let buy = app.buttons["odyssey-buy"]
-        XCTAssertTrue(buy.waitForExistence(timeout: 10), "the Eternity page sells it")
+        XCTAssertTrue(buy.waitForExistence(timeout: 10), "the Eternity page displays the offer")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: buy)], timeout: 10), .completed,
+                       "No charge action until a real test price and ownership are loaded")
         attachScreenshot(app, "14-odyssey")
         buy.tap()
         XCTAssertTrue(app.descendants(matching: .any)["odyssey-active"].waitForExistence(timeout: 10), "Eternity is owned")

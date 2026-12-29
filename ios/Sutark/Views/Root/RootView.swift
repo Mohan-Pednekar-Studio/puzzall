@@ -121,6 +121,7 @@ struct RootView: View {
         }
         .environment(deck)
         .environment(\.sky, currentSky)
+        .environment(\.brandLaunchDestination, tab == .today && deck.flight == nil)
         .overlay(alignment: .top) {
             if !toast.isEmpty {
                 AchievementToast(ids: toast)
@@ -1267,24 +1268,36 @@ struct TabHeader<Trailing: View>: View {
     let title: String
     let subtitle: String
     private let trailing: Trailing
+    private let reportsBrandTitle: Bool
 
-    init(title: String, subtitle: String = "", @ViewBuilder trailing: () -> Trailing) {
+    init(title: String, subtitle: String = "", reportsBrandTitle: Bool = false, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
         self.subtitle = subtitle
+        self.reportsBrandTitle = reportsBrandTitle
         self.trailing = trailing()
     }
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(.largeTitle, design: .rounded, weight: .heavy))
-                    .foregroundStyle(
-                        LinearGradient(colors: [.white, Color(red: 0.78, green: 0.70, blue: 1.0)], startPoint: .leading, endPoint: .trailing)
-                    )
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .accessibilityAddTraits(.isHeader)
+                if reportsBrandTitle {
+                    Image("BrandWordmark")
+                        .resizable().scaledToFit()
+                        .frame(maxWidth: 152, maxHeight: 78)
+                        .brandLaunchFrame(.title)
+                        .accessibilityLabel(title)
+                        .accessibilityIdentifier("today-brand-wordmark")
+                        .accessibilityAddTraits(.isHeader)
+                } else {
+                    Text(title)
+                        .font(.system(.largeTitle, design: .rounded, weight: .heavy))
+                        .foregroundStyle(
+                            LinearGradient(colors: [.white, Color(red: 0.78, green: 0.70, blue: 1.0)], startPoint: .leading, endPoint: .trailing)
+                        )
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 if !subtitle.isEmpty {
                     Text(subtitle)
                         .font(.subheadline)

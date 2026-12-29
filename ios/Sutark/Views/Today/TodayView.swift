@@ -37,7 +37,7 @@ struct TodayView: View {
             }
             .id(last.puzzle.id)
         }) {
-            TabHeader(title: "SuTark", subtitle: today.date().formatted(date: .abbreviated, time: .omitted)) {
+            TabHeader(title: "SuTark", subtitle: today.date().formatted(date: .abbreviated, time: .omitted), reportsBrandTitle: true) {
                 if TutorialAvailability.isEnabled && !store.initialTutorialClaimed && store.totalSolved == 0 && store.gameToContinue == nil {
                     TutorialLessonLink(kind: .latinSquare, starter: true) {
                         Image(systemName: "lightbulb.fill")
@@ -112,7 +112,7 @@ struct TodayView: View {
                             .accessibilityIdentifier("daily-stardust")
                     }
                 }
-                DailyLadder(day: today)
+                DailyLadder(day: today, reportsLaunchOrbit: true)
             }
         }
         .shoulderReadout(ShoulderReadout(text: "\(store.dailyStardustCount(today))", symbol: "sparkle",

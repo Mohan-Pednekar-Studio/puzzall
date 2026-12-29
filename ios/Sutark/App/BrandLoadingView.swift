@@ -5,33 +5,24 @@ enum BrandLoadMilestone: CaseIterable, Equatable {
     case openingLocal, localOpened, sessionChecked, authoritativeFetched, reconciled, ready
 }
 
-/// A deterministic decorative intro. Its clock is separate from game loading:
-/// only a confirmed ready event can speed up the unfinished part or enter play.
+/// A deterministic decorative intro, independent of save readiness.
 struct BrandIntroMotion {
     static let nominalDuration = 2.60
-    static let acceleratedDuration = 0.38
-    private(set) var from = 0.0
     private(set) var startedAt: Double
-    private(set) var duration: Double
-    private(set) var accelerated = false
+    private var pausedAt: Double?
 
-    init(now: Double) { startedAt = now; duration = Self.nominalDuration }
-    func remaining(at now: Double) -> Double { max(0, startedAt + duration - now) }
+    init(now: Double) { startedAt = now }
+    func remaining(at now: Double) -> Double { max(0, startedAt + Self.nominalDuration - (pausedAt ?? now)) }
     func progress(at now: Double) -> Double {
-        guard duration > 0 else { return 1 }
-        let t = BrandRevealMotion.clamp((now - startedAt) / duration)
-        let m = BrandRevealMotion.clamp(duration / (Self.nominalDuration * max(1e-9, 1 - from)))
-        let fraction = accelerated ? ((m - 2) * t * t * t + (3 - 2 * m) * t * t + m * t) : t
-        return BrandRevealMotion.clamp(from + (1 - from) * fraction)
+        BrandRevealMotion.clamp(((pausedAt ?? now) - startedAt) / Self.nominalDuration)
     }
-    mutating func accelerate(at now: Double) {
-        // Preserve the current visible frame and never extend the original end.
-        // An already-near finish continues normally instead of replaying.
-        guard remaining(at: now) > Self.acceleratedDuration else { return }
-        from = progress(at: now)
-        startedAt = now
-        duration = Self.acceleratedDuration
-        accelerated = true
+    mutating func pause(at now: Double) {
+        if pausedAt == nil { pausedAt = now }
+    }
+    mutating func resume(at now: Double) {
+        guard let pausedAt else { return }
+        startedAt += max(0, now - pausedAt)
+        self.pausedAt = nil
     }
 
     static func canEnter(ready: Bool, introComplete: Bool, visible: Bool,
@@ -133,10 +124,6 @@ struct BrandLoadingView: View {
     private func observe(_ stage: BrandLoadMilestone) {
         guard visible else { return }
         let ready = stage == .ready
-        if ready, !readyConfirmed, !introCompleted, var current = motion {
-            current.accelerate(at: uptime)
-            motion = current
-        }
         readyConfirmed = ready
         reconcile()
     }
@@ -151,12 +138,15 @@ struct BrandLoadingView: View {
         cancelWake()
         guard visible else { return }
         let now = uptime
+        // Only foreground time counts toward the one complete reveal.
+        if scenePhase != .active {
+            motion?.pause(at: now)
+            return
+        }
+        motion?.resume(at: now)
         if reduceMotion || (motion?.remaining(at: now) ?? 0) <= 0 {
             introCompleted = true
         }
-        // Stop scheduling while in the background. The monotonic timeline is
-        // rechecked on resume; no stale task may complete another presentation.
-        guard scenePhase == .active else { return }
         if introCompleted {
             finishIfReady()
             return
@@ -226,6 +216,7 @@ private struct BrandLockup: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .frame(width: wordmarkWidth * 1.04)
+        .brandLaunchFrame(.mark)
         .shadow(color: Color(red: 0.41, green: 0.71, blue: 1).opacity(0.28 + glow * 0.12),
                 radius: 12 + glow * 6)
     }
@@ -246,6 +237,7 @@ private struct BrandLockup: View {
         }
         .aspectRatio(1200.0 / 629.0, contentMode: .fit)
         .frame(width: wordmarkWidth)
+        .brandLaunchFrame(.wordmark)
         .shadow(color: Color(red: 0.38, green: 0.71, blue: 1).opacity(glow * 0.18), radius: 8 + glow * 5)
     }
 }
@@ -305,10 +297,10 @@ private struct BrandSweepMask: View {
     }
 }
 
-private struct BrandConstellation: View {
+struct BrandConstellation: View {
     let reveal: Double
 
-    private struct Edge {
+    struct Edge {
         let start: CGPoint
         let end: CGPoint
         var control: CGPoint? = nil
@@ -317,14 +309,14 @@ private struct BrandConstellation: View {
         var width: CGFloat = 22
     }
 
-    private struct Node {
+    struct Node {
         let center: CGPoint
         let radius: CGFloat
         let at: Double
         var gold = false
     }
 
-    private static let edges: [Edge] = [
+    static let edges: [Edge] = [
         .init(start: .init(x: 240, y: 282), end: .init(x: 566, y: 282), from: 0.10, to: 0.24),
         .init(start: .init(x: 240, y: 282), end: .init(x: 240, y: 737), from: 0.21, to: 0.39),
         .init(start: .init(x: 240, y: 737), end: .init(x: 466, y: 737), from: 0.34, to: 0.48),
@@ -336,7 +328,7 @@ private struct BrandConstellation: View {
               from: 0.85, to: 0.96, width: 17),
     ]
 
-    private static let nodes: [Node] = [
+    static let nodes: [Node] = [
         .init(center: .init(x: 240, y: 282), radius: 67, at: 0.015),
         .init(center: .init(x: 566, y: 282), radius: 58, at: 0.21),
         .init(center: .init(x: 240, y: 737), radius: 58, at: 0.36),
@@ -377,7 +369,7 @@ private struct BrandConstellation: View {
                     let colors: [Color] = node.gold
                         ? [Color(red: 1, green: 0.945, blue: 0.729), Color(red: 1, green: 0.788, blue: 0.337)]
                         : [.white, Color(red: 0.690, green: 0.929, blue: 1)]
-                    star(center: at(node.center), radius: radius)
+                    Self.star(center: at(node.center), radius: radius)
                         .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
                         .opacity(amount)
                 }
@@ -385,7 +377,7 @@ private struct BrandConstellation: View {
         }
     }
 
-    private func star(center: CGPoint, radius r: CGFloat) -> Path {
+    static func star(center: CGPoint, radius r: CGFloat) -> Path {
         let x = center.x, y = center.y, c = r * 0.23
         return Path { path in
             path.move(to: CGPoint(x: x, y: y - r))

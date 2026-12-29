@@ -23,6 +23,7 @@ struct MembershipComparisonView: View {
     @Environment(Purchases.self) private var purchases
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var busy = false
+    @State private var refreshingPrices = false
     @State private var message: String?
 
     private var tiers: [MembershipTier] { MembershipTier.allCases }
@@ -49,6 +50,21 @@ struct MembershipComparisonView: View {
 
                 tierHeaders
                 offers
+                if purchases.hasLoadedItems && hasMissingOffer {
+                    Button {
+                        refreshingPrices = true
+                        Task {
+                            await purchases.loadItems(retryMissingMemberships: true)
+                            refreshingPrices = false
+                        }
+                    } label: {
+                        Label(refreshingPrices ? "Checking prices…" : "Retry prices", systemImage: "arrow.clockwise")
+                            .font(.footnote.weight(.semibold))
+                            .frame(minHeight: 44)
+                    }
+                    .disabled(busy || refreshingPrices)
+                    .accessibilityIdentifier("membership-retry-prices")
+                }
                 if purchases.isTestStore {
                     Label(purchases.testStoreDescription, systemImage: "testtube.2")
                         .font(.footnote.weight(.semibold))
@@ -87,29 +103,53 @@ struct MembershipComparisonView: View {
     }
 
     private var tierHeaders: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 6))
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 6))
         return layout {
             ForEach(tiers) { tier in
                 VStack(spacing: 4) {
                     Image(systemName: tier == .free ? "star" : tier == .eternity ? "infinity" : "sparkles")
                         .font(.headline).foregroundStyle(tint(tier))
+                        .frame(height: 24)
                     Text(tier.name).font(.subheadline.weight(.heavy))
-                    if let name = tier.purchaseName, let native = tier.nativePurchaseName {
-                        Text(name).font(.caption.weight(.semibold))
-                        Text(native).font(.caption)
-                    } else {
-                        Text("Always free").font(.caption)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .minimumScaleFactor(0.8)
+                    Text(tier.purchaseName ?? "Always free")
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .minimumScaleFactor(0.8)
+                    // Use the same font metrics for every script; no card is
+                    // vertically centred at a different baseline.
+                    ZStack {
+                        Text("निरंतर").hidden().accessibilityHidden(true)
+                        Text(tier.nativePurchaseName ?? "No purchase")
                     }
-                    Text(tier == .free ? "No purchase" : tier == .eternity ? "Buy once" : "Subscription")
+                    .font(.caption)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .minimumScaleFactor(0.8)
+                    Text(tier == .free ? "Play for free" : tier == .eternity ? "Buy once" : "Subscription")
                         .font(.caption2).foregroundStyle(.white.opacity(0.72))
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .minimumScaleFactor(0.8)
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: typeSize.isAccessibilitySize ? nil : .infinity, alignment: .top)
                 .padding(.vertical, 10)
+                .padding(.horizontal, 3)
                 .cosmicCard(tint(tier), radius: 14)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("membership-tier-\(tier.rawValue)")
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var hasMissingOffer: Bool {
+        (!purchases.ownsOdyssey && purchases.odyssey == nil)
+        || (!purchases.hasPlus && (purchases.plusYearly == nil || purchases.plusMonthly == nil))
+    }
+
+    private var infinityBenefits: String {
+        let plan = MembershipTier.infinity.entitlements.tokenPlan
+        return "\(plan.capacity) Photon Core · 1 Photon/\(Int(plan.refill / 60)) min · no ads"
     }
 
     @ViewBuilder private var offers: some View {
@@ -119,31 +159,20 @@ struct MembershipComparisonView: View {
             if purchases.hasPlus {
                 status("Eternity · Included while Infinity is active", tier: .eternity, id: "odyssey-active")
             }
-            if let item = purchases.odyssey {
-                offer(item, title: "Go Eternal · Nirantar", detail: purchases.hasPlus ? "Keep Eternity after subscription" : "One-time purchase",
-                      period: "", tier: .eternity, id: "odyssey-buy")
-            } else {
-                availability("Eternity")
-            }
+            offer(purchases.odyssey, title: "Go Eternal",
+                  detail: purchases.hasPlus ? "Keep archive, extras & Odyssey access after Infinity ends" : "Permanent archive, extras & all Odyssey systems",
+                  period: "one-time", tier: .eternity, id: "odyssey-buy")
         }
         if purchases.hasPlus {
             status("Infinity · Active", tier: .infinity, id: "plus-active")
         } else {
-            if let item = purchases.plusYearly {
-                offer(item, title: "Go Infinite · Anant", detail: purchases.ownsOdyssey ? "Yearly · Eternity already owned" : "Yearly · Eternity to keep",
-                      period: "/ year", tier: .infinity, id: "plus-yearly")
-            }
-            if let item = purchases.plusMonthly {
-                offer(item, title: "Go Infinite · Anant", detail: "Monthly · Eternity while active",
-                      period: "/ month", tier: .infinity, id: "plus-monthly")
-            }
-            if purchases.plusYearly == nil && purchases.plusMonthly == nil { availability("Infinity") }
+            offer(purchases.plusYearly, title: "Go Infinite",
+                  detail: purchases.ownsOdyssey ? "Annual · Eternity already owned" : "Annual · Permanent Eternity included",
+                  extra: infinityBenefits, period: "year", tier: .infinity, id: "plus-yearly")
+            offer(purchases.plusMonthly, title: "Go Infinite",
+                  detail: purchases.ownsOdyssey ? "Monthly · Eternity already owned" : "Monthly · Archive, extras & Odyssey while active",
+                  extra: infinityBenefits, period: "month", tier: .infinity, id: "plus-monthly")
         }
-    }
-
-    private func availability(_ name: String) -> some View {
-        Text(purchases.hasLoadedItems ? "\(name) is not available to buy right now." : "Loading \(name) price…")
-            .font(.footnote).foregroundStyle(.white.opacity(0.72))
     }
 
     private func status(_ title: String, tier: MembershipTier, id: String) -> some View {
@@ -153,24 +182,50 @@ struct MembershipComparisonView: View {
             .accessibilityIdentifier(id)
     }
 
-    private func offer(_ item: StoreItem, title: String, detail: String, period: String, tier: MembershipTier, id: String) -> some View {
-        Button { buy(item) } label: {
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 10))
-            layout {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.subheadline.weight(.heavy)).foregroundStyle(tint(tier))
-                    Text(detail).font(.caption).foregroundStyle(.white.opacity(0.8))
+    private func offer(_ item: StoreItem?, title: String, detail: String, extra: String? = nil,
+                       period: String, tier: MembershipTier, id: String) -> some View {
+        let available = item != nil && purchases.hasLoaded && purchases.mockActionsAvailable && !busy && !refreshingPrices
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
+        return layout {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(tier.name) · \(tier.purchaseName ?? tier.name)")
+                    .font(.subheadline.weight(.heavy)).foregroundStyle(tint(tier))
+                Text(detail).font(.caption).foregroundStyle(.white.opacity(0.88))
+                if let extra {
+                    Text(extra).font(.caption2).foregroundStyle(.white.opacity(0.75))
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Text(period.isEmpty ? item.displayPrice : "\(item.displayPrice) \(period)")
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
             }
-            .padding(12)
-            .cosmicCard(tint(tier), radius: 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                guard available, let item else { return }
+                buy(item)
+            } label: {
+                VStack(spacing: 3) {
+                    Text(title).font(.caption.weight(.heavy)).foregroundStyle(tint(tier))
+                    if let item {
+                        Text(item.displayPrice).font(.subheadline.weight(.semibold).monospacedDigit())
+                    } else {
+                        Text(!purchases.hasLoadedItems || refreshingPrices ? "Loading price…" : "Price unavailable")
+                            .font(.caption.weight(.semibold))
+                    }
+                    Text(period == "one-time" ? "One-time" : "Per \(period)")
+                        .font(.caption2).foregroundStyle(.white.opacity(0.75))
+                }
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minWidth: 94, minHeight: 52)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(tint(tier).opacity(available ? 0.22 : 0.08), in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(tint(tier).opacity(available ? 0.55 : 0.25)))
+            }
+            .buttonStyle(PressableStyle())
+            .disabled(!available)
+            .accessibilityIdentifier(id)
+            .accessibilityHint(detail + (extra.map { ". " + $0 } ?? ""))
         }
-        .buttonStyle(PressableStyle())
-        .disabled(busy || !purchases.mockActionsAvailable)
-        .accessibilityIdentifier(id)
+        .padding(10)
+        .cosmicCard(tint(tier), radius: 14, emphasis: 0.55)
     }
 
     private var comparison: some View {
