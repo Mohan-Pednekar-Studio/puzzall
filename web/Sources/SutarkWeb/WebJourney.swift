@@ -37,9 +37,9 @@ struct WebJourneyProgress: Codable {
     }
     var isValid: Bool {
         solved.count <= 50_000 && solved.allSatisfy { $0.key.utf8.count <= 300 && $0.value.count <= 5000 && $0.value.allSatisfy { (0..<5000).contains($0) } } &&
-        history.activated.count <= 5000 && Set(history.activated).count == history.activated.count && history.activated.allSatisfy { id in
+        !history.initial.isCalibrated && history.activated.count <= 5000 && Set(history.activated).count == history.activated.count && history.activated.allSatisfy { id in
             switch id {
-            case .curated: return false
+            case .curated, .calibratedCuratedV4, .journeyV4: return false
             case .weeklyV1(let monday): return (1970...2100).contains(monday.year) && (1...12).contains(monday.month) && (1...31).contains(monday.day) && DayKey(dayNumber: monday.dayNumber) == monday && monday.isoWeekday == 1
             case .voyageV2(let started): return (0...4102444800).contains(started)
             case .journeyV3(let started, let galaxy): return (0...4102444800).contains(started) && JourneyTopology(started: started).mapID(galaxy) == id

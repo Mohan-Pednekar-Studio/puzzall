@@ -479,7 +479,11 @@ final class DevModeController {
         if state.rulesVersion.isScoreBased {
             state.devLeaveScoredLeagues()
         } else {
-            state.devUseWeeklyLeagues(today: CanonicalCalendar.globalLeague.day(at: store.now()), playerKey: max(1, store.playerSeed))
+            if CalibratedDifficultyRollout.leaguePreviewEnabled {
+                state.devUseCalibratedWeeklyLeagues(today:CanonicalCalendar.globalLeague.day(at:store.now()),playerKey:max(1,store.playerSeed))
+            } else {
+                state.devUseWeeklyLeagues(today: CanonicalCalendar.globalLeague.day(at: store.now()), playerKey: max(1, store.playerSeed))
+            }
         }
         store.editSave { $0.league = state }
         store.flush()

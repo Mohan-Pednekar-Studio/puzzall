@@ -34,9 +34,9 @@ struct DailyLadder: View {
         Group {
             if store.requiresCalibratedDaily(day) && !store.calibratedDayReady(day) {
                 VStack(spacing:12) {
-                    if store.calibratedDailyPreparing.contains(day) {
+                    if !store.calibratedDailyFailed.contains(day) {
                         ProgressView()
-                        Text("Charting today's puzzles…").font(.subheadline)
+                        Text("Charting your daily puzzles…").font(.subheadline)
                     } else {
                         Text("Today's calibrated puzzles aren’t ready yet.").font(.subheadline)
                         Button("Prepare puzzles") { store.prepareCalibratedDay(day) }
@@ -51,6 +51,11 @@ struct DailyLadder: View {
             }
         }
         .task(id:day) { store.prepareCalibratedDay(day) }
+        .onChange(of:store.calibratedDailyPreparing) { _, preparing in
+            if preparing.isEmpty && !store.calibratedDailyFailed.contains(day) {
+                store.prepareCalibratedDay(day)
+            }
+        }
     }
 
     private var ladderBody: some View {

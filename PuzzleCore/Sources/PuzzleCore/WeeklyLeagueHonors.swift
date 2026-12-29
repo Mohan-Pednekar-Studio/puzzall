@@ -37,7 +37,8 @@ public struct WeeklyLeagueStanding: Codable, Equatable, Sendable {
     public func rank(for ledger: WeeklyLeagueLedger, scope expected: CanonicalScope,
                      boardID expectedBoard: String, trustedDate: Date) -> Int? {
         guard scope == expected, scope.isValid, scope.environment == .internalTest, !boardID.isEmpty, boardID == expectedBoard,
-              ledger.isRanked, ledger.isValid, ledger.played, ledger.week == week, ledger.league == league,
+              ledger.isRanked, ledger.isValid, ledger.version == WeeklyLeaguePolicy.version,
+              ledger.played, ledger.week == week, ledger.league == league,
               LeagueScoring.playerKey(for: scope.gamePlayer) == ledger.playerKey,
               start == CanonicalCalendar.globalLeague.boundary(of: week.monday),
               end == CanonicalCalendar.globalLeague.boundary(of: week.next.monday),
@@ -159,7 +160,7 @@ public struct WeeklyLeagueScoreStatement: Codable, Equatable, Sendable {
     public init?(_ ledger: WeeklyLeagueLedger) {
         guard ledger.isRanked, ledger.isValid, ledger.played else { return nil }
         week = ledger.week; league = ledger.league; playerKey = ledger.playerKey
-        points = ledger.total; version = WeeklyLeaguePolicy.version
+        points = ledger.total; version = ledger.version
     }
     public var identity: String { "v\(version):\(week.monday.description):\(league.rawValue):\(playerKey):\(points)" }
 }

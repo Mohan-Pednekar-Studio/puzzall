@@ -12,14 +12,17 @@ public enum JourneyAnomaly {
         guard !map.kinds.isEmpty else { return nil }
         let mapKey = map.packID(for: .sudoku)
         var rng = SeededRandom(seed: Seeds.combine(0x414E_4F4D_414C_5901, Seeds.code(for: mapKey)))
-        let kind = map.kinds[rng.int(below: map.kinds.count)]
+        let eligible = id.isCalibrated ? map.kinds.filter { CalibratedPuzzleGenerator.supports(.expert,for:$0) } : map.kinds
+        let pool = eligible.isEmpty ? map.kinds : eligible
+        let kind = pool[rng.int(below:pool.count)]
+        let tier = id.isCalibrated ? (CalibratedPuzzleGenerator.availableDifficulties(for:kind).last ?? .beginner) : .expert
         let base = map.packID(for: kind)
         let packID = prefix + String(base.dropFirst(Expedition.packPrefix.count))
-        let level = PackLevel(ref: .init(packID: packID, index: 0), kind: kind, difficulty: .expert,
+        let level = PackLevel(ref: .init(packID: packID, index: 0), kind: kind, difficulty: tier,
                               seed: Seeds.combine(0x414E_4F4D_414C_5901, Seeds.code(for: packID)), size: nil)
         return .init(id: packID, name: "Anomaly", regionID: "expedition-anomaly",
                      origin: map.system(of: kind)?.name ?? "Cosmos",
-                     blurb: kind.tagline, stages: [.init(kind: kind, difficulty: .expert, count: 1, size: nil)],
+                     blurb: kind.tagline, stages: [.init(kind: kind, difficulty: tier, count: 1, size: nil)],
                      levels: [level])
     }
 

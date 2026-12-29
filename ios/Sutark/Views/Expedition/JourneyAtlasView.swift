@@ -11,18 +11,18 @@ struct JourneyAtlasView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var starts: [Int64] {
-        Set(history.activated.compactMap { id -> Int64? in
-            if case .journeyV3(let started, _) = id { return started }
-            return nil
-        }).sorted()
+    private struct Root:Hashable {
+        let started:Int64
+        let calibrated:Bool
+    }
+    private var starts: [Root] {
+        Set(history.activated.compactMap { id -> Root? in
+            id.journeyLocation.map { Root(started:$0.started,calibrated:$0.calibrated) }
+        }).sorted { ($0.started,$0.calibrated ? 1 : 0) < ($1.started,$1.calibrated ? 1 : 0) }
     }
 
     private var archived: [ExpeditionCosmos.ID] {
-        [.curated] + history.activated.filter { id in
-            if case .journeyV3 = id { return false }
-            return true
-        }
+        [history.initial]+history.activated.filter { $0.journeyLocation == nil }
     }
 
     var body: some View {
@@ -31,24 +31,24 @@ struct JourneyAtlasView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     if history.chapter(solved: solved) < .voyage {
                         ForEach(history.activated.reversed(), id: \.self) { id in
-                            if case .journeyV3(let started, let galaxy) = id,
-                               let region = JourneyTopology(started: started).galaxy(galaxy) {
+                            if let location = id.journeyLocation,
+                               let region = JourneyTopology(started:location.started,calibrated:location.calibrated).galaxy(location.galaxy) {
                                 mapButton(id, title: region.name)
                             }
                         }
                     } else {
-                    ForEach(starts, id: \.self) { started in
-                        let cosmos = JourneyTopology(started: started)
+                    ForEach(starts, id: \.self) { root in
+                        let cosmos = JourneyTopology(started:root.started,calibrated:root.calibrated)
                         NavigationLink {
                             clusterMap(cosmos)
                         } label: {
-                            atlasCard("Cosmos \((starts.firstIndex(of: started) ?? 0) + 1)",
+                            atlasCard("Cosmos \((starts.firstIndex(of: root) ?? 0) + 1)",
                                       subtitle: "\(cosmos.clusters.count) clusters · \(cosmos.galaxies.count) galaxies",
-                                      symbol: "sparkles", index: Int(truncatingIfNeeded: started),
+                                      symbol: "sparkles", index: Int(truncatingIfNeeded: root.started),
                                       complete: cosmos.isComplete(solved: solved))
                         }
                         .buttonStyle(.plain)
-                        .accessibilityIdentifier("journey-cosmos-\(started)")
+                        .accessibilityIdentifier("journey-cosmos-\(root.started)")
                     }
                     }
                     ForEach(archived, id: \.self) { id in
@@ -107,7 +107,7 @@ struct JourneyAtlasView: View {
     }
 
     private func mapButton(_ id: ExpeditionCosmos.ID, title: String) -> some View {
-        let available = id == .curated || history.activated.contains(id)
+        let available = id == history.initial || history.activated.contains(id)
         let map = ExpeditionCosmos(id: id)
         return Button {
             open(id)

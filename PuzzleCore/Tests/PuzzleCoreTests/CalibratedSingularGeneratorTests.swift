@@ -28,7 +28,7 @@ final class CalibratedSingularGeneratorTests: XCTestCase {
             // Independent fresh roots, never the observed example used as a
             // fixed gameplay seed.
             let seed = Seeds.combine(0x53494E4750524556,UInt64(i))
-            let p = CalibratedSingularGenerator.prepare(seed:seed)
+            let p = CalibratedSingularGenerator.prepare(seed:seed,maximumRoots:32)
             if let p {
                 XCTAssertEqual(p.calibratedRecipe?.source,.singularGuided)
                 XCTAssertTrue(p.id.hasPrefix("singular-v2-"))

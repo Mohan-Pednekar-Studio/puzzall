@@ -38,7 +38,24 @@ public struct PackLevel: Hashable, Sendable, Identifiable {
     /// 1-based, for display.
     public var number: Int { ref.index + 1 }
 
+    public var usesCalibratedRecipe: Bool {
+        (ExpeditionCosmos.ID.parse(packID:ref.packID)?.id ?? JourneyAnomaly.mapID(of:ref.packID))?.isCalibrated == true
+    }
+
+    /// Optional calibrated landing generation. A private deterministic retry
+    /// batch may advance after a failed proof without spending photons or
+    /// changing the landing site's identity, tier, or earned progress.
+    public func resolvedPuzzle(retryOffset: Int = 0) -> Puzzle? {
+        if usesCalibratedRecipe {
+            guard (0...10_000).contains(retryOffset) else { return nil }
+            let requestSeed = retryOffset == 0 ? seed : Seeds.combine(seed,UInt64(retryOffset),0x5349544552455452)
+            return CalibratedPuzzleGenerator.prepare(kind:kind,difficulty:difficulty,seed:requestSeed)
+        }
+        return puzzle()
+    }
+
     public func puzzle() -> Puzzle {
+        precondition(!usesCalibratedRecipe, "Use resolvedPuzzle() for a calibrated landing")
         // Weekly Cosmoi have a frozen recipe, including their puzzle generator version.
         let version: Int
         if WorldCollectionID.parse(ref.packID) != nil {

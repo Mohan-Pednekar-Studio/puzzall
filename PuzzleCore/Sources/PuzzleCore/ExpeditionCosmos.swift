@@ -8,6 +8,23 @@ public struct ExpeditionCosmos: Sendable, Hashable {
         case weeklyV1(monday: DayKey)
         case voyageV2(started: Int64)
         case journeyV3(started: Int64, galaxy: Int)
+        case calibratedCuratedV4
+        case journeyV4(started: Int64, galaxy: Int)
+
+        public var isInitial: Bool { self == .curated || self == .calibratedCuratedV4 }
+
+        public var isCalibrated: Bool {
+            switch self { case .calibratedCuratedV4, .journeyV4: true; default: false }
+        }
+
+        /// All nested map identities retain their own recipe version.
+        public var journeyLocation: (started:Int64,galaxy:Int,calibrated:Bool)? {
+            switch self {
+            case .journeyV3(let start,let galaxy): (start,galaxy,false)
+            case .journeyV4(let start,let galaxy): (start,galaxy,true)
+            default: nil
+            }
+        }
 
         /// Shares the dailies' Gregorian civil day, not a locale-dependent week number.
         public static func weekly(containing day: DayKey) -> ID {
@@ -21,7 +38,7 @@ public struct ExpeditionCosmos: Sendable, Hashable {
 
         public var startedAt: Date? {
             switch self {
-            case .voyageV2(let seconds), .journeyV3(let seconds, _):
+            case .voyageV2(let seconds), .journeyV3(let seconds, _), .journeyV4(let seconds,_):
                 return Date(timeIntervalSince1970: Double(seconds))
             default: return nil
             }
@@ -30,6 +47,9 @@ public struct ExpeditionCosmos: Sendable, Hashable {
         public func packID(for kind: PuzzleKind) -> String {
             switch self {
             case .curated: return Expedition.packPrefix + kind.rawValue
+            case .calibratedCuratedV4: return Expedition.packPrefix + "c4." + kind.rawValue
+            case .journeyV4(let started,let galaxy):
+                return Expedition.packPrefix + "v4.\(started).\(galaxy).\(kind.rawValue)"
             case .voyageV2(let started):
                 return Expedition.packPrefix + "v2.\(started).\(kind.rawValue)"
             case .journeyV3(let started, let galaxy):
@@ -46,18 +66,20 @@ public struct ExpeditionCosmos: Sendable, Hashable {
             let tail = String(packID.dropFirst(Expedition.packPrefix.count))
             if let kind = PuzzleKind(rawValue: tail) { return (.curated, kind) }
             let parts = tail.split(separator: ".", omittingEmptySubsequences: false)
+            if parts.count == 2, parts[0] == "c4", let kind = PuzzleKind(rawValue:String(parts[1])),
+               ExpeditionCosmos.v1Kinds.contains(kind) { return (.calibratedCuratedV4,kind) }
             if parts.count == 3, parts[0] == "v2", let started = Int64(parts[1]),
                (0...253_402_300_799).contains(started), String(started) == parts[1],
                let kind = PuzzleKind(rawValue: String(parts[2])),
                ExpeditionCosmos.v1Kinds.contains(kind) {
                 return (.voyageV2(started: started), kind)
             }
-            if parts.count == 4, parts[0] == "v3", let started = Int64(parts[1]),
+            if parts.count == 4, (parts[0] == "v3" || parts[0] == "v4"), let started = Int64(parts[1]),
                (0...253_402_300_799).contains(started), String(started) == parts[1],
                let galaxy = Int(parts[2]), String(galaxy) == parts[2],
                let kind = PuzzleKind(rawValue: String(parts[3])),
                ExpeditionCosmos.v1Kinds.contains(kind),
-               let id = JourneyTopology(started: started).mapID(galaxy),
+               let id = JourneyTopology(started:started,calibrated:parts[0] == "v4").mapID(galaxy),
                ExpeditionCosmos(id: id).kinds.contains(kind) {
                 return (id, kind)
             }
@@ -107,10 +129,14 @@ public struct ExpeditionCosmos: Sendable, Hashable {
     public init(id: ID) {
         self.id = id
         switch id {
-        case .curated:
+        case .curated, .calibratedCuratedV4:
             systems = Expedition.systems
             mirrored = false
-            generatedSites = [:]
+            if id.isCalibrated {
+                generatedSites = Dictionary(uniqueKeysWithValues: Expedition.kinds.map { kind in
+                    (kind,Expedition.siteDifficulties.compactMap { CalibratedModePolicy.odysseyBand(kind:kind,desired:$0) }.sorted())
+                })
+            } else { generatedSites = [:] }
         case .weeklyV1(let monday):
             // Keep the original free puzzle types free and paid puzzle types paid. V1 uses
             // exactly the original system capacities and safe map geometry.
@@ -131,16 +157,18 @@ public struct ExpeditionCosmos: Sendable, Hashable {
                 return .init(id: template.id, name: template.name, blurb: template.blurb,
                              kinds: kinds, center: center)
             }
-        case .voyageV2(let started), .journeyV3(let started, _):
+        case .voyageV2(let started), .journeyV3(let started, _), .journeyV4(let started,_):
             let seed: UInt64
-            if case .journeyV3(_, let galaxy) = id {
-                guard (0...253_402_300_799).contains(started), JourneyTopology(started: started).galaxy(galaxy) != nil else {
+            if let location = id.journeyLocation {
+                let galaxy = location.galaxy
+                guard (0...253_402_300_799).contains(started), JourneyTopology(started:started,calibrated:location.calibrated).galaxy(galaxy) != nil else {
                     systems = []
                     mirrored = false
                     generatedSites = [:]
                     return
                 }
-                seed = Seeds.combine(0x434F_534D_4F53_0003, UInt64(bitPattern: started), UInt64(galaxy))
+                let recipe: UInt64 = location.calibrated ? 0x434F_534D_4F53_0004 : 0x434F_534D_4F53_0003
+                seed = Seeds.combine(recipe, UInt64(bitPattern: started), UInt64(galaxy))
             } else {
                 seed = Seeds.combine(0x434F_534D_4F53_0002, UInt64(bitPattern: started))
             }
@@ -169,11 +197,31 @@ public struct ExpeditionCosmos: Sendable, Hashable {
                     var levels = [Difficulty.allCases[lower], Difficulty.allCases[tier]]
                     // Include all tiers even when the number of systems varies.
                     if index == count - 1 { levels.append(.expert) }
-                    sites[kind] = levels.sorted()
+                    sites[kind] = id.isCalibrated
+                        ? levels.compactMap { CalibratedModePolicy.odysseyBand(kind:kind,desired:$0) }.sorted()
+                        : levels.sorted()
                 }
             }
             // The integer work budget is deterministic and bounded independent of solve speed.
             // Add sites to different planets; sort each planet's difficulty curve afterwards.
+            // Every desired global band should occur somewhere in the
+            // new Cosmos, not on every planet. Existing legacy geometry and
+            // seed sequence stay untouched. Never add an unavailable tier.
+            if id.isCalibrated {
+                for tier in Difficulty.allCases where !sites.values.contains(where:{$0.contains(tier)}) {
+                    if let existing = route.dropFirst().reversed().flatMap(\.kinds).first(where: {
+                        CalibratedPuzzleGenerator.supports(tier,for:$0)
+                    }) { sites[existing,default:[]].append(tier) }
+                    else if let extra = paid.first(where:{
+                        sites[$0] == nil && CalibratedPuzzleGenerator.supports(tier,for:$0)
+                    }), let last = route.last {
+                        route[route.count-1] = .init(id:last.id,name:last.name,blurb:last.blurb,
+                            kinds:last.kinds+[extra],center:last.center,starCount:last.starCount)
+                        let first = CalibratedPuzzleGenerator.availableDifficulties(for:extra).first ?? tier
+                        sites[extra] = [first,tier].sorted()
+                    }
+                }
+            }
             let target = 14_400 + rng.int(below: 6_961)
             let allKinds = route.flatMap(\.kinds)
             var effort = sites.values.flatMap { $0 }.reduce(0) { $0 + Self.voyageWorkSeconds($1) }
@@ -193,7 +241,7 @@ public struct ExpeditionCosmos: Sendable, Hashable {
 
     public var kinds: [PuzzleKind] { systems.flatMap(\.kinds) }
     public var siteDifficulties: [Difficulty] {
-        id == .curated ? Expedition.siteDifficulties : Self.v1Difficulties
+        (id == .curated || id == .calibratedCuratedV4) ? Expedition.siteDifficulties : Self.v1Difficulties
     }
     public func siteDifficulties(for kind: PuzzleKind) -> [Difficulty] {
         generatedSites[kind] ?? siteDifficulties
@@ -217,7 +265,7 @@ public struct ExpeditionCosmos: Sendable, Hashable {
     }
 
     public func position(of kind: PuzzleKind) -> Expedition.MapPoint {
-        if id == .curated { return Expedition.position(of: kind) }
+        if id == .curated || id == .calibratedCuratedV4 { return Expedition.position(of: kind) }
         guard let index = systemIndex(of: kind), let slot = systems[index].kinds.firstIndex(of: kind) else {
             return .init(x: 500, y: 960)
         }
@@ -298,13 +346,15 @@ public struct ExpeditionCosmos: Sendable, Hashable {
 public struct ExpeditionCosmosHistory: Codable, Hashable, Sendable {
     public private(set) var activated: [ExpeditionCosmos.ID] = []
 
-    public init() {}
+    private var calibratedInitial: Bool?
+    public init(calibrated: Bool = false) { calibratedInitial = calibrated ? true : nil }
 
-    public var current: ExpeditionCosmos.ID { activated.last ?? .curated }
+    public var initial: ExpeditionCosmos.ID { calibratedInitial == true ? .calibratedCuratedV4 : .curated }
+    public var current: ExpeditionCosmos.ID { activated.last ?? initial }
 
     public var completed: [ExpeditionCosmos.ID] {
         guard !activated.isEmpty else { return [] }
-        return [.curated] + Array(activated.dropLast())
+        return [initial] + Array(activated.dropLast())
     }
 
     public var nextVoyageAt: Date? {
@@ -315,7 +365,7 @@ public struct ExpeditionCosmosHistory: Codable, Hashable, Sendable {
 
     @discardableResult
     public mutating func advanceVoyageIfEligible(now: Date, solved: (String) -> Set<Int>) -> ExpeditionCosmos.ID? {
-        if case .journeyV3 = current { return nil }
+        if current.journeyLocation != nil || current.isCalibrated { return nil }
         guard ExpeditionCosmos(id: current).isComplete(solved: solved),
               nextVoyageAt.map({ now >= $0 }) ?? true else { return nil }
         let seconds = now.timeIntervalSince1970.rounded(.down)
@@ -330,18 +380,19 @@ public struct ExpeditionCosmosHistory: Codable, Hashable, Sendable {
     /// A *new Cosmos* still requires the current Cosmos to be fully solved and the
     /// original start-anchored weekly cooldown; never require a timer between galaxies.
     public var nextJourneyAt: Date? {
-        if case .journeyV3(let started, let galaxy) = current,
-           (0..<6).contains(galaxy),
-           JourneyTopology(started: started).mapID(galaxy + 1) != nil { return nil }
+        if let location = current.journeyLocation,
+           (0..<6).contains(location.galaxy),
+           JourneyTopology(started:location.started,calibrated:location.calibrated).mapID(location.galaxy+1) != nil { return nil }
         return nextVoyageAt
     }
 
     @discardableResult
-    public mutating func advanceJourneyIfEligible(now: Date, solved: (String) -> Set<Int>) -> ExpeditionCosmos.ID? {
+    public mutating func advanceJourneyIfEligible(now: Date, calibrated: Bool = false, solved: (String) -> Set<Int>) -> ExpeditionCosmos.ID? {
         guard ExpeditionCosmos(id: current).isComplete(solved: solved) else { return nil }
         let next: ExpeditionCosmos.ID
-        if case .journeyV3(let started, let galaxy) = current {
-            let root = JourneyTopology(started: started)
+        if let location = current.journeyLocation {
+            let started = location.started, galaxy = location.galaxy
+            let root = JourneyTopology(started:started,calibrated:location.calibrated)
             let admitted = Set(activated)
             // Require a contiguous, genuinely completed prefix. Even a damaged imported
             // history must not skip or re-create a prior region.
@@ -358,13 +409,13 @@ public struct ExpeditionCosmosHistory: Codable, Hashable, Sendable {
                       nextJourneyAt.map({ now >= $0 }) ?? true else { return nil }
                 let seconds = now.timeIntervalSince1970.rounded(.down)
                 guard seconds >= 0, seconds <= 253_402_300_799 else { return nil }
-                next = .journeyV3(started: Int64(seconds), galaxy: 0)
+                next = (calibrated || current.isCalibrated) ? .journeyV4(started:Int64(seconds),galaxy:0) : .journeyV3(started:Int64(seconds),galaxy:0)
             }
         } else {
             guard nextJourneyAt.map({ now >= $0 }) ?? true else { return nil }
             let seconds = now.timeIntervalSince1970.rounded(.down)
             guard seconds >= 0, seconds <= 253_402_300_799 else { return nil }
-            next = .journeyV3(started: Int64(seconds), galaxy: 0)
+            next = (calibrated || current.isCalibrated) ? .journeyV4(started:Int64(seconds),galaxy:0) : .journeyV3(started:Int64(seconds),galaxy:0)
         }
         guard !activated.contains(next) else { return nil }
         activated.append(next)
@@ -374,11 +425,11 @@ public struct ExpeditionCosmosHistory: Codable, Hashable, Sendable {
     /// The complete hierarchy is based on genuinely solved leaves, not claimed history or
     /// a cached display label. Looking back at an archived map cannot downgrade it.
     public func chapter(solved: (String) -> Set<Int>) -> JourneyChapter {
-        let maps = [.curated] + activated
+        let maps = [initial] + activated
         var completePlanets = 0
         var completeSystems = 0
         var completeGalaxies = 0
-        var rootStarts = Set<Int64>()
+        var rootStarts = [Int64:Bool]()
         for id in maps {
             let map = ExpeditionCosmos(id: id)
             completePlanets += map.kinds.filter { kind in
@@ -390,11 +441,11 @@ public struct ExpeditionCosmosHistory: Codable, Hashable, Sendable {
                 }
             }.count
             if map.isComplete(solved: solved) { completeGalaxies += 1 }
-            if case .journeyV3(let started, _) = id { rootStarts.insert(started) }
+            if let location = id.journeyLocation { rootStarts[location.started] = location.calibrated }
         }
         let admitted = Set(maps)
-        let completedRoots = rootStarts.filter { started in
-            let root = JourneyTopology(started: started)
+        let completedRoots = rootStarts.filter { started,calibrated in
+            let root = JourneyTopology(started:started,calibrated:calibrated)
             return root.galaxies.allSatisfy { region in
                 root.mapID(region.index).map { admitted.contains($0) } ?? false
             } && root.isComplete(solved: solved)
@@ -411,7 +462,7 @@ public struct ExpeditionCosmosHistory: Codable, Hashable, Sendable {
     /// Returns the identity newly activated, or nil if completion/week eligibility is not met.
     @discardableResult
     mutating func advanceIfEligible(today: DayKey, solved: (String) -> Set<Int>) -> ExpeditionCosmos.ID? {
-        guard current.startedAt == nil, ExpeditionCosmos(id: current).isComplete(solved: solved) else { return nil }
+        guard current.startedAt == nil, !current.isCalibrated, ExpeditionCosmos(id: current).isComplete(solved: solved) else { return nil }
         let next = ExpeditionCosmos.ID.weekly(containing: today)
         if let last = current.monday, let monday = next.monday, monday <= last { return nil }
         activated.append(next)

@@ -135,6 +135,7 @@ struct SaveData: Codable {
     var expeditionLocation: PuzzleKind?
     /// Weekly identities and ship locations are separate from the original Expedition.
     var expeditionCosmosHistory: ExpeditionCosmosHistory?
+    var calibratedSiteRetryOffsets: [String:Int]?
     var rewardedVoyages: Set<ExpeditionCosmos.ID>?
     var latestVoyageStart: Date?
     var expeditionCosmosLocations: [String: PuzzleKind]?
@@ -742,10 +743,10 @@ final class ProgressStore {
             case let .daily(kind, day, tier):
                 result = GameSession(puzzle: DailyChallenge.puzzle(for: kind, day: day, tier: tier), dailyDay: day)
             case let .pack(ref), let .expedition(ref):
-                guard let level = PackCatalog.bundled.level(ref) ?? Expedition.level(ref) else {
+                guard let level = PackCatalog.bundled.level(ref) ?? Expedition.level(ref), !level.usesCalibratedRecipe else {
                     throw CanonicalSyncError.invalidIntent
                 }
-                result = GameSession(puzzle: level.puzzle(), packLevel: ref)
+                result = GameSession(puzzle:level.puzzle(),packLevel:ref)
             case .resume, .league:
                 throw CanonicalSyncError.invalidIntent
             }
@@ -1159,6 +1160,10 @@ final class ProgressStore {
 
     func soloPrerequisite(for kind: PuzzleKind, difficulty: Difficulty) -> Difficulty? {
         guard calibratedSoloEnabled else { return prerequisite(for: kind, difficulty: difficulty) }
+        return calibratedPrerequisite(for:kind,difficulty:difficulty)
+    }
+
+    func calibratedPrerequisite(for kind:PuzzleKind,difficulty:Difficulty) -> Difficulty? {
         let record = stats(for: kind)
         let levels = record.byDifficulty ?? [:]
         let mastered = Set(Difficulty.allCases.filter {
@@ -1195,6 +1200,7 @@ final class ProgressStore {
     }
 
     private(set) var calibratedDailyPreparing: Set<DayKey> = []
+    private(set) var calibratedDailyFailed: Set<DayKey> = []
     /// Produce a complete versioned set off the main actor. Never write
     /// the results into a different save or issue a partially prepared day.
     func prepareCalibratedDay(_ day: DayKey) {
@@ -1203,6 +1209,7 @@ final class ProgressStore {
         if data.calibratedDailyStart == nil { data.calibratedDailyStart = nextCalibratedDailyStart }
         let generation = saveGeneration, player = playerSeed
         calibratedDailyPreparing.insert(day)
+        calibratedDailyFailed.remove(day)
         Task { [weak self] in
             let manifests = await Task.detached(priority:.utility) { () -> [CalibratedDailyManifest]? in
                 var result = [CalibratedDailyManifest]()
@@ -1214,7 +1221,9 @@ final class ProgressStore {
             }.value
             guard let self else { return }
             self.calibratedDailyPreparing.remove(day)
-            guard self.saveGeneration == generation, let manifests else { return }
+            guard self.saveGeneration == generation else { return }
+            guard let manifests else { self.calibratedDailyFailed.insert(day); return }
+            self.calibratedDailyFailed.remove(day)
             var pinned = self.data.calibratedDailyManifests ?? [:]
             for manifest in manifests { pinned[self.calibratedDailyKey(day,tier:manifest.tier)] = manifest }
             self.data.calibratedDailyManifests = pinned
@@ -1237,6 +1246,19 @@ final class ProgressStore {
         if (levels[prior]?.solved ?? 0) > 0 || stats.bestTimes[prior] != nil ||
             (levels[difficulty]?.solved ?? 0) > 0 || stats.bestTimes[difficulty] != nil { return nil }
         return prior
+    }
+
+    func savedPackSession(_ ref: PackLevelRef) -> GameSession? {
+        data.inProgress.values.first { $0.packLevel == ref }
+    }
+    func calibratedSiteRetryOffset(_ ref: PackLevelRef) -> Int {
+        (data.calibratedSiteRetryOffsets ?? [:])["\(ref.packID)#\(ref.index)"] ?? 0
+    }
+    func calibratedSitePreparationFailed(_ ref: PackLevelRef) {
+        var offsets = data.calibratedSiteRetryOffsets ?? [:]
+        let key = "\(ref.packID)#\(ref.index)"
+        offsets[key] = min(10_000,(offsets[key] ?? 0)+1)
+        data.calibratedSiteRetryOffsets = offsets
     }
 
     func hasSavedPack(_ ref: PackLevelRef) -> Bool { data.inProgress.values.contains { $0.packLevel == ref } }
@@ -1343,8 +1365,8 @@ final class ProgressStore {
         if daily != nil {
             recordAchievement(.streak(streak(today: gameDay(at: solvedAt))))
         }
-        if let level = session.packLevel, ExpeditionCosmos.ID.parse(packID: level.packID)?.id == .curated {
-            recordExpeditionLanding(kind, on: gameDay(at: solvedAt))
+        if let level = session.packLevel, let id = ExpeditionCosmos.ID.parse(packID:level.packID)?.id, id.isInitial {
+            recordExpeditionLanding(kind,on:gameDay(at:solvedAt),map:ExpeditionCosmos(id:id))
         }
         // Solo daily progress may update a player's opt-in Sky, not a shared ranked board.
         if let daily, reportsToFriends, daily == gameDay(at: solvedAt) { shareSky() }
@@ -1352,11 +1374,17 @@ final class ProgressStore {
     }
 
     /// A solved Expedition site is a landing on its planet and one more site explored.
-    private func recordExpeditionLanding(_ kind: PuzzleKind, on day: DayKey) {
-        guard let system = Expedition.system(of: kind) else { return }
-        recordAchievement(.expeditionLanding(systemID: system.id, planet: kind.rawValue,
-                                             planetsInSystem: Set(system.kinds.map(\.rawValue)), day: day))
-        recordAchievement(.expeditionSitesExplored(count: Expedition.freeLevelSitesSolved(solved: expeditionSolved)))
+    private func recordExpeditionLanding(_ kind: PuzzleKind,on day:DayKey,map:ExpeditionCosmos) {
+        guard let system = map.system(of:kind) else { return }
+        recordAchievement(.expeditionLanding(systemID:system.id,planet:kind.rawValue,
+                                             planetsInSystem:Set(system.kinds.map(\.rawValue)),day:day))
+        let count = map.kinds.reduce(0) { total, family in
+            let tiers = map.siteDifficulties(for:family)
+            return total + solvedLevels(in:map.packID(for:family)).filter {
+                tiers.indices.contains($0) && Achievements.counts(tiers[$0])
+            }.count
+        }
+        recordAchievement(.expeditionSitesExplored(count:count))
     }
 
     // MARK: Packs
@@ -1413,7 +1441,16 @@ final class ProgressStore {
         return { all[$0] ?? [] }
     }
 
-    var expeditionHistory: ExpeditionCosmosHistory { data.expeditionCosmosHistory ?? .init() }
+    var expeditionHistory: ExpeditionCosmosHistory {
+        if let history = data.expeditionCosmosHistory { return history }
+        let ids = Array((data.packsSolved ?? [:]).keys) + data.inProgress.values.compactMap { $0.packLevel?.packID }
+        let maps = ids.compactMap { ExpeditionCosmos.ID.parse(packID:$0)?.id }
+        return .init(calibrated:calibratedSoloEnabled && (maps.isEmpty || maps.allSatisfy { $0.isCalibrated }))
+    }
+    func pinCalibratedJourneyIfNeeded() {
+        guard calibratedSoloEnabled,data.expeditionCosmosHistory == nil,expeditionHistory.initial.isCalibrated else { return }
+        data.expeditionCosmosHistory = expeditionHistory
+    }
     var journeyChapter: JourneyChapter { expeditionHistory.chapter(solved: expeditionSolved) }
 
     /// Old saves earn the honors their genuine recorded landing sites already establish.
@@ -1436,7 +1473,7 @@ final class ProgressStore {
         data.journeyHonors = byID
     }
     var expeditionCosmos: ExpeditionCosmos { .init(id: expeditionHistory.current) }
-    var expeditionCosmosIDs: [ExpeditionCosmos.ID] { [.curated] + expeditionHistory.activated }
+    var expeditionCosmosIDs: [ExpeditionCosmos.ID] { [expeditionHistory.initial] + expeditionHistory.activated }
 
     private var latestVoyageStart: Date? {
         [data.latestVoyageStart, expeditionHistory.current.startedAt].compactMap { $0 }.max()
@@ -1445,12 +1482,12 @@ final class ProgressStore {
     func expeditionCanAdvance(now: Date) -> Bool {
         guard expeditionNextVoyageAt.map({ now >= $0 }) ?? true else { return false }
         var history = expeditionHistory
-        return history.advanceJourneyIfEligible(now: now, solved: expeditionSolved) != nil
+        return history.advanceJourneyIfEligible(now:now,calibrated:calibratedSoloEnabled,solved:expeditionSolved) != nil
     }
 
     var expeditionNextVoyageAt: Date? {
-        if case .journeyV3(let started, let galaxy) = expeditionHistory.current,
-           (0..<6).contains(galaxy), JourneyTopology(started: started).mapID(galaxy + 1) != nil {
+        if let location = expeditionHistory.current.journeyLocation,
+           (0..<6).contains(location.galaxy), JourneyTopology(started:location.started,calibrated:location.calibrated).mapID(location.galaxy+1) != nil {
             return nil // the next galaxy belongs to the same Cosmos
         }
         return [expeditionHistory.nextJourneyAt, latestVoyageStart?.addingTimeInterval(ExpeditionCosmos.cooldown)].compactMap { $0 }.max()
@@ -1470,7 +1507,7 @@ final class ProgressStore {
               !(data.rewardedVoyages ?? []).contains(parsed.id) else { return }
         // Old voyage receipts and existing Vault balances remain valid, but V3
         // exploration earns collectibles (not a fresh 50 Photons per galaxy).
-        if case .journeyV3 = parsed.id { return }
+        if parsed.id.journeyLocation != nil { return }
         let currentBank = tokensNow
         // Preserve the old week's Core clock while league settlement is pending.
         data.tokens = TokenBank(stored: currentBank.stored, since: currentBank.since,
@@ -1486,7 +1523,7 @@ final class ProgressStore {
         let date = now()
         guard expeditionNextVoyageAt.map({ date >= $0 }) ?? true else { return false }
         var history = expeditionHistory
-        guard let next = history.advanceJourneyIfEligible(now: date, solved: expeditionSolved) else { return false }
+        guard let next = history.advanceJourneyIfEligible(now:date,calibrated:calibratedSoloEnabled,solved:expeditionSolved) else { return false }
         reconcileJourneyHonors()
         data.expeditionCosmosHistory = history
         data.latestVoyageStart = next.startedAt
@@ -2143,6 +2180,25 @@ final class ProgressStore {
 
     /// The try that tapping Start would spend on today's league puzzle, or nil when none are
     /// left. Opening its board spends nothing.
+    /// Local dev V5 preparations happen on a worker, never on the League
+    /// view's main actor, and merging one slot preserves other valid slots.
+    /// Canonical ranked boards still require their own authoritative provider.
+    func prepareCalibratedWeeklySlot(_ slot: WeeklyLeaguePolicy.Slot) async {
+        guard CalibratedDifficultyRollout.leaguePreviewEnabled, allowsInternalPuzzlePreview,
+              let snapshot = league.weeklyLedger, snapshot.version == WeeklyLeaguePolicyV5.version,
+              let entry = league.weeklyEntry else { return }
+        let generation = saveGeneration
+        let prepared = await Task.detached(priority:.utility) { () -> WeeklyLeagueLedger? in
+            var copy = snapshot
+            guard copy.prepare(slot,entry:entry) else { return nil }
+            return copy
+        }.value
+        guard generation == saveGeneration, let prepared else { return }
+        var state = league
+        guard state.mergeCalibratedPreparation(from:prepared,slot:slot) else { return }
+        data.league = state
+    }
+
     func nextLeagueAttempt(today: DayKey) -> LeagueAttempt? {
         var state = league
         state.join(today: today)

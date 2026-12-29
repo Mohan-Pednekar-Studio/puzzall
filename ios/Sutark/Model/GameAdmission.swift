@@ -62,8 +62,11 @@ enum GameAdmission {
             let started = store.hasStartedExpeditionSite(ref)
             let siteAccess = policy.access(toSite: site, started: started)
             guard siteAccess.isPlayable else { return siteAccess }
-            if !started, let prior = store.prerequisite(for: site.kind, difficulty: site.difficulty) {
-                return .locked(.prerequisite(prior))
+            if !started {
+                let prior = site.usesCalibratedRecipe
+                    ? store.calibratedPrerequisite(for:site.kind,difficulty:site.difficulty)
+                    : store.prerequisite(for:site.kind,difficulty:site.difficulty)
+                if let prior { return .locked(.prerequisite(prior)) }
             }
             return siteAccess
         // A saved game was open when it started.

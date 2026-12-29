@@ -301,7 +301,7 @@ func validSoloSession(_ s: GameSession) -> Bool {
         }
         let reference: Puzzle
         if let ref = s.packLevel {
-            guard let level = PackCatalog.bundled.level(ref) ?? Expedition.level(ref) else { return false }
+            guard let level = PackCatalog.bundled.level(ref) ?? Expedition.level(ref), !level.usesCalibratedRecipe else { return false }
             reference = level.puzzle()
         } else if let attempt = s.leagueAttempt {
             guard let scored = attempt.scored, let weekly = scored.weekly, weekly.slot.tier != .singular,
@@ -593,6 +593,7 @@ func validSoloSession(_ s: GameSession) -> Bool {
         else { return reply(state, now: now, error: "Clear the previous difficulty or level first") }
         let key = "pack|\(packID)|\(index)"
         if state.suspended?[key] != nil { return reply(state, now: now, error: "Resume the saved level") }
+        guard !level.usesCalibratedRecipe else { return reply(state,now:now,error:"Calibrated journey unavailable in this build") }
         let puzzle = level.puzzle()
         guard PuzzleValidator.validate(puzzle).isValid else { return reply(state, now: now, error: "Invalid generated puzzle") }
         let cost = policy.attemptCost(level.difficulty, retry: state.attempted.contains(key) || progress.finished(ref))

@@ -1601,8 +1601,13 @@ private struct WeeklySlotCard: View {
         }
         .task(id: "\(ledger.week.monday)|\(ledger.league.rawValue)|\(today)|\(remaining)|\(ledger.openAttempt?.identity ?? "")") {
             candidate = nil; reference = nil
+            if ledger.version == WeeklyLeaguePolicyV5.version && CalibratedDifficultyRollout.leaguePreviewEnabled {
+                await store.prepareCalibratedWeeklySlot(slot)
+            }
             let now = store.now().timeIntervalSince1970
-            let snapshot = ledger, admission = entry, descriptor = slot
+            let snapshot = ledger.version == WeeklyLeaguePolicyV5.version && CalibratedDifficultyRollout.leaguePreviewEnabled
+                ? (store.league.weeklyLedger ?? ledger) : ledger
+            let admission = entry, descriptor = slot
             let values = await Task.detached(priority: .userInitiated) {
                 let board = snapshot.preview(descriptor, at: now, entry: admission)
                 return (board, board?.reference ?? snapshot.reference(for: descriptor, entry: admission))

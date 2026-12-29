@@ -36,4 +36,26 @@ final class WeeklyLeaguePolicyV5Tests: XCTestCase {
         XCTAssertEqual(Optional(attempt),WeeklyLeaguePolicyV5.prepareAttempt(week:week,league:.asteroid,slot:slot,playerKey:17,
              ordinal:1,completed:[],ranked:true))
     }
+    func testV5PreparesWithoutSpendingAndCannotStartUnprepared() throws {
+        var ledger = WeeklyLeagueLedger(week:week,league:.asteroid,playerKey:22,ranked:false,
+                                        policyVersion:WeeklyLeaguePolicyV5.version)
+        let entry = WeeklyLeagueEntry(playerKey:22)
+        var mutableEntry = entry
+        let slot = try XCTUnwrap(ledger.announced.first)
+        let now = Double(week.monday.dayNumber)*86_400+1
+        XCTAssertTrue(ledger.isValid)
+        XCTAssertNil(ledger.preview(slot,at:now,entry:entry))
+        XCTAssertTrue(ledger.attempts.isEmpty)
+        XCTAssertTrue(ledger.prepare(slot,entry:entry))
+        XCTAssertTrue(ledger.attempts.isEmpty)
+        XCTAssertTrue(ledger.isValid)
+        let prepared = try XCTUnwrap(ledger.preview(slot,at:now,entry:entry))
+        XCTAssertTrue(ledger.start(prepared,at:now,entry:&mutableEntry))
+        XCTAssertEqual(ledger.attempts[slot.number],1)
+        XCTAssertEqual(ledger.openAttempt,prepared)
+        XCTAssertTrue(ledger.isValid)
+        XCTAssertTrue(ledger.abandon(prepared,at:now+10))
+        XCTAssertNil(ledger.preview(slot,at:now+10,entry:mutableEntry))
+        XCTAssertEqual(ledger.attempts[slot.number],1)
+    }
 }

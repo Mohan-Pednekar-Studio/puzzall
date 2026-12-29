@@ -167,10 +167,20 @@ public struct WeeklyLeagueLedger: Codable, Hashable, Sendable {
     public private(set) var openedAt: TimeInterval?
     private var boardKeys: [Int: Set<UInt64>] = [:]
     private var latestAdmission: TimeInterval?
+    /// V5's exact offline-prepared boards. Nil for every V4 ledger; never
+    /// store a sixth candidate before the Event Horizon descriptor opens.
+    private var preparedAttempts: [Int:WeeklyLeagueAttempt]?
 
-    public init(week: LeagueWeek, league: League, playerKey: UInt64, ranked: Bool) {
+    public init(week: LeagueWeek, league: League, playerKey: UInt64, ranked: Bool,
+                policyVersion: Int = WeeklyLeaguePolicy.version) {
         self.week = week; self.league = league; self.playerKey = playerKey
-        isRanked = ranked; version = WeeklyLeaguePolicy.version
+        isRanked = ranked; version = policyVersion
+    }
+
+    private var isCalibrated: Bool { version == WeeklyLeaguePolicyV5.version }
+    private var validPolicyVersion: Bool { version == WeeklyLeaguePolicy.version || isCalibrated }
+    private var expectedGeneratorVersion: Int {
+        isCalibrated ? WeeklyLeaguePolicyV5.generatorVersion : WeeklyLeaguePolicy.generatorVersion
     }
 
     public var completedSlots: Set<Int> { Set(best.keys) }
@@ -182,12 +192,29 @@ public struct WeeklyLeagueLedger: Codable, Hashable, Sendable {
         }
     }
     public var isValid: Bool {
-        guard version == WeeklyLeaguePolicy.version, playerKey != 0,
+        guard validPolicyVersion, playerKey != 0,
               (1970...2100).contains(week.monday.year), (1...12).contains(week.monday.month), (1...31).contains(week.monday.day),
               DayKey(dayNumber: week.monday.dayNumber) == week.monday,
               week.monday.isoWeekday == 1, attempts.count <= 6, boardKeys.count == attempts.count,
               best.count <= 6, (openAttempt == nil) == (openedAt == nil) else { return false }
         let slots = announced
+        guard slots.filter({ $0.number <= 5 }).count == 5 else { return false }
+        if isCalibrated {
+            let valid = (preparedAttempts ?? [:]).allSatisfy { number, attempt in
+                guard number == attempt.slot.number, slots.contains(attempt.slot),
+                      attempt.week == week, attempt.league == league, attempt.playerKey == playerKey,
+                      attempt.version == version, attempt.generatorVersion == expectedGeneratorVersion,
+                      attempt.ordinal == (attempts[number] ?? 0)+1 else { return false }
+                let board = attempt.puzzle
+                guard board.kind == attempt.slot.family, let recipe = board.calibratedRecipe,
+                      recipe.version == expectedGeneratorVersion, (1...20).contains(board.size),
+                      board.givens.count == board.cellCount, board.solution.count == board.cellCount,
+                      let key = Self.boardKey(board), boardKeys[number]?.contains(key) != true else { return false }
+                if attempt.slot.tier == .singular { return recipe.source == .singularGuided }
+                return recipe.source != .singularGuided && board.difficulty == attempt.slot.tier.difficulty
+            }
+            guard valid else { return false }
+        } else if !(preparedAttempts ?? [:]).isEmpty { return false }
         let limit = WeeklyLeaguePolicy.maxAttempts(in: league, firstEntry: isRanked)
         guard attempts.allSatisfy({ key, count in slots.contains { $0.number == key } && (1...limit).contains(count) && boardKeys[key]?.count == count }),
               best.allSatisfy({ key, value in
@@ -198,7 +225,7 @@ public struct WeeklyLeagueLedger: Codable, Hashable, Sendable {
               }) else { return false }
         if let attempt = openAttempt {
             guard attempt.week == week, attempt.league == league, attempt.playerKey == playerKey,
-                  attempt.version == version, attempt.generatorVersion == WeeklyLeaguePolicy.generatorVersion,
+                  attempt.version == version, attempt.generatorVersion == expectedGeneratorVersion,
                   slots.contains(attempt.slot), attempts[attempt.slot.number] == attempt.ordinal,
                   attempt.puzzle.kind == attempt.slot.family, let key = Self.boardKey(attempt.puzzle),
                   boardKeys[attempt.slot.number]?.contains(key) == true, let openedAt,
@@ -214,6 +241,12 @@ public struct WeeklyLeagueLedger: Codable, Hashable, Sendable {
     }
 
     public var announced: [WeeklyLeaguePolicy.Slot] {
+        if isCalibrated {
+            guard let first = WeeklyLeaguePolicyV5.announced(week:week,league:league) else { return [] }
+            guard let sixth = WeeklyLeaguePolicyV5.singularSlot(week:week,league:league,
+                    completed:completedSlots,ranked:isRanked) else { return first }
+            return first + [sixth]
+        }
         let first = WeeklyLeaguePolicy.announced(week: week, league: league)
         guard crossedEventHorizon else { return first }
         let family = WeeklySingularGenerator.family(week: week, league: league)
@@ -227,10 +260,48 @@ public struct WeeklyLeagueLedger: Codable, Hashable, Sendable {
     }
 
     public func available(_ slot: WeeklyLeaguePolicy.Slot, at seconds: TimeInterval, entry: WeeklyLeagueEntry) -> Bool {
-        guard isValid, playerKey != 0, version == WeeklyLeaguePolicy.version,
+        guard isValid, playerKey != 0, validPolicyVersion,
               let today = WeeklyLeaguePolicy.utcDay(at: seconds), week.contains(today), today >= slot.releasedOn,
               latestAdmission.map({ seconds >= $0 }) ?? true, announced.contains(slot),
               openAttempt == nil, remaining(for: slot, entry: entry) > 0 else { return false }
+        if isCalibrated && candidate(slot) == nil { return false }
+        return true
+    }
+
+    /// Worker-only; no attempt is consumed, no clock starts. Install exactly
+    /// the next deterministic candidate in a V5 ledger (never a substitute).
+    /// The live canonical provider must persist the prepared receipt atomically
+    /// at the same version before the player can Start.
+    @discardableResult
+    public mutating func prepare(_ slot: WeeklyLeaguePolicy.Slot, entry: WeeklyLeagueEntry) -> Bool {
+        guard isCalibrated,isValid,entry.playerKey == playerKey,announced.contains(slot),
+              openAttempt == nil,remaining(for:slot,entry:entry) > 0 else { return false }
+        if candidate(slot) != nil { return true }
+        let ordinal = (attempts[slot.number] ?? 0)+1
+        guard let expected = WeeklyLeaguePolicyV5.prepareAttempt(week:week,league:league,slot:slot,
+              playerKey:playerKey,ordinal:ordinal,completed:completedSlots,ranked:isRanked,
+              excluding:boardKeys[slot.number] ?? []) else { return false }
+        preparedAttempts = preparedAttempts ?? [:]
+        preparedAttempts?[slot.number] = expected
+        return true
+    }
+
+    /// Merge only a preparation that came from a matching trusted local
+    /// worker snapshot. Other slots may have independently prepared while
+    /// that worker ran. Never replace a changed ordinal, week or open board.
+    @discardableResult
+    public mutating func mergePreparation(from snapshot: WeeklyLeagueLedger,
+                                          slot: WeeklyLeaguePolicy.Slot, entry: WeeklyLeagueEntry) -> Bool {
+        guard isCalibrated,snapshot.version == version,snapshot.week == week,
+              snapshot.league == league,snapshot.playerKey == playerKey,
+              isValid,snapshot.isValid,entry.playerKey == playerKey,announced.contains(slot),
+              remaining(for:slot,entry:entry) > 0,openAttempt == nil,
+              let prepared = snapshot.candidate(slot), prepared.ordinal == (attempts[slot.number] ?? 0)+1,
+              let key = Self.boardKey(prepared.puzzle),boardKeys[slot.number]?.contains(key) != true
+        else { return false }
+        if let current = candidate(slot) { return current == prepared }
+        preparedAttempts = preparedAttempts ?? [:]
+        preparedAttempts?[slot.number] = prepared
         return true
     }
 
@@ -259,6 +330,7 @@ public struct WeeklyLeagueLedger: Codable, Hashable, Sendable {
         attempts[expected.slot.number] = expected.ordinal
         boardKeys[expected.slot.number, default: []].insert(key)
         openAttempt = expected; openedAt = seconds; latestAdmission = seconds
+        if isCalibrated { preparedAttempts?.removeValue(forKey: expected.slot.number) }
         return true
     }
 
@@ -297,6 +369,10 @@ public struct WeeklyLeagueLedger: Codable, Hashable, Sendable {
     private func candidate(_ slot: WeeklyLeaguePolicy.Slot) -> WeeklyLeagueAttempt? {
         let ordinal = (attempts[slot.number] ?? 0) + 1
         guard (1...5).contains(ordinal) else { return nil }
+        if isCalibrated {
+            guard let prepared = preparedAttempts?[slot.number],prepared.ordinal == ordinal,prepared.slot == slot else { return nil }
+            return prepared
+        }
         for variant in 0..<WeeklyLeaguePolicy.candidateLimit {
             let seed = Seeds.combine(0x5745_454B_4244_0004, UInt64(bitPattern: Int64(week.monday.dayNumber)),
                 UInt64(league.rawValue), UInt64(slot.number), playerKey, UInt64(ordinal), UInt64(variant), UInt64(WeeklyLeaguePolicy.generatorVersion))

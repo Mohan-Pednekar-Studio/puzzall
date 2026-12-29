@@ -983,6 +983,36 @@ extension LeagueState {
         see(today)
     }
 
+    /// Internal practice only. Never reinterpret a played legacy occurrence;
+    /// canonical ranked activation requires a separate V5 provider map.
+    public mutating func devUseCalibratedWeeklyLeagues(today: DayKey, playerKey: UInt64) {
+        guard playerKey != 0 else { return }
+        let current = LeagueWeek(containing:today)
+        if let existing = weeklyLedger {
+            guard existing.playerKey == playerKey else { return }
+            if existing.week == current && existing.version == WeeklyLeaguePolicyV5.version {
+                week = current; rulesVersion = .weeklyScored; see(today); return
+            }
+            guard existing.attempts.isEmpty,!existing.played,existing.openAttempt == nil else { return }
+        }
+        guard weeklyEntry == nil || weeklyEntry?.playerKey == playerKey else { return }
+        guard WeeklyLeaguePolicyV5.announced(week:current,league:league) != nil else { return }
+        let joined = hasJoined
+        member = joined; week = current; rulesVersion = .weeklyScored
+        if weeklyEntry == nil { weeklyEntry = .init(playerKey:playerKey) }
+        weeklyLedger = .init(week:current,league:league,playerKey:playerKey,ranked:true,
+                             policyVersion:WeeklyLeaguePolicyV5.version)
+        see(today)
+    }
+
+    @discardableResult
+    public mutating func mergeCalibratedPreparation(from snapshot: WeeklyLeagueLedger, slot: WeeklyLeaguePolicy.Slot) -> Bool {
+        guard var ledger = weeklyLedger, let entry = weeklyEntry,
+              ledger.mergePreparation(from:snapshot,slot:slot,entry:entry) else { return false }
+        weeklyLedger = ledger
+        return true
+    }
+
     /// V4 proof reducer; caller must obtain genuinely verified provider evidence
     /// and persist the new LeagueState and Vault delta in one canonical CAS.
     /// No configured V4 board/adapter means this route cannot pay out.

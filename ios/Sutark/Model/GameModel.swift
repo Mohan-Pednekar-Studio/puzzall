@@ -408,7 +408,18 @@ final class GameModel: SaveWriter {
             }
         case .pack(let ref), .expedition(let ref):
             guard let level = PackCatalog.bundled.level(ref) ?? Expedition.level(ref) else { return }
-            let puzzle = await Task.detached(priority: .userInitiated) { level.puzzle() }.value
+            if level.usesCalibratedRecipe,let saved = store.savedPackSession(ref) {
+                begin(saved,isNew:false)
+                return
+            }
+            if level.usesCalibratedRecipe { store.pinCalibratedJourneyIfNeeded() }
+            let retryOffset = level.usesCalibratedRecipe ? store.calibratedSiteRetryOffset(ref) : 0
+            let generated = await Task.detached(priority:.userInitiated) { level.resolvedPuzzle(retryOffset:retryOffset) }.value
+            guard let puzzle = generated else {
+                if level.usesCalibratedRecipe { store.calibratedSitePreparationFailed(ref) }
+                attemptRejected = true
+                return
+            }
             if let saved = store.savedSession(id: puzzle.id), saved.packLevel == ref {
                 begin(saved, isNew: false)
             } else {
