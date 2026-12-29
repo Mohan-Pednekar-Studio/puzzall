@@ -59,6 +59,7 @@ final class GameModel: SaveWriter {
     @ObservationIgnored private let canonicalAdmissionAllowed: () -> Bool
     @ObservationIgnored private let canonicalExpectedPhotonCost: Int?
     @ObservationIgnored private let canonicalExpectedAdmissionDay: DayKey?
+    @ObservationIgnored private let requiredLeagueActivityToken: String?
     private(set) var onlinePending = false {
         didSet { if onlinePending && mazeGestureID != nil { invalidateMazeGesture() } }
     }
@@ -220,7 +221,7 @@ final class GameModel: SaveWriter {
 
     init(route: GameRoute, store: ProgressStore, haptics: Haptics? = nil, clockStart: ClockStart = .solo,
          authorizeNewAttempt: ((GameSession) -> Bool)? = nil, authority: CanonicalSoloAuthority? = nil, canonicalPayment: AttemptPayment = .tokens,
-          canonicalAdmissionAllowed: @escaping () -> Bool = { true }, canonicalExpectedPhotonCost: Int? = nil, canonicalExpectedAdmissionDay: DayKey? = nil,
+          canonicalAdmissionAllowed: @escaping () -> Bool = { true }, canonicalExpectedPhotonCost: Int? = nil, canonicalExpectedAdmissionDay: DayKey? = nil, requiredLeagueActivityToken: String? = nil,
          sleep: @escaping @MainActor (Duration) async -> Void = { duration in _ = try? await Task.sleep(for: duration) }) {
         self.route = route
         self.store = store
@@ -229,6 +230,7 @@ final class GameModel: SaveWriter {
         self.canonicalAdmissionAllowed = canonicalAdmissionAllowed
         self.canonicalExpectedPhotonCost = canonicalExpectedPhotonCost
         self.canonicalExpectedAdmissionDay = canonicalExpectedAdmissionDay
+        self.requiredLeagueActivityToken = requiredLeagueActivityToken
         self.haptics = haptics ?? .shared
         saveGeneration = store.saveGeneration
         self.clockStart = clockStart
@@ -400,10 +402,16 @@ final class GameModel: SaveWriter {
                 begin(GameSession(puzzle: puzzle, dailyDay: day), isNew: true)
             }
         case .league(let attempt):
+            // A Live Activity is a resume-only capability, not permission to
+            // start a replacement attempt after its original receipt expired.
+            if let token = requiredLeagueActivityToken,
+               LeagueActivityPresentation.read(store)?.token != token { attemptRejected = true; return }
             let puzzle = await Task.detached(priority: .userInitiated) {
                 LeagueRound.puzzle(for: attempt)
             }.value
             guard ownsSave, !Task.isCancelled else { return }
+            if let token = requiredLeagueActivityToken,
+               LeagueActivityPresentation.read(store)?.token != token { attemptRejected = true; return }
             if let saved = store.savedSession(id: puzzle.id), saved.leagueAttempt == attempt {
                 begin(saved, isNew: false)
             } else {
@@ -1378,6 +1386,7 @@ final class GameModel: SaveWriter {
     /// The player tapped Start on a league try: it spends the try, shows the board and starts
     /// the clock, which then runs until the solve, even when paused or left.
     func startLeagueTry() {
+        guard requiredLeagueActivityToken == nil else { return }
         if let authority {
             guard leagueAwaitingStart, !onlinePending, authority.mayMutate,
                   let attempt = session?.leagueAttempt else { return }

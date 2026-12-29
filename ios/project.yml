@@ -184,6 +184,7 @@ targets:
       - path: SutarkWidgets
       - path: Shared
       - path: Sutark/Theme/LevelBody.swift
+      - path: Sutark/Theme/LeagueBody.swift
     dependencies:
       - package: PuzzleCore
     info:

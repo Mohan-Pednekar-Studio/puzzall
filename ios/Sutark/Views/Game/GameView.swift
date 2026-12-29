@@ -31,8 +31,8 @@ struct GameView: View {
 
     /// `clockStart` is `.solo` for every mode today; multiplayer modes pass `.multiplayer`.
     init(route: GameRoute, store: ProgressStore, clockStart: ClockStart = .solo, authorizeNewAttempt: ((GameSession) -> Bool)? = nil,
-         authority: CanonicalSoloAuthority? = nil, canonicalPayment: AttemptPayment = .tokens, canonicalAdmissionAllowed: @escaping () -> Bool = { true }, canonicalExpectedPhotonCost: Int? = nil, canonicalExpectedAdmissionDay: DayKey? = nil, isRouteCurrent: @escaping () -> Bool = { true }, onFinish: @escaping (GameRoute?) -> Void) {
-        _model = State(initialValue: GameModel(route: route, store: store, clockStart: clockStart, authorizeNewAttempt: authorizeNewAttempt, authority: authority, canonicalPayment: canonicalPayment, canonicalAdmissionAllowed: canonicalAdmissionAllowed, canonicalExpectedPhotonCost: canonicalExpectedPhotonCost, canonicalExpectedAdmissionDay: canonicalExpectedAdmissionDay))
+         authority: CanonicalSoloAuthority? = nil, canonicalPayment: AttemptPayment = .tokens, canonicalAdmissionAllowed: @escaping () -> Bool = { true }, canonicalExpectedPhotonCost: Int? = nil, canonicalExpectedAdmissionDay: DayKey? = nil, requiredLeagueActivityToken: String? = nil, isRouteCurrent: @escaping () -> Bool = { true }, onFinish: @escaping (GameRoute?) -> Void) {
+        _model = State(initialValue: GameModel(route: route, store: store, clockStart: clockStart, authorizeNewAttempt: authorizeNewAttempt, authority: authority, canonicalPayment: canonicalPayment, canonicalAdmissionAllowed: canonicalAdmissionAllowed, canonicalExpectedPhotonCost: canonicalExpectedPhotonCost, canonicalExpectedAdmissionDay: canonicalExpectedAdmissionDay, requiredLeagueActivityToken: requiredLeagueActivityToken))
         self.isRouteCurrent = isRouteCurrent
         self.onFinish = onFinish
     }

@@ -9,6 +9,9 @@ struct SutarkApp: App {
     // The local snapshot is opened once on the main actor after mounting
     // the brand first frame. Do not fabricate cloud or purchase progress.
     @State private var store: ProgressStore?
+    // A cold-launch Live Activity tap arrives before the saved game is loaded.
+    // Keep only its opaque token until Root validates the exact current try.
+    @State private var pendingLeagueActivityToken: String?
     @State private var purchases = Purchases.live()
     /// Dev mode (internal TestFlight builds only); inert everywhere else.
     @State private var dev = DevModeController()
@@ -16,20 +19,28 @@ struct SutarkApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if let store, CanonicalCloudRollout.isEnabled {
-                // This dormant host never mounts the legacy writable navigation tree.
-                CanonicalOnlineHost().environment(store)
-            } else {
-                BrandLaunchHost(ready: store != nil, onFinished: {
-                    guard let store else { return }
-                    GameCenter.shared.onSignIn = { store.reportToFriends() }
-                    GameCenter.shared.authenticate()
-                }) {
-                    if let store {
-                        localRoot(store)
+            Group {
+                if let store, CanonicalCloudRollout.isEnabled {
+                    // This dormant host never mounts the legacy writable navigation tree.
+                    CanonicalOnlineHost().environment(store)
+                        .onAppear { LiveLeague.reconcile(nil, mayStart: false) }
+                } else {
+                    BrandLaunchHost(ready: store != nil, onFinished: {
+                        guard let store else { return }
+                        GameCenter.shared.onSignIn = { store.reportToFriends() }
+                        GameCenter.shared.authenticate()
+                    }) {
+                        if let store {
+                            localRoot(store)
+                        }
                     }
+                    .task { await openSaveOnce() }
                 }
-                .task { await openSaveOnce() }
+            }
+            .onOpenURL { url in
+                guard !CanonicalCloudRollout.isEnabled,
+                      let token = LeagueActivityPresentation.token(from: url) else { return }
+                pendingLeagueActivityToken = token
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -42,7 +53,7 @@ struct SutarkApp: App {
 
     @MainActor
     private func localRoot(_ store: ProgressStore) -> some View {
-        RootView()
+        RootView(leagueActivityToken: $pendingLeagueActivityToken)
             .environment(store)
             .environment(purchases)
             .environment(dev)
