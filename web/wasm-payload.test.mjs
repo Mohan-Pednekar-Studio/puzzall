@@ -67,3 +67,59 @@ test('mismatched expanded length still fails before decoded milestone',async t=>
   await assert.rejects(response.arrayBuffer(),/Incomplete expanded game engine/)
   assert.ok(!stages.includes('decoded'))
 })
+
+test('manifest and interrupted part retry safely; progress counts only the highest actual offset',async t=>{
+  const original=globalThis.fetch
+  const attempts=new Map()
+  globalThis.fetch=async url=>{
+    const path=new URL(url).pathname
+    const count=(attempts.get(path)??0)+1
+    attempts.set(path,count)
+    if(path.endsWith('/wasm-payload.json')){
+      if(count===1)throw new TypeError('Load failed')
+      if(count===2)return new Response(null,{status:503})
+      return Response.json(manifest)
+    }
+    const position=Number(path.match(/payload-(\d{3})\.bin$/)?.[1])
+    const bytes=parts[position]
+    if(position===0&&count===1){
+      let step=0
+      return new Response(new ReadableStream({pull(controller){
+        if(step++===0)controller.enqueue(bytes.subarray(0,Math.max(1,bytes.length-1)))
+        else controller.error(new TypeError('Load failed'))
+      }}))
+    }
+    return new Response(new ReadableStream({start(controller){
+      controller.enqueue(bytes.subarray(0,1));controller.enqueue(bytes.subarray(1));controller.close()
+    }}))
+  }
+  t.after(()=>{globalThis.fetch=original})
+  const fractions=[]
+  const response=await loadWasm((stage,fraction)=>{if(stage==='fetch')fractions.push(fraction)})
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),raw)
+  assert.equal([...attempts.entries()].find(([path])=>path.endsWith('wasm-payload.json'))[1],3)
+  assert.equal([...attempts.entries()].find(([path])=>path.endsWith('payload-000.bin'))[1],2)
+  assert.ok(fractions.every((n,i)=>n<=1&&(i===0||n>fractions[i-1])))
+  assert.equal(fractions.at(-1),1)
+})
+
+test('permanent transport errors are bounded and verified corruption never retries',async t=>{
+  const original=globalThis.fetch
+  let requests=0, corrupt=false
+  globalThis.fetch=async url=>{
+    const path=new URL(url).pathname
+    if(path.endsWith('wasm-payload.json'))return Response.json(manifest)
+    requests++
+    if(!corrupt)throw new TypeError('Load failed')
+    const bytes=Buffer.from(parts[0]);bytes[0]^=1
+    return new Response(bytes)
+  }
+  t.after(()=>{globalThis.fetch=original})
+  const unavailable=await loadWasm()
+  await assert.rejects(unavailable.arrayBuffer(),/Load failed/)
+  assert.equal(requests,3)
+  requests=0;corrupt=true
+  const invalid=await loadWasm()
+  await assert.rejects(invalid.arrayBuffer(),/integrity check/)
+  assert.equal(requests,1)
+})

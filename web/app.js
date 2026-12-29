@@ -1126,4 +1126,10 @@ try {
   await startup.finish(model.reducedMotion)
   if('serviceWorker' in navigator)void navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'}).catch(error=>console.warn('Offline shell unavailable',error))
   void loadPrivateH5Test().then(provider=>{h5Test=provider;render()})
-}catch(e){startup.fail();status(`Web preview unavailable: ${e.message}`)}
+}catch(e){
+  startup.fail()
+  document.querySelector('main').classList.add('load-failed')
+  status('Web preview unavailable. Reconnect and retry. Your local save is unchanged.')
+  $('startupRetry').hidden=false;$('startupRetry').disabled=false
+  console.warn('Game engine unavailable',e)
+}
