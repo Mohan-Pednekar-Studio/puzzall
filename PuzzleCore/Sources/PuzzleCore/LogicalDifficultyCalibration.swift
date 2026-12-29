@@ -114,6 +114,70 @@ public enum LogicalDifficultyCalibration {
         return result(.outsideProofBudget, operations: max(0, operationLimit) - budget)
     }
 
+    /// Exclusive shadow proof. Singular is deliberately not a Difficulty
+    /// case. Every ordinary strategy must conclusively stall; an exhausted
+    /// ordinary proof cannot be reinterpreted as harder reasoning.
+    enum SingularStatus: String, Codable, Hashable, Sendable {
+        case certified, ordinaryAdequate, outsideProofBudget, unsupportedFamily, invalidBoard, insufficientEndurance
+    }
+    struct SingularEvidence: Codable, Sendable {
+        let status: SingularStatus
+        let family: PuzzleKind
+        let ordinaryBand: Difficulty?
+        let depth: Int?
+        let provedAlternatives: Int
+        let decisiveCells: Int
+        let emptyCells: Int
+        let operations: Int
+    }
+    static func assessSingular(_ p: Puzzle, operationLimit: Int = 300_000) -> SingularEvidence {
+        let empties = p.givens.filter { $0 == nil }.count
+        var budget = max(0, operationLimit)
+        func result(_ status: SingularStatus, band: Difficulty? = nil, depth: Int? = nil,
+                    trace: Trace = .init()) -> SingularEvidence {
+            .init(status: status, family: p.kind, ordinaryBand: band, depth: depth,
+                  provedAlternatives: trace.alternatives, decisiveCells: trace.cells.count,
+                  emptyCells: empties, operations: max(0, operationLimit)-budget)
+        }
+        guard instrumentedFamilies.contains(p.kind), !p.kind.isMoveBased,
+              p.kind != .maze, p.kind != .shapeFit else { return result(.unsupportedFamily) }
+        guard p.size > 0, p.size <= 16, p.givens.count == p.size*p.size,
+              p.solution.count == p.givens.count,
+              p.givens.indices.allSatisfy({ i in p.givens[i].map { $0 == p.solution[i] } ?? true }),
+              let model = Model(p), model.reference.allSatisfy({ (1...model.n).contains($0) }),
+              model.start.allSatisfy({ (0...model.n).contains($0) }), model.check(model.reference)
+        else { return result(.invalidBoard) }
+        let initial = masks(n: model.n, grid: model.start)
+        for strategy in strategies {
+            var state = initial, trace = Trace()
+            let outcome = solve(&state, model: model, combined: strategy.combined,
+                                trialCombined: strategy.trialCombined, depth: strategy.depth,
+                                budget: &budget, trace: &trace)
+            switch outcome {
+            case .solved: return result(.ordinaryAdequate, band: strategy.band, depth: strategy.depth, trace: trace)
+            case .contradiction: return result(.invalidBoard)
+            case .exhausted: return result(.outsideProofBudget)
+            case .stalled: continue
+            }
+        }
+        // One deeper nested hypothesis than ordinary Cosmic, evaluated from
+        // the original givens. Never accept a guessed branch or merely more moves.
+        var deep = initial, trace = Trace()
+        let outcome = solve(&deep, model: model, combined: true,
+                            trialCombined: true, depth: 3, budget: &budget, trace: &trace)
+        switch outcome {
+        case .solved:
+            // Endurance is a separate eligibility constraint. These
+            // conservative shadow minima need independent anchor review.
+            guard empties >= 20, trace.cells.count >= 3 else {
+                return result(.insufficientEndurance, depth: 3, trace: trace)
+            }
+            return result(.certified, depth: 3, trace: trace)
+        case .contradiction: return result(.invalidBoard)
+        case .exhausted, .stalled: return result(.outsideProofBudget)
+        }
+    }
+
     /// Deliberately explicit; expanding the catalogue requires a sound adapter
     /// and procedural regression anchors for that family.
     public static let instrumentedFamilies: Set<PuzzleKind> = [

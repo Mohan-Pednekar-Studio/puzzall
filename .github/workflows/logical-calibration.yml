@@ -64,3 +64,36 @@ jobs:
         with:
           name: logical-calibration-report
           path: calibration.json
+  qualification:
+    if: github.event_name == 'pull_request' && github.event.label.name == 'measure-logical-difficulty-qualification'
+    runs-on: ubuntu-latest
+    container: swift:6.0-noble
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      LOGICAL_CALIBRATION_SHARD: ${{ matrix.shard }}
+      LOGICAL_CALIBRATION_SHARDS: 4
+      LOGICAL_CALIBRATION_RECIPES: 1
+      LOGICAL_CALIBRATION_SINGULAR: 1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test independently seeded candidate admission
+        shell: bash
+        run: |
+          set -euo pipefail
+          swift test --package-path PuzzleCore -c release --filter CalibrationRecipeTrialsTests.testRecipeTrialsIfRequested 2>&1 | tee recipes.log
+      - name: Probe exclusive Singular reasoning certificates
+        shell: bash
+        run: |
+          set -euo pipefail
+          swift test --package-path PuzzleCore -c release --filter LogicalSingularCalibrationTests.testExtendedSingularProbeIfRequested 2>&1 | tee singular.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: calibration-qualification-${{ matrix.shard }}
+          path: |
+            recipes.log
+            singular.log

@@ -5,7 +5,7 @@ final class CalibrationMoveCandidatesTests: XCTestCase {
     func testProceduralCandidatesAreValidAndRatedIndependentlyOfLegacyParameterLabels() {
         // No fixed player boards: each candidate derives from a seeded legal
         // reverse construction or randomized starting-state parameter recipe.
-        for kind in [PuzzleKind.pegSolitaire, .sowing, .storehouseSowing, .waterJugs] {
+        for kind in [PuzzleKind.pegSolitaire, .sowing, .storehouseSowing, .waterJugs, .towerOfHanoi] {
             var valid = 0
             var bands = Set<Difficulty>()
             for index in 0..<16 {

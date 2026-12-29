@@ -13,8 +13,24 @@ enum CalibrationMoveCandidates {
         case .sowing: return sowing(seed: seed, twoRows: false, rng: &rng)
         case .storehouseSowing: return sowing(seed: seed, twoRows: true, rng: &rng)
         case .waterJugs: return jugs(seed: seed, rng: &rng)
+        case .towerOfHanoi: return directHanoi(seed: seed, rng: &rng)
         default: return nil
         }
+    }
+
+    private static func directHanoi(seed: UInt64, rng: inout SeededRandom) -> Puzzle {
+        let n = 3+rng.int(below: 3), target = rng.int(below: TowerOfHanoi.pegs)
+        let other = rng.shuffled((0..<TowerOfHanoi.pegs).filter { $0 != target })
+        var layout = [Int](repeating: -1, count: n*n)
+        var givens = [Int?](repeating: 0, count: n*n)
+        var solution = [Int](repeating: 0, count: n*n)
+        for disc in 0..<n { layout[disc] = target; givens[disc] = nil; solution[disc] = target }
+        // Two exposed small discs on different pegs create a simple legal
+        // ordering problem. Larger discs already occupy the target.
+        layout[0] = other[0]; layout[1] = other[1]
+        layout[n] = 2+rng.int(below: 3); layout[n+1] = target
+        return Puzzle(kind: .towerOfHanoi, difficulty: .beginner, seed: seed,
+                      size: n, givens: givens, solution: solution, layout: layout)
     }
 
     private static func peg(seed: UInt64, rng: inout SeededRandom) -> Puzzle? {
