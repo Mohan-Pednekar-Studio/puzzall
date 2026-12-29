@@ -9,6 +9,8 @@ struct UnlockSheet: View {
     var adUnlock: (() -> Void)? = nil
     /// The level of the locked attempt, which sets its price in streak tokens.
     var attemptDifficulty: Difficulty = .hard
+    /// Closes the sheet and then opens the discovery frontier.
+    var discover: () -> Void = {}
     @Environment(ProgressStore.self) private var store
 
     var body: some View {
@@ -31,7 +33,7 @@ struct UnlockSheet: View {
         case .odyssey:
             OdysseyView(reason: "This star system is in SuTark Eternity. Your route and everything you've explored are kept.")
         case .undiscovered(let kind):
-            UndiscoveredNotice(kind: kind)
+            UndiscoveredNotice(kind: kind, discover: discover)
         case .unavailable:
             Text("There's no puzzle for that day.")
                 .padding(40)
@@ -47,17 +49,13 @@ struct UnlockSheet: View {
 /// A family the player hasn't discovered. Opening the frontier is navigation: no haptic.
 private struct UndiscoveredNotice: View {
     let kind: PuzzleKind
-    @Environment(ProgressStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
+    let discover: () -> Void
 
     var body: some View {
         VStack(spacing: 16) {
             Text("Discover \(kind.displayName) in Odyssey first.")
                 .multilineTextAlignment(.center)
-            Button("Show the frontier") {
-                dismiss()
-                store.frontierRequest += 1
-            }
+            Button("Show the frontier", action: discover)
             .buttonStyle(.borderedProminent)
             .accessibilityIdentifier("undiscovered-open-frontier")
         }

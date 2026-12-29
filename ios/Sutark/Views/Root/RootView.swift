@@ -548,6 +548,7 @@ struct GameStack<Content: View>: View {
     @Environment(\.shoulderTabActive) private var activeTab
     /// A route the player can't open yet, and what would open it.
     @State private var locked: LockedRoute?
+    @State private var wantsFrontier = false
     @State private var paymentRoute: PresentedAdmission?
     @State private var pendingAttempts: [GameRoute: PendingAttempt] = [:]
     @State private var routeOwners: [GameRoute: UUID] = [:]
@@ -620,8 +621,16 @@ struct GameStack<Content: View>: View {
             routeOwners = routeOwners.filter { routes.contains($0.key) }
             leagueActivityTokens = leagueActivityTokens.filter { routes.contains($0.key) }
         }
-        .sheet(item: $locked) { item in
-            UnlockSheet(lock: item.lock)
+        .sheet(item: $locked, onDismiss: {
+            if wantsFrontier {
+                wantsFrontier = false
+                store.frontierRequest += 1
+            }
+        }) { item in
+            UnlockSheet(lock: item.lock, discover: {
+                wantsFrontier = true
+                locked = nil
+            })
                 .presentationDragIndicator(.visible)
                 .presentationBackground(.ultraThinMaterial)
         }

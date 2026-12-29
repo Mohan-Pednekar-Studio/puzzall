@@ -143,7 +143,8 @@ enum CanonicalLegacyImport {
         }
         clean.packsSolved = solved.isEmpty ? nil : solved
         // Discoveries open solo puzzles only: nothing ranked, paid or rewarded follows them.
-        clean.discoveredFamilies = saved.discoveredFamilies
+        let discoveries = ProgressStore.recordedDiscoveries(in: saved)
+        clean.discoveredFamilies = discoveries.isEmpty ? nil : discoveries
         return clean
     }
 

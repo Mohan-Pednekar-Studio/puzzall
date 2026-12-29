@@ -1418,7 +1418,20 @@ final class ProgressStore {
     }
 
     var discoveredKinds: Set<PuzzleKind> {
-        OdysseyDiscovery.discovered(recorded: data.discoveredFamilies ?? [])
+        OdysseyDiscovery.discovered(recorded: Self.recordedDiscoveries(in: data))
+    }
+
+    /// Stored discoveries, and every family with a solved Odyssey puzzle: a genuine solve counts
+    /// whenever it happened. The family is the last part of an Expedition pack ID.
+    static func recordedDiscoveries(in save: SaveData) -> Set<PuzzleKind> {
+        var found = save.discoveredFamilies ?? []
+        for (packID, solved) in save.packsSolved ?? [:] where !solved.isEmpty && Expedition.isExpedition(packID) {
+            if let name = packID.split(separator: ".").last, let kind = PuzzleKind(rawValue: String(name)),
+               OdysseyDiscovery.destination(for: kind) != nil {
+                found.insert(kind)
+            }
+        }
+        return found
     }
 
     var discoveredCount: Int { OdysseyDiscovery.catalogue.filter(discoveredKinds.contains).count }
@@ -1461,11 +1474,22 @@ final class ProgressStore {
     }
 
     /// Unfinished solo games begun from Atlas, the latest first: not dailies, leagues or Odyssey.
+    /// A paid board counts before its first move.
     var unfinishedAtlasGames: [GameSession] {
-        startedGames.filter { session in
-            guard !session.completed, session.dailyDay == nil else { return false }
+        data.recentIDs.reversed().compactMap { data.inProgress[$0] }.filter { session in
+            guard !session.completed, session.dailyDay == nil, session.leagueAttempt == nil,
+                  ClockStart.isRunning(session) || data.paidSessionIDs?.contains(session.puzzle.id) == true
+            else { return false }
             return session.packLevel.map { !Expedition.isExpedition($0.packID) } ?? true
         }
+    }
+
+    /// What Atlas lists under Resume: the latest two, and every game of an undiscovered family,
+    /// which has no other way in.
+    var atlasResumeGames: [GameSession] {
+        unfinishedAtlasGames.enumerated()
+            .filter { $0.offset < 2 || !isDiscovered($0.element.puzzle.kind) }
+            .map(\.element)
     }
 
     // MARK: Packs
@@ -2544,7 +2568,7 @@ final class ProgressStore {
         let voyageRewards = data.rewardedVoyages
         let honors = Dictionary(uniqueKeysWithValues: journeyHonors.map { ($0.id, $0) })
         let voyageStart = latestVoyageStart
-        let discoveries = data.discoveredFamilies
+        let discoveries = Self.recordedDiscoveries(in: data)
         let league = data.league
         let latestHeadStartDay = data.dailyHeadStartLatestDay
         data = SaveData()
@@ -2556,7 +2580,7 @@ final class ProgressStore {
         data.initialTutorialClaimed = tutorialReceipt
         data.rewardedVoyages = voyageRewards
         data.journeyHonors = honors
-        data.discoveredFamilies = discoveries
+        data.discoveredFamilies = discoveries.isEmpty ? nil : discoveries
         data.latestVoyageStart = [voyageStart, latestVoyageStart].compactMap { $0 }.max()
         data.tokens = wallet // Core, Vault, rate and pending rollover survive a progress reset
         flush()

@@ -17,6 +17,8 @@ struct AtlasView: View {
     @State private var choosing: PuzzleKind?
     @State private var openPack: PuzzlePack?
     @State private var selectedRoute: GameRoute?
+    /// The frontier was asked for from a sheet, so it opens once that sheet has closed.
+    @State private var wantsFrontier = false
 
     private var total: Int { OdysseyDiscovery.catalogue.count }
 
@@ -65,8 +67,18 @@ struct AtlasView: View {
             .presentationDragIndicator(.visible)
             .presentationBackground(.ultraThinMaterial)
         }
-        .sheet(item: $openPack, onDismiss: playSelected) { pack in
-            PackSheet(pack: pack) { level in
+        .sheet(item: $openPack, onDismiss: {
+            if wantsFrontier {
+                wantsFrontier = false
+                store.frontierRequest += 1
+            } else {
+                playSelected()
+            }
+        }) { pack in
+            PackSheet(pack: pack, discover: {
+                wantsFrontier = true
+                openPack = nil
+            }) { level in
                 selectedRoute = .pack(level.ref)
                 openPack = nil
             }
@@ -113,7 +125,7 @@ struct AtlasView: View {
 
     @ViewBuilder
     private var resume: some View {
-        let games = Array(store.unfinishedAtlasGames.prefix(2))
+        let games = store.atlasResumeGames
         if !games.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle(text: "Resume")

@@ -32,9 +32,6 @@ enum DevMode {
         return isCompiledIn
     }
 
-    /// Ship the experimental catalogue only in internal archives. Debug
-    /// tests explicitly opt into the new recipe, leaving historic fixtures
-    /// and public builds on their pinned catalogue.
     /// Odyssey discovery and the new Atlas are internal-only for now. Debug tests opt in, so
     /// older fixtures and public builds keep every family open.
     static var discoveryAvailable: Bool {
@@ -44,6 +41,9 @@ enum DevMode {
         return isCompiledIn
     }
 
+    /// Ship the experimental catalogue only in internal archives. Debug
+    /// tests explicitly opt into the new recipe, leaving historic fixtures
+    /// and public builds on their pinned catalogue.
     static var calibratedDifficultyAvailable: Bool {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-calibrated-difficulty-preview") { return true }

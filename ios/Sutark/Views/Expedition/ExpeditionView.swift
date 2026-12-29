@@ -52,7 +52,7 @@ struct ExpeditionView: View {
         let policy = purchases.policy(for: store)
         let location = store.expeditionLocation(policy: policy, in: cosmos)
         let next = cosmos.suggestedPlanet(solved: { store.solvedLevels(in: $0) }, canEnter: { policy.access(to: $0).isPlayable })
-        let suggested: PuzzleKind? = store.solvedLevels(in: cosmos.packID(for: next)).count < cosmos.siteDifficulties(for: next).count ? next : nil
+        let suggested: PuzzleKind? = store.solvedLevels(in: cosmos.packID(for: next)).count < cosmos.siteDifficulties(for: next).count && !isUncharted(next) ? next : nil
         GeometryReader { geometry in
             // Create the scroll container with its real two-axis starting offset.
             // A ScrollViewReader request after layout can be silently ignored for
@@ -347,12 +347,17 @@ struct ExpeditionView: View {
 
     /// A planet whose family is still to be discovered, unless the player already explored it.
     private func isUncharted(_ kind: PuzzleKind) -> Bool {
-        !store.isDiscovered(kind) && store.solvedLevels(in: cosmos.packID(for: kind)).isEmpty
+        let packID = cosmos.packID(for: kind)
+        return !store.isDiscovered(kind) && !cosmos.siteDifficulties(for: kind).indices.contains {
+            store.hasStartedExpeditionSite(PackLevelRef(packID: packID, index: $0))
+        }
     }
 
     @ViewBuilder
     private func panel(for kind: PuzzleKind) -> some View {
-        if isUncharted(kind) {
+        // Only where the route and membership are already open: otherwise the usual panel
+        // says what really stands in the way.
+        if isUncharted(kind), gate(kind, policy: purchases.policy(for: store)) == .open {
             Panel(tint: kind.color) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {

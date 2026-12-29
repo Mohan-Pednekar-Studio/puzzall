@@ -60,4 +60,13 @@ final class DiscoveryTests: XCTestCase {
         store.resetAll()
         XCTAssertTrue(store.isDiscovered(.takuzu))
     }
+
+    func testAnEarlierOdysseySolveStillCountsAndSurvivesAReset() throws {
+        let store = try makeStore()
+        store.markPackLevelSolved(PackLevelRef(packID: Expedition.packID(for: .takuzu), index: 0))
+        XCTAssertTrue(store.isDiscovered(.takuzu))
+        store.resetAll()
+        XCTAssertTrue(store.isDiscovered(.takuzu))
+        XCTAssertFalse(store.isDiscovered(.futoshiki))
+    }
 }

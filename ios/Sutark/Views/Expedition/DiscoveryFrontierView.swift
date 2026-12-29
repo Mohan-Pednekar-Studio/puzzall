@@ -110,7 +110,8 @@ struct DiscoveryFrontierView: View {
             var needs: [String] = []
             let marks = store.discoveryMarks
             if marks < destination.ring.requiredMarks {
-                needs.append("\(destination.ring.requiredMarks - marks) more mastery marks")
+                let missing = destination.ring.requiredMarks - marks
+                needs.append("\(missing) more mastery mark\(missing == 1 ? "" : "s")")
             }
             if let depth = destination.ring.requiredDepth {
                 let have = OdysseyDiscovery.families(clearedAtLeast: depth.difficulty, discovered: store.discoveredKinds,

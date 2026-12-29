@@ -237,12 +237,15 @@ struct PackSheet: View {
     let base: PuzzlePack
     let start: (PackLevel) -> Void
     @Environment(ProgressStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
     @State private var showWholeStory = false
     @State private var archiveCycle: Int?
 
-    init(pack: PuzzlePack, start: @escaping (PackLevel) -> Void) {
+    /// Closes the sheet and then opens the discovery frontier.
+    let discover: () -> Void
+
+    init(pack: PuzzlePack, discover: @escaping () -> Void = {}, start: @escaping (PackLevel) -> Void) {
         self.base = pack
+        self.discover = discover
         self.start = start
     }
 
@@ -321,10 +324,7 @@ struct PackSheet: View {
                 if let next = store.nextLevel(in: pack), needsDiscovery(next) {
                     Text("Discover \(next.kind.displayName) in Odyssey to continue.")
                         .font(.caption).foregroundStyle(.white.opacity(0.75))
-                    Button {
-                        store.frontierRequest += 1
-                        dismiss()
-                    } label: {
+                    Button(action: discover) {
                         Label("Show the frontier", systemImage: "scope")
                             .font(.headline)
                             .frame(maxWidth: .infinity)

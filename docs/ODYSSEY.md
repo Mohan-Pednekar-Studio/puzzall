@@ -72,3 +72,8 @@ Collections and Undiscovered. An undiscovered family can't be started from Atlas
 collection or a map site (something already started stays playable). Daily may still offer
 it as a trial, and League is unaffected. Public builds, the web app and the dormant
 canonical host keep every family open.
+
+Required discoveries gate the next scale: a journey map that needs every site in a system
+waits until the families there are discovered. All of them are reachable free of charge.
+A family already solved on a journey map counts as discovered; one only played in Atlas
+doesn't.
