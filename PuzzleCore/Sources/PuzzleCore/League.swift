@@ -944,7 +944,7 @@ extension LeagueState {
     public mutating func prepareCanonicalWeekly(today: DayKey, playerKey: UInt64) -> Bool {
         guard playerKey != 0 else { return false }
         if rulesVersion == .weeklyScored {
-            return weeklyLedger?.playerKey == playerKey && weeklyEntry?.playerKey == playerKey
+            return weeklyLedger?.version == WeeklyLeaguePolicy.version && weeklyLedger?.playerKey == playerKey && weeklyEntry?.playerKey == playerKey
         }
         guard weeklyLedger == nil, weeklyEntry == nil, !rulesVersion.isScoreBased,
               week == nil || week == LeagueWeek(containing: today),
@@ -1051,7 +1051,7 @@ extension LeagueState {
     /// grants no rank, trophy, photons, promotion or demotion.
     public mutating func settleExpiredWeeklyNoContest(score: WeeklyLeagueScoreStatement, today: DayKey) throws -> [LeagueResult] {
         guard rulesVersion == .weeklyScored, let ledger = weeklyLedger,
-              WeeklyLeagueScoreStatement(ledger) == score, week == score.week, league == score.league,
+              ledger.version == WeeklyLeaguePolicy.version, WeeklyLeagueScoreStatement(ledger) == score, week == score.week, league == score.league,
               today >= score.week.next.monday.offset(by: 31),
               !results.contains(where: { $0.week == score.week }) else { throw CanonicalSyncError.invalidIntent }
         week = score.week.next
@@ -1071,10 +1071,10 @@ extension LeagueState {
             added.append(LeagueResult(week: ledger.week, league: league, rank: 0, seconds: 0,
                 next: next, rulesVersion: .weeklyScored, leftLeague: leaves ? true : nil, photonReward: 0, scorePoints: 0))
             league = next
-            ledger = .init(week: ledger.week.next, league: league, playerKey: ledger.playerKey, ranked: true)
+            ledger = .init(week:ledger.week.next,league:league,playerKey:ledger.playerKey,ranked:ledger.isRanked,policyVersion:ledger.version)
             if leaves { member = false; joinedDay = nil; break }
         }
-        week = current; weeklyLedger = .init(week: current, league: league, playerKey: ledger.playerKey, ranked: true)
+        week = current; weeklyLedger = .init(week:current,league:league,playerKey:ledger.playerKey,ranked:ledger.isRanked,policyVersion:ledger.version)
         see(today); results = Array((results + added).suffix(LeagueRules.resultHistory))
         return added
     }
@@ -1127,7 +1127,7 @@ extension LeagueState {
         self.league = league
         member = true
         if let ledger = weeklyLedger, rulesVersion == .weeklyScored {
-            weeklyLedger = .init(week: ledger.week, league: league, playerKey: ledger.playerKey, ranked: true)
+            weeklyLedger = .init(week:ledger.week,league:league,playerKey:ledger.playerKey,ranked:ledger.isRanked,policyVersion:ledger.version)
         }
         if let ledger = scoredWeek, rulesVersion == .scored {
             scoredWeek = .init(week: ledger.week, league: league, playerKey: ledger.playerKey)

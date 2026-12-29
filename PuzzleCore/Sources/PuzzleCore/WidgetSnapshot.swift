@@ -10,6 +10,12 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
     /// The daily level Today opens on, and the types of its set solved so far.
     public var level: Difficulty
     public var solved: Set<PuzzleKind>
+    /// nil preserves a legacy day; an empty list explicitly means the
+    /// calibrated day has not been issued yet (not a zero-puzzle clear).
+    public var issuedFamilies: [PuzzleKind]?
+    /// A later calibrated day cannot be reconstructed from the old player
+    /// seed. Wait for the app to publish its actual prepared manifest.
+    public var calibratedNewDay: Bool?
     public var streak: Int
     public var freezes: Int
     /// Whether `day` already counts toward the streak.
@@ -19,11 +25,14 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
 
     public init(day: DayKey, playerSeed: UInt64, level: Difficulty, solved: Set<PuzzleKind>,
                 streak: Int, freezes: Int, dayDone: Bool,
-                newDayLevel: Difficulty = DailyChallenge.tiers[0]) {
+                newDayLevel:Difficulty = DailyChallenge.tiers[0],
+                issuedFamilies:[PuzzleKind]? = nil,calibratedNewDay:Bool? = nil) {
         self.day = day
         self.playerSeed = playerSeed
         self.level = level
         self.solved = solved
+        self.issuedFamilies = issuedFamilies
+        self.calibratedNewDay = calibratedNewDay
         self.streak = streak
         self.freezes = freezes
         self.dayDone = dayDone
@@ -48,13 +57,14 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
     public func today(on now: DayKey) -> Today {
         let passed = day.days(to: now)
         guard passed > 0 else {
-            let set = DailyChallenge.kinds(on: day, tier: level, player: playerSeed)
+            let set = issuedFamilies ?? DailyChallenge.kinds(on:day,tier:level,player:playerSeed)
             return Today(day: day, level: level, puzzles: set, solved: solved.intersection(set),
                          streak: streak, dayDone: dayDone)
         }
         let missed = dayDone ? passed - 1 : passed
         return Today(day: now, level: newDayLevel,
-                     puzzles: DailyChallenge.kinds(on: now, tier: newDayLevel, player: playerSeed),
+                     puzzles: (calibratedNewDay == true || issuedFamilies != nil)
+                        ? [] : DailyChallenge.kinds(on:now,tier:newDayLevel,player:playerSeed),
                      solved: [], streak: missed <= freezes ? streak : 0, dayDone: false)
     }
 }

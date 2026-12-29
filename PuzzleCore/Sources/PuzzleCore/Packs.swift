@@ -174,17 +174,30 @@ public struct PackCatalog: Sendable {
                           blurb: base.blurb, stages: base.stages, levels: levels)
     }
 
+    /// An already issued V1 collection remains its own replayable
+    /// collection. A fresh cycle may use V2, but not reinterpret its
+    /// predecessor's levels or reset the visible numbering.
+    public func collectionForProgress(baseID:String,cycle:Int,calibrated:Bool,
+                                      issued:(String)->Bool) -> PuzzlePack? {
+        guard let legacy = collection(baseID:baseID,cycle:cycle) else { return nil }
+        if calibrated && !issued(legacy.id) {
+            return collection(baseID:baseID,cycle:cycle,calibrated:true)
+        }
+        return legacy
+    }
+
     /// The first incomplete collection is the only active one. Earlier cycles are archives.
-    public func activeCollection(baseID:String,calibrated:Bool = false,solved:(String)->Set<Int>) -> PuzzlePack? {
-        guard let base = collection(baseID:baseID,cycle:0,calibrated:calibrated) else { return nil }
-        let required = Set(base.levels.map(\.ref.index))
+    public func activeCollection(baseID:String,calibrated:Bool = false,
+                                 issued:(String)->Bool = { _ in false },solved:(String)->Set<Int>) -> PuzzlePack? {
         var cycle = 0
         while cycle < Int.max - 1 {
-            let id = WorldCollectionID(baseID:baseID,cycle:cycle,version:calibrated ? 2 : 1).packID
-            if !solved(id).isSuperset(of: required) { break }
+            guard let pack = collectionForProgress(baseID:baseID,cycle:cycle,calibrated:calibrated,issued:{ issued($0) || !solved($0).isEmpty })
+            else { return nil }
+            let required = Set(pack.levels.map(\.ref.index))
+            if !solved(pack.id).isSuperset(of:required) { return pack }
             cycle += 1
         }
-        return collection(baseID:baseID,cycle:cycle,calibrated:calibrated)
+        return collectionForProgress(baseID:baseID,cycle:cycle,calibrated:calibrated,issued:{ issued($0) || !solved($0).isEmpty })
     }
 
     public func level(_ ref: PackLevelRef) -> PackLevel? { pack(id: ref.packID)?.level(ref.index) }

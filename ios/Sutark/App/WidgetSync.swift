@@ -12,7 +12,9 @@ extension WidgetSnapshot {
         self.init(day: day, playerSeed: store.playerSeed, level: level,
                   solved: store.dailyCompleted(day, tier: level), streak: streak.current,
                   freezes: streak.freezes, dayDone: streak.todayDone,
-                  newDayLevel: DailyChallenge.tiers.first { !precleared.contains($0) } ?? DailyChallenge.tiers[0])
+                  newDayLevel:DailyChallenge.tiers.first { !precleared.contains($0) } ?? DailyChallenge.tiers[0],
+                  issuedFamilies:store.requiresCalibratedDaily(day) ? store.dailyKinds(day,tier:level) : nil,
+                  calibratedNewDay:store.requiresCalibratedDaily(day.offset(by:1)) ? true : nil)
     }
 }
 

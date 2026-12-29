@@ -237,7 +237,7 @@ struct PackSheet: View {
     }
 
     private var active: PuzzlePack { store.activeWorldCollection(base) }
-    private var pack: PuzzlePack { archiveCycle.flatMap { PackCatalog.bundled.collection(baseID:base.id,cycle:$0,calibrated:WorldCollectionID.parse(active.id)?.isCalibrated == true) } ?? active }
+    private var pack: PuzzlePack { archiveCycle.flatMap { store.worldCollection(base,cycle:$0) } ?? active }
 
     private var kind: PuzzleKind { pack.kinds.first ?? .sudoku }
 

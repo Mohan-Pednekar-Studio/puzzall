@@ -54,6 +54,33 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(shown.next, set[1])
     }
 
+    func testWidgetUsesIssuedCalibratedFamiliesNotNominalSelection() throws {
+        let day = DayKey(year:2027,month:1,day:3)
+        let manifest = try XCTUnwrap(CalibratedDailyManifest.produceForPlayer(day:day,tier:.beginner,player:42))
+        let actual = try XCTUnwrap(manifest.families(for:42))
+        let saved = WidgetSnapshot(day:day,playerSeed:42,level:.beginner,solved:[actual[0]],
+            streak:3,freezes:1,dayDone:false,issuedFamilies:actual,calibratedNewDay:true)
+        let shown = saved.today(on:day)
+        XCTAssertEqual(shown.puzzles,actual)
+        XCTAssertEqual(shown.solved,[actual[0]])
+        XCTAssertEqual(shown.next,actual[1])
+        XCTAssertTrue(saved.today(on:day.offset(by:1)).puzzles.isEmpty)
+        XCTAssertFalse(saved.today(on:day.offset(by:1)).dayDone)
+        XCTAssertEqual(try JSONDecoder().decode(WidgetSnapshot.self,from:JSONEncoder().encode(saved)),saved)
+    }
+
+    func testPendingManifestAndV1ToV2MidnightNeverInventFamilies() {
+        let day = start
+        var saved = WidgetSnapshot(day:day,playerSeed:7,level:.beginner,solved:[],
+            streak:3,freezes:1,dayDone:false,calibratedNewDay:true)
+        XCTAssertEqual(saved.today(on:day).puzzles,DailyChallenge.kinds(on:day,tier:.beginner,player:7))
+        XCTAssertTrue(saved.today(on:day.offset(by:1)).puzzles.isEmpty)
+        saved.issuedFamilies = []
+        XCTAssertTrue(saved.today(on:day).puzzles.isEmpty)
+        XCTAssertNil(saved.today(on:day).next)
+        XCTAssertFalse(saved.today(on:day).dayDone)
+    }
+
     func testItSurvivesEncoding() throws {
         let (saved, _) = snapshot(solving: 3)
         XCTAssertEqual(try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(saved)), saved)

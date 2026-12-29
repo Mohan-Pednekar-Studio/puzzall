@@ -1421,23 +1421,36 @@ final class ProgressStore {
         return pack.levels.first { !solved.contains($0.ref.index) }
     }
 
-    /// The current collection is the earliest incomplete one; previous ones remain playable.
-    func activeWorldCollection(_ base: PuzzlePack, catalog: PackCatalog = .bundled) -> PuzzlePack {
-        catalog.activeCollection(baseID:WorldCollectionID.parse(base.id)?.baseID ?? base.id,
-                                 calibrated:calibratedSoloEnabled,solved: { self.solvedLevels(in: $0) }) ?? base
+    /// Versioned collection identity comes from the actual saved run,
+    /// including an open first level which has not been solved yet.
+    private func worldCollectionIssued(_ packID:String) -> Bool {
+        !solvedLevels(in:packID).isEmpty || data.inProgress.values.contains { $0.packLevel?.packID == packID }
     }
 
-    func isWorldLevelOpen(_ ref: PackLevelRef) -> Bool {
+    func worldCollection(_ base:PuzzlePack,cycle:Int,catalog:PackCatalog = .bundled) -> PuzzlePack? {
+        catalog.collectionForProgress(baseID:WorldCollectionID.parse(base.id)?.baseID ?? base.id,
+            cycle:cycle,calibrated:calibratedSoloEnabled,issued:worldCollectionIssued)
+    }
+
+    /// The current collection is the earliest incomplete one; previous ones remain playable.
+    func activeWorldCollection(_ base:PuzzlePack,catalog:PackCatalog = .bundled) -> PuzzlePack {
+        catalog.activeCollection(baseID:WorldCollectionID.parse(base.id)?.baseID ?? base.id,
+            calibrated:calibratedSoloEnabled,issued:worldCollectionIssued,solved:{ self.solvedLevels(in:$0) }) ?? base
+    }
+
+    func isWorldLevelOpen(_ ref:PackLevelRef) -> Bool {
         let catalog = PackCatalog.bundled
-        guard let pack = catalog.pack(id: ref.packID), pack.level(ref.index) != nil else { return false }
-        let baseID = WorldCollectionID.parse(pack.id)?.baseID ?? pack.id
-        let calibrated = WorldCollectionID.parse(pack.id)?.isCalibrated == true
-        guard !calibrated || calibratedSoloEnabled,
-              calibrated || !calibratedSoloEnabled || hasStartedWorldLevel(ref),
-              let active = catalog.activeCollection(baseID:baseID,calibrated:calibrated,solved:{ self.solvedLevels(in:$0) }) else { return false }
-        let cycle = WorldCollectionID.parse(pack.id)?.cycle ?? 0
+        guard let pack = catalog.pack(id:ref.packID),pack.level(ref.index) != nil else { return false }
+        let identity = WorldCollectionID.parse(pack.id)
+        guard identity?.isCalibrated != true || calibratedSoloEnabled,
+              let base = catalog.pack(id:identity?.baseID ?? pack.id) else { return false }
+        let active = activeWorldCollection(base,catalog:catalog)
+        let cycle = identity?.cycle ?? 0
         let activeCycle = WorldCollectionID.parse(active.id)?.cycle ?? 0
-        return cycle <= activeCycle && isUnlocked(ref)
+        guard cycle <= activeCycle,
+              let issued = worldCollection(base,cycle:cycle,catalog:catalog),
+              issued.id == pack.id else { return false }
+        return isUnlocked(ref)
     }
 
     func hasStartedWorldLevel(_ ref: PackLevelRef) -> Bool {

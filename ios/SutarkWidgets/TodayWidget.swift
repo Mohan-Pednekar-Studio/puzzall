@@ -64,7 +64,8 @@ private struct TodayWidgetView: View {
     private var inline: some View {
         Group {
             if let today = entry.today {
-                Label("\(today.solved.count) of \(today.puzzles.count) · \(today.streak)-day streak", systemImage: "flame.fill")
+                Label(today.puzzles.isEmpty ? "Puzzles pending · \(today.streak)-day streak"
+                      : "\(today.solved.count) of \(today.puzzles.count) · \(today.streak)-day streak",systemImage:"flame.fill")
             } else {
                 Text("SuTark")
             }
@@ -85,8 +86,13 @@ private struct TodayWidgetView: View {
         VStack(alignment: .leading, spacing: 2) {
             if let today = entry.today {
                 Label("\(today.streak)-day streak", systemImage: "flame.fill").font(.headline).widgetAccentable()
-                Text("\(today.level.displayName) · \(today.solved.count) of \(today.puzzles.count)")
-                Text(today.next.map { "Next: \($0.displayName)" } ?? "Level cleared").foregroundStyle(.secondary)
+                if today.puzzles.isEmpty {
+                    Text("Puzzles pending")
+                    Text("Open SuTark").foregroundStyle(.secondary)
+                } else {
+                    Text("\(today.level.displayName) · \(today.solved.count) of \(today.puzzles.count)")
+                    Text(today.next.map { "Next: \($0.displayName)" } ?? "Level cleared").foregroundStyle(.secondary)
+                }
             } else {
                 Text("Open SuTark to begin")
             }
@@ -125,22 +131,27 @@ private struct TodayWidgetView: View {
             }
             Spacer(minLength: 0)
             Text(today.level.displayName).font(.headline)
-            HStack(spacing: 5) {
-                ForEach(today.puzzles) { kind in
-                    Circle()
-                        .fill(today.solved.contains(kind) ? WidgetStyle.violet : .white.opacity(0.2))
-                        .frame(width: 9, height: 9)
-                        .widgetAccentable(today.solved.contains(kind))
+            if today.puzzles.isEmpty {
+                Text("Open to prepare").font(.caption).foregroundStyle(.secondary)
+            } else {
+                HStack(spacing:5) {
+                    ForEach(today.puzzles) { kind in
+                        Circle()
+                            .fill(today.solved.contains(kind) ? WidgetStyle.violet : .white.opacity(0.2))
+                            .frame(width:9,height:9)
+                            .widgetAccentable(today.solved.contains(kind))
+                    }
                 }
+                .accessibilityElement()
+                .accessibilityLabel(summary)
             }
-            .accessibilityElement()
-            .accessibilityLabel(summary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func puzzles(_ today: WidgetSnapshot.Today) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment:.leading,spacing:4) {
+            if today.puzzles.isEmpty { Text("Open SuTark to prepare your daily puzzles.").font(.caption) }
             ForEach(today.puzzles) { kind in
                 let done = today.solved.contains(kind)
                 Label(kind.displayName, systemImage: done ? "checkmark.circle.fill" : "circle")
@@ -155,6 +166,7 @@ private struct TodayWidgetView: View {
 
     private var summary: String {
         guard let today = entry.today else { return "SuTark" }
+        if today.puzzles.isEmpty { return "Daily puzzles pending, \(today.streak)-day streak" }
         return "\(today.solved.count) of \(today.puzzles.count) solved today, \(today.streak)-day streak"
     }
 }

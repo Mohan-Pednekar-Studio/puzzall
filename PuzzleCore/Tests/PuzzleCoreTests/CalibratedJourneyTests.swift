@@ -66,6 +66,23 @@ final class CalibratedJourneyTests: XCTestCase {
         XCTAssertEqual(board.difficulty,first.difficulty)
     }
 
+    func testIssuedLegacyCollectionFinishesAndRemainsInMixedRecipeArchive() throws {
+        let catalog = PackCatalog.bundled
+        let legacy = try XCTUnwrap(catalog.pack(id:"lo-shu"))
+        let fresh = try XCTUnwrap(catalog.collection(baseID:legacy.id,cycle:1,calibrated:true))
+        // An open unsolved level is also an issued collection.
+        XCTAssertEqual(catalog.activeCollection(baseID:legacy.id,calibrated:true,
+            issued:{ $0 == legacy.id },solved:{ _ in [] }),legacy)
+        var solved = [legacy.id:Set([0])]
+        XCTAssertEqual(catalog.activeCollection(baseID:legacy.id,calibrated:true,solved:{ solved[$0] ?? [] }),legacy)
+        solved[legacy.id] = Set(legacy.levels.indices)
+        XCTAssertEqual(catalog.activeCollection(baseID:legacy.id,calibrated:true,solved:{ solved[$0] ?? [] }),fresh)
+        XCTAssertEqual(catalog.collectionForProgress(baseID:legacy.id,cycle:0,calibrated:true,
+            issued:{ !(solved[$0] ?? []).isEmpty }),legacy)
+        XCTAssertEqual(catalog.collectionForProgress(baseID:legacy.id,cycle:1,calibrated:true,
+            issued:{ !(solved[$0] ?? []).isEmpty }),fresh)
+    }
+
     func testHistoryKeepsVersionedRootAndActualContiguousCompletion() {
         var history = ExpeditionCosmosHistory(calibrated:true)
         XCTAssertEqual(history.current,.calibratedCuratedV4)

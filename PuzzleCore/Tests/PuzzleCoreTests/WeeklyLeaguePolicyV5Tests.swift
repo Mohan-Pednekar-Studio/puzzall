@@ -15,6 +15,26 @@ final class WeeklyLeaguePolicyV5Tests: XCTestCase {
         XCTAssertEqual(WeeklyLeaguePolicy.version,4)
     }
 
+    func testPreviewLeagueMovesAndInactivityKeepCalibratedPolicy() throws {
+        var state = LeagueState()
+        state.devUseCalibratedWeeklyLeagues(today:week.monday,playerKey:17)
+        XCTAssertEqual(state.weeklyLedger?.version,WeeklyLeaguePolicyV5.version)
+        for league in [League.planet,.quasar,.singularity,.pulsar] {
+            state.devSetLeague(league)
+            XCTAssertEqual(state.weeklyLedger?.league,league)
+            XCTAssertEqual(state.weeklyLedger?.version,WeeklyLeaguePolicyV5.version)
+            XCTAssertEqual(state.weeklyLedger?.announced, WeeklyLeaguePolicyV5.announced(week:week,league:league))
+        }
+        XCTAssertFalse(state.prepareCanonicalWeekly(today:week.monday,playerKey:17))
+        _ = state.settle(today:week.next.monday)
+        XCTAssertEqual(state.weeklyLedger?.version,WeeklyLeaguePolicyV5.version)
+        XCTAssertEqual(state.weeklyLedger?.week,week.next)
+        var historical = LeagueState()
+        historical.devUseWeeklyLeagues(today:week.monday,playerKey:17)
+        historical.devSetLeague(.planet)
+        XCTAssertEqual(historical.weeklyLedger?.version,WeeklyLeaguePolicy.version)
+    }
+
     func testSixthDescriptorRemainsHiddenUntilAllFirstFiveAreComplete() {
         XCTAssertNil(WeeklyLeaguePolicyV5.singularSlot(week:week,league:.singularity,completed:[1,2,3,4],ranked:true))
         XCTAssertNil(WeeklyLeaguePolicyV5.singularSlot(week:week,league:.singularity,completed:Set(1...5),ranked:false))
