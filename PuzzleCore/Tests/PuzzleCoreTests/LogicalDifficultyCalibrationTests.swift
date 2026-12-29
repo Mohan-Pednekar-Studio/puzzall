@@ -14,6 +14,7 @@ final class LogicalDifficultyCalibrationTests: XCTestCase {
         // Derive a one-cell educational test position from a generated board;
         // no player-facing fixed puzzle or solution is introduced.
         for kind in PuzzleKind.allCases where LogicalDifficultyCalibration.instrumentedFamilies.contains(kind) {
+            if [.maze, .shapeFit].contains(kind) || kind.isMoveBased { continue }
             let board = PuzzleGenerator.generate(kind: kind, difficulty: .easy, seed: 1405)
             var givens = board.solution.map(Optional.some)
             // Queens and map boards have different variable granularity. Keep
@@ -77,14 +78,36 @@ final class LogicalDifficultyCalibrationTests: XCTestCase {
         XCTAssertEqual(result.status, .outsideProofBudget)
     }
 
-    func testUninstrumentedFamilyIsNotAClaimOfSingleTierOrLowDifficulty() {
-        // Hanoi's existing longest tier may only add recursive working moves;
-        // never certify it using the nominal Cosmic label.
-        let puzzle = PuzzleGenerator.generate(kind: .towerOfHanoi, difficulty: .expert, seed: 690)
-        let evidence = LogicalDifficultyCalibration.assess(puzzle)
-        XCTAssertEqual(evidence.status, .notInstrumented)
-        XCTAssertNil(evidence.provisionalBand)
-        XCTAssertEqual(evidence.proofOperations, 0)
+    func testSpatialLabelsAreNotEvidenceAndBudgetFailsClosed() {
+        for kind in [PuzzleKind.maze, .shapeFit] {
+            let board = PuzzleGenerator.generate(kind: kind, difficulty: .easy, seed: 640)
+            let evidence = LogicalDifficultyCalibration.assess(board)
+            XCTAssertEqual(evidence, LogicalDifficultyCalibration.assess(relabel(board, .expert)))
+            XCTAssertEqual(evidence, LogicalDifficultyCalibration.assess(relabel(board, .beginner)))
+            XCTAssertNotEqual(evidence.status, .invalidBoard)
+            XCTAssertEqual(LogicalDifficultyCalibration.assess(board, operationLimit: 0).status, .outsideProofBudget)
+            XCTAssertNil(LogicalDifficultyCalibration.assess(board, operationLimit: 0).provisionalBand)
+        }
+    }
+
+    func testMoveProofsUseActualMovesAndDoNotUseNominalTier() {
+        for kind in PuzzleKind.allCases where kind.isMoveBased {
+            let puzzle = PuzzleGenerator.generate(kind: kind, difficulty: .easy, seed: 690)
+            let evidence = LogicalDifficultyCalibration.assess(puzzle)
+            XCTAssertEqual(evidence, LogicalDifficultyCalibration.assess(relabel(puzzle, .expert)), "\(kind)")
+            XCTAssertEqual(evidence, LogicalDifficultyCalibration.assess(relabel(puzzle, .beginner)), "\(kind)")
+            XCTAssertNotEqual(evidence.status, .invalidBoard, "\(kind)")
+            XCTAssertNil(LogicalDifficultyCalibration.assess(puzzle, operationLimit: 0).provisionalBand)
+        }
+    }
+
+    func testLongHanoiDoesNotRaiseTheRecursiveStrategyBand() {
+        for tier in Difficulty.allCases {
+            let puzzle = PuzzleGenerator.generate(kind: .towerOfHanoi, difficulty: tier, seed: 690)
+            let evidence = LogicalDifficultyCalibration.assess(puzzle)
+            XCTAssertEqual(evidence.status, .measured)
+            XCTAssertEqual(evidence.provisionalBand, .easy)
+        }
     }
 
     func testStratifiedGeneratedShadowCorpus() {

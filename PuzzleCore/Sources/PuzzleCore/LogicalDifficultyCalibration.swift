@@ -17,7 +17,8 @@ public enum LogicalDifficultyCalibration {
         /// Provisional band of the weakest adequate reference strategy; never
         /// a production eligibility decision. nil means there is no certificate.
         public let provisionalBand: Difficulty?
-        /// Direct/combined strategies have depth zero; contradiction nesting 1…3.
+        /// Direct/combined deduction strategies have depth zero; contradiction
+        /// nesting 1…3. Family-specific planning proofs report nil here.
         public let contradictionDepth: Int?
         /// Top-level alternative eliminations, not speculative search nodes.
         public let provedAlternatives: Int
@@ -48,10 +49,24 @@ public enum LogicalDifficultyCalibration {
         guard instrumentedFamilies.contains(p.kind) else { return result(.notInstrumented) }
         guard p.size > 0, p.size <= 16, p.givens.count == p.size * p.size,
               p.solution.count == p.givens.count,
-              p.givens.indices.allSatisfy({ i in p.givens[i].map { $0 == p.solution[i] } ?? true }),
-              let model = Model(p) else {
+              p.givens.indices.allSatisfy({ i in p.givens[i].map { $0 == p.solution[i] } ?? true }) else {
             return result(.invalidBoard)
         }
+        if p.kind.isMoveBased {
+            let proof = MoveDifficultyProof.assess(p, operationLimit: operationLimit)
+            return .init(version: version, family: p.kind, status: proof.status,
+                         provisionalBand: proof.band, contradictionDepth: proof.depth,
+                         provedAlternatives: proof.alternatives, decisiveCells: proof.decisions,
+                         emptyCells: empties, proofOperations: proof.operations)
+        }
+        if p.kind == .maze || p.kind == .shapeFit {
+            let proof = SpatialDifficultyProof.assess(p, operationLimit: operationLimit)
+            return .init(version: version, family: p.kind, status: proof.status,
+                         provisionalBand: proof.band, contradictionDepth: proof.depth,
+                         provedAlternatives: proof.alternatives, decisiveCells: proof.decisions,
+                         emptyCells: empties, proofOperations: proof.operations)
+        }
+        guard let model = Model(p) else { return result(.invalidBoard) }
         // Validate the supplied completed board and givens independently of
         // its nominal tier. Do not invoke a generator's tier-specific logic
         // gate or unbounded search here: completing a sound deduction proof
@@ -85,6 +100,7 @@ public enum LogicalDifficultyCalibration {
     public static let instrumentedFamilies: Set<PuzzleKind> = [
         .sudoku, .latinSquare, .futoshiki, .kropki, .jigsawSudoku, .skyscrapers, .sumCages, .cageMath,
         .queens, .mapColouring, .takuzu, .nonogram, .lightUp, .loneNumbers, .magicSquare, .knightsTour,
+        .maze, .shapeFit, .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles,
     ]
 
     private typealias Mask = UInt64
