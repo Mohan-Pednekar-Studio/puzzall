@@ -383,12 +383,16 @@ final class StoreKitBackend: PurchaseBackend {
         return ids
     }
 
-    /// A year of Infinity bought once, and not refunded, keeps Eternity for good.
+    /// A genuinely paid annual purchase, not a free trial or shared
+    /// subscription entitlement, keeps Eternity when Infinity expires.
+    /// Read verified transaction prices (not today's catalog price).
     func hasMockPermanentEternity() async -> Bool {
         let yearly = StoreRules.bundled.products.plusYearly
         for await result in Transaction.all {
-            if case .verified(let transaction) = result, transaction.productID == yearly,
-               transaction.revocationDate == nil {
+            guard case .verified(let transaction) = result else { continue }
+            if AnnualEternityPolicy.qualifies(productID: transaction.productID, annualProductID: yearly,
+                verified: true, charge: transaction.price, revoked: transaction.revocationDate != nil,
+                purchaser: transaction.ownershipType == .purchased) {
                 return true
             }
         }

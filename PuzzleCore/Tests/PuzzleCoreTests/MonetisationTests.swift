@@ -5,6 +5,25 @@ final class MonetisationTests: XCTestCase {
     private let rules = StoreRules.standard
     private func day(_ m: Int, _ d: Int, _ y: Int = 2026) -> DayKey { DayKey(year: y, month: m, day: d) }
 
+    func testAnnualPermanentEternityRequiresVerifiedPositiveChargeAndOwnership() {
+        let annual = rules.products.plusYearly
+        func qualifies(_ price: Decimal?, product: String? = nil, verified: Bool = true,
+                       revoked: Bool = false, purchaser: Bool = true) -> Bool {
+            AnnualEternityPolicy.qualifies(productID: product ?? annual, annualProductID: annual,
+                verified: verified, charge: price, revoked: revoked, purchaser: purchaser)
+        }
+        XCTAssertTrue(qualifies(24.99))
+        XCTAssertTrue(qualifies(9.99), "Genuinely paid discounted annual charges still qualify")
+        XCTAssertFalse(qualifies(0), "Trial never grants permanent ownership")
+        XCTAssertFalse(qualifies(nil), "Unknown historical charge fails closed")
+        XCTAssertFalse(qualifies(-1))
+        XCTAssertFalse(qualifies(24.99, verified: false))
+        XCTAssertFalse(qualifies(24.99, revoked: true))
+        XCTAssertFalse(qualifies(24.99, purchaser: false))
+        XCTAssertFalse(qualifies(2.99, product: rules.products.plusMonthly))
+        XCTAssertFalse(qualifies(9.99, product: rules.odysseyProductID))
+    }
+
     func testBundledRulesMatchTheAgreedSplit() {
         XCTAssertEqual(StoreRules.bundled, StoreRules.standard)
         XCTAssertEqual(StoreRules.bundled.freeArchiveDays, 7)

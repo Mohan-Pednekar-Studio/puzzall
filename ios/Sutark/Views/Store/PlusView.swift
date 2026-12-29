@@ -5,8 +5,8 @@ import SwiftUI
 enum LegalLinks {
     /// Apple's standard licence agreement, which covers Sutark until it has its own terms.
     static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
-    /// Sutark's privacy policy. Not published yet; the link appears once this is set.
-    static let privacyPolicy: URL? = nil
+    /// Published website and native-beta privacy notice.
+    static let privacyPolicy = URL(string: "https://sutark.mohanpednekar.com/privacy/")
 }
 
 private let plusTint = Color(red: 1.0, green: 0.80, blue: 0.36)
@@ -167,7 +167,7 @@ struct MembershipComparisonView: View {
             status("Infinity · Active", tier: .infinity, id: "plus-active")
         } else {
             offer(purchases.plusYearly, title: "Go Infinite",
-                  detail: purchases.ownsOdyssey ? "Annual · Eternity already owned" : "Annual · Permanent Eternity included",
+                  detail: purchases.ownsOdyssey ? "Annual · Eternity already owned" : "Annual · Eternity after first paid annual charge",
                   extra: infinityBenefits, period: "year", tier: .infinity, id: "plus-yearly")
             offer(purchases.plusMonthly, title: "Go Infinite",
                   detail: purchases.ownsOdyssey ? "Monthly · Eternity already owned" : "Monthly · Archive, extras & Odyssey while active",
@@ -319,7 +319,7 @@ struct MembershipComparisonView: View {
 struct FinePrint: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Anant (SuTark Infinity) renews automatically at the price shown until you cancel. Payment is charged to your Apple Account. Cancel at least 24 hours before the end of a period in your Apple Account's subscription settings. Nirantar (SuTark Eternity) is a one-time purchase and stays yours.")
+            Text("Anant (SuTark Infinity) renews automatically at the price shown until you cancel. Payment is charged to your Apple Account. Cancel at least 24 hours before the end of a period in your Apple Account's subscription settings. Nirantar (SuTark Eternity) is a one-time purchase and stays yours. Annual Infinity includes permanent Eternity after a verified paid annual charge, not during a free trial.")
                 .font(.caption2)
                 .foregroundStyle(.white.opacity(0.55))
                 .fixedSize(horizontal: false, vertical: true)
