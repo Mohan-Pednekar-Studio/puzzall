@@ -50,7 +50,7 @@ private struct WatchOnlineUnavailableView: View {
             Text("Continue on iPhone")
                 .font(.headline)
                 .accessibilityIdentifier("tiny-online-locked")
-            Text("Online Watch play isn't available yet. Your tiny puzzles are saved here.")
+            Text("Online Watch play isn't available yet. Your puzzles are saved here.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -181,7 +181,7 @@ private struct CanonicalTinyPuzzleView: View {
                 }.buttonStyle(.plain)
             }
         }
-        .navigationTitle("Tiny puzzles")
+        .navigationTitle("SuTark")
     }
 
     private func boardScreen(_ board: CanonicalTinyPresentation.Board) -> some View {
@@ -539,7 +539,7 @@ private struct TinyPuzzleView: View {
             }
             .padding(.horizontal, 2)
         }
-        .navigationTitle("Tiny puzzles")
+        .navigationTitle("SuTark")
     }
 
     private func progressText(_ session: GameSession) -> String {

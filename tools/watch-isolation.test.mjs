@@ -54,3 +54,8 @@ test('only immediate reachable request/reply reaches the authenticated live phon
   assert.doesNotMatch(relay, /\.transferUserInfo\(|\.updateApplicationContext\(|\.transferFile\(/);
   assert.match(read('ios/Sutark/Model/CanonicalSoloAuthority.swift'), /watchLease == lease/);
 });
+
+test('Watch menus use the existing game branding on both access routes', () => {
+  assert.equal([...watch.matchAll(/\.navigationTitle\("SuTark"\)/g)].length, 2);
+  assert.doesNotMatch(watch, /\.navigationTitle\("Tiny puzzles"\)/);
+});
