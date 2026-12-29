@@ -167,19 +167,57 @@ enum MoveDifficultyProof {
                       decisions: work.decisions, operations: limit-work.budget)
     }
 
+    /// Public geometric resource proofs. Weight decreases with distance from
+    /// the goal; a jump consumes two pegs to create one. We only admit a
+    /// weighting after checking *every* possible jump cannot increase it.
+    /// Therefore a position below the single target peg's weight is impossible.
+    static func pegPotentials(_ p: Puzzle) -> [[Int]] {
+        guard p.kind == .pegSolitaire, let target = p.solution.firstIndex(of: 1) else { return [] }
+        let n = p.size, holes = PegSolitaire.holes(p)
+        let lines = PegSolitaire.lines(n: n, holes: holes)
+        var potentials = [[Int]]()
+        for metric in 0...2 {
+            let distances = p.solution.indices.map { i -> Int in
+                let r = abs(i/n - target/n), c = abs(i%n - target%n)
+                return metric == 0 ? r+c : (metric == 1 ? r : c)
+            }
+            let farthest = distances.max() ?? 0
+            var weights = [Int](repeating: 1, count: farthest+2)
+            if farthest > 0 {
+                for d in stride(from: farthest-1, through: 0, by: -1) {
+                    weights[d] = weights[d+1]+weights[d+2]
+                }
+            }
+            let cells = distances.map { weights[$0] }
+            if lines.allSatisfy({ cells[$0.to] <= cells[$0.from]+cells[$0.over] }) {
+                potentials.append(cells)
+            }
+        }
+        return potentials
+    }
+
     /// A peg is removed on *every* jump, so peg count alone cannot identify a
     /// good move. Prove dead-end alternatives impossible, with bounded nesting.
     /// Never select an arbitrary promising jump when other options remain.
     private static func peg(_ p: Puzzle, limit: Int, target: State) -> Result {
         var work = Work(budget: limit)
+        let weights = pegPotentials(p)
+        let targetCell = p.solution.firstIndex(of: 1)!
         enum Viability { case impossible, unknown, exhausted }
-        func proveDead(_ state: State, depth: Int) -> Viability {
+        func proveDead(_ state: State, depth: Int, usePotential: Bool) -> Viability {
             if state == target { return .unknown }
+            if usePotential {
+                for weight in weights {
+                    guard work.spend() else { return .exhausted }
+                    let resource = state.indices.reduce(0) { $0 + (state[$1] == 1 ? weight[$1] : 0) }
+                    if resource < weight[targetCell] { return .impossible }
+                }
+            }
             guard let steps = work.steps(p, state) else { return .exhausted }
             if steps.isEmpty { return .impossible }
             if depth == 0 { return .unknown }
             for step in steps {
-                switch proveDead(step.state, depth: depth-1) {
+                switch proveDead(step.state, depth: depth-1, usePotential: usePotential) {
                 case .unknown: return .unknown
                 case .exhausted: return .exhausted
                 case .impossible: continue
@@ -197,7 +235,7 @@ enum MoveDifficultyProof {
                 if level == 0 { break }
                 var surviving = [Step]()
                 for step in steps {
-                    switch proveDead(step.state, depth: level-1) {
+                    switch proveDead(step.state, depth: level-1, usePotential: level >= 2) {
                     case .exhausted: return Result(status: .outsideProofBudget, operations: limit-work.budget)
                     case .unknown: surviving.append(step)
                     case .impossible: work.alternatives += 1

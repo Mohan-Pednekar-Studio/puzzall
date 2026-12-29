@@ -50,10 +50,13 @@ enum SpatialDifficultyProof {
         let path = removed.map { $0 ? 0 : 1 }
         guard path == p.solution else { return Result(status: .invalidBoard, operations: operations) }
         let forks = adjacency.indices.filter { !removed[$0] && adjacency[$0].contains(where: { removed[$0] }) }
-        // A route with no decisions is direct. Branch rejection combines
-        // connectivity and endpoint constraints; repeating that method is still
-        // only Solar. No fabricated hard tiers for longer corridors.
-        return Result(status: .measured, band: forks.isEmpty ? .beginner : .easy, depth: 0,
+        // A dead branch with no further fork can be followed visually to its
+        // endpoint, however long or winding. Rejecting a branch that itself
+        // branches requires combining multiple route choices. Both remain
+        // low tiers: neither the route length nor repeated simple forks can
+        // inflate a maze into a high-league reasoning challenge.
+        let nestedFork = adjacency.indices.contains { removed[$0] && adjacency[$0].count > 2 }
+        return Result(status: .measured, band: nestedFork ? .easy : .beginner, depth: 0,
                       alternatives: forks.count, decisions: forks.count, operations: operations)
     }
 

@@ -115,6 +115,62 @@ final class LogicalDifficultyCalibrationTests: XCTestCase {
         }
     }
 
+    func testExtendedCorpusSixCellSumCageRemainsValid() {
+        // Actual three reproducible seeds from the independent corpus; the
+        // normal generator may attach a leftover cell to a five-cell cage.
+        for seed in [UInt64(4727148502265978694), 5288538504394736510, 16978396564261097114] {
+            let p = PuzzleGenerator.generate(kind: .sumCages, difficulty: .expert, seed: seed)
+            XCTAssertTrue(PuzzleValidator.validate(p).isValid)
+            XCTAssertTrue(p.cages!.contains { $0.cells.count > 5 })
+            XCTAssertNotEqual(LogicalDifficultyCalibration.assess(p).status, .invalidBoard)
+        }
+    }
+
+    func testPegResourceProofCannotRuleOutWinningGeneratedMoves() {
+        for tier in [Difficulty.beginner, .medium, .expert] {
+            let p = PuzzleGenerator.generate(kind: .pegSolitaire, difficulty: tier, seed: 6381)
+            let weights = MoveDifficultyProof.pegPotentials(p)
+            XCTAssertFalse(weights.isEmpty)
+            let target = p.solution.firstIndex(of: 1)!
+            var state = p.startEntries
+            let plan = PegSolitaire.solve(p, entries: state)!
+            for move in plan {
+                let next = MoveRules.result(of: move, in: p, entries: state)!
+                for weight in weights {
+                    let before = state.indices.reduce(0) { $0 + (state[$1] == 1 ? weight[$1] : 0) }
+                    let after = next.indices.reduce(0) { $0 + (next[$1] == 1 ? weight[$1] : 0) }
+                    XCTAssertGreaterThanOrEqual(before, after)
+                    XCTAssertGreaterThanOrEqual(after, weight[target])
+                }
+                state = next
+            }
+            XCTAssertEqual(state, p.solution.map(Optional.some))
+        }
+    }
+
+    func testHanoiHasTwoPossibleRulePreservingReasoningBands() {
+        // Procedural test-only starts from the target, with two exposed discs
+        // on different pegs. This demonstrates a direct ordering strategy is
+        // possible without changing rules (not a player-facing fixed puzzle).
+        for seed in [UInt64(638), 719, 910] {
+            let p = PuzzleGenerator.generate(kind: .towerOfHanoi, difficulty: .easy, seed: seed)
+            let goal = TowerOfHanoi.target(p)
+            let other = (0..<3).filter { $0 != goal }
+            var rng = SeededRandom(seed: seed)
+            let pegs = rng.shuffled(other)
+            var layout = p.layout!
+            for i in 0..<p.size { layout[i] = goal }
+            layout[0] = pegs[0]; layout[1] = pegs[1]
+            layout[p.size] = 2
+            let candidate = Puzzle(kind: p.kind, difficulty: .beginner, seed: seed, size: p.size,
+                                   givens: p.givens, solution: p.solution, layout: layout)
+            XCTAssertTrue(TowerOfHanoi.isWellFormed(candidate))
+            XCTAssertTrue(TowerOfHanoi.isSolvable(candidate))
+            XCTAssertEqual(LogicalDifficultyCalibration.assess(candidate).provisionalBand, .beginner)
+            XCTAssertEqual(LogicalDifficultyCalibration.assess(p).provisionalBand, .easy)
+        }
+    }
+
     func testStratifiedGeneratedShadowCorpus() {
         // The PR smoke corpus is reproducible and relatively small.
         printCorpus(repetitions: 1, shard: 0, shards: 1, operationLimit: 5_000, includeBase: true)

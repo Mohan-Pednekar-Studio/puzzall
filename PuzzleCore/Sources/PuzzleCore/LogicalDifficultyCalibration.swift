@@ -310,9 +310,14 @@ public enum LogicalDifficultyCalibration {
                 combinedRule = Self.towerRule(n: n, rows: p.rowClues, cols: p.columnClues, unresolvedLimit: 3)
                 check = { Skyscrapers.isValidSolution(n: n, $0, rows: p.rowClues, cols: p.columnClues) }
             case .sumCages, .cageMath:
-                guard let cages = p.cages, SumCages.coversGrid(n: n, cages: cages),
-                      cages.allSatisfy({ !$0.cells.isEmpty && $0.cells.count <= 5 && $0.target > 0 }) else { return nil }
                 let distinct = p.kind == .sumCages
+                // The procedural generator may merge a leftover singleton
+                // into a five-cell Cosmic Sum Cage. This is a valid six-cell
+                // cage; the proof limits *unresolved* cells, not total size.
+                // Distinct cages can contain up to n values. Cage Math's
+                // generated cages have at most four cells.
+                guard let cages = p.cages, SumCages.coversGrid(n: n, cages: cages),
+                      cages.allSatisfy({ !$0.cells.isEmpty && $0.cells.count <= (distinct ? n : 9) && $0.target > 0 }) else { return nil }
                 if distinct && n != 6 && n != 9 { return nil }
                 units = distinct ? SumCages.units(n) : LatinCSP.lines(n)
                 directRule = Self.cageRule(n: n, cages: cages, distinct: distinct, unresolvedLimit: 1)
