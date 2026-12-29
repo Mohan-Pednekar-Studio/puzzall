@@ -8,6 +8,10 @@ Owner decision: two independently developed mobile puzzle games, both worldwide.
 - This repository: current SuTark source; future PentaStellar product. Retain repository history and ongoing work.
 - [PanchaTarka](https://github.com/mohanpednekar/panchatarka): independent native product shell and distinct product direction ([PR #1](https://github.com/mohanpednekar/panchatarka/pull/1)).
 
+## Shared modules and services
+
+See [modular platform architecture](GAME-PLATFORM.md). Extract independently reusable responsibilities behind small, versioned contracts, preserving independent game identities, saves, release schedules and deployment boundaries. Do not create a repository for every small helper.
+
 ## PentaStellar language and branding
 
 PentaStellar uses plain English as its default source terminology throughout. Remove Sanskrit-derived branding, transliterated marketing or membership names, Devanagari alternate wordmarks and locale-dependent Sanskrit branding from app screens, splash, Watch, widgets, notifications, site, store metadata, IAP display names, help and promotional assets. Display Eternity and Infinity directly instead of Nirantar and Anant, preserving product IDs, prices, duration, entitlements and receipts. Other supported languages may naturally localize the English interface; do not reuse PanchaTarka's Indian identity in PentaStellar. Keep the sister game's proper name in optional cross-promotion, and factual cultural credits only where needed. Indian-origin puzzles remain a smaller, selected part of the worldwide catalog; PanchaTarka receives the fuller Indian collection. No puzzle mechanics or provenance claims change just because the branding changes.
