@@ -259,6 +259,36 @@ final class TinyPuzzleUITests: XCTestCase {
         }
     }
 
+    func testWatchMapColoursTheWholeVisibleRegion() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let open = app.buttons["tiny-picker-map"]
+        for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeUp() }
+        for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeDown() }
+        XCTAssertTrue(open.exists && open.isHittable)
+        open.tap()
+        let replace = app.buttons["Start new"]
+        if replace.waitForExistence(timeout: 2) { replace.tap() }
+        let cells = (0..<25).map { app.buttons["tiny-cell-\($0)"] }
+        XCTAssertTrue(cells.last!.waitForExistence(timeout: 15))
+        let editable = try XCTUnwrap(cells.first { $0.isEnabled && $0.isHittable &&
+            ($0.value as? String)?.contains("Empty") == true })
+        let initial = try XCTUnwrap(editable.value as? String)
+        let range = try XCTUnwrap(initial.range(of: ", Region "))
+        let region = String(initial[range.lowerBound...])
+        let regionCells = cells.filter { ($0.value as? String)?.hasSuffix(region) == true }
+        XCTAssertFalse(regionCells.isEmpty)
+        editable.tap()
+        XCTAssertTrue(regionCells.allSatisfy { ($0.value as? String)?.hasPrefix("Pink circle") == true })
+        let undo = bar(app, "tiny-undo")
+        if undo.exists && undo.isEnabled {
+            undo.tap()
+            XCTAssertTrue(regionCells.allSatisfy { ($0.value as? String)?.hasPrefix("Empty") == true })
+        } else {
+            XCTAssertTrue(app.staticTexts["tiny-progress"].label.contains("Solved"))
+        }
+    }
+
     func testWatchMovePuzzleSelectionUndoAndResumeUsesVisibleControls() throws {
         let app = XCUIApplication()
         app.launch()

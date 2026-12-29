@@ -34,7 +34,7 @@ final class TinyPuzzleTests: XCTestCase {
 
     func testWatchOnlyTypesUseCheckedBoardsAndCountProgress() throws {
         XCTAssertEqual(TinyPuzzle.canonicalCases.map(\.size), [3, 4, 3, 5])
-        XCTAssertEqual(TinyPuzzle.allCases.count, 19)
+        XCTAssertEqual(TinyPuzzle.allCases.count, 20)
         for type in TinyPuzzle.allCases {
             XCTAssertNil(type.symbols[0], "\(type) starts from empty")
             XCTAssertEqual(type.symbols.count, Set(type.symbols.map { $0 ?? -1 }).count)
@@ -63,7 +63,7 @@ final class TinyPuzzleTests: XCTestCase {
     }
 
     func testNewWatchClueGridsAreActuallyPlayableAndRoundTrip() throws {
-        let added = TinyPuzzle.allCases.filter { !TinyPuzzle.canonicalCases.contains($0) && !$0.kind.isMoveBased }
+        let added = TinyPuzzle.allCases.filter { !TinyPuzzle.canonicalCases.contains($0) && !$0.kind.isMoveBased && $0 != .map }
         XCTAssertEqual(Set(added), [.futoshiki, .kropki, .skyscrapers, .nonogram, .lightUp, .loneNumbers, .cageMath, .jigsawSudoku, .sumCages, .sudoku])
         for type in added {
             for seed in UInt64(1)...128 {
@@ -179,6 +179,43 @@ final class TinyPuzzleTests: XCTestCase {
         XCTAssertEqual(FriendHint(area: .box, index: 3).cells(for: tiny), [10, 11, 14, 15])
         XCTAssertFalse(FriendHint(area: .box, index: 4).isValid(for: tiny))
         XCTAssertFalse(TinyPuzzle.canonicalCases.contains(.sudoku))
+    }
+
+    func testWatchMapChangesWholeRegionsWithOneUndo() throws {
+        let type = TinyPuzzle.map
+        for seed in UInt64(1)...128 {
+            let puzzle = type.generate(seed: seed)
+            XCTAssertEqual(puzzle, type.generate(seed: seed))
+            XCTAssertEqual(puzzle.kind, .mapColouring)
+            XCTAssertEqual(puzzle.size, 5)
+            XCTAssertTrue(PuzzleValidator.validate(puzzle).isValid)
+            var session = GameSession(puzzle: puzzle)
+            let first = try XCTUnwrap(puzzle.givens.firstIndex(where: { $0 == nil }))
+            let cells = puzzle.regions.indices.filter { puzzle.regions[$0] == puzzle.regions[first] }
+            XCTAssertTrue(type.setSymbol(puzzle.solution[first] == 1 ? 2 : 1, at: first, session: &session))
+            XCTAssertTrue(cells.allSatisfy { session.entries[$0] == session.entries[first] })
+            XCTAssertFalse(session.completed)
+            XCTAssertNotNil(session.undo())
+            XCTAssertEqual(session.entries, puzzle.givens)
+            let before = type.progress(session)
+            XCTAssertTrue(type.tap(first, session: &session))
+            XCTAssertTrue(cells.allSatisfy { session.entries[$0] == 1 })
+            XCTAssertEqual(type.progress(session).done, before.done + 1)
+            if !session.completed {
+                XCTAssertNotNil(session.undo())
+                XCTAssertEqual(session.entries, puzzle.givens)
+                for cell in puzzle.givens.indices where puzzle.givens[cell] == nil && !session.completed {
+                    if session.entries[cell] != puzzle.solution[cell] {
+                        XCTAssertTrue(type.setSymbol(puzzle.solution[cell], at: cell, session: &session))
+                    }
+                }
+            }
+            XCTAssertTrue(session.completed)
+            XCTAssertEqual(type.progress(session).done, type.progress(session).total)
+            XCTAssertEqual(try JSONDecoder().decode(GameSession.self, from: JSONEncoder().encode(session)), session)
+        }
+        XCTAssertEqual(PuzzleGenerator.generate(kind: .mapColouring, difficulty: .easy, seed: 1).size, 6)
+        XCTAssertFalse(TinyPuzzle.canonicalCases.contains(.map))
     }
 
     func testPhoneSizesAreUnchanged() {

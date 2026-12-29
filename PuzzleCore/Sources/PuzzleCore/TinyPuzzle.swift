@@ -5,7 +5,7 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
     case latin, binary, magic, queens
     case futoshiki, kropki, skyscrapers, nonogram, lightUp, loneNumbers
     case peg, sowing, storehouse, hanoi, jugs
-    case cageMath, jigsawSudoku, sumCages, sudoku
+    case cageMath, jigsawSudoku, sumCages, sudoku, map
     /// The dormant canonical relay currently exposes entries only, not clue
     /// metadata. New local practice families may never enter that path until
     /// a matched presentation schema and device handoff are verified.
@@ -19,14 +19,14 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         // The n-queens problem on five squares. Never the bare word "Queens" (see the clearance doc).
         case .queens: "Five Queens"
         case .futoshiki, .kropki, .skyscrapers, .nonogram, .lightUp, .loneNumbers,
-             .peg, .sowing, .storehouse, .hanoi, .jugs, .cageMath, .jigsawSudoku, .sumCages, .sudoku: kind.displayName
+             .peg, .sowing, .storehouse, .hanoi, .jugs, .cageMath, .jigsawSudoku, .sumCages, .sudoku, .map: kind.displayName
         }
     }
     public var size: Int {
         switch self {
         case .latin, .magic, .futoshiki, .skyscrapers, .sowing, .hanoi, .jugs, .cageMath: 3
         case .binary, .kropki, .nonogram, .lightUp, .loneNumbers, .storehouse, .jigsawSudoku, .sumCages, .sudoku: 4
-        case .queens, .peg: 5
+        case .queens, .peg, .map: 5
         }
     }
     public var instruction: String {
@@ -50,6 +50,7 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         case .jigsawSudoku: "1–4 once in each row, column, and outlined irregular region"
         case .sumCages: "1–4 once per line and 2×2 box; each dashed cage adds to its total, with no repeats"
         case .sudoku: "1–4 once in every row, column and 2×2 box"
+        case .map: "Fill each region with one of four colours. Neighbours sharing a border must differ"
         }
     }
     public var kind: PuzzleKind {
@@ -73,6 +74,7 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         case .jigsawSudoku: .jigsawSudoku
         case .sumCages: .sumCages
         case .sudoku: .sudoku
+        case .map: .mapColouring
         }
     }
 
@@ -81,7 +83,7 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
     public var symbols: [Int?] {
         switch self {
         case .latin, .futoshiki, .skyscrapers, .cageMath: [nil, 1, 2, 3]
-        case .kropki, .jigsawSudoku, .sumCages, .sudoku: [nil, 1, 2, 3, 4]
+        case .kropki, .jigsawSudoku, .sumCages, .sudoku, .map: [nil, 1, 2, 3, 4]
         case .binary, .nonogram, .lightUp, .loneNumbers: [nil, 1, 0]
         case .magic: [nil] + (1...9).map(Optional.some)
         case .queens: [nil, 1, 0]
@@ -94,6 +96,10 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
     public func progress(_ session: GameSession) -> (done: Int, total: Int) {
         if self == .queens {
             return (session.entries.filter { $0 == 1 }.count, size)
+        }
+        if self == .map {
+            let regions = MapColouring.regionCells(session.puzzle.regions)
+            return (regions.filter { cells in cells.allSatisfy { session.entries[$0] != nil } }.count, regions.count)
         }
         return (session.entries.compactMap { $0 }.count, session.puzzle.cellCount)
     }
@@ -114,6 +120,23 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
             let puzzle = TinySudoku.generate(seed: seed)
             precondition(PuzzleValidator.validate(puzzle).isValid)
             return puzzle
+        case .map:
+            var candidate = seed
+            var best: Puzzle?
+            var bestOpen = -1
+            for _ in 0..<64 {
+                let puzzle = MapColouring.generate(difficulty: .beginner, seed: candidate)
+                let open = MapColouring.regionCells(puzzle.regions).filter { region in
+                    region.allSatisfy { puzzle.givens[$0] == nil }
+                }.count
+                if open > bestOpen { best = puzzle; bestOpen = open }
+                if open >= 2 { break }
+                candidate = Seeds.combine(candidate, 0x4D4150)
+            }
+            guard let best, bestOpen > 0, best.size == size, PuzzleValidator.validate(best).isValid else {
+                preconditionFailure("A miniature map must have playable regions")
+            }
+            return best
         case .peg, .sowing, .storehouse, .hanoi, .jugs:
             let puzzle = PuzzleGenerator.generate(kind: kind, difficulty: .beginner, seed: seed)
             precondition(puzzle.size == size && PuzzleValidator.validate(puzzle).isValid)
@@ -183,6 +206,17 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
     public func tap(_ index: Int, session: inout GameSession) -> Bool {
         guard !kind.isMoveBased, session.puzzle.kind == kind, session.puzzle.size == size,
               session.entries.indices.contains(index) else { return false }
-        return session.cycle(index, order: symbols)
+        let current = session.entries[index]
+        let position = symbols.firstIndex(of: current) ?? -1
+        return setSymbol(symbols[(position + 1) % symbols.count], at: index, session: &session)
+    }
+
+    /// Crown and taps have identical real input semantics. A map edit affects
+    /// the full region and is one Undo group, never a single square.
+    @discardableResult
+    public func setSymbol(_ value: Int?, at index: Int, session: inout GameSession) -> Bool {
+        guard !kind.isMoveBased, session.puzzle.kind == kind, session.puzzle.size == size,
+              session.entries.indices.contains(index), symbols.contains(value) else { return false }
+        return self == .map ? session.setRegion(of: index, to: value) : session.set(index, to: value)
     }
 }

@@ -585,7 +585,7 @@ private struct TinyPuzzleView: View {
             let index = Int(value.rounded())
             guard symbols.indices.contains(index), current.entries[cell] != symbols[index] else { return }
             let previousGroups = current.completedGroups
-            guard current.set(cell, to: symbols[index]) else { return }
+            guard type.setSymbol(symbols[index], at: cell, session: &current) else { return }
             commitCell(current, cell: cell, previousGroups: previousGroups, byCrown: true)
         }
     }
@@ -838,7 +838,7 @@ private struct TinyBoard: View {
         self.display = display; self.width = width; self.height = height; self.selectedCell = selectedCell; self.tap = tap
     }
 
-    private var gap: CGFloat { [.futoshiki, .kropki].contains(display.kind) ? 10 : 2 }
+    private var gap: CGFloat { display.kind == .mapColouring ? 0 : [.futoshiki, .kropki].contains(display.kind) ? 10 : 2 }
     private var left: CGFloat { display.kind == .nonogram ? 27 : display.kind == .skyscrapers ? 13 : 0 }
     private var right: CGFloat { display.kind == .skyscrapers ? 13 : 0 }
     private var top: CGFloat { display.kind == .nonogram ? 24 : display.kind == .skyscrapers ? 13 : 0 }
@@ -883,13 +883,25 @@ private struct TinyBoard: View {
         let value = display.entries[index]
         let given = display.given.contains(index)
         let conflict = display.conflicts.contains(index)
-        let selected = index == selectedCell && !display.completed
+        let selected: Bool
+        if display.kind == .mapColouring, let selectedCell, display.layout.indices.contains(selectedCell),
+           display.layout.indices.contains(index) {
+            selected = display.layout[index] == display.layout[selectedCell] && !display.completed
+        } else {
+            selected = index == selectedCell && !display.completed
+        }
         return Button { tap(index) } label: {
             ZStack {
-                RoundedRectangle(cornerRadius: 5).fill(tileColor(index, given: given))
-                RoundedRectangle(cornerRadius: 5)
-                    .strokeBorder(conflict ? Color.orange : selected ? Color.cyan : Color.accentColor.opacity(given ? 0.1 : 0.45),
-                                  lineWidth: conflict || selected ? 2 : 1)
+                if display.kind == .mapColouring {
+                    Rectangle().fill(tileColor(index, given: given))
+                    if conflict { Rectangle().fill(Color.orange.opacity(0.30)) }
+                    else if selected { Rectangle().fill(Color.white.opacity(0.15)) }
+                } else {
+                    RoundedRectangle(cornerRadius: 5).fill(tileColor(index, given: given))
+                    RoundedRectangle(cornerRadius: 5)
+                        .strokeBorder(conflict ? Color.orange : selected ? Color.cyan : Color.accentColor.opacity(given ? 0.1 : 0.45),
+                                      lineWidth: conflict || selected ? 2 : 1)
+                }
                 tileContents(index, value: value, given: given)
                     .offset(y: display.cages.contains(where: { $0.cells.min() == index }) ? cellHeight * 0.13 : 0)
             }
@@ -905,6 +917,11 @@ private struct TinyBoard: View {
     }
 
     private func tileColor(_ index: Int, given: Bool) -> Color {
+        if display.kind == .mapColouring {
+            let colors: [Color] = [.pink, .blue, .green, .yellow]
+            guard let value = display.entries[index], (1...4).contains(value) else { return .gray.opacity(0.18) }
+            return colors[value - 1].opacity(given ? 0.82 : 0.66)
+        }
         if display.kind == .lightUp {
             if given { return Color.black }
             if illuminated(index) { return Color.yellow.opacity(0.34) }
@@ -916,7 +933,17 @@ private struct TinyBoard: View {
 
     @ViewBuilder
     private func tileContents(_ index: Int, value: Int?, given: Bool) -> some View {
-        if display.kind == .lightUp {
+        if display.kind == .mapColouring, display.layout.indices.contains(index) {
+            if display.layout.firstIndex(of: display.layout[index]) == index {
+                let shapes = ["circle.fill", "triangle.fill", "square.fill", "diamond.fill"]
+                Image(systemName: value.flatMap { (1...4).contains($0) ? shapes[$0 - 1] : nil } ?? "circle.dotted")
+                    .font(.system(size: cell * 0.37, weight: .semibold))
+                    .foregroundStyle(value == 4 ? Color.black : Color.white)
+                    .overlay(alignment: .topTrailing) {
+                        if given { Image(systemName: "lock.fill").font(.system(size: max(6, cell * 0.20))).offset(x: 5, y: -5) }
+                    }
+            }
+        } else if display.kind == .lightUp {
             if given, display.layout.indices.contains(index) {
                 let clue = display.layout[index]
                 if clue >= 0 { Text("\(clue)").font(.system(size: cell * 0.49, weight: .bold)) }
@@ -970,7 +997,7 @@ private struct TinyBoard: View {
     @ViewBuilder
     private var clueLayer: some View {
         let n = display.size
-        if (display.kind == .jigsawSudoku || display.kind == .sudoku), display.layout.count == n * n {
+        if (display.kind == .jigsawSudoku || display.kind == .sudoku || display.kind == .mapColouring), display.layout.count == n * n {
             boundaryPath(ids: display.layout, inset: 0)
                 .stroke(Color.white.opacity(0.8), lineWidth: 2)
                 .accessibilityHidden(true)
@@ -1113,6 +1140,9 @@ private struct TinyBoard: View {
         if display.kind == .sudoku, display.layout.indices.contains(index) {
             return ", Box \(display.layout[index] + 1)"
         }
+        if display.kind == .mapColouring, display.layout.indices.contains(index) {
+            return ", Region \(display.layout[index] + 1)"
+        }
         if let cageIndex = display.cages.firstIndex(where: { $0.cells.contains(index) }) {
             let cage = display.cages[cageIndex]
             let box = display.kind == .sumCages ? ", Box \((r / 2) * (n / 2) + c / 2 + 1)" : ""
@@ -1157,6 +1187,7 @@ private struct TinyBoard: View {
         case .cageMath: "One through three per line; follow each cage operation and target"
         case .jigsawSudoku: "One through four per row, column, and outlined region"
         case .sudoku: "One through four per row, column and two by two box"
+        case .mapColouring: "Colour each region; neighbouring regions must differ"
         case .sumCages: "One through four per row, column and box; follow each cage total"
         default: "Each row and column contains 1, 2, 3"
         }
@@ -1175,6 +1206,7 @@ private struct TinyBoard: View {
         case .queens: return value == 1 ? "Queen" : "Cross"
         case .nonogram: return value == 1 ? "Filled" : "Cross"
         case .lightUp: return value == 1 ? "Bulb" : "Cross" + (illuminated(index) ? ", lit" : "")
+        case .mapColouring: return (1...4).contains(value) ? ["Pink circle", "Blue triangle", "Green square", "Gold diamond"][value - 1] : "Empty"
         default: return String(value)
         }
     }
