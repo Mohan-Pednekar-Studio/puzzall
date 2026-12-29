@@ -32,7 +32,7 @@ final class LiveRaceController: NSObject, GKMatchDelegate {
     /// The other player can connect after the match is handed over; who picks the puzzle
     /// depends on knowing them.
     private func adopt(id: String, name: String) {
-        guard race.opponent.isEmpty, race.phase == .waiting else { return }
+        guard GameCenter.actualAccount == race.me, race.opponent.isEmpty, race.phase == .waiting else { return }
         opponentName = name
         race = LiveRace(me: GKLocalPlayer.local.gamePlayerID, opponent: id, offer: offer)
     }
@@ -41,6 +41,7 @@ final class LiveRaceController: NSObject, GKMatchDelegate {
 
     /// Says hello until the other side has answered with the start.
     func begin() {
+        guard GameCenter.actualAccount == race.me else { return }
         hello?.cancel()
         hello = Task { [weak self] in
             for _ in 0..<30 {
@@ -58,7 +59,7 @@ final class LiveRaceController: NSObject, GKMatchDelegate {
     func leave() {
         task?.cancel()
         hello?.cancel()
-        if race.mySeconds == nil { send(race.forfeit()) }
+        if GameCenter.actualAccount == race.me, race.mySeconds == nil { send(race.forfeit()) }
         match.delegate = nil
         // A moment for the last message to leave.
         let match = match
@@ -69,7 +70,7 @@ final class LiveRaceController: NSObject, GKMatchDelegate {
     }
 
     func perform(_ action: CanonicalBoardAction) -> Bool {
-        guard !isLocked, var session else { return false }
+        guard GameCenter.actualAccount == race.me, !isLocked, var session else { return false }
         // The real time, even before the next tick after coming back to the app.
         if let started { session.elapsed = Date.now.timeIntervalSince(started) }
         guard let next = action.played(on: session) else { return false }
@@ -93,6 +94,7 @@ final class LiveRaceController: NSObject, GKMatchDelegate {
     }
 
     private func send(_ messages: [LiveRace.Message]) {
+        guard GameCenter.actualAccount == race.me else { return }
         for message in messages {
             guard let data = try? JSONEncoder().encode(message) else { continue }
             try? match.sendData(toAllPlayers: data, with: .reliable)
@@ -100,7 +102,7 @@ final class LiveRaceController: NSObject, GKMatchDelegate {
     }
 
     private func received(_ data: Data) {
-        guard data.count < 4096, let message = try? JSONDecoder().decode(LiveRace.Message.self, from: data) else { return }
+        guard GameCenter.actualAccount == race.me, data.count < 4096, let message = try? JSONDecoder().decode(LiveRace.Message.self, from: data) else { return }
         send(race.receive(message))
         stopIfOver()
         startIfReady()

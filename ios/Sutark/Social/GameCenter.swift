@@ -19,6 +19,21 @@ final class GameCenter {
     }
 
     private(set) var isSignedIn = false
+    /// Observable generation, not a persisted or displayed identifier.
+    private(set) var accountRevision: UInt64 = 0
+    @ObservationIgnored private var friendsFence = SocialReadFence()
+    static var actualAccount: String? {
+        guard !isAutomatedRun else { return nil }
+        let player = GKLocalPlayer.local
+        return player.isAuthenticated && !player.gamePlayerID.isEmpty ? player.gamePlayerID : nil
+    }
+    static var accountScope: SocialAccountScope? {
+        SocialAccountScope(identity: actualAccount, revision: shared.accountRevision)
+    }
+
+    static func isCurrent(_ scope: SocialAccountScope) -> Bool {
+        scope.matches(identity: actualAccount, revision: shared.accountRevision)
+    }
     private(set) var playerName = ""
     private(set) var friends: [GKPlayer] = []
     private(set) var friendsAccess = FriendsAccess.unknown
@@ -54,6 +69,7 @@ final class GameCenter {
         GKLocalPlayer.local.authenticateHandler = { controller, _ in
             Task { @MainActor in
                 if let controller {
+                    GameCenter.shared.syncReadIdentity()
                     GameCenter.topViewController()?.present(controller, animated: true)
                 } else {
                     GameCenter.shared.refresh()
@@ -62,39 +78,54 @@ final class GameCenter {
         }
     }
 
-    private func refresh() {
-        isSignedIn = GKLocalPlayer.local.isAuthenticated
-        playerName = isSignedIn ? GKLocalPlayer.local.displayName : ""
-        GKLocalPlayer.local.unregisterAllListeners()
-        guard isSignedIn else {
-            friends = []
-            friendsAccess = .unknown
-            return
+    private func syncReadIdentity() {
+        let key = Self.actualAccount
+        if friendsFence.update(identity: key) {
+            accountRevision &+= 1
+            friends = []; friendsAccess = .unknown
+            invite = nil; destination = nil
+            TurnMatches.shared.resetForAccount(key)
         }
+        isSignedIn = key != nil
+        playerName = isSignedIn ? GKLocalPlayer.local.displayName : ""
+    }
+
+    private func refresh() {
+        syncReadIdentity()
+        GKLocalPlayer.local.unregisterAllListeners()
+        guard isSignedIn else { return }
         GKLocalPlayer.local.register(listener)
         if let activityListener { GKLocalPlayer.local.register(activityListener) }
         onSignIn?()
         Task { await loadFriends(asking: false) }
     }
 
-    /// Loads friends if the player has allowed it. With `asking`, shows Apple's permission
-    /// prompt first when it has not been answered.
+    /// Loads only the current account's permitted friends. A delayed callback
+    /// from sign-out, account switch, denial or a superseded request is discarded.
     func loadFriends(asking: Bool) async {
-        guard isSignedIn else { return }
+        syncReadIdentity()
+        guard let token = friendsFence.begin(identity: Self.actualAccount) else { return }
         guard let access = await friendsPermission() else {
-            friendsAccess = .failed
+            guard friendsFence.accepts(token, actualIdentity: Self.actualAccount) else { return }
+            friends = []; friendsAccess = .failed
             return
         }
+        guard friendsFence.accepts(token, actualIdentity: Self.actualAccount) else { return }
         friendsAccess = access
-        guard friendsAccess == .allowed || (friendsAccess == .notAsked && asking) else { return }
+        guard access == .allowed || (access == .notAsked && asking) else {
+            friends = []
+            return
+        }
         do {
             let loaded = try await GKLocalPlayer.local.loadFriends()
+            guard friendsFence.accepts(token, actualIdentity: Self.actualAccount) else { return }
             friends = loaded.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
             friendsAccess = .allowed
         } catch {
-            // Said no to the prompt, or the list couldn't be fetched just now.
             let permission = await friendsPermission()
-            friendsAccess = permission == FriendsAccess.refused ? .refused : .failed
+            guard friendsFence.accepts(token, actualIdentity: Self.actualAccount) else { return }
+            friends = []
+            friendsAccess = permission == .refused ? .refused : .failed
         }
     }
 
@@ -123,18 +154,26 @@ final class GameCenter {
 /// Apple's callbacks. They arrive off the main actor, so each hops over with plain values.
 final class GameCenterListener: NSObject, GKLocalPlayerListener {
     func player(_ player: GKPlayer, receivedTurnEventFor match: GKTurnBasedMatch, didBecomeActive: Bool) {
+        let key = player.gamePlayerID
         Task { @MainActor in
+            guard GameCenter.actualAccount == key else { return }
             if didBecomeActive { GameCenter.shared.destination = .friends }
             await TurnMatches.shared.refresh()
         }
     }
 
     func player(_ player: GKPlayer, matchEnded match: GKTurnBasedMatch) {
-        Task { @MainActor in await TurnMatches.shared.refresh() }
+        let key = player.gamePlayerID
+        Task { @MainActor in
+            guard GameCenter.actualAccount == key else { return }
+            await TurnMatches.shared.refresh()
+        }
     }
 
     func player(_ player: GKPlayer, didAccept invite: GKInvite) {
+        let key = player.gamePlayerID
         Task { @MainActor in
+            guard GameCenter.actualAccount == key else { return }
             GameCenter.shared.invite = invite
             GameCenter.shared.destination = .friends
         }
@@ -155,7 +194,9 @@ final class GameCenterActivityListener: NSObject, GKLocalPlayerListener {
             completionHandler(false)
             return
         }
+        let key = player.gamePlayerID
         Task { @MainActor in
+            guard GameCenter.actualAccount == key else { completionHandler(false); return }
             GameCenter.shared.destination = destination
             completionHandler(true)
         }

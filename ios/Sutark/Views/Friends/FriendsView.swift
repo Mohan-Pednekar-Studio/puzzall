@@ -54,10 +54,17 @@ struct FriendsView: View {
         .task {
             center.authenticate()
             await center.loadFriends(asking: false)
-            await games.refresh()
         }
         .refreshable { await games.refresh() }
-        .task(id: center.isSignedIn) { sharing = SkySharing.isOn }
+        .onChange(of: center.accountRevision) { _, _ in
+            visiting = nil; loading = nil; skyNote = nil; sharingNote = nil
+            seenHints = []
+            sheet = nil; invite = nil; race = nil
+        }
+        .task(id: center.accountRevision) {
+            sharing = SkySharing.isOn
+            if center.isSignedIn { await games.refresh() }
+        }
         .fullScreenCover(item: $visiting) { SkyView(sky: $0.sky) }
         // Only the Friends screen on show takes an invitation.
         .onAppear {
@@ -79,7 +86,13 @@ struct FriendsView: View {
             case .reply(let game): TurnRaceScreen(puzzle: game.match.puzzle, purpose: .reply(game))
             case .help(let game): HelpAnswerScreen(match: game.match, item: game)
             case .matchmaker:
+                let account = GameCenter.actualAccount
+                let revision = center.accountRevision
                 MatchmakerView(invite: invite) { match in
+                    guard account != nil, center.accountRevision == revision, GameCenter.actualAccount == account else {
+                        match.disconnect()
+                        return
+                    }
                     invite = nil
                     sheet = nil
                     race = LiveRaceController(match: match, offer: offer)
@@ -219,14 +232,19 @@ struct FriendsView: View {
     }
 
     private func setSharing(_ on: Bool) {
+        guard let scope = SkySharing.captureScope() else {
+            sharing = false
+            sharingNote = "Sign in to Game Center to share your sky."
+            return
+        }
         sharing = on
         sharingNote = nil
         let sky = store.publicSky(today: store.currentGameDay)
         Task {
-            let done = on ? await SkySharing.turnOn(sky) : await SkySharing.turnOff()
-            // Turning on needs a signed-in player with a lasting ID.
-            if on, !SkySharing.isOn { sharing = false }
-            if !done {
+            let done = on ? await SkySharing.turnOn(sky, scope: scope) : await SkySharing.turnOff(scope: scope)
+            guard GameCenter.isCurrent(scope) else { return }
+            sharing = SkySharing.isOn
+            if !done, sharing == on {
                 sharingNote = on ? "Couldn't share just now. Check that iCloud is signed in."
                     : "Couldn't remove it just now. It will try again."
             }
@@ -234,16 +252,21 @@ struct FriendsView: View {
     }
 
     private func visit(_ friend: GKPlayer) {
+        guard let account = GameCenter.actualAccount else { return }
+        let revision = center.accountRevision
         loading = friend.gamePlayerID
         skyNote = nil
         Task {
             do {
-                if let sky = try await SkySharing.sky(of: friend) {
+                let sky = try await SkySharing.sky(of: friend)
+                guard center.accountRevision == revision, GameCenter.actualAccount == account else { return }
+                if let sky {
                     visiting = FriendSky(id: friend.gamePlayerID, sky: sky)
                 } else {
                     skyNote = "\(friend.displayName) hasn't shared a sky yet."
                 }
             } catch {
+                guard center.accountRevision == revision, GameCenter.actualAccount == account else { return }
                 skyNote = "Couldn't load that sky. Try again."
             }
             loading = nil

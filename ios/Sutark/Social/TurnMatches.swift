@@ -33,19 +33,25 @@ final class TurnMatches {
 
     private(set) var items: [Item] = []
     private(set) var failed = false
+    @ObservationIgnored private var readFence = SocialReadFence()
 
     private init() {}
 
+    func resetForAccount(_ key: String?) {
+        if readFence.update(identity: key) { items = []; failed = false }
+    }
+
     func refresh() async {
-        guard GKLocalPlayer.local.isAuthenticated else {
-            items = []
-            return
-        }
+        let key = GameCenter.actualAccount
+        resetForAccount(key)
+        guard let key, let token = readFence.begin(identity: key) else { return }
         do {
             let games = try await GKTurnBasedMatch.loadMatches()
+            guard readFence.accepts(token, actualIdentity: GameCenter.actualAccount) else { return }
             var loaded: [(Date, Item)] = []
-            for game in games {
+            for game in games where game.participants.contains(where: { $0.player?.gamePlayerID == key }) {
                 let data: Data? = try? await game.loadMatchData()
+                guard readFence.accepts(token, actualIdentity: GameCenter.actualAccount) else { return }
                 // Matches this version can't read are left alone.
                 guard let data else { continue }
                 // Checking a match builds its puzzle, so it happens off the main actor.
@@ -54,14 +60,17 @@ final class TurnMatches {
                     let text = match.hint.flatMap { hint in match.puzzle.puzzle().map { hint.text(for: $0) } }
                     return (match, text)
                 }.value
+                guard readFence.accepts(token, actualIdentity: GameCenter.actualAccount) else { return }
                 guard let (match, hintText) = checked else { continue }
                 let last = game.participants.compactMap(\.lastTurnDate).max() ?? .distantPast
                 loaded.append((last, Item(game: game, match: match, hintText: hintText)))
             }
+            guard readFence.accepts(token, actualIdentity: GameCenter.actualAccount) else { return }
             items = loaded.sorted { $0.0 > $1.0 }.map(\.1)
             failed = false
         } catch {
-            failed = true
+            guard readFence.accepts(token, actualIdentity: GameCenter.actualAccount) else { return }
+            items = []; failed = true
         }
     }
 
