@@ -25,6 +25,44 @@ final class PuzzleReminderTests: XCTestCase {
         XCTAssertEqual(PuzzleReminderPolicy.daily(slots: blocked, expiresAt: deadline).count, 0)
     }
 
+    func testActualDailyRowPrefersResumeAndPreservesFiveDistinctMarks() throws {
+        let expiry = date("2026-12-29T18:30:00Z")
+        let families: [PuzzleKind] = [.latinSquare, .maze, .nonogram, .takuzu, .lightUp]
+        func slot(_ kind: PuzzleKind, cleared: Bool = false, skipped: Bool = false,
+                  affordable: Bool = true, resume: Bool = false, tier: Difficulty = .easy) -> PuzzleReminderPolicy.DailySlot {
+            .init(open: true, cleared: cleared, precleared: skipped, accessible: true,
+                  affordable: affordable, resumable: resume, family: kind, difficulty: tier)
+        }
+        let input = [slot(families[0], cleared: true), slot(families[1]),
+                     slot(families[2], skipped: true), slot(families[3], affordable: false, resume: true),
+                     slot(families[4], affordable: false)]
+        let opportunity = PuzzleReminderPolicy.daily(slots: input, expiresAt: expiry)
+        let progress = try XCTUnwrap(opportunity.progress)
+        XCTAssertEqual(progress.slots.map(\.family), families)
+        XCTAssertEqual(progress.slots.map(\.mark), [.solved, .ready, .skipped, .resume, .unavailable])
+        XCTAssertEqual(progress.next?.family, .takuzu)
+        XCTAssertEqual(progress.solved, 1)
+        XCTAssertEqual(opportunity.count, 2)
+        let plan = try XCTUnwrap(PuzzleReminderPolicy.plan(now: date("2026-12-29T06:00:00Z"),
+            calendar: calendar("Asia/Kolkata"), enabled: true, authorized: true, daily: opportunity, league: nil))
+        XCTAssertTrue(plan.message.contains("Resume: Binary Puzzle"))
+        XCTAssertTrue(plan.message.contains("1/5 solved"))
+        // Same count, same next, same solved total, but a different icon is solved.
+        let changed = [slot(families[0], skipped: true), slot(families[1]),
+                       slot(families[2], cleared: true), slot(families[3], affordable: false, resume: true),
+                       slot(families[4], affordable: false)]
+        let updated = PuzzleReminderPolicy.daily(slots: changed, expiresAt: expiry)
+        let replacement = try XCTUnwrap(PuzzleReminderPolicy.plan(now: date("2026-12-29T06:10:00Z"),
+            calendar: calendar("Asia/Kolkata"), enabled: true, authorized: true, daily: updated, league: nil))
+        XCTAssertEqual(replacement.message, plan.message)
+        XCTAssertNotEqual(replacement.visualKey, plan.visualKey)
+        XCTAssertNil(PuzzleReminderPolicy.daily(slots: Array(input.dropLast()), expiresAt: expiry).progress)
+        XCTAssertNil(PuzzleReminderPolicy.daily(slots: [input[0], input[0], input[2], input[3], input[4]],
+                                                expiresAt: expiry).progress)
+        let other = families.map { slot($0, tier: .beginner) }
+        XCTAssertEqual(PuzzleReminderPolicy.daily(slots: other + input, expiresAt: expiry).progress?.next?.difficulty, .easy)
+    }
+
     func testCombinedSingleLocalDayAndExpiry() {
         let now = date("2026-12-29T06:00:00Z"), cal = calendar("Asia/Kolkata")
         let d = PuzzleReminderOpportunity(count: 3, expiresAt: date("2026-12-29T18:30:00Z"))
@@ -70,7 +108,11 @@ final class PuzzleReminderTests: XCTestCase {
         let ledger = WeeklyLeagueLedger(week: week, league: .asteroid, playerKey: 17, ranked: true)
         XCTAssertNil(PuzzleReminderPolicy.league(ledger: ledger, entry: entry, joined: false, rankedAvailable: true, at: monday))
         XCTAssertNil(PuzzleReminderPolicy.league(ledger: ledger, entry: entry, joined: true, rankedAvailable: false, at: monday))
-        XCTAssertEqual(PuzzleReminderPolicy.league(ledger: ledger, entry: entry, joined: true, rankedAvailable: true, at: monday)?.count, 1)
+        let mondayProgress = PuzzleReminderPolicy.league(ledger: ledger, entry: entry, joined: true, rankedAvailable: true, at: monday)
+        XCTAssertEqual(mondayProgress?.count, 1)
+        XCTAssertEqual(mondayProgress?.progress?.slots.map(\.family), ledger.announced.map(\.family))
+        XCTAssertEqual(mondayProgress?.progress?.slots.map(\.mark), [.ready, .waiting, .waiting, .waiting, .waiting])
+        XCTAssertEqual(mondayProgress?.progress?.next?.id, 1)
         XCTAssertEqual(PuzzleReminderPolicy.league(ledger: ledger, entry: entry, joined: true, rankedAvailable: true, at: weekend)?.count, 5)
         XCTAssertNil(PuzzleReminderPolicy.league(ledger: ledger, entry: entry, joined: true, rankedAvailable: true, at: date("2027-01-04T00:00:00Z")))
         var played = ledger, receipt = entry
@@ -82,6 +124,12 @@ final class PuzzleReminderTests: XCTestCase {
             XCTAssertTrue(PuzzleReminderPolicy.league(ledger: played, entry: receipt, joined: true, rankedAvailable: true, at: Date(timeIntervalSince1970: time))?.hasResume == true)
             XCTAssertTrue(played.abandon(attempt, at: time + 1))
         }
-        XCTAssertEqual(PuzzleReminderPolicy.league(ledger: played, entry: receipt, joined: true, rankedAvailable: true, at: monday.addingTimeInterval(11))?.count, 0)
+        let exhausted = PuzzleReminderPolicy.league(ledger: played, entry: receipt, joined: true, rankedAvailable: true, at: monday.addingTimeInterval(11))
+        XCTAssertEqual(exhausted?.count, 0)
+        XCTAssertEqual(exhausted?.progress?.slots.first?.mark, .unavailable)
+        XCTAssertNil(exhausted?.progress?.next)
+        let singular = WeeklyLeagueLedger(week: week, league: .singularity, playerKey: 17, ranked: true)
+        let singularProgress = PuzzleReminderPolicy.league(ledger: singular, entry: entry, joined: true, rankedAvailable: true, at: monday)
+        XCTAssertEqual(singularProgress?.progress?.slots.count, 5, "A hidden sixth is never exposed in notification data")
     }
 }

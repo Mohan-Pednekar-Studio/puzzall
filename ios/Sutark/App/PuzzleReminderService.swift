@@ -40,7 +40,8 @@ struct PuzzleReminderSnapshot: Hashable {
                 // Do not rerun the full route gate for unreachable or already resolved slots.
                 guard !completed.contains(kind), !skipped.contains(tier), open.contains(tier) || saved else {
                     return PuzzleReminderPolicy.DailySlot(open: false, cleared: completed.contains(kind),
-                        precleared: skipped.contains(tier), accessible: false, affordable: false, resumable: false)
+                        precleared: skipped.contains(tier), accessible: false, affordable: false, resumable: false,
+                        family: kind, difficulty: tier)
                 }
                 let entry = GameAdmission.attempt(route, store: store)
                 let cost = entry.map { policy.attemptCost($0.difficulty, retry: $0.retry) } ?? 0
@@ -49,7 +50,7 @@ struct PuzzleReminderSnapshot: Hashable {
                     cleared: completed.contains(kind), precleared: skipped.contains(tier),
                     accessible: GameAdmission.access(route, store: store, policy: policy).isPlayable,
                     affordable: purchases.hasLoaded && (cost == 0 || (store.walletReady && (balance >= cost || voucher))),
-                    resumable: saved)
+                    resumable: saved, family: kind, difficulty: tier)
             }
         }
         let daily = PuzzleReminderPolicy.daily(slots: slots, expiresAt: store.reminderDailyBoundary(day.offset(by: 1)))
@@ -120,20 +121,35 @@ final class PuzzleReminderService: NSObject, UNUserNotificationCenterDelegate {
             if let plan {
                 if let pending, reserved == plan.date,
                    pending.content.userInfo["destination"] as? String == plan.destination.rawValue,
-                   pending.content.body == plan.message { continue }
+                   pending.content.body == plan.message,
+                   pending.content.userInfo["progressKey"] as? String == "progress-v1:" + plan.visualKey { continue }
                 // Adding the same identifier replaces the pending request atomically at
                 // the notification service; avoid an asynchronous remove racing the add.
                 let content = UNMutableNotificationContent()
                 content.title = "SuTark"
                 content.body = plan.message
-                content.userInfo = ["destination": plan.destination.rawValue]
+                content.userInfo = ["destination": plan.destination.rawValue, "progressKey": "progress-v1:" + plan.visualKey]
                 // Do not request critical/time-sensitive interruption or bypass Focus.
                 content.interruptionLevel = .passive
+                let artwork = PuzzleReminderArtwork.make(plan.progress)
+                defer { if let artwork { try? FileManager.default.removeItem(at: artwork.file) } }
+                if let artwork { content.attachments = [artwork.attachment] }
                 let interval = plan.date.timeIntervalSinceNow
                 guard interval > 0 else { continue }
                 let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
                 do {
-                    try await center.add(.init(identifier: Self.requestID, content: content, trigger: trigger))
+                    do {
+                        try await center.add(.init(identifier: Self.requestID, content: content, trigger: trigger))
+                    } catch {
+                        // A rejected rich attachment must not suppress an otherwise
+                        // authorized reminder. Replace the same request, never add another.
+                        guard artwork != nil, latest == nil, plan.date > Date.now else { throw error }
+                        content.attachments = []
+                        let remaining = plan.date.timeIntervalSinceNow
+                        guard remaining > 0 else { throw error }
+                        try await center.add(.init(identifier: Self.requestID, content: content,
+                                                   trigger: UNTimeIntervalNotificationTrigger(timeInterval: remaining, repeats: false)))
+                    }
                     defaults.set(plan.date, forKey: Self.reservedFireKey)
                     if plan.destination == .league || plan.destination == .both {
                         defaults.set(plan.date, forKey: Self.reservedLeagueFireKey)
@@ -141,6 +157,8 @@ final class PuzzleReminderService: NSObject, UNUserNotificationCenterDelegate {
                         defaults.removeObject(forKey: Self.reservedLeagueFireKey)
                     }
                 } catch {
+                    // Do not leave an outdated earlier request after a failed replacement.
+                    center.removePendingNotificationRequests(withIdentifiers: [Self.requestID])
                     if reserved.map({ $0 > now }) == true { defaults.removeObject(forKey: Self.reservedFireKey) }
                     if leagueReserved.map({ $0 > now }) == true { defaults.removeObject(forKey: Self.reservedLeagueFireKey) }
                 }

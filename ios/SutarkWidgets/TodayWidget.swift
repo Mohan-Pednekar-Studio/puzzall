@@ -134,19 +134,26 @@ private struct TodayWidgetView: View {
             if today.puzzles.isEmpty {
                 Text("Open to prepare").font(.caption).foregroundStyle(.secondary)
             } else {
-                HStack(spacing:5) {
-                    ForEach(today.puzzles) { kind in
-                        Circle()
-                            .fill(today.solved.contains(kind) ? WidgetStyle.violet : .white.opacity(0.2))
-                            .frame(width:9,height:9)
-                            .widgetAccentable(today.solved.contains(kind))
-                    }
+                ViewThatFits(in: .horizontal) {
+                    progressStrip(today, size: 20, spacing: 4)
+                    progressStrip(today, size: 16, spacing: 3)
                 }
-                .accessibilityElement()
-                .accessibilityLabel(summary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func progressStrip(_ today: WidgetSnapshot.Today, size: CGFloat, spacing: CGFloat) -> some View {
+        HStack(spacing: spacing) {
+            ForEach(today.puzzles) { kind in
+                PuzzleProgressGlyph(family: kind,
+                                    mark: today.solved.contains(kind) ? .solved : .ready,
+                                    next: today.next == kind, size: size)
+                    .widgetAccentable(today.solved.contains(kind) || today.next == kind)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(summary)
     }
 
     private func puzzles(_ today: WidgetSnapshot.Today) -> some View {
@@ -154,11 +161,16 @@ private struct TodayWidgetView: View {
             if today.puzzles.isEmpty { Text("Open SuTark to prepare your daily puzzles.").font(.caption) }
             ForEach(today.puzzles) { kind in
                 let done = today.solved.contains(kind)
-                Label(kind.displayName, systemImage: done ? "checkmark.circle.fill" : "circle")
-                    .font(.caption)
-                    .foregroundStyle(done ? WidgetStyle.violet : .white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                HStack(spacing: 5) {
+                    PuzzleProgressGlyph(family: kind, mark: done ? .solved : .ready,
+                                        next: kind == today.next, size: 17)
+                        .widgetAccentable(done || kind == today.next)
+                    Text(kind.displayName).font(.caption)
+                        .foregroundStyle(done ? WidgetStyle.violet : .white)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(kind.displayName + (done ? ", Solved" : kind == today.next ? ", Next puzzle" : ", Unfinished"))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
