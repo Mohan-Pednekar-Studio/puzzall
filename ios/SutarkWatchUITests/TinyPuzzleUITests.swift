@@ -6,6 +6,9 @@ final class TinyPuzzleUITests: XCTestCase {
         app.launch()
         let latin = app.buttons["Latin Square"]
         XCTAssertTrue(latin.waitForExistence(timeout: 12))
+        XCTAssertTrue(app.navigationBars["SuTark"].exists || app.staticTexts["SuTark"].exists,
+                      "The Watch uses the game brand as its title")
+        XCTAssertFalse(app.staticTexts["Tiny puzzles"].exists)
         // The menu starts right under the title row, not halfway down an empty screen. Its first row is
         // Resume when an earlier test (or player) left a puzzle unfinished, so measure that row.
         let resumeRow = app.buttons["Resume"]
