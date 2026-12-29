@@ -231,6 +231,219 @@ final class TinyPuzzleUITests: XCTestCase {
         }
     }
 
+    func testWatchCageAndRegionCluesAreAccessibleAndPlayable() {
+        let app = XCUIApplication()
+        app.launch()
+        for (type, count, clue) in [("cageMath", 9, "Cage"), ("jigsawSudoku", 16, "Irregular region"), ("sumCages", 16, "Cage"), ("sudoku", 16, "Box")] {
+            let open = app.buttons["tiny-picker-\(type)"]
+            for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeUp() }
+            for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeDown() }
+            XCTAssertTrue(open.exists && open.isHittable, type)
+            guard open.exists && open.isHittable else { return }
+            open.tap()
+            let replace = app.buttons["Start new"]
+            if replace.waitForExistence(timeout: 2) { replace.tap() }
+            let cells = (0..<count).map { app.buttons["tiny-cell-\($0)"] }
+            XCTAssertTrue(cells[count - 1].waitForExistence(timeout: 15), type)
+            XCTAssertTrue(cells.allSatisfy { $0.exists && app.frame.contains($0.frame) })
+            guard let editable = cells.first(where: {
+                $0.isEnabled && $0.isHittable && (($0.value as? String)?.contains("Empty") == true)
+            }) else { XCTFail("No visible editable square on \(type)"); return }
+            let before = editable.value as? String
+            XCTAssertTrue(before?.contains(clue) == true, "The actual public clue must be present")
+            editable.tap()
+            XCTAssertTrue((editable.value as? String)?.hasPrefix("1") == true)
+            bar(app, "tiny-undo").tap()
+            XCTAssertEqual(editable.value as? String, before)
+            bar(app, "Puzzle menu").tap()
+        }
+    }
+
+    func testWatchMapColoursTheWholeVisibleRegion() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let open = app.buttons["tiny-picker-map"]
+        for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeUp() }
+        for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeDown() }
+        XCTAssertTrue(open.exists && open.isHittable)
+        open.tap()
+        let replace = app.buttons["Start new"]
+        if replace.waitForExistence(timeout: 2) { replace.tap() }
+        let cells = (0..<25).map { app.buttons["tiny-cell-\($0)"] }
+        XCTAssertTrue(cells.last!.waitForExistence(timeout: 15))
+        let editable = try XCTUnwrap(cells.first { $0.isEnabled && $0.isHittable &&
+            ($0.value as? String)?.contains("Empty") == true })
+        let initial = try XCTUnwrap(editable.value as? String)
+        let range = try XCTUnwrap(initial.range(of: ", Region "))
+        let region = String(initial[range.lowerBound...])
+        let regionCells = cells.filter { ($0.value as? String)?.hasSuffix(region) == true }
+        XCTAssertFalse(regionCells.isEmpty)
+        editable.tap()
+        XCTAssertTrue(regionCells.allSatisfy { ($0.value as? String)?.hasPrefix("Pink circle") == true })
+        let undo = bar(app, "tiny-undo")
+        if undo.exists && undo.isEnabled {
+            undo.tap()
+            XCTAssertTrue(regionCells.allSatisfy { ($0.value as? String)?.hasPrefix("Empty") == true })
+        } else {
+            XCTAssertTrue(app.staticTexts["tiny-progress"].label.contains("Solved"))
+        }
+    }
+
+    func testWatchMazeDrawsOnlyOnSwipeAndRemovesOnlyOnTap() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let open = app.buttons["tiny-picker-maze"]
+        for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeUp() }
+        for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeDown() }
+        XCTAssertTrue(open.exists && open.isHittable)
+        open.tap()
+        let replace = app.buttons["Start new"]
+        if replace.waitForExistence(timeout: 2) { replace.tap() }
+        let cells = (0..<25).map { app.descendants(matching: .any)["tiny-maze-cell-\($0)"].firstMatch }
+        XCTAssertTrue(cells.last!.waitForExistence(timeout: 15))
+        let from = try XCTUnwrap(cells.indices.first { cells[$0].label.contains("entrance") })
+        let openLabel = cells[from].label
+        let directions = [("east", 1), ("north", -5), ("south", 5)]
+        let choice = try XCTUnwrap(directions.first {
+            (0..<25).contains(from + $0.1) && openLabel.contains($0.0)
+        })
+        let to = from + choice.1
+        let start = cells[from].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = cells[to].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let midpoint = start.withOffset(CGVector(dx: (cells[to].frame.midX - cells[from].frame.midX) / 2,
+                                                 dy: (cells[to].frame.midY - cells[from].frame.midY) / 2))
+        XCTAssertTrue(cells[from].label.contains("No drawn edges"))
+        midpoint.tap() // An empty edge must do nothing.
+        XCTAssertTrue(cells[from].label.contains("No drawn edges"))
+        start.press(forDuration: 0.05, thenDragTo: end)
+        XCTAssertTrue(cells[from].label.contains("Drawn " + choice.0))
+        start.press(forDuration: 0.05, thenDragTo: end)
+        XCTAssertTrue(cells[from].label.contains("Drawn " + choice.0))
+        midpoint.tap()
+        XCTAssertTrue(cells[from].label.contains("No drawn edges"))
+    }
+
+    func testWatchKnightUsesNextNumberAndLegalLandingOnly() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let open = app.buttons["tiny-picker-knight"]
+        for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeUp() }
+        for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeDown() }
+        XCTAssertTrue(open.exists && open.isHittable)
+        open.tap()
+        let replace = app.buttons["Start new"]
+        if replace.waitForExistence(timeout: 2) { replace.tap() }
+        let cells = (0..<25).map { app.buttons["tiny-cell-\($0)"] }
+        XCTAssertTrue(cells.last!.waitForExistence(timeout: 15))
+        let next = app.staticTexts["tiny-progress"].label.replacingOccurrences(of: "Next: ", with: "")
+        XCTAssertNotNil(Int(next))
+        let landing = try XCTUnwrap(cells.first { $0.isEnabled && $0.isHittable &&
+            ($0.value as? String)?.contains("legal knight landing") == true })
+        landing.tap()
+        XCTAssertTrue((landing.value as? String)?.hasPrefix(next) == true)
+        let undo = bar(app, "tiny-undo")
+        if undo.exists && undo.isEnabled {
+            undo.tap()
+            XCTAssertTrue((landing.value as? String)?.hasPrefix("Empty") == true)
+            XCTAssertEqual(app.staticTexts["tiny-progress"].label, "Next: " + next)
+        } else {
+            XCTAssertTrue(app.staticTexts["tiny-progress"].label.contains("Solved"))
+        }
+    }
+
+    func testWatchShapeFitPlacesWholePieceAndUndoesIt() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let open = app.buttons["tiny-picker-shape"]
+        for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeUp() }
+        for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeDown() }
+        XCTAssertTrue(open.exists && open.isHittable)
+        open.tap()
+        let replace = app.buttons["Start new"]
+        if replace.waitForExistence(timeout: 2) { replace.tap() }
+        let cells = (0..<25).map { app.buttons["tiny-shape-cell-\($0)"] }
+        XCTAssertTrue(cells.last!.waitForExistence(timeout: 15))
+        app.buttons["tiny-shape-piece-1"].tap()
+        let rotate = app.buttons["tiny-shape-rotate"]
+        let flip = app.buttons["tiny-shape-flip"]
+        XCTAssertTrue(rotate.exists && flip.exists)
+        rotate.tap()
+        flip.tap()
+        func anchor() -> XCUIElement? {
+            cells.first { $0.isEnabled && $0.isHittable &&
+                ($0.value as? String)?.contains("legal anchor") == true }
+        }
+        for i in 0..<8 where anchor() == nil {
+            if i == 4 { flip.tap() }
+            rotate.tap()
+        }
+        let target = try XCTUnwrap(anchor())
+        target.tap()
+        XCTAssertTrue(app.buttons["tiny-shape-piece-1"].value as? String == "Placed")
+        XCTAssertGreaterThan(cells.filter { ($0.value as? String)?.hasPrefix("Piece 1") == true }.count, 1)
+        bar(app, "tiny-undo").tap()
+        XCTAssertTrue(app.buttons["tiny-shape-piece-1"].value as? String == "Not placed")
+        XCTAssertEqual(cells.filter { ($0.value as? String)?.hasPrefix("Piece 1") == true }.count, 0)
+    }
+
+    func testWatchMovePuzzleSelectionUndoAndResumeUsesVisibleControls() throws {
+        let app = XCUIApplication()
+        app.launch()
+        func open(_ type: String) {
+            let button = app.buttons["tiny-picker-\(type)"]
+            for _ in 0..<5 where !button.isHittable { app.swipeDown() }
+            for _ in 0..<10 where !button.isHittable { app.swipeUp() }
+            XCTAssertTrue(button.exists && button.isHittable)
+            button.tap()
+            let replace = app.buttons["Start new"]
+            if replace.waitForExistence(timeout: 3) { replace.tap() }
+        }
+        // A valid source and destination can be chosen from the actual visible
+        // Hanoi stacks. The goal and disc sizes are all real player information.
+        open("hanoi")
+        let pegs = (0..<3).map { app.buttons["tiny-move-\($0)"] }
+        XCTAssertTrue(pegs[2].waitForExistence(timeout: 12))
+        func top(_ peg: XCUIElement) -> Int? {
+            let text = peg.value as? String ?? ""
+            guard let range = text.range(of: "Discs ") else { return nil }
+            return Int(text[range.upperBound...].prefix(while: \.isNumber))
+        }
+        guard let source = pegs.indices.filter({ top(pegs[$0]) != nil }).min(by: {
+            top(pegs[$0])! < top(pegs[$1])!
+        }), let destination = pegs.indices.first(where: { $0 != source }) else {
+            XCTFail("No visible top disc"); return
+        }
+        let before = pegs.map { $0.value as? String }
+        pegs[source].tap()
+        pegs[destination].tap()
+        XCTAssertNotEqual(pegs.map { $0.value as? String }, before)
+        bar(app, "tiny-undo").tap()
+        XCTAssertEqual(pegs.map { $0.value as? String }, before)
+        bar(app, "Puzzle menu").tap()
+        app.buttons["Resume"].tap()
+        XCTAssertEqual(pegs.map { $0.value as? String }, before)
+        bar(app, "Puzzle menu").tap()
+
+        // Sowing is one tap per genuine pit. The ring excludes the store and
+        // off-board square, and an undo restores every changed seed count.
+        open("sowing")
+        let pits = [1,2,3,5,6,7,8].map { app.buttons["tiny-move-\($0)"] }
+        XCTAssertTrue(pits.last!.waitForExistence(timeout: 12))
+        let active = try XCTUnwrap(pits.first { (Int($0.value as? String ?? "") ?? 0) > 0 })
+        let beforeSow = pits.map { $0.value as? String }
+        active.tap()
+        XCTAssertNotEqual(pits.map { $0.value as? String }, beforeSow)
+        let undo = bar(app, "tiny-undo")
+        if undo.exists && undo.isEnabled {
+            undo.tap()
+            XCTAssertEqual(pits.map { $0.value as? String }, beforeSow)
+        } else {
+            // A single move can finish a legitimately solvable start; the UI must say so.
+            XCTAssertTrue(app.staticTexts["tiny-progress"].label.contains("Solved"))
+        }
+        capture(app, named: "watch-sowing-real-board")
+    }
+
     /// watchOS can list a toolbar button more than once; use the copy on screen.
     private func bar(_ app: XCUIApplication, _ label: String) -> XCUIElement {
         let matches = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", label, label))

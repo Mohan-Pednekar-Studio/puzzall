@@ -435,6 +435,7 @@ public struct Puzzle: Codable, Hashable, Sendable, Identifiable {
 
     public var id: String {
         let legacy = "\(kind.rawValue)-\(difficulty.rawValue)-\(seed)"
+        if TinySudoku.matches(self) { return "tiny-" + legacy }
         return calibratedRecipe.map { ($0.source == .singularGuided ? "singular-v" : "v") + String($0.version) + "-" + legacy } ?? legacy
     }
     public var cellCount: Int { size * size }

@@ -346,9 +346,13 @@ private struct TinyPuzzleView: View {
         .onAppear {
             guard WatchPracticeAccess.isAllowed, !loaded else { return }
             if let state = try? JSONDecoder().decode(TinySave.self, from: saved),
+               TinyPuzzle.allCases.contains(state.type),
                state.session.puzzle.kind == state.type.kind,
                state.session.puzzle.size == state.type.size,
-               state.session.entries.count == state.session.puzzle.cellCount {
+               state.session.entries.count == state.session.puzzle.cellCount,
+               state.session.hasValidMazeState,
+               PuzzleValidator.validate(state.session.puzzle).isValid,
+               (state.type != .shape || TinyShapeFit.validBoard(state.session)) {
                 type = state.type
                 game = state.session
             }
@@ -423,12 +427,31 @@ private struct TinyPuzzleView: View {
             let boardHeight = max(0, proxy.size.height - footer - 2)
             let boardWidth = max(0, min(proxy.size.width - 4, boardHeight * 1.35))
             VStack(spacing: 2) {
-                TinyBoard(game: game, width: boardWidth, height: boardHeight, selectedCell: selectedCell, tap: tap)
-                    .focusable()
-                    .focused($crownFocused)
-                    .digitalCrownRotation(crownValue, from: 0, through: Double(symbols.count - 1),
-                                          by: 1, sensitivity: .medium, isContinuous: true,
-                                          isHapticFeedbackEnabled: hapticsEnabled)
+                if type == .maze {
+                    TinyMazeBoard(session: game, side: min(boardWidth, boardHeight)) { action, duration in
+                        editMaze(action, duration: duration, expected: game)
+                    }
+                    .frame(width: boardWidth, height: boardHeight)
+                } else if type == .shape {
+                    TinyShapeBoard(session: game, size: CGSize(width: boardWidth, height: boardHeight),
+                                   place: { piece, shape, anchor in
+                        editShape(piece: piece, shape: shape, anchor: anchor, expected: game)
+                    }, remove: { piece in
+                        editShape(piece: piece, shape: [], anchor: nil, expected: game)
+                    }, select: { play(.select) })
+                } else if type == .knight {
+                    TinyBoard(game: game, width: boardWidth, height: boardHeight, selectedCell: selectedCell, tap: tap)
+                } else if type.kind.isMoveBased {
+                    TinyMoveBoard(game: game, size: CGSize(width: boardWidth, height: boardHeight),
+                                  selection: selectedCell, tap: tapMoveTarget)
+                } else {
+                    TinyBoard(game: game, width: boardWidth, height: boardHeight, selectedCell: selectedCell, tap: tap)
+                        .focusable()
+                        .focused($crownFocused)
+                        .digitalCrownRotation(crownValue, from: 0, through: Double(symbols.count - 1),
+                                              by: 1, sensitivity: .medium, isContinuous: true,
+                                              isHapticFeedbackEnabled: hapticsEnabled)
+                }
                 HStack(spacing: 3) {
                     Button { showRules = true } label: {
                         HStack(spacing: 2) {
@@ -459,8 +482,7 @@ private struct TinyPuzzleView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .contentShape(Rectangle())
             .onAppear {
-                synchronizeCrown()
-                focusCrown()
+                if !type.kind.isMoveBased && type != .maze && type != .knight && type != .shape { synchronizeCrown(); focusCrown() }
             }
             // Opening the menu or the rules leaves the board: its verdict goes with it.
             .onDisappear {
@@ -520,6 +542,15 @@ private struct TinyPuzzleView: View {
     }
 
     private func progressText(_ session: GameSession) -> String {
+        if type == .maze { return "\(session.mazeEdges.count) edges" }
+        if type == .knight, let next = TinyKnightTour.nextNumber(size: session.puzzle.size, entries: session.entries) {
+            return "Next: \(next)"
+        }
+        if type.kind.isMoveBased {
+            if session.isStuck { return "Undo" }
+            if let left = session.movesLeft { return "\(left) left" }
+            return "\(session.entries.filter { $0 == 1 }.count) pegs"
+        }
         let progress = type.progress(session)
         return type == .queens ? "\(progress.done)/\(progress.total) queens" : "\(progress.done)/\(progress.total)"
     }
@@ -549,7 +580,7 @@ private struct TinyPuzzleView: View {
     }
 
     private func start(_ next: TinyPuzzle, replacing: Bool = false) {
-        guard WatchPracticeAccess.isAllowed else { return }
+        guard WatchPracticeAccess.isAllowed, TinyPuzzle.allCases.contains(next) else { return }
         verdict?.cancel()
         stepping = nil
         type = next
@@ -574,7 +605,7 @@ private struct TinyPuzzleView: View {
             let index = Int(value.rounded())
             guard symbols.indices.contains(index), current.entries[cell] != symbols[index] else { return }
             let previousGroups = current.completedGroups
-            guard current.set(cell, to: symbols[index]) else { return }
+            guard type.setSymbol(symbols[index], at: cell, session: &current) else { return }
             commitCell(current, cell: cell, previousGroups: previousGroups, byCrown: true)
         }
     }
@@ -609,8 +640,76 @@ private struct TinyPuzzleView: View {
         guard type.tap(cell, session: &current) else { return }
         selectedCell = cell
         commitCell(current, cell: cell, previousGroups: previousGroups)
-        synchronizeCrown()
-        focusCrown()
+        if type != .knight { synchronizeCrown(); focusCrown() }
+    }
+
+    private func editShape(piece: Int, shape: [GridPoint], anchor: Int?, expected: GameSession) {
+        guard WatchPracticeAccess.isAllowed, type == .shape, onBoard, !showRules,
+              scenePhase == .active, var current = game, current.puzzle == expected.puzzle,
+              current.history == expected.history, !current.completed else { return }
+        let changed: Bool
+        if let anchor { changed = TinyShapeFit.place(piece: piece, shape: shape, anchor: anchor, session: &current) }
+        else { changed = TinyShapeFit.remove(piece: piece, session: &current) }
+        guard changed else { return }
+        verdict?.cancel(); stepping = nil; selectedCell = nil
+        clockArmed = !current.completed
+        game = current
+        persist()
+        if current.completed { recordSolve(type); play(.solved) }
+        else { play(anchor == nil ? .clear : .move) }
+    }
+
+    private func editMaze(_ action: CanonicalBoardAction, duration: TimeInterval, expected: GameSession) {
+        guard WatchPracticeAccess.isAllowed, type == .maze, onBoard, !showRules,
+              scenePhase == .active, var current = game, current.puzzle == expected.puzzle,
+              current.history == expected.history, !current.completed else { return }
+        let firstMove = !ClockStart.isRunning(current)
+        let removing: Bool
+        let changed: Bool
+        switch action {
+        case .mazeDraw(let cells): changed = current.drawMaze(cells); removing = false
+        case .mazeRemove(let edge): changed = current.removeMaze(edge); removing = true
+        default: return
+        }
+        guard changed else { return }
+        if firstMove, !removing, duration.isFinite { current.elapsed += max(0, duration) }
+        verdict?.cancel(); stepping = nil; selectedCell = nil
+        clockArmed = !current.completed
+        game = current
+        persist()
+        if current.completed { recordSolve(type); play(.solved) }
+        else { play(removing ? .clear : .move) }
+    }
+
+    private func tapMoveTarget(_ target: Int) {
+        guard WatchPracticeAccess.isAllowed, type.kind.isMoveBased,
+              var current = game, !current.completed else { return }
+        let legal = current.legalMoves
+        let action: PuzzleMove?
+        switch type {
+        case .sowing, .storehouse:
+            action = legal.first { $0.from == target }
+        default:
+            if let source = selectedCell, let move = legal.first(where: { $0.from == source && $0.to == target }) {
+                action = move
+            } else {
+                if legal.contains(where: { $0.from == target }), selectedCell != target {
+                    selectedCell = target
+                    play(.select)
+                } else if selectedCell == target { selectedCell = nil }
+                return
+            }
+        }
+        guard let action, current.make(action) else { return }
+        verdict?.cancel()
+        stepping = nil
+        selectedCell = nil
+        clockArmed = !current.completed
+        game = current
+        persist()
+        if current.completed { recordSolve(type); play(.solved) }
+        else if current.isStuck { play(.stuck) }
+        else { play(.move) }
     }
 
     /// Taps and the crown both step a cell through its values, so most values are only on the way
@@ -649,11 +748,10 @@ private struct TinyPuzzleView: View {
         guard WatchPracticeAccess.isAllowed, var current = game, let cell = current.undo() else { return }
         verdict?.cancel()
         stepping = nil
-        selectedCell = cell
+        selectedCell = type.kind.isMoveBased || type == .maze || type == .knight || type == .shape ? nil : cell
         clockArmed = true
         game = current
-        synchronizeCrown()
-        focusCrown()
+        if !type.kind.isMoveBased && type != .maze && type != .knight && type != .shape { synchronizeCrown(); focusCrown() }
         persist()
         play(.undo)
     }
@@ -687,7 +785,9 @@ private struct TinyRulesView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("tiny-rules-description")
             Divider()
-            Text("Tap to cycle · Crown to edit")
+            Text(type == .maze ? "Swipe to draw · Tap to remove" : type == .knight ? "Tap the next legal knight jump" : type == .shape ? "Choose · Turn · Tap anchor" : type.kind.isMoveBased
+                 ? ([.sowing, .storehouse].contains(type) ? "Tap a tile or pit" : "Tap source then destination")
+                 : "Tap to cycle · Crown to edit")
                 .font(.caption2)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
@@ -766,17 +866,18 @@ private struct TinyBoardDisplay {
     let columnClues: [[Int]]
     let inequalities: [Inequality]
     let layout: [Int]
+    let cages: [Cage]
     init(_ game: GameSession) {
         kind = game.puzzle.kind; size = game.puzzle.size; entries = game.entries
         given = Set(game.puzzle.givens.indices.filter { game.isGiven($0) })
         conflicts = game.conflicts; completed = game.completed
         rowClues = game.puzzle.rowClues; columnClues = game.puzzle.columnClues
-        inequalities = game.puzzle.inequalities; layout = game.puzzle.layout ?? []
+        inequalities = game.puzzle.inequalities; layout = game.puzzle.layout ?? []; cages = game.puzzle.cages ?? []
     }
     init(_ board: CanonicalTinyPresentation.Board) {
         kind = board.type.kind; size = board.type.size; entries = board.entries
         given = board.given; conflicts = board.conflicts; completed = board.completed
-        rowClues = []; columnClues = []; inequalities = []; layout = []
+        rowClues = []; columnClues = []; inequalities = []; layout = []; cages = []
     }
 }
 
@@ -794,7 +895,7 @@ private struct TinyBoard: View {
         self.display = display; self.width = width; self.height = height; self.selectedCell = selectedCell; self.tap = tap
     }
 
-    private var gap: CGFloat { [.futoshiki, .kropki].contains(display.kind) ? 10 : 2 }
+    private var gap: CGFloat { display.kind == .mapColouring ? 0 : [.futoshiki, .kropki].contains(display.kind) ? 10 : 2 }
     private var left: CGFloat { display.kind == .nonogram ? 27 : display.kind == .skyscrapers ? 13 : 0 }
     private var right: CGFloat { display.kind == .skyscrapers ? 13 : 0 }
     private var top: CGFloat { display.kind == .nonogram ? 24 : display.kind == .skyscrapers ? 13 : 0 }
@@ -839,27 +940,48 @@ private struct TinyBoard: View {
         let value = display.entries[index]
         let given = display.given.contains(index)
         let conflict = display.conflicts.contains(index)
-        let selected = index == selectedCell && !display.completed
+        let selected: Bool
+        if display.kind == .mapColouring, let selectedCell, display.layout.indices.contains(selectedCell),
+           display.layout.indices.contains(index) {
+            selected = display.layout[index] == display.layout[selectedCell] && !display.completed
+        } else if display.kind == .knightsTour {
+            selected = index == TinyKnightTour.previousCell(size: display.size, entries: display.entries) && !display.completed
+        } else {
+            selected = index == selectedCell && !display.completed
+        }
+        let landing = display.kind == .knightsTour && TinyKnightTour.canPlace(size: display.size, entries: display.entries, cell: index)
         return Button { tap(index) } label: {
             ZStack {
-                RoundedRectangle(cornerRadius: 5).fill(tileColor(index, given: given))
-                RoundedRectangle(cornerRadius: 5)
-                    .strokeBorder(conflict ? Color.orange : selected ? Color.cyan : Color.accentColor.opacity(given ? 0.1 : 0.45),
-                                  lineWidth: conflict || selected ? 2 : 1)
+                if display.kind == .mapColouring {
+                    Rectangle().fill(tileColor(index, given: given))
+                    if conflict { Rectangle().fill(Color.orange.opacity(0.30)) }
+                    else if selected { Rectangle().fill(Color.white.opacity(0.15)) }
+                } else {
+                    RoundedRectangle(cornerRadius: 5).fill(tileColor(index, given: given))
+                    RoundedRectangle(cornerRadius: 5)
+                        .strokeBorder(conflict ? Color.orange : selected ? Color.cyan : landing ? Color.mint.opacity(0.85) : Color.accentColor.opacity(given ? 0.1 : 0.45),
+                                      lineWidth: conflict || selected || landing ? 2 : 1)
+                }
                 tileContents(index, value: value, given: given)
+                    .offset(y: display.cages.contains(where: { $0.cells.min() == index }) ? cellHeight * 0.13 : 0)
             }
             .frame(width: cellWidth, height: cellHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(given || display.completed)
+        .disabled(given || display.completed || (display.kind == .knightsTour && !landing))
         .accessibilityLabel("Row \(index / display.size + 1), column \(index % display.size + 1)")
-        .accessibilityValue(symbol(value, index: index) + (given ? ", given" : "") + (conflict ? ", conflict" : "") + cellClue(index))
+        .accessibilityValue(symbol(value, index: index) + (given ? ", given" : "") + (conflict ? ", conflict" : "") + cellClue(index) + (landing ? ", legal knight landing" : ""))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("tiny-cell-\(index)")
     }
 
     private func tileColor(_ index: Int, given: Bool) -> Color {
+        if display.kind == .mapColouring {
+            let colors: [Color] = [.pink, .blue, .green, .yellow]
+            guard let value = display.entries[index], (1...4).contains(value) else { return .gray.opacity(0.18) }
+            return colors[value - 1].opacity(given ? 0.82 : 0.66)
+        }
         if display.kind == .lightUp {
             if given { return Color.black }
             if illuminated(index) { return Color.yellow.opacity(0.34) }
@@ -871,7 +993,17 @@ private struct TinyBoard: View {
 
     @ViewBuilder
     private func tileContents(_ index: Int, value: Int?, given: Bool) -> some View {
-        if display.kind == .lightUp {
+        if display.kind == .mapColouring, display.layout.indices.contains(index) {
+            if display.layout.firstIndex(of: display.layout[index]) == index {
+                let shapes = ["circle.fill", "triangle.fill", "square.fill", "diamond.fill"]
+                Image(systemName: value.flatMap { (1...4).contains($0) ? shapes[$0 - 1] : nil } ?? "circle.dotted")
+                    .font(.system(size: cell * 0.37, weight: .semibold))
+                    .foregroundStyle(value == 4 ? Color.black : Color.white)
+                    .overlay(alignment: .topTrailing) {
+                        if given { Image(systemName: "lock.fill").font(.system(size: max(6, cell * 0.20))).offset(x: 5, y: -5) }
+                    }
+            }
+        } else if display.kind == .lightUp {
             if given, display.layout.indices.contains(index) {
                 let clue = display.layout[index]
                 if clue >= 0 { Text("\(clue)").font(.system(size: cell * 0.49, weight: .bold)) }
@@ -925,7 +1057,33 @@ private struct TinyBoard: View {
     @ViewBuilder
     private var clueLayer: some View {
         let n = display.size
-        if display.kind == .futoshiki {
+        if (display.kind == .jigsawSudoku || display.kind == .sudoku || display.kind == .mapColouring), display.layout.count == n * n {
+            boundaryPath(ids: display.layout, inset: 0)
+                .stroke(Color.white.opacity(0.8), lineWidth: 2)
+                .accessibilityHidden(true)
+        } else if !display.cages.isEmpty {
+            if display.kind == .sumCages {
+                let boxes = (0..<(n * n)).map { ($0 / n / 2) * (n / 2) + ($0 % n / 2) }
+                boundaryPath(ids: boxes, inset: 0)
+                    .stroke(Color.white.opacity(0.85), lineWidth: 2)
+                    .accessibilityHidden(true)
+            }
+            boundaryPath(ids: cageIDs, inset: 2.5)
+                .stroke(Color.yellow.opacity(0.9), style: StrokeStyle(lineWidth: 1.2, dash: [3, 2]))
+                .accessibilityHidden(true)
+            ForEach(display.cages.indices, id: \.self) { i in
+                let cage = display.cages[i]
+                if let first = cage.cells.min() {
+                    Text(cageLabel(cage))
+                        .font(.system(size: max(8, min(11, cell * 0.27)), weight: .bold, design: .monospaced))
+                        .foregroundStyle(.yellow)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .frame(width: max(1, cellWidth - 8), alignment: .leading)
+                        .position(x: center(first).x, y: center(first).y - cellHeight / 2 + max(8, cellHeight * 0.16))
+                        .accessibilityHidden(true)
+                }
+            }
+        } else if display.kind == .futoshiki {
             ForEach(display.inequalities.indices, id: \.self) { index in
                 let clue = display.inequalities[index]
                 let a = min(clue.less, clue.greater), b = max(clue.less, clue.greater)
@@ -973,6 +1131,52 @@ private struct TinyBoard: View {
         }
     }
 
+    private var cageIDs: [Int] {
+        var ids = Array(repeating: -1, count: display.size * display.size)
+        for (i, cage) in display.cages.enumerated() {
+            for cell in cage.cells where ids.indices.contains(cell) { ids[cell] = i }
+        }
+        return ids
+    }
+
+    // Mark only real region/cage boundaries, never the hidden answer.
+    private func boundaryPath(ids: [Int], inset: CGFloat) -> Path {
+        let n = display.size
+        var result = Path()
+        guard ids.count == n * n else { return result }
+        let pad = max(0, gap / 2 - inset)
+        let w = max(0, cellWidth / 2 + pad - max(0, inset - gap / 2))
+        let h = max(0, cellHeight / 2 + pad - max(0, inset - gap / 2))
+        for i in ids.indices {
+            let p = center(i), r = i / n, c = i % n
+            let x0 = p.x - w, x1 = p.x + w, y0 = p.y - h, y1 = p.y + h
+            if r == 0 || ids[i - n] != ids[i] {
+                result.move(to: CGPoint(x: x0, y: y0)); result.addLine(to: CGPoint(x: x1, y: y0))
+            }
+            if c == 0 || ids[i - 1] != ids[i] {
+                result.move(to: CGPoint(x: x0, y: y0)); result.addLine(to: CGPoint(x: x0, y: y1))
+            }
+            if r == n - 1 || ids[i + n] != ids[i] {
+                result.move(to: CGPoint(x: x0, y: y1)); result.addLine(to: CGPoint(x: x1, y: y1))
+            }
+            if c == n - 1 || ids[i + 1] != ids[i] {
+                result.move(to: CGPoint(x: x1, y: y0)); result.addLine(to: CGPoint(x: x1, y: y1))
+            }
+        }
+        return result
+    }
+
+    private func cageLabel(_ cage: Cage) -> String {
+        if display.kind == .sumCages || cage.cells.count == 1 { return String(cage.target) }
+        let op: String = switch cage.operation {
+        case .add: "+"
+        case .subtract: "−"
+        case .multiply: "×"
+        case .divide: "÷"
+        }
+        return String(cage.target) + op
+    }
+
     private func clueText(_ numbers: [Int], separator: String) -> String {
         numbers.isEmpty ? "0" : numbers.map(String.init).joined(separator: separator)
     }
@@ -990,6 +1194,20 @@ private struct TinyBoard: View {
     /// VoiceOver can read the same public clues from each tile; never inspect the solution.
     private func cellClue(_ index: Int) -> String {
         let n = display.size, r = index / n, c = index % n
+        if display.kind == .jigsawSudoku, display.layout.indices.contains(index) {
+            return ", Irregular region \(display.layout[index] + 1)"
+        }
+        if display.kind == .sudoku, display.layout.indices.contains(index) {
+            return ", Box \(display.layout[index] + 1)"
+        }
+        if display.kind == .mapColouring, display.layout.indices.contains(index) {
+            return ", Region \(display.layout[index] + 1)"
+        }
+        if let cageIndex = display.cages.firstIndex(where: { $0.cells.contains(index) }) {
+            let cage = display.cages[cageIndex]
+            let box = display.kind == .sumCages ? ", Box \((r / 2) * (n / 2) + c / 2 + 1)" : ""
+            return ", Cage \(cageIndex + 1), \(cage.operation.rawValue) target \(cage.target)" + box
+        }
         if display.kind == .nonogram || display.kind == .skyscrapers {
             guard display.rowClues.indices.contains(r), display.columnClues.indices.contains(c) else { return "" }
             return ", Row clues " + clueText(display.rowClues[r], separator: ", ") +
@@ -1026,6 +1244,12 @@ private struct TinyBoard: View {
         case .futoshiki: "Numbers once per line, obey every inequality"
         case .kropki: "Numbers once per line, obey every dot and gap"
         case .skyscrapers: "Numbers once per line, count visible towers"
+        case .cageMath: "One through three per line; follow each cage operation and target"
+        case .jigsawSudoku: "One through four per row, column, and outlined region"
+        case .sudoku: "One through four per row, column and two by two box"
+        case .mapColouring: "Colour each region; neighbouring regions must differ"
+        case .knightsTour: "Fill the next missing number with a legal knight jump"
+        case .sumCages: "One through four per row, column and box; follow each cage total"
         default: "Each row and column contains 1, 2, 3"
         }
     }
@@ -1043,6 +1267,7 @@ private struct TinyBoard: View {
         case .queens: return value == 1 ? "Queen" : "Cross"
         case .nonogram: return value == 1 ? "Filled" : "Cross"
         case .lightUp: return value == 1 ? "Bulb" : "Cross" + (illuminated(index) ? ", lit" : "")
+        case .mapColouring: return (1...4).contains(value) ? ["Pink circle", "Blue triangle", "Green square", "Gold diamond"][value - 1] : "Empty"
         default: return String(value)
         }
     }

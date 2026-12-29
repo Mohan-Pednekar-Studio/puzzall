@@ -635,9 +635,10 @@ public struct GameSession: Codable, Hashable, Sendable {
             clearPeerNote(value, at: r * n + k)
             clearPeerNote(value, at: k * n + c)
         }
-        if puzzle.kind == .sudoku {
-            let r0 = (r / 3) * 3, c0 = (c / 3) * 3
-            for dr in 0..<3 { for dc in 0..<3 { clearPeerNote(value, at: (r0 + dr) * n + c0 + dc) } }
+        if puzzle.kind == .sudoku, n == 9 || TinySudoku.matches(puzzle) {
+            let boxSize = n == 9 ? 3 : 2
+            let r0 = (r / boxSize) * boxSize, c0 = (c / boxSize) * boxSize
+            for dr in 0..<boxSize { for dc in 0..<boxSize { clearPeerNote(value, at: (r0 + dr) * n + c0 + dc) } }
         }
         // Jigsaw regions, sum-cage boxes and sum cages also hold each number once.
         var groups: [[Int]] = []

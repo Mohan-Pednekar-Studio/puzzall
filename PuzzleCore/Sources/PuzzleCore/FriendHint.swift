@@ -35,7 +35,8 @@ public struct FriendHint: Codable, Hashable, Sendable {
         let lines = (0..<puzzle.size).map { FriendHint(area: .row, index: $0) }
             + (0..<puzzle.size).map { FriendHint(area: .column, index: $0) }
         guard puzzle.kind == .sudoku else { return lines }
-        return lines + (0..<9).map { FriendHint(area: .box, index: $0) }
+        let count = puzzle.size == 9 ? 9 : TinySudoku.matches(puzzle) ? 4 : 0
+        return lines + (0..<count).map { FriendHint(area: .box, index: $0) }
     }
 
     public func isValid(for puzzle: Puzzle) -> Bool { Self.choices(for: puzzle).contains(self) }
@@ -44,7 +45,7 @@ public struct FriendHint: Codable, Hashable, Sendable {
         switch area {
         case .row: return "Look at row \(index + 1)."
         case .column: return "Look at column \(index + 1)."
-        case .box: return "Look at \(Hints.boxName(index))."
+        case .box: return puzzle.size == 9 ? "Look at \(Hints.boxName(index))." : "Look at box \(index + 1)."
         case .spot:
             let thing = switch puzzle.kind {
             case .towerOfHanoi: "peg"
@@ -63,6 +64,7 @@ public struct FriendHint: Codable, Hashable, Sendable {
         case .row: return Hints.rowCells(index, n)
         case .column: return Hints.columnCells(index, n)
         case .box:
+            if TinySudoku.matches(puzzle) { return TinySudoku.boxes[index] }
             let r0 = (index / 3) * 3, c0 = (index % 3) * 3
             return (0..<9).map { (r0 + $0 / 3) * 9 + c0 + $0 % 3 }
         case .spot: return Self.spots(puzzle).map { [$0[index]] } ?? []

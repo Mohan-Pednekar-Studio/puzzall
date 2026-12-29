@@ -209,9 +209,9 @@ public enum Hints {
         let n = p.size
         var groups: [Group] = []
         if p.kind == .sudoku {
-            for b in 0..<9 {
-                let r0 = (b / 3) * 3, c0 = (b % 3) * 3
-                groups.append(Group(name: boxName(b), cells: (0..<9).map { (r0 + $0 / 3) * 9 + c0 + $0 % 3 }))
+            let boxes = n == 9 ? Array(Sudoku.units.suffix(9)) : TinySudoku.matches(p) ? TinySudoku.boxes : []
+            for (b, cells) in boxes.enumerated() {
+                groups.append(Group(name: n == 9 ? boxName(b) : "box \(b + 1)", cells: cells))
             }
         }
         for r in 0..<n { groups.append(Group(name: rowName(r), cells: rowCells(r, n))) }
@@ -226,17 +226,19 @@ public enum Hints {
         var rows = [UInt16](repeating: 0, count: n)
         var cols = rows
         var boxes = [UInt16](repeating: 0, count: 9)
+        let isSudoku = p.kind == .sudoku && (n == 9 || TinySudoku.matches(p))
+        func box(_ i: Int) -> Int { n == 9 ? Sudoku.box(i / n, i % n) : TinySudoku.box(i / n, i % n) }
         for i in 0..<(n * n) where g[i] != 0 {
             let bit = UInt16(1) << g[i]
             rows[i / n] |= bit
             cols[i % n] |= bit
-            if p.kind == .sudoku { boxes[Sudoku.box(i / n, i % n)] |= bit }
+            if isSudoku { boxes[box(i)] |= bit }
         }
         let cons = Futoshiki.Constraints(n: n, inequalities: p.inequalities)
         return (0..<(n * n)).map { i in
             guard g[i] == 0 else { return 0 }
-            if p.kind == .sudoku {
-                return Sudoku.all & ~(rows[i / n] | cols[i % n] | boxes[Sudoku.box(i / n, i % n)])
+            if isSudoku {
+                return LatinCSP.all(n) & ~(rows[i / n] | cols[i % n] | boxes[box(i)])
             }
             return Futoshiki.candidates(i, n, cons, g, rows, cols)
         }
@@ -282,9 +284,13 @@ public enum Hints {
         // A cell with only one number left.
         let empty = (0..<(n * n)).filter { g[$0] == 0 }
         if let cell = empty.first(where: { masks[$0].nonzeroBitCount == 1 }) {
-            let area = p.kind == .sudoku
-                ? numberGroups(p)[Sudoku.box(cell / n, cell % n)]
-                : Group(name: rowName(cell / n), cells: rowCells(cell / n, n))
+            let area: Group
+            if p.kind == .sudoku, n == 9 || TinySudoku.matches(p) {
+                let box = n == 9 ? Sudoku.box(cell / n, cell % n) : TinySudoku.box(cell / n, cell % n)
+                area = numberGroups(p)[box]
+            } else {
+                area = Group(name: rowName(cell / n), cells: rowCells(cell / n, n))
+            }
             return Hint(step: .onlyNumber, area: area.cells, focus: [cell],
                         look: "Look at \(area.name).",
                         rule: "Only one number fits the highlighted cell: every other number is ruled out by its \(peers) already.")
