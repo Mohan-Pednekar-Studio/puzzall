@@ -20,36 +20,6 @@ enum Theme {
 }
 
 extension PuzzleKind {
-    /// Each puzzle type is a planet with its own palette.
-    var color: Color {
-        switch self {
-        case .sudoku: Color(red: 0.36, green: 0.62, blue: 1.0)
-        case .futoshiki: Color(red: 0.70, green: 0.48, blue: 1.0)
-        case .takuzu: Color(red: 1.0, green: 0.70, blue: 0.30)
-        case .nonogram: Color(red: 1.0, green: 0.42, blue: 0.68)
-        case .latinSquare: Color(red: 0.26, green: 0.84, blue: 0.72)
-        case .magicSquare: Color(red: 0.98, green: 0.84, blue: 0.36)
-        case .maze: Color(red: 0.55, green: 0.88, blue: 0.36)
-        case .pegSolitaire: Color(red: 1.0, green: 0.50, blue: 0.45)
-        case .shapeFit: Color(red: 0.42, green: 0.84, blue: 0.98)
-        case .sowing: Color(red: 0.86, green: 0.66, blue: 0.40)
-        case .queens: Color(red: 0.92, green: 0.56, blue: 0.98)
-        case .mapColouring: Color(red: 0.40, green: 0.80, blue: 0.62)
-        case .knightsTour: Color(red: 0.62, green: 0.70, blue: 1.0)
-        case .storehouseSowing: Color(red: 0.62, green: 0.82, blue: 0.40)
-        case .towerOfHanoi: Color(red: 1.0, green: 0.58, blue: 0.30)
-        case .waterJugs: Color(red: 0.30, green: 0.76, blue: 1.0)
-        case .skyscrapers: Color(red: 0.56, green: 0.64, blue: 0.98)
-        case .kropki: Color(red: 0.92, green: 0.92, blue: 0.96)
-        case .jigsawSudoku: Color(red: 0.98, green: 0.52, blue: 0.62)
-        case .sumCages: Color(red: 0.98, green: 0.84, blue: 0.36)
-        case .cageMath: Color(red: 0.46, green: 0.90, blue: 0.56)
-        case .lightUp: Color(red: 1.0, green: 0.86, blue: 0.36)
-        case .loneNumbers: Color(red: 0.50, green: 0.80, blue: 0.98)
-        case .slidingTiles: Color(red: 0.40, green: 0.85, blue: 0.82)
-        }
-    }
-
     var secondaryColor: Color {
         switch self {
         case .sudoku: Color(red: 0.16, green: 0.86, blue: 0.95)
@@ -76,35 +46,6 @@ extension PuzzleKind {
         case .lightUp: Color(red: 0.40, green: 0.40, blue: 0.62)
         case .loneNumbers: Color(red: 0.94, green: 0.56, blue: 0.70)
         case .slidingTiles: Color(red: 0.30, green: 0.60, blue: 0.86)
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .sudoku: "square.grid.3x3.fill"
-        case .futoshiki: "lessthan"
-        case .takuzu: "circle.lefthalf.filled"
-        case .nonogram: "paintbrush.pointed.fill"
-        case .latinSquare: "tablecells.fill"
-        case .magicSquare: "sum"
-        case .maze: "arrow.triangle.turn.up.right.diamond.fill"
-        case .pegSolitaire: "circle.grid.cross.fill"
-        case .shapeFit: "puzzlepiece.fill"
-        case .sowing: "leaf.fill"
-        case .queens: "crown.fill"
-        case .mapColouring: "map.fill"
-        case .knightsTour: "point.topleft.down.to.point.bottomright.curvepath.fill"
-        case .storehouseSowing: "tray.2.fill"
-        case .towerOfHanoi: "square.stack.3d.up.fill"
-        case .waterJugs: "drop.fill"
-        case .skyscrapers: "building.2.fill"
-        case .kropki: "circle.circle.fill"
-        case .jigsawSudoku: "puzzlepiece.fill"
-        case .sumCages: "plus.square.dashed"
-        case .cageMath: "plusminus.circle.fill"
-        case .lightUp: "lightbulb.fill"
-        case .loneNumbers: "circle.grid.3x3.fill"
-        case .slidingTiles: "square.grid.3x3.fill"
         }
     }
 
