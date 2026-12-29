@@ -155,9 +155,9 @@ enum LightUp {
         return count
     }
 
-    static func generate(difficulty: Difficulty, seed: UInt64) -> Puzzle {
+    static func generate(difficulty: Difficulty, seed: UInt64, size: Int? = nil) -> Puzzle {
         var rng = SeededRandom(seed: seed)
-        let n = size(for: difficulty)
+        let n = size ?? Self.size(for: difficulty)
         while true {
             // Walls in rotational symmetry, as in printed puzzles.
             var layout = [Int](repeating: white, count: n * n)

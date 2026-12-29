@@ -232,9 +232,9 @@ enum Skyscrapers {
                                  check: { cluesHold(n: n, $0, rows: rows, cols: cols) && LatinCSP.isLatin(n: n, $0) })
     }
 
-    static func generate(difficulty: Difficulty, seed: UInt64) -> Puzzle {
+    static func generate(difficulty: Difficulty, seed: UInt64, size: Int? = nil) -> Puzzle {
         var rng = SeededRandom(seed: seed)
-        let n = size(for: difficulty)
+        let n = size ?? Self.size(for: difficulty)
         let solution = Futoshiki.randomLatinSquare(n: n, rng: &rng)
         var (rows, cols) = clues(n: n, solution: solution)
         func ok(_ grid: [Int], _ rows: [[Int]], _ cols: [[Int]]) -> Bool {
@@ -367,9 +367,9 @@ enum Kropki {
                                  check: { dotsHold(n: n, $0, layout: layout) && LatinCSP.isLatin(n: n, $0) })
     }
 
-    static func generate(difficulty: Difficulty, seed: UInt64) -> Puzzle {
+    static func generate(difficulty: Difficulty, seed: UInt64, size: Int? = nil) -> Puzzle {
         var rng = SeededRandom(seed: seed)
-        let n = size(for: difficulty)
+        let n = size ?? Self.size(for: difficulty)
         let solution = Futoshiki.randomLatinSquare(n: n, rng: &rng)
         let dots = layout(n: n, solution: solution)
         func ok(_ grid: [Int]) -> Bool {

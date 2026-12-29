@@ -170,26 +170,11 @@ private struct CanonicalTinyPuzzleView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(!client.canAct)
                 }
-                ForEach(TinyPuzzle.allCases) { type in
-                    Button {
-                        if client.practice?.board?.completed == false { pendingType = type }
-                        else { begin(type, replace: false) }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(type.title).font(.caption2.weight(.semibold)).lineLimit(1)
-                            let count = client.practice?.solved[type] ?? 0
-                            Text(count > 0 ? "\(type.size)×\(type.size) · \(count) solved" : "\(type.size)×\(type.size)")
-                                .font(.caption2).foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-                        .padding(.horizontal, 8)
-                        .background(Color.secondary.opacity(0.28), in: Capsule())
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(type.title)
-                    .disabled(!client.canAct)
+                TinyPuzzlePicker(types: TinyPuzzle.canonicalCases, solved: client.practice?.solved ?? [:]) { type in
+                    if client.practice?.board?.completed == false { pendingType = type }
+                    else { begin(type, replace: false) }
                 }
+                .disabled(!client.canAct)
                 Button { hapticsEnabled.toggle() } label: {
                     Label(hapticsEnabled ? "Haptics on" : "Haptics off", systemImage: hapticsEnabled ? "waveform" : "waveform.slash")
                         .font(.caption2)
@@ -216,7 +201,7 @@ private struct CanonicalTinyPuzzleView: View {
                     Button {
                         if board.completed { showRules = true }
                         else { client.perform(.pause) { if $0 { showRules = true } } }
-                    } label: { Label(board.type.title, systemImage: "info.circle").lineLimit(1) }
+                    } label: { Image(systemName: board.type.kind.symbol).foregroundStyle(board.type.kind.color) }
                     .buttonStyle(.plain).disabled(client.busy)
                     .accessibilityLabel("Puzzle rules")
                     Spacer(minLength: 1)
@@ -275,6 +260,29 @@ private struct CanonicalTinyPuzzleView: View {
             else if case .undo = action { haptics.play(.undo) }
             else { haptics.play(.place) }
         }
+    }
+}
+
+private struct TinyPuzzlePicker: View {
+    let types: [TinyPuzzle]
+    let solved: [TinyPuzzle: Int]
+    let select: (TinyPuzzle) -> Void
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 5)], spacing: 5) {
+            ForEach(types) { type in
+                Button { select(type) } label: {
+                    PuzzleProgressGlyph(family: type.kind, size: 36)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(type.title)
+                .accessibilityValue("\(solved[type] ?? 0) solved")
+                .accessibilityIdentifier("tiny-picker-\(type.rawValue)")
+            }
+        }
+        .padding(.horizontal, 2)
     }
 }
 
@@ -424,10 +432,8 @@ private struct TinyPuzzleView: View {
                 HStack(spacing: 3) {
                     Button { showRules = true } label: {
                         HStack(spacing: 2) {
-                            Text(type.title)
-                                .font(.caption2.weight(.semibold))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
+                            Image(systemName: type.kind.symbol)
+                                .foregroundStyle(type.kind.color)
                             Image(systemName: "info.circle").font(.caption2)
                         }
                         .frame(minHeight: footer)
@@ -488,30 +494,10 @@ private struct TinyPuzzleView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                ForEach(TinyPuzzle.allCases) { option in
-                    Button {
-                        if let game, !game.completed { pendingType = option }
-                        else { start(option) }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(option.title)
-                                .font(.caption2.weight(.semibold))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                            Text(menuDetail(option))
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 4)
-                        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-                        .background(Color.secondary.opacity(0.28), in: Capsule())
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(option.title)
+                TinyPuzzlePicker(types: TinyPuzzle.allCases,
+                                 solved: Dictionary(uniqueKeysWithValues: TinyPuzzle.allCases.map { ($0, solvedCounts[$0.rawValue] ?? 0) })) { option in
+                    if let game, !game.completed { pendingType = option }
+                    else { start(option) }
                 }
                 Button {
                     guard WatchPracticeAccess.isAllowed else { return }
@@ -553,12 +539,6 @@ private struct TinyPuzzleView: View {
 
     private var solvedCounts: [String: Int] {
         (try? JSONDecoder().decode([String: Int].self, from: solvedData)) ?? [:]
-    }
-
-    private func menuDetail(_ option: TinyPuzzle) -> String {
-        let size = "\(option.size)×\(option.size)"
-        let solved = solvedCounts[option.rawValue] ?? 0
-        return solved > 0 ? "\(size) · \(solved) solved" : size
     }
 
     private func recordSolve(_ solvedType: TinyPuzzle) {
@@ -650,7 +630,7 @@ private struct TinyPuzzleView: View {
         }
         if !byCrown {
             // A queens cross is a note, not a fill, as on the phone.
-            play(current.entries[cell] == nil ? .clear : type == .queens && current.entries[cell] == 0 ? .mark : .place)
+            play(current.entries[cell] == nil ? .clear : [.queens, .nonogram, .lightUp, .loneNumbers].contains(type) && current.entries[cell] == 0 ? .mark : .place)
         }
         // Lines that only come back as a wrong value goes away aren't newly finished.
         let groups = stepping.map { $0.cell == cell ? $0.groups : previousGroups } ?? previousGroups
@@ -732,6 +712,7 @@ private struct TinyRulesView: View {
         case .binary: "2 suns + 2 moons per row/column. No duplicate lines."
         case .magic: "Use 1–9 once. Rows, columns and diagonals sum to 15."
         case .queens: "5 queens: one per row and column, none on a shared diagonal."
+        default: type.instruction
         }
     }
 }
@@ -768,6 +749,8 @@ private struct TinyRulesPicture: View {
                 Image(systemName: "crown.fill").foregroundStyle(.yellow)
             }
             .font(.caption)
+        default:
+            PuzzleProgressGlyph(family: type.kind, size: 32)
         }
     }
 }
@@ -779,14 +762,21 @@ private struct TinyBoardDisplay {
     let given: Set<Int>
     let conflicts: Set<Int>
     let completed: Bool
+    let rowClues: [[Int]]
+    let columnClues: [[Int]]
+    let inequalities: [Inequality]
+    let layout: [Int]
     init(_ game: GameSession) {
         kind = game.puzzle.kind; size = game.puzzle.size; entries = game.entries
         given = Set(game.puzzle.givens.indices.filter { game.isGiven($0) })
         conflicts = game.conflicts; completed = game.completed
+        rowClues = game.puzzle.rowClues; columnClues = game.puzzle.columnClues
+        inequalities = game.puzzle.inequalities; layout = game.puzzle.layout ?? []
     }
     init(_ board: CanonicalTinyPresentation.Board) {
         kind = board.type.kind; size = board.type.size; entries = board.entries
         given = board.given; conflicts = board.conflicts; completed = board.completed
+        rowClues = []; columnClues = []; inequalities = []; layout = []
     }
 }
 
@@ -804,60 +794,225 @@ private struct TinyBoard: View {
         self.display = display; self.width = width; self.height = height; self.selectedCell = selectedCell; self.tap = tap
     }
 
+    private var gap: CGFloat { [.futoshiki, .kropki].contains(display.kind) ? 10 : 2 }
+    private var left: CGFloat { display.kind == .nonogram ? 27 : display.kind == .skyscrapers ? 13 : 0 }
+    private var right: CGFloat { display.kind == .skyscrapers ? 13 : 0 }
+    private var top: CGFloat { display.kind == .nonogram ? 24 : display.kind == .skyscrapers ? 13 : 0 }
+    private var bottom: CGFloat { display.kind == .skyscrapers ? 13 : 0 }
+    private var cellWidth: CGFloat { max(1, (width - left - right - CGFloat(display.size - 1) * gap) / CGFloat(display.size)) }
+    private var cellHeight: CGFloat { max(1, (height - top - bottom - CGFloat(display.size - 1) * gap) / CGFloat(display.size)) }
+    private var cell: CGFloat { min(cellWidth, cellHeight) }
+
+    private func center(_ index: Int) -> CGPoint {
+        CGPoint(x: left + CGFloat(index % display.size) * (cellWidth + gap) + cellWidth / 2,
+                y: top + CGFloat(index / display.size) * (cellHeight + gap) + cellHeight / 2)
+    }
+    private func midpoint(_ a: Int, _ b: Int) -> CGPoint {
+        let x = center(a), y = center(b)
+        return CGPoint(x: (x.x + y.x) / 2, y: (x.y + y.y) / 2)
+    }
+
     var body: some View {
         let n = display.size
-        let gap: CGFloat = 2
-        let cellWidth = max(1, (width - CGFloat(n - 1) * gap) / CGFloat(n))
-        let cellHeight = max(1, (height - CGFloat(n - 1) * gap) / CGFloat(n))
-        let cell = min(cellWidth, cellHeight)
-        let conflicts = display.conflicts
-        VStack(spacing: gap) {
-            ForEach(0..<n, id: \.self) { row in
-                HStack(spacing: gap) {
-                    ForEach(0..<n, id: \.self) { col in
-                        let index = row * n + col
-                        let value = display.entries[index]
-                        let given = display.given.contains(index)
-                        let conflict = conflicts.contains(index)
-                        let selected = index == selectedCell && !display.completed
-                        Button { tap(index) } label: {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 5)
-                                    .fill(given ? Color.secondary.opacity(0.34) : Color.accentColor.opacity(0.22))
-                                RoundedRectangle(cornerRadius: 5)
-                                    .strokeBorder(conflict ? Color.orange : selected ? Color.cyan : Color.accentColor.opacity(given ? 0.1 : 0.45), lineWidth: conflict || selected ? 2 : 1)
-                                if let value {
-                                    if display.kind == .queens {
-                                        Image(systemName: value == 1 ? "crown.fill" : "xmark")
-                                            .foregroundStyle(value == 1 ? Color.yellow : Color.secondary)
-                                            .font(.system(size: cell * (value == 1 ? 0.46 : 0.32), weight: .semibold))
-                                    } else if display.kind == .takuzu {
-                                        Image(systemName: value == 1 ? "sun.max.fill" : "moon.fill")
-                                            .foregroundStyle(value == 1 ? Color.yellow : Color.cyan)
-                                            .font(.system(size: cell * 0.43, weight: .semibold))
-                                    } else {
-                                        Text("\(value)").font(.system(size: cell * 0.53, weight: given ? .bold : .medium, design: .rounded))
-                                    }
-                                } else {
-                                    Circle().fill(Color.secondary.opacity(0.3)).frame(width: 4, height: 4)
-                                }
-                            }
-                            .frame(width: cellWidth, height: cellHeight)
-                            .contentShape(Rectangle())
+        ZStack(alignment: .topLeading) {
+            VStack(spacing: gap) {
+                ForEach(0..<n, id: \.self) { row in
+                    HStack(spacing: gap) {
+                        ForEach(0..<n, id: \.self) { col in
+                            tile(row * n + col)
                         }
-                        .buttonStyle(.plain)
-                        .disabled(given || display.completed)
-                        .accessibilityLabel("Row \(row + 1), column \(col + 1)")
-                        .accessibilityValue(symbol(value) + (given ? ", given" : "") + (conflict ? ", conflict" : ""))
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                        .accessibilityIdentifier("tiny-cell-\(index)")
                     }
                 }
             }
+            .frame(width: max(1, width - left - right), height: max(1, height - top - bottom))
+            .position(x: left + max(1, width - left - right) / 2, y: top + max(1, height - top - bottom) / 2)
+
+            clueLayer
+                .allowsHitTesting(false)
         }
         .frame(width: width, height: height)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(boardLabel)
+    }
+
+    private func tile(_ index: Int) -> some View {
+        let value = display.entries[index]
+        let given = display.given.contains(index)
+        let conflict = display.conflicts.contains(index)
+        let selected = index == selectedCell && !display.completed
+        return Button { tap(index) } label: {
+            ZStack {
+                RoundedRectangle(cornerRadius: 5).fill(tileColor(index, given: given))
+                RoundedRectangle(cornerRadius: 5)
+                    .strokeBorder(conflict ? Color.orange : selected ? Color.cyan : Color.accentColor.opacity(given ? 0.1 : 0.45),
+                                  lineWidth: conflict || selected ? 2 : 1)
+                tileContents(index, value: value, given: given)
+            }
+            .frame(width: cellWidth, height: cellHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(given || display.completed)
+        .accessibilityLabel("Row \(index / display.size + 1), column \(index % display.size + 1)")
+        .accessibilityValue(symbol(value, index: index) + (given ? ", given" : "") + (conflict ? ", conflict" : "") + cellClue(index))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("tiny-cell-\(index)")
+    }
+
+    private func tileColor(_ index: Int, given: Bool) -> Color {
+        if display.kind == .lightUp {
+            if given { return Color.black }
+            if illuminated(index) { return Color.yellow.opacity(0.34) }
+        }
+        if display.kind == .nonogram && display.entries[index] == 1 { return .mint.opacity(0.85) }
+        if display.kind == .loneNumbers && display.entries[index] == 1 { return Color.black }
+        return given ? Color.secondary.opacity(0.34) : Color.accentColor.opacity(0.22)
+    }
+
+    @ViewBuilder
+    private func tileContents(_ index: Int, value: Int?, given: Bool) -> some View {
+        if display.kind == .lightUp {
+            if given, display.layout.indices.contains(index) {
+                let clue = display.layout[index]
+                if clue >= 0 { Text("\(clue)").font(.system(size: cell * 0.49, weight: .bold)) }
+            } else if let value {
+                Image(systemName: value == 1 ? "lightbulb.fill" : "xmark")
+                    .foregroundStyle(value == 1 ? Color.yellow : Color.secondary)
+                    .font(.system(size: cell * 0.43, weight: .semibold))
+            } else { emptyDot }
+        } else if display.kind == .loneNumbers, display.layout.indices.contains(index) {
+            Text("\(display.layout[index])").font(.system(size: cell * 0.53, weight: .medium, design: .rounded))
+                .foregroundStyle(value == 1 ? Color.secondary : Color.primary)
+                .overlay {
+                    if value == 0 { Circle().strokeBorder(.mint, lineWidth: 1.5).padding(3) }
+                }
+        } else if display.kind == .nonogram {
+            if value == 0 { Image(systemName: "xmark").font(.system(size: cell * 0.35, weight: .semibold)).foregroundStyle(.secondary) }
+            else if value == nil { emptyDot }
+        } else if let value {
+            if display.kind == .queens {
+                Image(systemName: value == 1 ? "crown.fill" : "xmark")
+                    .foregroundStyle(value == 1 ? Color.yellow : Color.secondary)
+                    .font(.system(size: cell * (value == 1 ? 0.46 : 0.32), weight: .semibold))
+            } else if display.kind == .takuzu {
+                Image(systemName: value == 1 ? "sun.max.fill" : "moon.fill")
+                    .foregroundStyle(value == 1 ? Color.yellow : Color.cyan)
+                    .font(.system(size: cell * 0.43, weight: .semibold))
+            } else {
+                Text("\(value)").font(.system(size: cell * 0.53, weight: given ? .bold : .medium, design: .rounded))
+            }
+        } else { emptyDot }
+    }
+
+    private var emptyDot: some View {
+        Circle().fill(Color.secondary.opacity(0.3)).frame(width: 4, height: 4)
+    }
+
+    private func illuminated(_ index: Int) -> Bool {
+        let n = display.size
+        guard display.layout.count == n * n, display.layout[index] == -1 else { return false }
+        if display.entries[index] == 1 { return true }
+        for (dr, dc) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            var r = index / n + dr, c = index % n + dc
+            while r >= 0, r < n, c >= 0, c < n, display.layout[r * n + c] == -1 {
+                if display.entries[r * n + c] == 1 { return true }
+                r += dr; c += dc
+            }
+        }
+        return false
+    }
+
+    @ViewBuilder
+    private var clueLayer: some View {
+        let n = display.size
+        if display.kind == .futoshiki {
+            ForEach(display.inequalities.indices, id: \.self) { index in
+                let clue = display.inequalities[index]
+                let a = min(clue.less, clue.greater), b = max(clue.less, clue.greater)
+                Text(clue.less == a ? "‹" : "›")
+                    .font(.system(size: 13, weight: .heavy))
+                    .rotationEffect(.degrees(b - a == n ? 90 : 0))
+                    .foregroundStyle(.yellow)
+                    .position(midpoint(a, b))
+                    .accessibilityHidden(true)
+            }
+        } else if display.kind == .kropki, display.layout.count == n * n {
+            ForEach(0..<(n * n), id: \.self) { index in
+                if index % n < n - 1, display.layout[index] % 3 != 0 {
+                    dot(display.layout[index] % 3).position(midpoint(index, index + 1))
+                }
+                if index / n < n - 1, display.layout[index] / 3 != 0 {
+                    dot(display.layout[index] / 3).position(midpoint(index, index + n))
+                }
+            }.accessibilityHidden(true)
+        } else if display.kind == .nonogram, display.rowClues.count == n, display.columnClues.count == n {
+            ForEach(0..<n, id: \.self) { i in
+                Text(clueText(display.rowClues[i], separator: " "))
+                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(width: left - 2)
+                    .position(x: left / 2, y: center(i * n).y)
+                    .accessibilityHidden(true)
+                Text(clueText(display.columnClues[i], separator: "\n"))
+                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .frame(height: top - 2)
+                    .position(x: center(i).x, y: top / 2)
+                    .accessibilityHidden(true)
+            }
+        } else if display.kind == .skyscrapers, display.rowClues.count == n, display.columnClues.count == n {
+            ForEach(0..<n, id: \.self) { i in
+                if display.rowClues[i].count == 2 && display.columnClues[i].count == 2 {
+                    towerClue(display.rowClues[i][0]).position(x: left / 2, y: center(i * n).y)
+                    towerClue(display.rowClues[i][1]).position(x: width - right / 2, y: center(i * n).y)
+                    towerClue(display.columnClues[i][0]).position(x: center(i).x, y: top / 2)
+                    towerClue(display.columnClues[i][1]).position(x: center(i).x, y: height - bottom / 2)
+                }
+            }.accessibilityHidden(true)
+        }
+    }
+
+    private func clueText(_ numbers: [Int], separator: String) -> String {
+        numbers.isEmpty ? "0" : numbers.map(String.init).joined(separator: separator)
+    }
+
+    private func towerClue(_ value: Int) -> some View {
+        Text(value == 0 ? "" : String(value)).font(.system(size: 10, weight: .bold, design: .monospaced))
+    }
+
+    private func dot(_ value: Int) -> some View {
+        Circle().fill(value == 1 ? Color.white : Color.black)
+            .overlay(Circle().strokeBorder(.white, lineWidth: 1.2))
+            .frame(width: 7, height: 7)
+    }
+
+    /// VoiceOver can read the same public clues from each tile; never inspect the solution.
+    private func cellClue(_ index: Int) -> String {
+        let n = display.size, r = index / n, c = index % n
+        if display.kind == .nonogram || display.kind == .skyscrapers {
+            guard display.rowClues.indices.contains(r), display.columnClues.indices.contains(c) else { return "" }
+            return ", Row clues " + clueText(display.rowClues[r], separator: ", ") +
+                   ", Column clues " + clueText(display.columnClues[c], separator: ", ")
+        }
+        if display.kind == .futoshiki {
+            return display.inequalities.filter { $0.less == index || $0.greater == index }.map { q in
+                let other = q.less == index ? q.greater : q.less
+                return ", " + (q.less == index ? "less than" : "greater than") + " row \(other/n+1) column \(other%n+1)"
+            }.joined()
+        }
+        if display.kind == .kropki, display.layout.count == n * n {
+            var clues: [String] = []
+            func append(_ value: Int, _ direction: String) {
+                clues.append(direction + " " + (value == 1 ? "white dot" : value == 2 ? "black dot" : "no dot"))
+            }
+            if c > 0 { append(display.layout[index - 1] % 3, "left") }
+            if c + 1 < n { append(display.layout[index] % 3, "right") }
+            if r > 0 { append(display.layout[index - n] / 3, "above") }
+            if r + 1 < n { append(display.layout[index] / 3, "below") }
+            return ", " + clues.joined(separator: ", ")
+        }
+        return ""
     }
 
     private var boardLabel: String {
@@ -865,15 +1020,29 @@ private struct TinyBoard: View {
         case .takuzu: "Two suns and two moons per line; no identical lines"
         case .magicSquare: "Each number from 1 to 9 once; every row, column and diagonal adds up to 15"
         case .queens: "Five queens, one in each row and column, none sharing a diagonal"
+        case .nonogram: "Fill the squares matching the row and column clues"
+        case .lightUp: "Light each open square; numbered walls count bulbs"
+        case .loneNumbers: "Shade repeats; keep remaining squares connected"
+        case .futoshiki: "Numbers once per line, obey every inequality"
+        case .kropki: "Numbers once per line, obey every dot and gap"
+        case .skyscrapers: "Numbers once per line, count visible towers"
         default: "Each row and column contains 1, 2, 3"
         }
     }
 
-    private func symbol(_ value: Int?) -> String {
-        guard let value else { return "Empty" }
+    private func symbol(_ value: Int?, index: Int) -> String {
+        if display.kind == .lightUp, display.given.contains(index), display.layout.indices.contains(index) {
+            return display.layout[index] >= 0 ? "Wall \(display.layout[index])" : "Wall"
+        }
+        if display.kind == .loneNumbers, display.layout.indices.contains(index) {
+            return "\(display.layout[index]), " + (value == 1 ? "Shaded" : value == 0 ? "Kept" : "Unmarked")
+        }
+        guard let value else { return "Empty" + (display.kind == .lightUp && illuminated(index) ? ", lit" : "") }
         switch display.kind {
         case .takuzu: return value == 1 ? "Sun" : "Moon"
         case .queens: return value == 1 ? "Queen" : "Cross"
+        case .nonogram: return value == 1 ? "Filled" : "Cross"
+        case .lightUp: return value == 1 ? "Bulb" : "Cross" + (illuminated(index) ? ", lit" : "")
         default: return String(value)
         }
     }
