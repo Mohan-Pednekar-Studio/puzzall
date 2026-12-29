@@ -60,7 +60,7 @@ enum MoveDifficultyProof {
         if p.kind == .pegSolitaire { return peg(p, limit: limit, target: target) }
         var work = Work(budget: limit)
         // Family-aware monotone goal metrics are public and cheap to inspect:
-        // seeds outside the store, water outside requested allocations, or
+        // seeds outside the store and clockwise distance, water outside requested allocations, or
         // tile Manhattan displacement. Each certificate strictly improves the
         // same goal metric between plans, so unrelated repetitions do not
         // accumulate additional difficulty. To avoid guessing tied plans,
@@ -68,8 +68,15 @@ enum MoveDifficultyProof {
         func rank(_ state: State) -> Int {
             switch p.kind {
             case .sowing, .storehouseSowing:
-                let store = p.kind == .sowing ? Sowing.ring(p.size)[0] : StorehouseSowing.path(p.size)[0]
-                return (target[store] ?? 0) - (state[store] ?? 0)
+                let path = p.kind == .sowing ? Sowing.ring(p.size) : StorehouseSowing.path(p.size)
+                let store = path[0]
+                // Sowing advances seeds toward the store even on a move that
+                // deposits none. Count clockwise distance as a secondary,
+                // visible goal metric, not as a tier or shortest-solve length.
+                let remaining = (target[store] ?? 0) - (state[store] ?? 0)
+                var distance = 0
+                for i in 1..<path.count { distance += (state[path[i]] ?? 0) * (path.count-i) }
+                return remaining * (path.count * Sowing.maxSeeds + 1) + distance
             case .waterJugs:
                 return (0..<WaterJugs.jugs).reduce(0) { $0 + abs((state[$1] ?? 0) - (target[$1] ?? 0)) }
             case .slidingTiles:

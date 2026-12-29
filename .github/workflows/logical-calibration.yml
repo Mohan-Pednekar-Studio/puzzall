@@ -1,0 +1,66 @@
+name: Extended logical calibration
+on:
+  workflow_dispatch:
+    inputs:
+      seed_count:
+        description: Independent seeds per family and legacy nominal level
+        required: true
+        type: number
+        default: 5
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+jobs:
+  sample:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'measure-logical-difficulty'
+    runs-on: ubuntu-latest
+    container: swift:6.0-noble
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      LOGICAL_CALIBRATION_SEEDS: ${{ inputs.seed_count || 3 }}
+      LOGICAL_CALIBRATION_SHARD: ${{ matrix.shard }}
+      LOGICAL_CALIBRATION_SHARDS: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Measure deterministic procedural corpus
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$LOGICAL_CALIBRATION_SEEDS" =~ ^[0-9]+$ ]]
+          [[ "$LOGICAL_CALIBRATION_SEEDS" -ge 2 && "$LOGICAL_CALIBRATION_SEEDS" -le 20 ]]
+          swift test --package-path PuzzleCore -c release --filter LogicalDifficultyCalibrationTests.testExtendedCorpusIfRequested 2>&1 | tee corpus.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: calibration-rows-${{ matrix.shard }}
+          path: corpus.log
+  report:
+    needs: sample
+    runs-on: ubuntu-latest
+    env:
+      LOGICAL_CALIBRATION_SEEDS: ${{ inputs.seed_count || 3 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: calibration-rows-*
+          path: calibration-rows
+      - run: |
+          set -euo pipefail
+          cat calibration-rows/calibration-rows-*/corpus.log > corpus.log
+          node tools/logical-calibration-report.mjs corpus.log 24 "$LOGICAL_CALIBRATION_SEEDS" > calibration.json
+          {
+            echo '### Shadow evidence only; not a release support matrix'
+            echo '```json'
+            cat calibration.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: logical-calibration-report
+          path: calibration.json

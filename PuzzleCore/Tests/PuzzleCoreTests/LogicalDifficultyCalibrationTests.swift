@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 @testable import PuzzleCore
 
@@ -24,7 +25,11 @@ final class LogicalDifficultyCalibrationTests: XCTestCase {
                 givens = board.solution.map { $0 == 1 ? 1 : nil }
                 if let queen = board.solution.firstIndex(of: 1) { givens[queen] = nil }
             case .mapColouring:
-                let region = board.layout![0]
+                // Choose a region that was genuinely unknown in this unique
+                // generated puzzle. A region originally supplied as a clue
+                // need not be forced when removed from the full solution.
+                let unknown = board.givens.firstIndex(where: { $0 == nil })!
+                let region = board.layout![unknown]
                 for i in board.givens.indices where board.layout![i] == region { givens[i] = nil }
             case .lightUp:
                 let white = board.solution.indices.first { board.layout![$0] == LightUp.white && board.solution[$0] == 0 }!
@@ -111,17 +116,42 @@ final class LogicalDifficultyCalibrationTests: XCTestCase {
     }
 
     func testStratifiedGeneratedShadowCorpus() {
-        // Return reproducible trace/band rows in hosted CI. These are engineering
-        // hypotheses, not a shipped family support matrix or human timing claim.
-        for kind in PuzzleKind.allCases where LogicalDifficultyCalibration.instrumentedFamilies.contains(kind) {
+        // The PR smoke corpus is reproducible and relatively small.
+        printCorpus(repetitions: 1, shard: 0, shards: 1, operationLimit: 5_000, includeBase: true)
+    }
+
+    func testExtendedCorpusIfRequested() throws {
+        // Dedicated Linux-only sample, not a gate on each ordinary PR.
+        let env = ProcessInfo.processInfo.environment
+        guard let count = Int(env["LOGICAL_CALIBRATION_SEEDS"] ?? ""), (2...20).contains(count) else {
+            throw XCTSkip("Extended calibration corpus requires an explicit engineering sample")
+        }
+        let shard = Int(env["LOGICAL_CALIBRATION_SHARD"] ?? "0") ?? 0
+        let shards = Int(env["LOGICAL_CALIBRATION_SHARDS"] ?? "1") ?? 1
+        guard (1...24).contains(shards), (0..<shards).contains(shard) else {
+            XCTFail("Invalid corpus shard"); return
+        }
+        printCorpus(repetitions: count, shard: shard, shards: shards,
+                    operationLimit: LogicalDifficultyCalibration.maxOperations, includeBase: false)
+    }
+
+    private func printCorpus(repetitions: Int, shard: Int, shards: Int, operationLimit: Int, includeBase: Bool) {
+        // These are engineering hypotheses, not a shipped support matrix or
+        // human timing claim. Extended seeds don't overlap the smoke corpus.
+        for (familyIndex, kind) in PuzzleKind.allCases.enumerated()
+        where LogicalDifficultyCalibration.instrumentedFamilies.contains(kind) && familyIndex % shards == shard {
             for requested in Difficulty.allCases {
-                let seed = Seeds.combine(0x43414C4942524154, Seeds.code(for: kind), Seeds.code(for: requested))
-                let board = PuzzleGenerator.generate(kind: kind, difficulty: requested, seed: seed)
-                let evidence = LogicalDifficultyCalibration.assess(board, operationLimit: 5_000)
-                XCTAssertNotEqual(evidence.status, .invalidBoard, "\(kind) \(requested)")
-                XCTAssertEqual(evidence.provisionalBand != nil, evidence.status == .measured)
-                XCTAssertLessThanOrEqual(evidence.proofOperations, 5_000)
-                print("CALIBRATION_V1 \(kind.rawValue) \(requested.rawValue) \(seed) \(evidence.status.rawValue) \(evidence.provisionalBand?.rawValue ?? "none") depth=\(evidence.contradictionDepth ?? -1) decisive=\(evidence.decisiveCells) effort=\(evidence.emptyCells) operations=\(evidence.proofOperations)")
+                for sample in 0..<repetitions {
+                    let seed = includeBase
+                        ? Seeds.combine(0x43414C4942524154, Seeds.code(for: kind), Seeds.code(for: requested))
+                        : Seeds.combine(0x455854454E444544, Seeds.code(for: kind), Seeds.code(for: requested), UInt64(sample))
+                    let board = PuzzleGenerator.generate(kind: kind, difficulty: requested, seed: seed)
+                    let evidence = LogicalDifficultyCalibration.assess(board, operationLimit: operationLimit)
+                    XCTAssertNotEqual(evidence.status, .invalidBoard, "\(kind) \(requested) \(seed)")
+                    XCTAssertEqual(evidence.provisionalBand != nil, evidence.status == .measured)
+                    XCTAssertLessThanOrEqual(evidence.proofOperations, operationLimit)
+                    print("CALIBRATION_V1 \(kind.rawValue) \(requested.rawValue) \(seed) \(evidence.status.rawValue) \(evidence.provisionalBand?.rawValue ?? "none") depth=\(evidence.contradictionDepth ?? -1) decisive=\(evidence.decisiveCells) effort=\(evidence.emptyCells) operations=\(evidence.proofOperations)")
+                }
             }
         }
     }

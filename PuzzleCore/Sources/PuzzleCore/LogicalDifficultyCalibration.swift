@@ -204,7 +204,21 @@ public enum LogicalDifficultyCalibration {
                 let graph = MapColouring.borders(n: size, layout: layout)
                 let edges = graph.indices.flatMap { a in graph[a].sorted().filter { a < $0 }.map { (a,$0) } }
                 directRule = Self.pairs(n: MapColouring.colours, pairs: edges, direct: true, accepts: { _,x,y in x != y })
-                combinedRule = Self.pairs(n: MapColouring.colours, pairs: edges, direct: false, accepts: { _,x,y in x != y })
+                let adjacent = Self.pairs(n: MapColouring.colours, pairs: edges, direct: false, accepts: { _,x,y in x != y })
+                let triangles: [(Int, Int, Int)] = edges.flatMap { edge in
+                    graph[edge.0].intersection(graph[edge.1]).sorted().map { (edge.0, edge.1, $0) }
+                }
+                combinedRule = { masks in
+                    guard adjacent(&masks) else { return false }
+                    // Adjacent regions restricted to the same two colours
+                    // must use both of them. Their common neighbour can use
+                    // neither. This is a genuine interacting constraint.
+                    for (a,b,c) in triangles where masks[a] == masks[b] && masks[a].nonzeroBitCount == 2 {
+                        masks[c] &= ~masks[a]
+                        if masks[c] == 0 { return false }
+                    }
+                    return true
+                }
                 check = { colours in colours.count == graph.count && edges.allSatisfy { colours[$0.0] != colours[$0.1] } }
                 return
             }
@@ -395,8 +409,8 @@ public enum LogicalDifficultyCalibration {
             case .deduce(let d)?:
                 switch d.reason {
                 case .besideShaded, .keptTwin: break
-                case .pairInLine, .sandwich: if !combined { return true }
-                default: return true // connectivity requires a separate contradiction proof
+                case .pairInLine, .sandwich, .keepsJoined: if !combined { return true }
+                default: return true // deeper hypothetical trial is separately certified
                 }
                 grid[d.cell] = d.shaded ? 1 : 0; return true
             case nil: return true
