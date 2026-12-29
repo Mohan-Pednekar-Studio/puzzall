@@ -1,12 +1,16 @@
 # PentaStellar and PanchaTarka
 
-Owner decision: two independently developed mobile puzzle games, both worldwide. PentaStellar is the evolution of this cosmic SuTark game, with a broad international catalog. PanchaTarka (पंचतर्क) is India-focused with stronger Indian puzzle content and a distinct living-banyan world, story, progress and presentation. They cross-promote only through optional, unobtrusive links when real listings exist.
+Owner decision: two independently developed mobile puzzle games, both worldwide. PentaStellar is the evolution of this cosmic SuTark game, with a broad international catalog and a deliberately smaller selection of Indian-origin puzzles. PanchaTarka (पंचतर्क) is India-focused with stronger Indian puzzle content and a distinct living-banyan world, story, progress and presentation. They cross-promote only through optional, unobtrusive links when real listings exist.
 
 ## Repositories
 
 - [PuzzleCore](https://github.com/mohanpednekar/puzzlecore): private shared engine extraction, pinned source preserved in [PR #1](https://github.com/mohanpednekar/puzzlecore/pull/1).
 - This repository: current SuTark source; future PentaStellar product. Retain repository history and ongoing work.
 - [PanchaTarka](https://github.com/mohanpednekar/panchatarka): independent native product shell and distinct product direction ([PR #1](https://github.com/mohanpednekar/panchatarka/pull/1)).
+
+## PentaStellar language and branding
+
+PentaStellar uses plain English as its default source terminology throughout. Remove Sanskrit-derived branding, transliterated marketing or membership names, Devanagari alternate wordmarks and locale-dependent Sanskrit branding from app screens, splash, Watch, widgets, notifications, site, store metadata, IAP display names, help and promotional assets. Display Eternity and Infinity directly instead of Nirantar and Anant, preserving product IDs, prices, duration, entitlements and receipts. Other supported languages may naturally localize the English interface; do not reuse PanchaTarka's Indian identity in PentaStellar. Keep the sister game's proper name in optional cross-promotion, and factual cultural credits only where needed. Indian-origin puzzles remain a smaller, selected part of the worldwide catalog; PanchaTarka receives the fuller Indian collection. No puzzle mechanics or provenance claims change just because the branding changes.
 
 ## Cutover sequence
 

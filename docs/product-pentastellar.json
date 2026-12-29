@@ -21,5 +21,16 @@
     "placement": "other-games",
     "optInNavigation": true
   },
-  "publicDistributionAuthorized": false
+  "publicDistributionAuthorized": false,
+  "languagePolicy": {
+    "defaultSourceLanguage": "en",
+    "sanskritBranding": false,
+    "devanagariBranding": false,
+    "membershipDisplayNames": [
+      "Eternity",
+      "Infinity"
+    ],
+    "indianPuzzleEditorialFocus": "smaller-selected-collection",
+    "sisterNameException": "PanchaTarka"
+  }
 }
