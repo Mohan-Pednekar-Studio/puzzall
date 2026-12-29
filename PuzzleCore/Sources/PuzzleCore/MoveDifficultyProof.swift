@@ -78,24 +78,31 @@ enum MoveDifficultyProof {
                 for i in 1..<path.count { distance += (state[path[i]] ?? 0) * (path.count-i) }
                 return remaining * (path.count * Sowing.maxSeeds + 1) + distance
             case .waterJugs:
-                return (0..<WaterJugs.jugs).reduce(0) { $0 + abs((state[$1] ?? 0) - (target[$1] ?? 0)) }
+                let difference = (0..<WaterJugs.jugs).reduce(0) { $0 + abs((state[$1] ?? 0) - (target[$1] ?? 0)) }
+                let unfinished = (0..<WaterJugs.jugs).filter { state[$0] != target[$0] }.count
+                return difference * (WaterJugs.jugs + 1) + unfinished
             case .slidingTiles:
-                var distance = 0
+                var distance = 0, misplaced = 0
                 for i in state.indices {
                     guard let tile = state[i], tile != 0 else { continue }
                     let home = tile-1
                     distance += abs(i/3-home/3) + abs(i%3-home%3)
+                    if i != home { misplaced += 1 }
                 }
-                return distance
+                return distance * state.count + misplaced
             default: return Int.max
             }
         }
         // A proven direct strategy or prerequisite combination gives a
         // provisional upper-bound ordinary band. Horizon is a local planning
         // measure, not a contradiction depth or calibrated human percentile.
-        // Greater than two steps stays unclassified pending cross-family
-        // anchors instead of automatically manufacturing Stellar/Cosmic.
-        for horizon in 1...2 {
+        // A sliding-tile displacement may need one worsening move followed
+        // by two improving moves (Manhattan parity), so the elementary local
+        // setup includes three steps for that specific rule. This is still
+        // Solar, not a higher tier simply because it uses one more move.
+        // Beyond local setup stays unclassified pending cross-family anchors.
+        let horizons = p.kind == .slidingTiles ? [1, 3] : [1, 2]
+        for horizon in horizons {
             var state = start, moves = 0
             work.decisions = 0; work.alternatives = 0
             while state != target && moves < movesAllowed {

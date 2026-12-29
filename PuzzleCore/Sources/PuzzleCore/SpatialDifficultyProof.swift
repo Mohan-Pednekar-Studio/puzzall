@@ -103,11 +103,11 @@ enum SpatialDifficultyProof {
             }
             initial.append(placements.sorted())
         }
-        for level in 0...4 {
+        for strategy in LogicalDifficultyCalibration.strategies {
             var domains = initial
             work.alternatives = 0; work.decisions = []
-            let outcome = solve(&domains, region: region, combined: level >= 1,
-                                depth: max(0, level-1), work: &work)
+            let outcome = solve(&domains, region: region, combined: strategy.combined,
+                                trialCombined: strategy.trialCombined, depth: strategy.depth, work: &work)
             let used = limit-work.budget
             switch outcome {
             case .solved:
@@ -115,7 +115,7 @@ enum SpatialDifficultyProof {
                     if p.solution[i] > 0 { a[p.solution[i]-1] |= UInt64(1) << i }
                 }
                 guard domains.map({ $0[0] }) == answer else { return Result(status: .invalidBoard, operations: used) }
-                return Result(status: .measured, band: Difficulty.allCases[level], depth: max(0, level-1),
+                return Result(status: .measured, band: strategy.band, depth: strategy.depth,
                               alternatives: work.alternatives, decisions: work.decisions.count, operations: used)
             case .contradiction: return Result(status: .invalidBoard, operations: used)
             case .exhausted: return Result(status: .outsideProofBudget, operations: used)
@@ -126,7 +126,7 @@ enum SpatialDifficultyProof {
     }
 
     private static func solve(_ d: inout Domains, region: UInt64, combined: Bool,
-                              depth: Int, work: inout Work) -> Outcome {
+                              trialCombined: Bool, depth: Int, work: inout Work) -> Outcome {
         while true {
             guard work.spend() else { return .exhausted }
             if d.contains(where: { $0.isEmpty }) { return .contradiction }
@@ -186,7 +186,8 @@ enum SpatialDifficultyProof {
                 for placement in d[a] {
                     var trial = d, nested = work
                     trial[a] = [placement]
-                    let outcome = solve(&trial, region: region, combined: true, depth: depth-1, work: &nested)
+                    let outcome = solve(&trial, region: region, combined: trialCombined,
+                                        trialCombined: trialCombined, depth: depth-1, work: &nested)
                     work.budget = nested.budget
                     if outcome == .exhausted { return .exhausted }
                     if outcome == .contradiction {

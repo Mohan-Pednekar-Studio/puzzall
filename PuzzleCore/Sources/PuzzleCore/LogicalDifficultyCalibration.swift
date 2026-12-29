@@ -32,6 +32,24 @@ public enum LogicalDifficultyCalibration {
     /// devices, independent of CPU timing. No insufficient proof is promoted.
     static let maxOperations = 60_000
 
+    /// Shared constraint reasoning ladder. One locally refutable assumption
+    /// differs from one whose contradiction itself needs interacting clues;
+    /// two nested assumptions require a further logical dependency. Repeating
+    /// any strategy arbitrarily many times does not change its band.
+    struct Strategy: Sendable {
+        let band: Difficulty
+        let combined: Bool
+        let trialCombined: Bool
+        let depth: Int
+    }
+    static let strategies = [
+        Strategy(band: .beginner, combined: false, trialCombined: false, depth: 0),
+        Strategy(band: .easy, combined: true, trialCombined: false, depth: 0),
+        Strategy(band: .medium, combined: true, trialCombined: false, depth: 1),
+        Strategy(band: .hard, combined: true, trialCombined: true, depth: 1),
+        Strategy(band: .expert, combined: true, trialCombined: true, depth: 2),
+    ]
+
     public static func assess(_ puzzle: Puzzle) -> Evidence {
         assess(puzzle, operationLimit: maxOperations)
     }
@@ -78,14 +96,15 @@ public enum LogicalDifficultyCalibration {
         // deduction never makes a board easier merely by being tried first.
         var budget = max(0, operationLimit)
         let initial = masks(n: model.n, grid: model.start)
-        for level in 0...4 {
+        for strategy in strategies {
             var work = initial, trace = Trace()
-            let outcome = solve(&work, model: model, combined: level >= 1,
-                                depth: max(0, level - 1), budget: &budget, trace: &trace)
+            let outcome = solve(&work, model: model, combined: strategy.combined,
+                                trialCombined: strategy.trialCombined, depth: strategy.depth,
+                                budget: &budget, trace: &trace)
             let used = max(0, operationLimit) - budget
             switch outcome {
             case .solved:
-                return result(.measured, band: Difficulty.allCases[level], depth: max(0, level - 1),
+                return result(.measured, band: strategy.band, depth: strategy.depth,
                               trace: trace, operations: used)
             case .contradiction: return result(.invalidBoard, operations: used)
             case .exhausted: return result(.outsideProofBudget, operations: used)
@@ -553,7 +572,7 @@ public enum LogicalDifficultyCalibration {
     /// never accepted as an answer, never commits a guess, and never scores as
     /// higher difficulty. Repeated alternative probes consume budget only.
     private static func solve(_ work: inout [Mask], model: Model, combined: Bool,
-                              depth: Int, budget: inout Int, trace: inout Trace) -> Outcome {
+                              trialCombined: Bool, depth: Int, budget: inout Int, trace: inout Trace) -> Outcome {
         while true {
             let outcome = propagate(&work, model: model, combined: combined, budget: &budget)
             if outcome != .stalled || depth == 0 { return outcome }
@@ -565,7 +584,8 @@ public enum LogicalDifficultyCalibration {
                     var branch = work, shadow = Trace()
                     let bit = Mask(1) << value
                     branch[cell] = bit
-                    let verdict = solve(&branch, model: model, combined: true, depth: depth - 1,
+                    let verdict = solve(&branch, model: model, combined: trialCombined,
+                                        trialCombined: trialCombined, depth: depth - 1,
                                         budget: &budget, trace: &shadow)
                     if verdict == .exhausted { return .exhausted }
                     if verdict == .contradiction {
