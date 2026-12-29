@@ -8,7 +8,6 @@ final class DiscoveryTests: XCTestCase {
     private func makeStore(discovery: Bool = true) throws -> ProgressStore {
         let suite = "Discovery-" + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         let store = ProgressStore(defaults: defaults)
         store.discoveryOverride = discovery
         return store
