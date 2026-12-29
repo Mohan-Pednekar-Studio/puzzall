@@ -167,6 +167,8 @@ public enum Lock: Hashable, Sendable {
     case feature(PlusFeature)
     /// An Expedition system in Sutark Eternity: buy Odyssey, or have Infinity.
     case odyssey
+    /// A puzzle family not yet discovered: solve it once in Odyssey. Nothing sold opens it.
+    case undiscovered(PuzzleKind)
 }
 
 /// Looks and extras that the store rules can put in Plus. None of them changes play.

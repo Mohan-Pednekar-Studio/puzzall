@@ -1290,7 +1290,9 @@ final class GameModel: SaveWriter {
             let clearedBefore = s.dailyDay.map { store.dailyTiersCleared($0) } ?? 0
             let voyageRewardBefore = solvedCosmos.map { store.hasVoyageReward($0.id) } ?? false
             let previousHonors = solvedCosmos == nil ? Set<String>() : Set(store.journeyHonors.map(\.id))
+            let discoveredBefore = store.discoveredKinds.count
             isNewBest = store.recordSolve(s)
+            let discoveredFamily = store.discoveryEnabled && store.discoveredKinds.count > discoveredBefore
             if solvedCosmos != nil { newJourneyHonors = store.journeyHonors.filter { !previousHonors.contains($0.id) } }
             earnedVoyage = !voyageRewardBefore && (solvedCosmos.map { store.hasVoyageReward($0.id) } ?? false)
             if s.leagueAttempt != nil && !weeklySolve { leagueSolveCounted = store.recordLeagueSolve(s) }
@@ -1312,7 +1314,9 @@ final class GameModel: SaveWriter {
             earnedMeteorShower = DailyRewards.constellations(stars: after.stars) > DailyRewards.constellations(stars: before.stars)
             // A streak milestone earns a badge, a freeze slot and a sky.
             let reachedMilestone = after.milestonesReached.count > before.milestonesReached.count
-            finishedPack = !packWasComplete && pack.map { store.isComplete($0) } == true
+            // A discovery puzzle is one board, not a finished planet: it opens something instead.
+            let isDiscoveryPuzzle = s.packLevel.map { OdysseyDiscovery.parse(packID: $0.packID) != nil } ?? false
+            finishedPack = !isDiscoveryPuzzle && !packWasComplete && pack.map { store.isComplete($0) } == true
             // A route to a system the player can't enter yet is worth a line, but opens nothing.
             let openedSystem = chartedSystem.map { canEnterSystem($0) } ?? false
             newAchievements = store.takeUnannouncedAchievements()
@@ -1320,7 +1324,7 @@ final class GameModel: SaveWriter {
             // Everything this solve earned; the rarest is the one that's felt
             // (`HapticEvent.celebrationOrder`). The day's star comes with the next level opening,
             // so there the star speaks for both.
-            let opened = openedSystem || !newAchievements.isEmpty || (openedTier != nil && !earnedStar)
+            let opened = openedSystem || discoveredFamily || !newAchievements.isEmpty || (openedTier != nil && !earnedStar)
             let earned: [HapticEvent?] = [
                 .solved,
                 isNewBest ? .personalBest : nil,

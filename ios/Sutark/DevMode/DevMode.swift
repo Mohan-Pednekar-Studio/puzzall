@@ -32,6 +32,15 @@ enum DevMode {
         return isCompiledIn
     }
 
+    /// Odyssey discovery and the new Atlas are internal-only for now. Debug tests opt in, so
+    /// older fixtures and public builds keep every family open.
+    static var discoveryAvailable: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-discovery-preview") { return true }
+        #endif
+        return isCompiledIn
+    }
+
     /// Ship the experimental catalogue only in internal archives. Debug
     /// tests explicitly opt into the new recipe, leaving historic fixtures
     /// and public builds on their pinned catalogue.
@@ -655,6 +664,35 @@ final class DevModeController {
         }
         store.flush()
         status = "Preview: \(store.journeyChapter.title). Dev save only."
+    }
+
+    func discoverNextFamily() {
+        guard isActive, let store else { return }
+        guard let next = OdysseyDiscovery.destinations.first(where: { !store.discoveredKinds.contains($0.kind) }) else {
+            status = "Every puzzle is discovered."
+            return
+        }
+        store.editSave { save in save.discoveredFamilies = (save.discoveredFamilies ?? []).union([next.kind]) }
+        store.flush()
+        status = "Discovered \(next.kind.displayName)."
+    }
+
+    func discoverEveryFamily() {
+        guard isActive, let store else { return }
+        store.editSave { save in save.discoveredFamilies = Set(OdysseyDiscovery.destinations.map(\.kind)) }
+        store.flush()
+        status = "Every puzzle is discovered."
+    }
+
+    func forgetDiscoveries() {
+        guard isActive, let store else { return }
+        // Solved Odyssey puzzles count as discoveries, so they go too.
+        store.editSave { save in
+            save.discoveredFamilies = nil
+            save.packsSolved = save.packsSolved?.filter { !Expedition.isExpedition($0.key) }
+        }
+        store.flush()
+        status = "Only the starting puzzles are discovered."
     }
 
     func resetExpedition() {

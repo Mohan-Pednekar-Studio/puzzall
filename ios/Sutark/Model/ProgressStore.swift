@@ -147,6 +147,9 @@ struct SaveData: Codable {
     var rulesSeen: Set<PuzzleKind>?
     /// Permanent one-time starter lesson receipt. Nil is an unclaimed older save.
     var initialTutorialClaimed: Bool?
+    /// Families discovered by solving them in Odyssey; the starting ones aren't stored.
+    /// Permanent: a progress reset and a lapsed membership both keep it.
+    var discoveredFamilies: Set<PuzzleKind>?
 }
 
 /// Something that writes to the save on its own, such as an open game. Before dev mode switches
@@ -176,6 +179,11 @@ final class ProgressStore {
     }
 
     private let defaults: UserDefaults
+    /// Bumped to ask for the discovery frontier; Odyssey shows it once per request.
+    var frontierRequest = 0
+    @ObservationIgnored var frontierHandled = 0
+    /// Tests turn discovery on or off without launch arguments.
+    @ObservationIgnored var discoveryOverride: Bool?
     /// The latest puzzle a friend hinted on, for a game that is open.
     private(set) var friendHintedPuzzle: String?
     /// A scratch reducer never writes defaults, announces externally or runs a debounced save.
@@ -752,7 +760,8 @@ final class ProgressStore {
                 throw CanonicalSyncError.invalidIntent
             }
             guard scratch.savedSession(id: result.puzzle.id) == nil else { throw CanonicalSyncError.invalidIntent }
-            let tokenCost = policy.attemptCost(entry.difficulty, retry: entry.retry)
+            let tokenCost = GameAdmission.cost(route, difficulty: entry.difficulty, retry: entry.retry,
+                                               store: scratch, policy: policy)
             switch payment {
             case .tokens:
                 cost = tokenCost
@@ -780,7 +789,8 @@ final class ProgressStore {
                   scratch.data.canonicalAttemptIDs?[id] == expectedAttempt else {
                 throw CanonicalSyncError.invalidIntent
             }
-            cost = policy.attemptCost(existing.puzzle.difficulty, retry: true)
+            cost = scratch.isFreeDiscovery(existing.packLevel) ? 0
+                : policy.attemptCost(existing.puzzle.difficulty, retry: true)
             guard scratch.spendTokens(cost) else { throw CanonicalSyncError.invalidIntent }
             result = GameSession(puzzle: existing.puzzle, dailyDay: existing.dailyDay, packLevel: existing.packLevel)
             scratch.data.canonicalHintOpenAttempts?.remove(expectedAttempt)
@@ -1359,6 +1369,10 @@ final class ProgressStore {
             }
         }
         if let level = session.packLevel {
+            // Only Odyssey discovers: a Daily trial, a league result or a collection doesn't.
+            if Expedition.isExpedition(level.packID), OdysseyDiscovery.destination(for: kind) != nil {
+                data.discoveredFamilies = (data.discoveredFamilies ?? []).union([kind])
+            }
             let firstSolve = !solvedLevels(in: level.packID).contains(level.index)
             markPackLevelSolved(level)
             if firstSolve {
@@ -1395,6 +1409,87 @@ final class ProgressStore {
             }.count
         }
         recordAchievement(.expeditionSitesExplored(count:count))
+    }
+
+    // MARK: Discovery
+
+    var discoveryEnabled: Bool {
+        !isCanonicalCandidate && (discoveryOverride ?? DevMode.discoveryAvailable)
+    }
+
+    var discoveredKinds: Set<PuzzleKind> {
+        OdysseyDiscovery.discovered(recorded: Self.recordedDiscoveries(in: data))
+    }
+
+    /// Stored discoveries, and every family with a solved Odyssey puzzle: a genuine solve counts
+    /// whenever it happened. The family is the last part of an Expedition pack ID.
+    static func recordedDiscoveries(in save: SaveData) -> Set<PuzzleKind> {
+        var found = save.discoveredFamilies ?? []
+        for (packID, solved) in save.packsSolved ?? [:] where !solved.isEmpty && Expedition.isExpedition(packID) {
+            if let name = packID.split(separator: ".").last, let kind = PuzzleKind(rawValue: String(name)),
+               OdysseyDiscovery.destination(for: kind) != nil {
+                found.insert(kind)
+            }
+        }
+        return found
+    }
+
+    var discoveredCount: Int { OdysseyDiscovery.catalogue.filter(discoveredKinds.contains).count }
+
+    /// Whether Atlas may start this family. Internal experiments are gated elsewhere.
+    func isDiscovered(_ kind: PuzzleKind) -> Bool {
+        !discoveryEnabled || !OdysseyDiscovery.isCatalogued(kind) || discoveredKinds.contains(kind)
+    }
+
+    /// Difficulties the player has actually solved, by family.
+    var clearedDifficulties: [PuzzleKind: Set<Difficulty>] {
+        data.stats.mapValues { record in
+            Set(Difficulty.allCases.filter {
+                (record.byDifficulty?[$0]?.solved ?? 0) > 0 || record.bestTimes[$0] != nil
+            })
+        }
+    }
+
+    var discoveryMarks: Int {
+        OdysseyDiscovery.marks(discovered: discoveredKinds, cleared: clearedDifficulties)
+    }
+
+    func discoveryState(_ destination: OdysseyDiscovery.Destination) -> OdysseyDiscovery.State {
+        OdysseyDiscovery.state(of: destination, discovered: discoveredKinds, cleared: clearedDifficulties)
+    }
+
+    /// Destinations whose free puzzle is open now.
+    var chartedDestinations: [OdysseyDiscovery.Destination] {
+        OdysseyDiscovery.destinations.filter { discoveryState($0) == .charted }
+    }
+
+    func discoveryRef(for kind: PuzzleKind) -> PackLevelRef {
+        OdysseyDiscovery.ref(for: kind, calibrated: calibratedSoloEnabled)
+    }
+
+    /// The first solve of a discovery puzzle costs nothing, retries included.
+    func isFreeDiscovery(_ ref: PackLevelRef?) -> Bool {
+        guard let ref, OdysseyDiscovery.parse(packID: ref.packID) != nil else { return false }
+        return !solvedLevels(in: ref.packID).contains(ref.index)
+    }
+
+    /// Unfinished solo games begun from Atlas, the latest first: not dailies, leagues or Odyssey.
+    /// A paid board counts before its first move.
+    var unfinishedAtlasGames: [GameSession] {
+        data.recentIDs.reversed().compactMap { data.inProgress[$0] }.filter { session in
+            guard !session.completed, session.dailyDay == nil, session.leagueAttempt == nil,
+                  ClockStart.isRunning(session) || data.paidSessionIDs?.contains(session.puzzle.id) == true
+            else { return false }
+            return session.packLevel.map { !Expedition.isExpedition($0.packID) } ?? true
+        }
+    }
+
+    /// What Atlas lists under Resume: the latest two, and every game of an undiscovered family,
+    /// which has no other way in.
+    var atlasResumeGames: [GameSession] {
+        unfinishedAtlasGames.enumerated()
+            .filter { $0.offset < 2 || !isDiscovered($0.element.puzzle.kind) }
+            .map(\.element)
     }
 
     // MARK: Packs
@@ -1573,6 +1668,12 @@ final class ProgressStore {
     }
 
     func isExpeditionSiteOpen(_ ref: PackLevelRef) -> Bool {
+        if let discovery = OdysseyDiscovery.parse(packID: ref.packID) {
+            guard ref.index == 0, let destination = OdysseyDiscovery.destination(for: discovery.kind) else { return false }
+            if hasStartedExpeditionSite(ref) { return true }
+            return discoveryEnabled && discovery.calibrated == calibratedSoloEnabled
+                && discoveryState(destination) == .charted
+        }
         if let id = JourneyAnomaly.mapID(of: ref.packID) {
             return expeditionCosmosIDs.contains(id) && Expedition.isOpen(ref, solved: expeditionSolved)
         }
@@ -2467,6 +2568,7 @@ final class ProgressStore {
         let voyageRewards = data.rewardedVoyages
         let honors = Dictionary(uniqueKeysWithValues: journeyHonors.map { ($0.id, $0) })
         let voyageStart = latestVoyageStart
+        let discoveries = Self.recordedDiscoveries(in: data)
         let league = data.league
         let latestHeadStartDay = data.dailyHeadStartLatestDay
         data = SaveData()
@@ -2478,6 +2580,7 @@ final class ProgressStore {
         data.initialTutorialClaimed = tutorialReceipt
         data.rewardedVoyages = voyageRewards
         data.journeyHonors = honors
+        data.discoveredFamilies = discoveries.isEmpty ? nil : discoveries
         data.latestVoyageStart = [voyageStart, latestVoyageStart].compactMap { $0 }.max()
         data.tokens = wallet // Core, Vault, rate and pending rollover survive a progress reset
         flush()

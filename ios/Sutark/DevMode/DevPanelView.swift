@@ -441,6 +441,13 @@ struct DevPanelView: View {
                 }
             }
             Button("Back to the start", role: .destructive) { dev.resetExpedition() }
+            if store.discoveryEnabled {
+                LabeledContent("Discovered",
+                               value: "\(store.discoveredCount) of \(OdysseyDiscovery.catalogue.count)")
+                Button("Discover the next puzzle") { dev.discoverNextFamily() }
+                Button("Discover every puzzle") { dev.discoverEveryFamily() }
+                Button("Forget discoveries", role: .destructive) { dev.forgetDiscoveries() }
+            }
         } header: {
             Text("\(store.journeyChapter.title) (\(store.expeditionOpenSystems)/\(store.expeditionCosmos.systems.count) systems charted)")
         } footer: {
