@@ -113,6 +113,11 @@ final class PuzzleReminderTests: XCTestCase {
         XCTAssertEqual(mondayProgress?.progress?.slots.map(\.family), ledger.announced.map(\.family))
         XCTAssertEqual(mondayProgress?.progress?.slots.map(\.mark), [.ready, .waiting, .waiting, .waiting, .waiting])
         XCTAssertEqual(mondayProgress?.progress?.next?.id, 1)
+        let tuesday = PuzzleReminderPolicy.league(ledger: ledger, entry: entry, joined: true, rankedAvailable: true,
+                                                 at: monday.addingTimeInterval(86400))
+        XCTAssertEqual(tuesday?.count, 1)
+        XCTAssertEqual(tuesday?.progress?.slots.prefix(2).map(\.mark), [.ready, .ready])
+        XCTAssertEqual(tuesday?.progress?.next?.id, 2, "Today's reminder must not label yesterday's still-playable slot as next")
         XCTAssertEqual(PuzzleReminderPolicy.league(ledger: ledger, entry: entry, joined: true, rankedAvailable: true, at: weekend)?.count, 5)
         XCTAssertNil(PuzzleReminderPolicy.league(ledger: ledger, entry: entry, joined: true, rankedAvailable: true, at: date("2027-01-04T00:00:00Z")))
         var played = ledger, receipt = entry

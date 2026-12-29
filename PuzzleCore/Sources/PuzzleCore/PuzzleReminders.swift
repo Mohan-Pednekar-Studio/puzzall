@@ -35,9 +35,15 @@ public struct PuzzleReminderProgress: Hashable, Sendable {
     }
     public let isLeague: Bool
     public let slots: [Slot]
-    public init(isLeague: Bool, slots: [Slot]) { self.isLeague = isLeague; self.slots = slots }
+    /// League reminders may prioritize today's released slot while still showing
+    /// older released, genuinely playable puzzles as ready rather than locked.
+    public let nextID: Int?
+    public init(isLeague: Bool, slots: [Slot], nextID: Int? = nil) {
+        self.isLeague = isLeague; self.slots = slots; self.nextID = nextID
+    }
     public var next: Slot? {
-        slots.first { $0.mark == .resume } ?? slots.first { $0.mark == .ready }
+        if let nextID { return slots.first { $0.id == nextID && $0.mark.actionable } }
+        return slots.first { $0.mark == .resume } ?? slots.first { $0.mark == .ready }
     }
     public var solved: Int { slots.filter { $0.mark == .solved }.count }
     public var title: String {
@@ -51,7 +57,7 @@ public struct PuzzleReminderProgress: Hashable, Sendable {
     }
     /// Stable, non-identifying visual fingerprint for same-request replacement.
     public var visualKey: String {
-        (isLeague ? "league:" : "daily:") + slots.map {
+        (isLeague ? "league:" : "daily:") + "\(next?.id ?? 0):" + slots.map {
             "\($0.id):\($0.family.rawValue):\($0.difficulty?.rawValue ?? "singular"):\($0.mark.rawValue)"
         }.joined(separator: ",")
     }
@@ -142,9 +148,10 @@ public enum PuzzleReminderPolicy {
             else if ready.contains(slot.number) { mark = active?.slot == slot ? .resume : .ready }
             else if slot.releasedOn > day { mark = .waiting }
             else if ledger.remaining(for: slot, entry: entry) == 0 { mark = .unavailable }
-            else { mark = .waiting }
+            else if ledger.available(slot, at: date.timeIntervalSince1970, entry: entry) { mark = .ready }
+            else { mark = .unavailable }
             return .init(id: slot.number, family: slot.family, difficulty: slot.tier.difficulty, mark: mark)
-        })
+        }, nextID: slots.first?.number ?? 0)
         return .init(count: slots.count, hasResume: active != nil && !slots.isEmpty,
                      expiresAt: min(weekEnd, dayEnd), progress: progress)
     }
