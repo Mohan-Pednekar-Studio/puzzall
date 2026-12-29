@@ -205,6 +205,22 @@ final class ProgressStore {
     var allowsCanonicalWeeklyPreview: Bool {
         isCanonicalProjection && league.rulesVersion == .weeklyScored
     }
+    var allowsLocalWeeklyPractice: Bool {
+        !isCanonicalCandidate && saveKey == Self.playerSaveKey && league.rulesVersion == .weeklyScored
+            && league.weeklyLedger?.isRanked == false && league.weeklyLedger?.allowsFirstEntryGrace == true
+    }
+    var needsLocalWeeklyPracticePreparation: Bool {
+        !isCanonicalCandidate && saveKey == Self.playerSaveKey && playerSeed != 0
+            && !league.rulesVersion.isScoreBased && league.weeklyLedger == nil && league.weeklyEntry == nil
+            && league.openAttempt(today: currentGameDay) == nil
+    }
+    func prepareLocalWeeklyPractice() {
+        guard allowsLocalWeeklyPractice || needsLocalWeeklyPracticePreparation, playerSeed != 0 else { return }
+        var next = league
+        let day = CanonicalCalendar.globalLeague.day(at: now())
+        guard next.prepareLocalWeeklyPractice(today: day, playerKey: playerSeed, legacyToday: currentGameDay) else { return }
+        applyLeagueSettlement(next, results: [])
+    }
     /// The clock, replaceable in tests. Set it with `setClock` where the screens should follow.
     @ObservationIgnored var now: () -> Date = ProgressStore.launchClock()
     /// Changes whenever `setClock` moves the clock, so screens can refresh their idea of today.
@@ -2229,6 +2245,7 @@ final class ProgressStore {
     /// clock, so nothing is written and the caller stops.
     @discardableResult
     func settleLeague(today: DayKey) async -> Bool {
+        if allowsLocalWeeklyPractice { prepareLocalWeeklyPractice(); return true }
         let generation = saveGeneration
         // Anything that changes meanwhile (a try started, a solve, another settle) wins, and the
         // settle runs again on top of it.
@@ -2341,7 +2358,7 @@ final class ProgressStore {
         var state = league
         state.join(today: today)
         if attempt.scored != nil {
-            guard (saveKey == Self.devSaveKey || (isCanonicalCandidate && !isCanonicalProjection && attempt.scored?.weekly != nil)), state.startScoredAttempt(attempt, today: today, at: now().timeIntervalSince1970) else { return false }
+            guard (saveKey == Self.devSaveKey || (allowsLocalWeeklyPractice && attempt.scored?.weekly != nil) || (isCanonicalCandidate && !isCanonicalProjection && attempt.scored?.weekly != nil)), state.startScoredAttempt(attempt, today: today, at: now().timeIntervalSince1970) else { return false }
             data.league = state
             flush()
             return true
@@ -2382,7 +2399,7 @@ final class ProgressStore {
         var state = league
         let counted: Bool
         if attempt.scored != nil {
-            guard saveKey == Self.devSaveKey || (isCanonicalCandidate && !isCanonicalProjection && attempt.scored?.weekly != nil) else { return false }
+            guard saveKey == Self.devSaveKey || (allowsLocalWeeklyPractice && attempt.scored?.weekly != nil) || (isCanonicalCandidate && !isCanonicalProjection && attempt.scored?.weekly != nil) else { return false }
             counted = state.recordScoredSolve(session, today: currentLeagueDay, at: now().timeIntervalSince1970)
         } else {
             counted = state.recordSolve(attempt, at: now().timeIntervalSince1970, played: session.elapsed,
@@ -2401,7 +2418,7 @@ final class ProgressStore {
     }
 
     func abandonScoredLeagueAttempt(_ attempt: LeagueAttempt) {
-        guard saveKey == Self.devSaveKey else { return }
+        guard saveKey == Self.devSaveKey || (allowsLocalWeeklyPractice && attempt.scored?.weekly != nil) else { return }
         var state = league
         guard state.abandonScoredAttempt(attempt, at: now().timeIntervalSince1970) else { return }
         data.league = state
