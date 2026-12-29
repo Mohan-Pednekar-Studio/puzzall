@@ -66,7 +66,7 @@ struct DailyLadder: View {
         let states = DailyChallenge.tiers.map { LevelState($0, day: day, open: open, store: store, purchases: purchases) }
         let state = states[DailyChallenge.tiers.firstIndex(of: level) ?? 0]
         let arrangement = navigation.isSide ? AnyLayout(PaneLayout(navigation: navigation, daily: true)) : AnyLayout(VStackLayout(spacing: 14))
-        arrangement {
+        return arrangement {
             LevelPicker(states: states, state: state) { pick($0) }
             LevelOrbit(day: day, state: state, settled: settled, reportsLaunchOrbit: reportsLaunchOrbit) { frame in
                 // While a journey carries the screen, its frame moves with it: keep the place it
