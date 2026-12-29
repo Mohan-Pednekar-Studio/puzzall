@@ -98,7 +98,7 @@ jobs:
             recipes.log
             singular.log
   guided:
-    if: github.event_name == 'pull_request' && github.event.label.name == 'measure-logical-difficulty-guided'
+    if: github.event_name == 'pull_request' && (github.event.label.name == 'measure-logical-difficulty-guided' || github.event.label.name == 'measure-logical-difficulty-rare')
     runs-on: ubuntu-latest
     container: swift:6.0-noble
     timeout-minutes: 35
@@ -109,15 +109,23 @@ jobs:
     env:
       LOGICAL_CALIBRATION_SHARD: ${{ matrix.shard }}
       LOGICAL_CALIBRATION_SHARDS: 4
-      LOGICAL_CALIBRATION_PROFILE: 1
+      LOGICAL_CALIBRATION_PROFILE: ${{ github.event.label.name == 'measure-logical-difficulty-guided' && 1 || 0 }}
       LOGICAL_CALIBRATION_GUIDED: 1
+      LOGICAL_CALIBRATION_RARE: ${{ github.event.label.name == 'measure-logical-difficulty-rare' && 1 || 0 }}
     steps:
       - uses: actions/checkout@v4
       - name: Test versioned calibrated profile and accepted-seed replay
+        if: github.event.label.name == 'measure-logical-difficulty-guided'
         shell: bash
         run: |
           set -euo pipefail
           swift test --package-path PuzzleCore -c release --filter CalibratedPuzzleGeneratorTests.testProfileQualificationIfRequested 2>&1 | tee profile.log
+      - name: Qualify rare Cosmic families with offline prewarming
+        if: github.event.label.name == 'measure-logical-difficulty-rare'
+        shell: bash
+        run: |
+          set -euo pipefail
+          swift test --package-path PuzzleCore -c release --filter CalibrationRareCosmicTrialsTests.testRareCosmicQualificationIfRequested 2>&1 | tee rare.log
       - name: Search procedurally for harder clue topologies
         shell: bash
         run: |
@@ -130,3 +138,4 @@ jobs:
           path: |
             profile.log
             guided.log
+            rare.log

@@ -23,7 +23,9 @@ public enum CalibratedPuzzleGenerator {
     }
 
     // Evidence: d624b352 1,200-board corpus; fb365f3c independent
-    // 156 recipe admission trials. Require both fresh trials to succeed.
+    // 156 recipe admission trials, followed by 219 versioned replay trials.
+    // Require both admission and all three replay trials to succeed. The
+    // single incomplete Queens Galactic pair remains a research candidate.
     // This is still provisional, especially for rare high-band recipes.
     private static let profile: [PuzzleKind: [Difficulty: [Source]]] = [
         .sudoku: [
@@ -102,7 +104,6 @@ public enum CalibratedPuzzleGenerator {
             .beginner: [.legacy(.beginner), .legacy(.easy), .legacy(.hard)],
             .easy: [.legacy(.medium), .legacy(.hard), .legacy(.expert)],
             .medium: [.legacy(.medium), .legacy(.hard), .legacy(.expert)],
-            .hard: [.legacy(.expert), .legacy(.hard)],
         ],
         .towerOfHanoi: [
             .easy: [.legacy(.beginner), .legacy(.easy), .legacy(.medium), .legacy(.hard), .legacy(.expert)],

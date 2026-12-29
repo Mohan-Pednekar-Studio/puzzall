@@ -16,10 +16,28 @@ enum CalibrationGuidedHighCandidates {
         guard [.knightsTour, .skyscrapers, .magicSquare, .takuzu, .nonogram].contains(kind),
               (1...32).contains(maximumMutations), totalBudget > 0 else { return nil }
         let nominal: Difficulty = (kind == .knightsTour || (kind == .magicSquare && !singular)) ? .hard : .expert
-        var current = PuzzleGenerator.generate(kind: kind, difficulty: nominal, seed: seed)
         var rng = SeededRandom(seed: Seeds.combine(seed, 0x475549444544))
         var remaining = totalBudget
+        let extended = singular && kind == .skyscrapers && seed.isMultiple(of: 2)
+        var current = extended ? extendedSkyscrapers(seed:seed,rng:&rng)
+            : PuzzleGenerator.generate(kind: kind, difficulty: nominal, seed: seed)
         var currentRank = -1
+        // Start exclusive search near an actual Cosmic proof instead of
+        // wasting every mutation on a low-band legacy candidate. This is
+        // still newly generated material, not a stored anchor puzzle.
+        if singular && !extended {
+            for index in 0..<12 {
+                guard remaining > 0 else { return nil }
+                let candidate = index == 0 ? current : PuzzleGenerator.generate(
+                    kind:kind,difficulty:nominal,seed:Seeds.combine(seed,0x434F534D4943,UInt64(index)))
+                let proof = LogicalDifficultyCalibration.assess(candidate,operationLimit:min(remaining,LogicalDifficultyCalibration.maxOperations))
+                remaining -= proof.proofOperations
+                if let band = proof.provisionalBand, let rank = Difficulty.allCases.firstIndex(of:band), rank > currentRank {
+                    current = candidate; currentRank = rank
+                }
+                if proof.provisionalBand == .expert { break }
+            }
+        }
         for ordinal in 0...maximumMutations {
             guard remaining > 0 else { return nil }
             let p: Puzzle
@@ -58,6 +76,32 @@ enum CalibrationGuidedHighCandidates {
         return nil
     }
 
+    /// A larger but still phone-legible Latin grid (8×8) gives the
+    /// existing visibility rules more interacting constraints. A valid
+    /// solution is constructed, then diversified by Latin intercalate
+    /// trades. Board size alone never qualifies it: the same exclusive
+    /// proof and independent validity rules still apply.
+    private static func extendedSkyscrapers(seed: UInt64, rng: inout SeededRandom) -> Puzzle {
+        let n = 8
+        let rows = rng.shuffled(Array(0..<n))
+        let cols = rng.shuffled(Array(0..<n))
+        let symbols = rng.shuffled(Array(1...n))
+        var solution = (0..<(n*n)).map { symbols[(rows[$0/n]+cols[$0%n])%n] }
+        for _ in 0..<160 {
+            let r = rng.shuffled(Array(0..<n)).prefix(2).map { $0 }
+            let c = rng.shuffled(Array(0..<n)).prefix(2).map { $0 }
+            let a = r[0]*n+c[0], b = r[0]*n+c[1], d = r[1]*n+c[0], e = r[1]*n+c[1]
+            if solution[a] == solution[e] && solution[b] == solution[d] && solution[a] != solution[b] {
+                solution.swapAt(a,b); solution.swapAt(d,e)
+            }
+        }
+        let clues = Skyscrapers.clues(n:n,solution:solution)
+        let known = Set(rng.shuffled(Array(solution.indices)).prefix(24))
+        let givens: [Int?] = solution.indices.map { known.contains($0) ? solution[$0] : nil }
+        return Puzzle(kind:.skyscrapers,difficulty:.expert,seed:seed,size:n,
+                      givens:givens,solution:solution,rowClues:clues.rows,columnClues:clues.cols)
+    }
+
     private static func mutate(_ p: Puzzle, seed: UInt64, rng: inout SeededRandom) -> Puzzle? {
         var givens = p.givens, solution = p.solution, rows = p.rowClues, cols = p.columnClues
         if p.kind == .nonogram {
@@ -86,9 +130,11 @@ enum CalibrationGuidedHighCandidates {
             let present = givens.indices.filter { givens[$0] != nil }
             let absent = givens.indices.filter { givens[$0] == nil }
             guard !present.isEmpty else { return nil }
-            let count = min(present.count,1+rng.int(below: 3))
+            let extended = p.kind == .skyscrapers && p.size > 7
+            let count = min(present.count,extended ? 2+rng.int(below: 4) : 1+rng.int(below: 3))
             let removals = rng.shuffled(present).prefix(count)
-            let additions = rng.int(below: 3) == 0 ? max(0,count-1) : count
+            let additions = extended ? rng.int(below: min(3,count+1))
+                : (rng.int(below: 3) == 0 ? max(0,count-1) : count)
             for cell in rng.shuffled(absent).prefix(additions) { givens[cell] = solution[cell] }
             for cell in removals { givens[cell] = nil }
         }
