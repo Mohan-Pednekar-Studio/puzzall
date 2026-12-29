@@ -5,6 +5,20 @@ import Foundation
 //
 // Paid access changes solo convenience and puzzle eligibility; competitive play stays equal.
 
+/// Award the permanent annual bonus only upon proof of a paid, unrevoked
+/// transaction for the purchaser's annual product. A free trial is still an
+/// active subscription but is not a paid annual charge. Expiration alone
+/// does not revoke a qualifying lifetime benefit.
+public enum AnnualEternityPolicy {
+    public static func qualifies(productID: String, annualProductID: String,
+                                 verified: Bool, charge: Decimal?, revoked: Bool,
+                                 purchaser: Bool) -> Bool {
+        guard verified, !revoked, purchaser, productID == annualProductID,
+              let charge, !charge.isNaN, charge > 0 else { return false }
+        return true
+    }
+}
+
 /// The free and paid split. Bundled as `Resources/store.json` and decodable from a downloaded
 /// copy, so the split can change without an app release. Prices live in the App Store.
 public struct StoreRules: Codable, Hashable, Sendable {
