@@ -36,11 +36,11 @@ const version=hash.digest('hex').slice(0,20)
 const files=paths.map(p=>'./'+relative(root,p).split(sep).join('/'))
 const payload=JSON.parse(await readFile(resolve(root,'engine/wasm-payload.json'),'utf8'))
 for(const file of [...shellFiles,'engine/index.js','engine/wasm-payload.json',...payload.parts.map(p=>'engine/'+p.file)])if(!files.includes('./'+file))throw Error('Missing offline runtime file '+file)
-if(files.includes('./engine/SutarkWeb.wasm'))throw Error('Raw WASM must not be deployed')
+if(files.includes('./engine/PentaStellarWeb.wasm'))throw Error('Raw WASM must not be deployed')
 await writeFile(resolve(root,'service-worker.js'), `// Generated from the exact staged static WebAssembly preview. Do not edit.
 const VERSION=${JSON.stringify(version)}, FILES=${JSON.stringify(files)}, CHECKS=${JSON.stringify(checks)}
 const scope=self.registration.scope
-const prefix='sutark-preview-'+scope+'-'
+const prefix='pentastellar-preview-'+scope+'-'
 const key=prefix+VERSION
 const pathsByURL=new Map(FILES.map(path=>[new URL(path,scope).pathname,path]))
 async function verifiedResponse(path){

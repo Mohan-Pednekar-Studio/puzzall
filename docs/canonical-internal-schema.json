@@ -1,19 +1,19 @@
 {
   "purpose": "Verified internal TestFlight private-only CloudKit schema deployed to isolated Production container; signed-device access pending",
-  "containerIdentifier": "iCloud.com.mohanpednekar.sutark.canonical-internal",
+  "containerIdentifier": "iCloud.com.mohanpednekar.pentastellar.canonical-internal",
   "database": "private",
   "environment": "Production",
-  "customZone": "SutarkCanonicalV1",
+  "customZone": "PentaStellarCanonicalV1",
   "recordTypes": {
-    "SutarkCanonicalStateV1": {
+    "PentaStellarCanonicalStateV1": {
       "fields": {"schema": "Int64", "payload": "Asset"},
       "recordName": "state-<hex SHA256 of sorted encoded CanonicalScope>"
     },
-    "SutarkCanonicalClockV1": {
+    "PentaStellarCanonicalClockV1": {
       "fields": {"nonce": "String"},
       "recordName": "state-<scope hash>-clock-<device UUID>"
     },
-    "SutarkLegacyClaimV1": {
+    "PentaStellarLegacyClaimV1": {
       "fields": {"ownerScope": "Bytes"},
       "recordName": "legacy-<hex SHA256 of legacy source bytes>"
     }

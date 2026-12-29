@@ -1,4 +1,4 @@
-name: Bootstrap Sutark TestFlight
+name: Bootstrap PentaStellar TestFlight
 # Explicitly requested, Linux-only. No build, review submission, or public invitation.
 on:
   workflow_dispatch:
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: sutark-testflight-bootstrap
+  group: pentastellar-testflight-bootstrap
   cancel-in-progress: false
 jobs:
   setup:
-    if: github.repository == 'mohanpednekar/sutark' && github.ref == 'refs/heads/main'
+    if: github.repository == 'mohanpednekar/pentastellar' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

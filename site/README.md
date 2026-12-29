@@ -1,16 +1,16 @@
-# SuTark public landing
+# PentaStellar public landing
 
-`site/` is the standalone information/status landing. Its Web & PWA link intentionally says Coming soon unless the game is included in the same verified deployment. Native statuses remain independent: No public TestFlight link until the fresh app has a verified eligible public build. The new App Store ID is 6853097681, not released; keep its link marked Coming soon.
+`site/` is the standalone information/status landing. Its Web & PWA link intentionally says Coming soon unless the game is included in the same verified deployment. Native statuses remain independent: No public TestFlight link until the fresh app has a verified eligible public build. The new App Store ID is 6853781340, not released; keep its link marked Coming soon.
 
 ## Stage the complete web beta
 
-Use the exact static `sutark-web-preview` artifact from a **fully green** web-preview run (including the nested Chromium/WebKit deployment gate). Verify the downloaded Actions ZIP digest against that run's artifact digest and extract it into a separate directory (for example `web/dist`). Record the SHA-256 of its generated `service-worker.js` and `_headers` as trusted inputs from that verified artifact. Do not use a stale preview or regenerate the worker after testing.
+Use the exact static `pentastellar-web-preview` artifact from a **fully green** web-preview run (including the nested Chromium/WebKit deployment gate). Verify the downloaded Actions ZIP digest against that run's artifact digest and extract it into a separate directory (for example `web/dist`). Record the SHA-256 of its generated `service-worker.js` and `_headers` as trusted inputs from that verified artifact. Do not use a stale preview or regenerate the worker after testing.
 
 From the repository root, run:
 
 ```sh
 node tools/assemble-site.mjs --ready --site site --web web/dist \
-  --out /tmp/sutark-public-beta \
+  --out /tmp/pentastellar-public-beta \
   --worker-sha256 VERIFIED_WORKER_SHA256 \
   --headers-sha256 VERIFIED_HEADERS_SHA256
 ```
@@ -30,6 +30,6 @@ The privacy page covers the informational website and browser beta where availab
 
 ## Automatic updates
 
-The Linux **Sutark web preview** workflow now checks each relevant main update as a public-beta candidate, runs the real Swift engine and visible browser tests, and stages the exact checked runtime with this assembler. An internal experiment cannot pass the assembly gate. After all browser gates and assembly succeed, a separate, write-scoped job updates only the generated `sutark-web-public` hosting branch, and only after the repository is renamed and `SUTARK_PUBLIC_WEB_READY=true` has been deliberately configured for the verified new hosting project. The `public/` directory is the Cloudflare Pages output, with no build command or backend. Create a separate Cloudflare Pages project with `sutark-web-public` as its production branch, retaining the prior project and its `web-public` branch unchanged. Disable preview deployments from unrelated source branches on the new project. Keep `SUTARK_PUBLIC_WEB_READY` unset or false until the new hosting project is configured and isolated; verify the checked first deployment at the new origin before changing public links or custom host routing. Never rebind the prior project to the new branch. Never publish source `site/` alone or configure a raw main deployment.
+The Linux **PentaStellar web preview** workflow now checks each relevant main update as a public-beta candidate, runs the real Swift engine and visible browser tests, and stages the exact checked runtime with this assembler. An internal experiment cannot pass the assembly gate. After all browser gates and assembly succeed, a separate, write-scoped job updates only the generated `pentastellar-web-public` hosting branch, and only after the repository is renamed and `PENTASTELLAR_PUBLIC_WEB_READY=true` has been deliberately configured for the verified new hosting project. The `public/` directory is the Cloudflare Pages output, with no build command or backend. Create a separate Cloudflare Pages project with `pentastellar-web-public` as its production branch, retaining the prior project and its `web-public` branch unchanged. Disable preview deployments from unrelated source branches on the new project. Keep `PENTASTELLAR_PUBLIC_WEB_READY` unset or false until the new hosting project is configured and isolated; verify the checked first deployment at the new origin before changing public links or custom host routing. Never rebind the prior project to the new branch. Never publish source `site/` alone or configure a raw main deployment.
 
 The generated `/web/release-features.json` records the checked source commit and public beta eligibility. Both clients use the released PuzzleCore catalogue; the browser omits internal puzzles, dev controls, mock or real purchases, test/live ads, native sync and ranked competition. Local practice remains separate from official rankings. Public iOS beta timing and native-only capabilities are independent. A main update that fails any web gate leaves the last public artifact intact.

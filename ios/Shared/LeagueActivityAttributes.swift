@@ -14,5 +14,5 @@ struct LeagueActivityAttributes: ActivityAttributes {
     let token: String
     let league: League
 
-    var resumeURL: URL? { URL(string: "sutark://league-attempt/\(token)") }
+    var resumeURL: URL? { URL(string: "pentastellar://league-attempt/\(token)") }
 }

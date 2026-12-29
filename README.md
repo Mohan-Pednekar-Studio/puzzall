@@ -1,8 +1,8 @@
-# SuTark
+# PentaStellar
 
 **A universe of logic puzzles.**
 
-SuTark brings classic logic, number, spatial and strategy puzzles together in one cosmic journey. Explore puzzle worlds, build a daily streak, discover new star systems and practice for weekly League play. New puzzles are generated from seeds, so there is always another challenge waiting.
+PentaStellar brings classic logic, number, spatial and strategy puzzles together in one cosmic journey. Explore puzzle worlds, build a daily streak, discover new star systems and practice for weekly League play. New puzzles are generated from seeds, so there is always another challenge waiting.
 
 ## What you can play
 
@@ -28,16 +28,16 @@ Puzzles are generated and validated on-device. Grid puzzles are checked for a un
 
 Play with pencil notes, contextual hints, checks and undo in solo modes. Higher difficulties are earned through play. League puzzles have their own rules, without hints or checks; undo carries a time penalty that increases in the higher leagues.
 
-Photons power solo attempts and assistance. The rechargeable Photon Core is what you spend; the Vault holds reserve Photons that can be transferred manually. Nirantar (निरंतर) is the one-time purchase for Eternity, which unlocks premium puzzle content permanently. Anant (अनंत) is the Infinity subscription, which includes that content while active and adds ongoing benefits. The annual Anant purchase retains Eternity after expiry unless refunded. Free, Eternity and Infinity can be compared in one place. TestFlight purchases go through Apple's sandbox and charge nothing; the ad is still a placeholder.
+Photons power solo attempts and assistance. The rechargeable Photon Core is what you spend; the Vault holds reserve Photons that can be transferred manually. Eternity is the one-time purchase, which unlocks premium puzzle content permanently. Infinity is the subscription, which includes that content while active and adds ongoing benefits. The annual Infinity purchase retains Eternity after expiry unless refunded. Free, Eternity and Infinity can be compared in one place. TestFlight purchases go through Apple's sandbox and charge nothing; the ad is still a placeholder.
 
-SuTark is designed for iPhone and iPad, with adaptive layouts, VoiceOver labels, Reduce Motion support, sound and haptic feedback. Home and Lock Screen widgets show today's challenges and your streak, and a Live Activity follows a daily puzzle in progress. On a Mac with Apple silicon it runs in a resizable window, and number puzzles play from the keyboard, there and on an iPad with one. The Apple Watch companion offers quick, one-handed mini puzzles, using touch gestures and the Digital Crown.
+PentaStellar is designed for iPhone and iPad, with adaptive layouts, VoiceOver labels, Reduce Motion support, sound and haptic feedback. Home and Lock Screen widgets show today's challenges and your streak, and a Live Activity follows a daily puzzle in progress. On a Mac with Apple silicon it runs in a resizable window, and number puzzles play from the keyboard, there and on an iPad with one. The Apple Watch companion offers quick, one-handed mini puzzles, using touch gestures and the Digital Crown.
 
 ## Availability
 
 | Platform | Status |
 | --- | --- |
-| iPhone and iPad (iOS/iPadOS 17+) | Fresh identity; internal TestFlight pending first signed SuTark build |
-| Apple Watch (watchOS 10+) | Companion included in source; first signed SuTark delivery pending |
+| iPhone and iPad (iOS/iPadOS 17+) | Fresh identity; internal TestFlight pending first signed PentaStellar build |
+| Apple Watch (watchOS 10+) | Companion included in source; first signed PentaStellar delivery pending |
 | Web | [Browser/PWA beta source](web/README.md); new domain deployment pending verified release |
 | Android | Planned; not released |
 
@@ -47,7 +47,7 @@ An optional Watch-only diagnostic uses the same central macOS admission lease. R
 
 ## Getting started as a developer
 
-SuTark uses a reusable, platform-neutral Swift puzzle engine and a native SwiftUI app.
+PentaStellar uses a reusable, platform-neutral Swift puzzle engine and a native SwiftUI app.
 
 ### Run the engine tests
 
@@ -64,10 +64,10 @@ Install Xcode 16 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen),
 ```sh
 cd ios
 xcodegen generate
-open Sutark.xcodeproj
+open PentaStellar.xcodeproj
 ```
 
-Select your development team in Signing & Capabilities and run the iOS or Watch target. The native targets, project and displayed name use the fresh SuTark identity. Preproduction state is not imported from the previous app or website.
+Select your development team in Signing & Capabilities and run the iOS or Watch target. The native targets, project and displayed name use the fresh PentaStellar identity. Preproduction state is not imported from the previous app or website.
 
 ### Repository
 

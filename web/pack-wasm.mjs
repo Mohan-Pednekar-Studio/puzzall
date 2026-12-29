@@ -5,7 +5,7 @@ import {resolve} from 'node:path'
 import {createHash} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
 const root=resolve('dist/engine')
-const path=resolve(root,'SutarkWeb.wasm'),packed=resolve(root,'SutarkWeb.wasm.gz')
+const path=resolve(root,'PentaStellarWeb.wasm'),packed=resolve(root,'PentaStellarWeb.wasm.gz')
 const source=await readFile(path),gzip=await readFile(packed)
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 if(!source.length||source.length>256*1024*1024)throw Error('Unsupported native WASM size')

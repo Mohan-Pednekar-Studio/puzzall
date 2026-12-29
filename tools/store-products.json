@@ -1,19 +1,19 @@
 {
-  "subscriptionGroup": { "referenceName": "SuTark Infinity", "name": "Anant - Infinity" },
+  "subscriptionGroup": { "referenceName": "PentaStellar Infinity", "name": "Infinity" },
   "subscriptions": [
-    { "productId": "com.mohanpednekar.sutark.plus.monthly", "name": "Anant - Infinity Monthly", "period": "ONE_MONTH", "price": "2.99",
+    { "productId": "com.mohanpednekar.pentastellar.plus.monthly", "name": "Infinity Monthly", "period": "ONE_MONTH", "price": "2.99",
       "description": "More Photons, no ads, premium puzzles" },
-    { "productId": "com.mohanpednekar.sutark.plus.yearly", "name": "Anant - Infinity Annual", "period": "ONE_YEAR", "price": "24.99",
+    { "productId": "com.mohanpednekar.pentastellar.plus.yearly", "name": "Infinity Annual", "period": "ONE_YEAR", "price": "24.99",
       "description": "Infinity for a year, plus Eternity to keep" }
   ],
   "purchases": [
-    { "productId": "com.mohanpednekar.sutark.odyssey", "name": "Nirantar - Eternity", "type": "NON_CONSUMABLE", "price": "9.99",
+    { "productId": "com.mohanpednekar.pentastellar.odyssey", "name": "Eternity", "type": "NON_CONSUMABLE", "price": "9.99",
       "description": "Premium puzzle content, yours to keep" },
-    { "productId": "com.mohanpednekar.sutark.photons.glimmer", "name": "Glimmer", "type": "CONSUMABLE", "price": "0.99",
+    { "productId": "com.mohanpednekar.pentastellar.photons.glimmer", "name": "Glimmer", "type": "CONSUMABLE", "price": "0.99",
       "description": "50 Photons for your Vault" },
-    { "productId": "com.mohanpednekar.sutark.photons.beam", "name": "Beam", "type": "CONSUMABLE", "price": "3.99",
+    { "productId": "com.mohanpednekar.pentastellar.photons.beam", "name": "Beam", "type": "CONSUMABLE", "price": "3.99",
       "description": "250 Photons for your Vault" },
-    { "productId": "com.mohanpednekar.sutark.photons.flare", "name": "Flare", "type": "CONSUMABLE", "price": "9.99",
+    { "productId": "com.mohanpednekar.pentastellar.photons.flare", "name": "Flare", "type": "CONSUMABLE", "price": "9.99",
       "description": "1,000 Photons for your Vault" }
   ]
 }

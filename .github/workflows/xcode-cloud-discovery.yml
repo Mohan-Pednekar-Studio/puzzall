@@ -8,7 +8,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   discover:
-    if: github.repository == 'mohanpednekar/sutark' && github.ref == 'refs/heads/main'
+    if: github.repository == 'mohanpednekar/pentastellar' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

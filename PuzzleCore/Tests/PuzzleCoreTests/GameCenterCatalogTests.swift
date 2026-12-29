@@ -32,10 +32,10 @@ final class GameCenterCatalogTests: XCTestCase {
             + catalog.activities.map(\.id) + catalog.challenges.map(\.id)
             + catalog.challenges.map(\.leaderboard)
         XCTAssertFalse(ids.isEmpty)
-        XCTAssertTrue(ids.allSatisfy { $0.hasPrefix("sutark.") })
-        XCTAssertEqual(GameCenterCatalog.bestStreakLeaderboardID, "sutark.streak.best")
-        XCTAssertEqual(GameCenterCatalog.todayActivityID, "sutark.activity.today")
-        XCTAssertEqual(GameCenterCatalog.leagueActivityID, "sutark.activity.league")
+        XCTAssertTrue(ids.allSatisfy { $0.hasPrefix("pentastellar.") })
+        XCTAssertEqual(GameCenterCatalog.bestStreakLeaderboardID, "pentastellar.streak.best")
+        XCTAssertEqual(GameCenterCatalog.todayActivityID, "pentastellar.activity.today")
+        XCTAssertEqual(GameCenterCatalog.leagueActivityID, "pentastellar.activity.league")
     }
 
     func testCatalogWordingFollowsTheApp() {

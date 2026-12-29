@@ -31,9 +31,9 @@
     "keyEveryDays": 7
   },
   "products": {
-    "plusMonthly": "com.mohanpednekar.sutark.plus.monthly",
-    "plusYearly": "com.mohanpednekar.sutark.plus.yearly",
-    "packPrefix": "com.mohanpednekar.sutark.pack.",
-    "odyssey": "com.mohanpednekar.sutark.odyssey"
+    "plusMonthly": "com.mohanpednekar.pentastellar.plus.monthly",
+    "plusYearly": "com.mohanpednekar.pentastellar.plus.yearly",
+    "packPrefix": "com.mohanpednekar.pentastellar.pack.",
+    "odyssey": "com.mohanpednekar.pentastellar.odyssey"
   }
 }

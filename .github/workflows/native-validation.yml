@@ -26,16 +26,16 @@ jobs:
     outputs:
       attempt: ${{ steps.admit.outputs.attempt }}
     steps:
-      - name: Verify fresh Sutark release identity before Mac admission
+      - name: Verify fresh PentaStellar release identity before Mac admission
         env:
-          APP_BUNDLE: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.sutark' }}
-          DEV_GROUP: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Sutark Dev' }}
-          NIGHTLY_GROUP: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'Sutark Nightly' }}
+          APP_BUNDLE: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.pentastellar' }}
+          DEV_GROUP: ${{ vars.TESTFLIGHT_DEV_GROUP || 'PentaStellar Dev' }}
+          NIGHTLY_GROUP: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'PentaStellar Nightly' }}
         run: |
-          test "$GITHUB_REPOSITORY" = mohanpednekar/sutark
-          test "$APP_BUNDLE" = com.mohanpednekar.sutark
-          test "$DEV_GROUP" = 'Sutark Dev'
-          test "$NIGHTLY_GROUP" = 'Sutark Nightly'
+          test "$GITHUB_REPOSITORY" = mohanpednekar/pentastellar
+          test "$APP_BUNDLE" = com.mohanpednekar.pentastellar
+          test "$DEV_GROUP" = 'PentaStellar Dev'
+          test "$NIGHTLY_GROUP" = 'PentaStellar Nightly'
       - id: admit
         uses: mohanpednekar/.github/actions/mac-admission@c0d77a668d6353e35ab4d1fc9d43cda1a06c0b56
         with:
@@ -98,9 +98,9 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         with:
           command: promote-exact
-          bundle-id: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.sutark' }}
-          dev-group: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Sutark Dev' }}
-          nightly-group: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'Sutark Nightly' }}
+          bundle-id: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.pentastellar' }}
+          dev-group: ${{ vars.TESTFLIGHT_DEV_GROUP || 'PentaStellar Dev' }}
+          nightly-group: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'PentaStellar Nightly' }}
           version: ${{ needs.pin.outputs.version }}
           build: ${{ needs.pin.outputs.build }}
       - name: Record exact successful native validation and Nightly assignment

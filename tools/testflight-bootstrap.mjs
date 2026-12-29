@@ -1,18 +1,18 @@
-// Fresh Sutark TestFlight groups only. No build assignment, public link, metadata or review submission.
+// Fresh PentaStellar TestFlight groups only. No build assignment, public link, metadata or review submission.
 // Apple API:
 // https://developer.apple.com/documentation/appstoreconnectapi/beta-groups
 // https://developer.apple.com/documentation/appstoreconnectapi/post-v1-betagroups-_id_-relationships-betatesters
 import { token } from './game-center-setup.mjs'
 import { pathToFileURL } from 'node:url'
 const api='https://api.appstoreconnect.apple.com'
-export const APP_ID='6853097681', BUNDLE='com.mohanpednekar.sutark'
+export const APP_ID='6853781340', BUNDLE='com.mohanpednekar.pentastellar'
 // Existing historical internal Release Candidate is deliberately ignored. This
 // bootstrap never modifies or deletes legacy groups or distributes builds.
 const groups=[
-  {name:'Sutark Dev',isInternalGroup:true,hasAccessToAllBuilds:true},
-  {name:'Sutark Nightly',isInternalGroup:true,hasAccessToAllBuilds:false},
-  {name:'Sutark RC',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:false},
-  {name:'Sutark Public',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:false}
+  {name:'PentaStellar Dev',isInternalGroup:true,hasAccessToAllBuilds:false},
+  {name:'PentaStellar Nightly',isInternalGroup:true,hasAccessToAllBuilds:false},
+  {name:'PentaStellar RC',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:false},
+  {name:'PentaStellar Public',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:false}
 ]
 const collection=async(request,path)=>{
   const result=[],seen=new Set()

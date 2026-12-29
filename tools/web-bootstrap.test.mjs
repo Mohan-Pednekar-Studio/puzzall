@@ -4,11 +4,12 @@ import {readFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 
-test('one-time bootstrap is manual-only, isolated and refuses an existing ref',()=>{
-  const workflow=readFileSync(new URL('../.github/workflows/bootstrap-sutark-web.yml',import.meta.url),'utf8')
+test('the historical bootstrap cannot publish any old app artifact as PentaStellar',()=>{
+  const workflow=readFileSync(new URL('../.github/workflows/bootstrap-pentastellar-web.yml',import.meta.url),'utf8')
   assert.match(workflow,/on:\s*workflow_dispatch:/)
   assert.doesNotMatch(workflow,/^  (?:push|schedule|pull_request):/m)
-  for(const fence of ["github.repository == 'mohanpednekar/sutark'", "github.ref == 'refs/heads/main'", "inputs.confirm_isolated_hosting == 'STAGE SUTARK ONLY'", "vars.SUTARK_PUBLIC_WEB_READY != 'true'", 'test "$rc" = 2','--force-with-lease=refs/heads/sutark-web-public:', 'refs/heads/web-public','bootstrap-origin.git','bash tools/publish-web-branch.sh'])assert.ok(workflow.includes(fence),fence)
+  assert.match(workflow,/contents: read/)
+  assert.doesNotMatch(workflow,/contents: write|git push|gh api|publish-web-branch|52325053289/)
 })
 
 test('bootstrap rejects ambiguous provenance, archive paths and changed beta profile before extraction',()=>{

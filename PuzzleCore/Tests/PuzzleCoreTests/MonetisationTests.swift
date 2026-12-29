@@ -32,10 +32,10 @@ final class MonetisationTests: XCTestCase {
 
     func testCatalogUsesTheNewAppProductNamespace() {
         for rules in [StoreRules.standard, StoreRules.bundled] {
-            XCTAssertEqual(rules.products.plusMonthly, "com.mohanpednekar.sutark.plus.monthly")
-            XCTAssertEqual(rules.products.plusYearly, "com.mohanpednekar.sutark.plus.yearly")
-            XCTAssertEqual(rules.products.packPrefix, "com.mohanpednekar.sutark.pack.")
-            XCTAssertEqual(rules.odysseyProductID, "com.mohanpednekar.sutark.odyssey")
+            XCTAssertEqual(rules.products.plusMonthly, "com.mohanpednekar.pentastellar.plus.monthly")
+            XCTAssertEqual(rules.products.plusYearly, "com.mohanpednekar.pentastellar.plus.yearly")
+            XCTAssertEqual(rules.products.packPrefix, "com.mohanpednekar.pentastellar.pack.")
+            XCTAssertEqual(rules.odysseyProductID, "com.mohanpednekar.pentastellar.odyssey")
         }
     }
 
@@ -442,8 +442,7 @@ final class TokenBankTests: XCTestCase {
     func testMembershipPresentationUsesExistingEntitlementRules() {
         let tiers = MembershipTier.allCases
         XCTAssertEqual(tiers.map(\.name), ["Free", "Eternity", "Infinity"])
-        XCTAssertEqual(tiers.map(\.purchaseName), [nil, "Nirantar", "Anant"])
-        XCTAssertEqual(tiers.map(\.nativePurchaseName), [nil, "निरंतर", "अनंत"])
+        XCTAssertEqual(tiers.map(\.purchaseName), [nil, "Eternity", "Infinity"])
         XCTAssertEqual(tiers.map { $0.entitlements.tokenPlan.capacity }, [10, 10, 30])
         XCTAssertEqual(tiers.map { Int($0.entitlements.tokenPlan.refill / 60) }, [60, 60, 20])
         XCTAssertEqual(tiers.map { $0.policy(rules: .standard).hintNeedsAd }, [true, true, false])

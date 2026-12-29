@@ -24,7 +24,7 @@ final class AchievementTests: XCTestCase {
         ])
         XCTAssertEqual(Achievements.all.map(\.id), AchievementID.allCases)
         XCTAssertEqual(Set(Achievements.all.map(\.title)).count, Achievements.all.count)
-        XCTAssertEqual(Achievements.info(.piInTheSky).gameCenterID, "sutark.achievement.piInTheSky")
+        XCTAssertEqual(Achievements.info(.piInTheSky).gameCenterID, "pentastellar.achievement.piInTheSky")
     }
 
     func testFirstSolveEarnsFirstLightOnce() {

@@ -2,7 +2,7 @@
 
 `SkySharing` (iOS) publishes a player's `PublicSky` (reward days only, no name) when they turn on
 *Share my sky* under Friends, and reads friends' skies. It uses the **public** database of
-`iCloud.com.mohanpednekar.sutark.canonical-internal`, so only internal builds have it.
+`iCloud.com.mohanpednekar.pentastellar.canonical-internal`, so only internal builds have it.
 
 ## Schema
 

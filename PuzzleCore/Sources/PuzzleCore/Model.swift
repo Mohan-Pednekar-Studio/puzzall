@@ -292,7 +292,7 @@ public enum PuzzleKind: String, Codable, CaseIterable, Sendable, Identifiable {
         case .takuzu: "Created by Peter De Schepper and Frank Coussement in Belgium, and separately by Adolfo Zanellati."
         case .cageMath:
             "Based on the puzzle known as KenKen, created by Tetsuya Miyamoto. KenKen is a trademark of KenKen Puzzle LLC. "
-                + "Sutark is not affiliated with or endorsed by KenKen Puzzle LLC."
+                + "PentaStellar is not affiliated with or endorsed by KenKen Puzzle LLC."
         default: nil
         }
     }
@@ -314,9 +314,9 @@ public enum Difficulty: String, Codable, CaseIterable, Sendable, Identifiable, C
     case easy
     /// Stellar.
     case medium
-    /// Galactic, in Sutark Infinity.
+    /// Galactic, in PentaStellar Infinity.
     case hard
-    /// Cosmic, in Sutark Infinity.
+    /// Cosmic, in PentaStellar Infinity.
     case expert
 
     public var id: String { rawValue }

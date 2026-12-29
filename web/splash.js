@@ -46,7 +46,6 @@ export function createStartupSplash(){
   const word=document.getElementById('startupWord')
   const wipe=document.getElementById('startupLatinWipe')
   const light=document.getElementById('startupLatinLight')
-  const hindi=document.getElementById('startupHindi')
   const subtitle=document.getElementById('startupSubtitle')
   const comet=document.getElementById('startupComet')
   const media=matchMedia('(prefers-reduced-motion: reduce)')
@@ -64,11 +63,9 @@ export function createStartupSplash(){
     }
     word.style.opacity=String(smooth(segment(value,.40,.46)));word.style.transform='none'
     const latin=smooth(segment(value,.43,.81))
-    wipe.setAttribute('width',String(1050*latin))
-    light.setAttribute('x',String(388+1050*latin-60))
+    wipe.setAttribute('width',String(1200*latin))
+    light.setAttribute('x',String(1200*latin-60))
     light.setAttribute('opacity',String(smooth(clamp(latin/.10))*smooth(clamp((1-latin)/.12))))
-    const hindiProgress=smooth(segment(value,.74,.923))
-    hindi.style.opacity=String(hindiProgress);hindi.style.transform='translateY('+4*(1-hindiProgress)+'px)'
     const subtitleProgress=smooth(segment(value,.88,1))
     subtitle.style.opacity=String(subtitleProgress)
     comet.style.opacity=String(smooth(segment(value,.90,1)))
