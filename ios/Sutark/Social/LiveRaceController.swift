@@ -14,6 +14,7 @@ final class LiveRaceController: NSObject, GKMatchDelegate {
     private(set) var opponentName = "Your opponent"
     @ObservationIgnored private let match: GKMatch
     @ObservationIgnored private let offer: SharedPuzzle
+    @ObservationIgnored private let accountScope: SocialAccountScope?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var hello: Task<Void, Never>?
     @ObservationIgnored private var started: Date?
@@ -21,7 +22,9 @@ final class LiveRaceController: NSObject, GKMatchDelegate {
     init(match: GKMatch, offer: SharedPuzzle) {
         self.match = match
         self.offer = offer
-        race = LiveRace(me: GKLocalPlayer.local.gamePlayerID, opponent: "", offer: offer)
+        let scope = GameCenter.accountScope
+        self.accountScope = scope
+        race = LiveRace(me: scope?.identity ?? "", opponent: "", offer: offer)
         super.init()
         match.delegate = self
         if match.expectedPlayerCount == 0, let peer = match.players.first {
@@ -29,27 +32,33 @@ final class LiveRaceController: NSObject, GKMatchDelegate {
         }
     }
 
+    private var accountIsCurrent: Bool {
+        guard let accountScope else { return false }
+        return GameCenter.isCurrent(accountScope) && race.me == accountScope.identity
+    }
+
     /// The other player can connect after the match is handed over; who picks the puzzle
     /// depends on knowing them.
     private func adopt(id: String, name: String) {
-        guard race.opponent.isEmpty, race.phase == .waiting else { return }
+        guard accountIsCurrent, race.opponent.isEmpty, race.phase == .waiting else { return }
         opponentName = name
-        race = LiveRace(me: GKLocalPlayer.local.gamePlayerID, opponent: id, offer: offer)
+        race = LiveRace(me: race.me, opponent: id, offer: offer)
     }
 
-    var isLocked: Bool { countdown != nil || race.mySeconds != nil || race.phase != .playing }
+    var isLocked: Bool { !accountIsCurrent || countdown != nil || race.mySeconds != nil || race.phase != .playing }
 
     /// Says hello until the other side has answered with the start.
     func begin() {
+        guard accountIsCurrent else { return }
         hello?.cancel()
         hello = Task { [weak self] in
             for _ in 0..<30 {
-                guard let self, !Task.isCancelled, self.race.phase == .waiting else { return }
+                guard let self, !Task.isCancelled, self.accountIsCurrent, self.race.phase == .waiting else { return }
                 if !self.race.opponent.isEmpty { self.send(self.race.opening) }
                 try? await Task.sleep(for: .seconds(1))
             }
             // Nobody answered.
-            guard !Task.isCancelled, let self, self.race.phase == .waiting else { return }
+            guard !Task.isCancelled, let self, self.accountIsCurrent, self.race.phase == .waiting else { return }
             self.dropped()
         }
     }
@@ -58,7 +67,7 @@ final class LiveRaceController: NSObject, GKMatchDelegate {
     func leave() {
         task?.cancel()
         hello?.cancel()
-        if race.mySeconds == nil { send(race.forfeit()) }
+        if accountIsCurrent, race.mySeconds == nil { send(race.forfeit()) }
         match.delegate = nil
         // A moment for the last message to leave.
         let match = match
@@ -69,7 +78,7 @@ final class LiveRaceController: NSObject, GKMatchDelegate {
     }
 
     func perform(_ action: CanonicalBoardAction) -> Bool {
-        guard !isLocked, var session else { return false }
+        guard accountIsCurrent, !isLocked, var session else { return false }
         // The real time, even before the next tick after coming back to the app.
         if let started { session.elapsed = Date.now.timeIntervalSince(started) }
         guard let next = action.played(on: session) else { return false }
@@ -93,6 +102,7 @@ final class LiveRaceController: NSObject, GKMatchDelegate {
     }
 
     private func send(_ messages: [LiveRace.Message]) {
+        guard accountIsCurrent else { return }
         for message in messages {
             guard let data = try? JSONEncoder().encode(message) else { continue }
             try? match.sendData(toAllPlayers: data, with: .reliable)
@@ -100,13 +110,14 @@ final class LiveRaceController: NSObject, GKMatchDelegate {
     }
 
     private func received(_ data: Data) {
-        guard data.count < 4096, let message = try? JSONDecoder().decode(LiveRace.Message.self, from: data) else { return }
+        guard accountIsCurrent, data.count < 4096, let message = try? JSONDecoder().decode(LiveRace.Message.self, from: data) else { return }
         send(race.receive(message))
         stopIfOver()
         startIfReady()
     }
 
     private func dropped() {
+        guard accountIsCurrent else { return }
         race.disconnected()
         stopIfOver()
     }
@@ -120,7 +131,7 @@ final class LiveRaceController: NSObject, GKMatchDelegate {
     }
 
     private func startIfReady() {
-        guard task == nil, race.phase == .playing, let shared = race.puzzle else { return }
+        guard accountIsCurrent, task == nil, race.phase == .playing, let shared = race.puzzle else { return }
         hello?.cancel()
         countdown = ClockStart.multiplayer.countdownSeconds
         task = Task { [weak self] in
@@ -128,21 +139,21 @@ final class LiveRaceController: NSObject, GKMatchDelegate {
             let board = Task.detached(priority: .userInitiated) { shared.puzzle() }
             var left = ClockStart.multiplayer.countdownSeconds
             while left > 0 {
-                guard let self, !Task.isCancelled else { return }
+                guard let self, !Task.isCancelled, self.accountIsCurrent else { return }
                 self.countdown = left
                 Haptics.shared.play(.countdownTick)
                 try? await Task.sleep(for: .seconds(1))
                 left -= 1
             }
             let puzzle = await board.value
-            guard let self, !Task.isCancelled, let puzzle else { return }
+            guard let self, !Task.isCancelled, self.accountIsCurrent, let puzzle else { return }
             self.session = GameSession(puzzle: puzzle)
             self.countdown = nil
             self.started = .now
             Haptics.shared.play(.countdownGo)
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
-                guard !Task.isCancelled, let started = self.started, var s = self.session, !s.completed else { return }
+                guard !Task.isCancelled, self.accountIsCurrent, let started = self.started, var s = self.session, !s.completed else { return }
                 // The real time since the start, so leaving the app never helps.
                 s.elapsed = Date.now.timeIntervalSince(started)
                 self.session = s

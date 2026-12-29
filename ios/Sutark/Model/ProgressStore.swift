@@ -2172,9 +2172,9 @@ final class ProgressStore {
 
     /// Brings a shared sky up to date. Only the player's own save is ever shared.
     private func shareSky() {
-        guard reportsToFriends else { return }
+        guard reportsToFriends, let scope = SkySharing.captureScope() else { return }
         let sky = publicSky(today: currentGameDay)
-        Task { await SkySharing.publish(sky) }
+        Task { await SkySharing.publish(sky, scope: scope) }
     }
 
     /// Remembers that a friend gave a hint on this puzzle. The game counts it, whether it is
