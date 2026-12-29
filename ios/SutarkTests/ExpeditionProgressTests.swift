@@ -5,6 +5,31 @@ import XCTest
 
 @MainActor
 final class ExpeditionProgressTests: XCTestCase {
+    func testLateCalibratedPreparationFailureCannotAlterAnotherSaveOrIssuedSite() throws {
+        let suite = "CalibrationFence-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName:suite))
+        defer { defaults.removePersistentDomain(forName:suite) }
+        let store = ProgressStore(defaults:defaults)
+        let ref = PackLevelRef(packID:ExpeditionCosmos.ID.calibratedCuratedV4.packID(for:.towerOfHanoi),index:0)
+        let firstGeneration = store.saveGeneration
+        store.calibratedSitePreparationFailed(ref,generation:firstGeneration)
+        XCTAssertEqual(store.calibratedSiteRetryOffset(ref),1)
+        store.switchSave(to:ProgressStore.devSaveKey)
+        store.calibratedSitePreparationFailed(ref,generation:firstGeneration)
+        XCTAssertEqual(store.calibratedSiteRetryOffset(ref),0)
+        let current = store.saveGeneration
+        let puzzle = try XCTUnwrap(Expedition.level(ref)?.resolvedPuzzle())
+        store.save(GameSession(puzzle:puzzle,packLevel:ref))
+        store.calibratedSitePreparationFailed(ref,generation:current)
+        XCTAssertEqual(store.calibratedSiteRetryOffset(ref),0)
+        store.clearSession(id:puzzle.id)
+        store.markPackLevelSolved(ref)
+        store.calibratedSitePreparationFailed(ref,generation:current)
+        XCTAssertEqual(store.calibratedSiteRetryOffset(ref),0)
+        store.switchSave(to:ProgressStore.playerSaveKey)
+        XCTAssertEqual(store.calibratedSiteRetryOffset(ref),1)
+    }
+
     func testVoyagePersistsAndKeepsHistoricalSessions() throws {
         let suite = "ExpeditionProgress-" + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

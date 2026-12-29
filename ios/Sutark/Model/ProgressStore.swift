@@ -1262,7 +1262,9 @@ final class ProgressStore {
     func calibratedSiteRetryOffset(_ ref: PackLevelRef) -> Int {
         (data.calibratedSiteRetryOffsets ?? [:])["\(ref.packID)#\(ref.index)"] ?? 0
     }
-    func calibratedSitePreparationFailed(_ ref: PackLevelRef) {
+    func calibratedSitePreparationFailed(_ ref:PackLevelRef,generation:Int) {
+        guard generation == saveGeneration,!Task.isCancelled,
+              savedPackSession(ref) == nil,!solvedLevels(in:ref.packID).contains(ref.index) else { return }
         var offsets = data.calibratedSiteRetryOffsets ?? [:]
         let key = "\(ref.packID)#\(ref.index)"
         offsets[key] = min(10_000,(offsets[key] ?? 0)+1)

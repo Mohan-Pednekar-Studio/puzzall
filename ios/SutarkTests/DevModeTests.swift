@@ -32,6 +32,36 @@ final class DevModeTests: XCTestCase {
     }
 
     @MainActor
+    func testAbandonCalibratedLeagueRemovesExactVersionedSession() throws {
+        let week = LeagueWeek(containing:DayKey(year:2027,month:2,day:8))
+        let start = CanonicalCalendar.globalLeague.boundary(of:week.monday).addingTimeInterval(3600)
+        let store = ProgressStore(defaults:defaults)
+        store.now = { start }
+        store.switchSave(to:ProgressStore.devSaveKey)
+        var state = LeagueState()
+        state.devUseCalibratedWeeklyLeagues(today:week.monday,playerKey:42)
+        state.devSetLeague(.asteroid)
+        var ledger = try XCTUnwrap(state.weeklyLedger)
+        let entry = try XCTUnwrap(state.weeklyEntry)
+        let slot = try XCTUnwrap(ledger.announced.first)
+        XCTAssertTrue(ledger.prepare(slot,entry:entry))
+        XCTAssertTrue(state.mergeCalibratedPreparation(from:ledger,slot:slot))
+        let prepared = try XCTUnwrap(ledger.preview(slot,at:start.timeIntervalSince1970,entry:entry))
+        let attempt = LeagueAttempt(scored:.init(weekly:prepared))
+        store.editSave { $0.league = state }
+        XCTAssertTrue(store.startLeagueAttempt(attempt))
+        let id = prepared.puzzle.id
+        XCTAssertTrue(id.hasPrefix("v2-"))
+        store.save(GameSession(puzzle:prepared.puzzle,leagueAttempt:attempt))
+        XCTAssertNotNil(store.savedSession(id:id))
+        XCTAssertTrue(store.saveSnapshot.recentIDs.contains(id))
+        store.abandonScoredLeagueAttempt(attempt)
+        XCTAssertNil(store.savedSession(id:id))
+        XCTAssertFalse(store.saveSnapshot.recentIDs.contains(id))
+        XCTAssertEqual(store.league.weeklyLedger?.attempts[slot.number],1)
+    }
+
+    @MainActor
     func testVerifiedWeeklyFixtureSelectsCrownSkyOnlyInIsolatedSave() throws {
         let week = LeagueWeek(containing: DayKey(year: 2027, month: 2, day: 8))
         let scope = CanonicalScope(cloudUser: "test-cloud", gamePlayer: "test-player", environment: .internalTest)

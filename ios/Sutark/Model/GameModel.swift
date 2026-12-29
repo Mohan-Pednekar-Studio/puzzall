@@ -323,7 +323,7 @@ final class GameModel: SaveWriter {
     // MARK: Lifecycle
 
     func load() async {
-        guard session == nil else { return }
+        guard session == nil, ownsSave, !Task.isCancelled else { return }
         if let authority {
             onlinePending = true
             defer { onlinePending = false }
@@ -377,6 +377,7 @@ final class GameModel: SaveWriter {
                 }
                 return PuzzleGenerator.random(kind: kind, difficulty: difficulty)
             }.value
+            guard ownsSave, !Task.isCancelled else { return }
             // No charge, attempt record or a mislabeled substitute when the
             // bounded generation recipe cannot certify this requested band.
             guard let puzzle = generated else { attemptRejected = true; return }
@@ -390,6 +391,7 @@ final class GameModel: SaveWriter {
                 }
                 return DailyChallenge.puzzle(for:kind,day:day,tier:tier)
             }.value
+            guard ownsSave, !Task.isCancelled else { return }
             guard let puzzle = generated else { attemptRejected = true; return }
             if var saved = store.savedSession(id: puzzle.id) {
                 saved.identifyDaily(day)
@@ -401,6 +403,7 @@ final class GameModel: SaveWriter {
             let puzzle = await Task.detached(priority: .userInitiated) {
                 LeagueRound.puzzle(for: attempt)
             }.value
+            guard ownsSave, !Task.isCancelled else { return }
             if let saved = store.savedSession(id: puzzle.id), saved.leagueAttempt == attempt {
                 begin(saved, isNew: false)
             } else {
@@ -415,8 +418,9 @@ final class GameModel: SaveWriter {
             if level.usesCalibratedRecipe && Expedition.isExpedition(ref.packID) { store.pinCalibratedJourneyIfNeeded() }
             let retryOffset = level.usesCalibratedRecipe ? store.calibratedSiteRetryOffset(ref) : 0
             let generated = await Task.detached(priority:.userInitiated) { level.resolvedPuzzle(retryOffset:retryOffset) }.value
+            guard ownsSave,!Task.isCancelled else { return }
             guard let puzzle = generated else {
-                if level.usesCalibratedRecipe { store.calibratedSitePreparationFailed(ref) }
+                if level.usesCalibratedRecipe { store.calibratedSitePreparationFailed(ref,generation:saveGeneration) }
                 attemptRejected = true
                 return
             }
@@ -429,6 +433,7 @@ final class GameModel: SaveWriter {
     }
 
     private func begin(_ original: GameSession, isNew: Bool) {
+        guard ownsSave,!Task.isCancelled else { return }
         mazeStrokeTimedOut = false
         invalidateMazeGesture()
         var s = original
