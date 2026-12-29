@@ -121,6 +121,25 @@ public enum PuzzleValidator {
     /// Independently checks that a puzzle is well-formed, that its stored solution
     /// obeys the rules, and that the clues admit exactly that one solution.
     public static func validate(_ p: Puzzle) -> Report {
+        if let recipe = p.calibratedRecipe {
+            guard recipe.version == 2, recipe.proofVersion == LogicalDifficultyCalibration.version else {
+                return Report(issues: [.malformed("calibration version")])
+            }
+            // Check the actual source rules/parameters first, independently
+            // of the displayed global band. Then prove that very same board
+            // matches the declared band. No legacy-tier-specific shortcut.
+            let source = Puzzle(kind: p.kind, difficulty: recipe.sourceDifficulty, seed: recipe.sourceSeed,
+                                size: p.size, givens: p.givens, solution: p.solution,
+                                inequalities: p.inequalities, rowClues: p.rowClues,
+                                columnClues: p.columnClues, layout: p.layout, cages: p.cages)
+            let validity = validate(source)
+            guard validity.isValid else { return validity }
+            let proof = LogicalDifficultyCalibration.assess(source)
+            guard proof.status == .measured, proof.provisionalBand == p.difficulty else {
+                return Report(issues: [.malformed("calibrated difficulty certificate")])
+            }
+            return validity
+        }
         let n = p.size
         guard n > 0, p.givens.count == n * n, p.solution.count == n * n else {
             return Report(issues: [.malformed("cell count")])

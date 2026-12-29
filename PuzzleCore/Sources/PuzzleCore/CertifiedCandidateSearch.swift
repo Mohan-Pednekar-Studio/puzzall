@@ -9,6 +9,20 @@ enum CertifiedCandidateSearch {
         let reproductionSeed: UInt64
         let board: Puzzle
         let evidence: LogicalDifficultyCalibration.Evidence
+
+        /// The board and actual game rules do not change; only the versioned
+        /// public band and reproducible identity are assigned. This method is
+        /// not called by any live selector until qualification is approved.
+        func materialized(source: CalibratedPuzzleRecipe.Source) -> Puzzle? {
+            guard evidence.status == .measured, let actual = evidence.provisionalBand else { return nil }
+            let recipe = CalibratedPuzzleRecipe(source: source, sourceDifficulty: board.difficulty,
+                                               sourceSeed: board.seed)
+            return Puzzle(kind: board.kind, difficulty: actual, seed: reproductionSeed,
+                          size: board.size, givens: board.givens, solution: board.solution,
+                          inequalities: board.inequalities, rowClues: board.rowClues,
+                          columnClues: board.columnClues, layout: board.layout, cages: board.cages,
+                          calibratedRecipe: recipe)
+        }
     }
 
     static func search(kind: PuzzleKind, requested: Difficulty, seed: UInt64,

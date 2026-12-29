@@ -97,3 +97,36 @@ jobs:
           path: |
             recipes.log
             singular.log
+  guided:
+    if: github.event_name == 'pull_request' && github.event.label.name == 'measure-logical-difficulty-guided'
+    runs-on: ubuntu-latest
+    container: swift:6.0-noble
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      LOGICAL_CALIBRATION_SHARD: ${{ matrix.shard }}
+      LOGICAL_CALIBRATION_SHARDS: 4
+      LOGICAL_CALIBRATION_PROFILE: 1
+      LOGICAL_CALIBRATION_GUIDED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test versioned calibrated profile and accepted-seed replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          swift test --package-path PuzzleCore -c release --filter CalibratedPuzzleGeneratorTests.testProfileQualificationIfRequested 2>&1 | tee profile.log
+      - name: Search procedurally for harder clue topologies
+        shell: bash
+        run: |
+          set -euo pipefail
+          swift test --package-path PuzzleCore -c release --filter CalibrationGuidedHighCandidatesTests.testGuidedQualificationIfRequested 2>&1 | tee guided.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: calibration-guided-${{ matrix.shard }}
+          path: |
+            profile.log
+            guided.log

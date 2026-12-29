@@ -24,7 +24,10 @@ public struct SharedPuzzle: Codable, Hashable, Sendable {
 
     /// Nil for a puzzle above the free levels.
     public init?(sharing puzzle: Puzzle) {
-        guard PuzzleKind.releasedKindsV1.contains(puzzle.kind), Self.levels.contains(puzzle.difficulty) else { return nil }
+        // Until the V2 generator is installed and version-pinned, never
+        // encode a calibrated board as a V1 shared seed.
+        guard puzzle.calibratedRecipe == nil, PuzzleKind.releasedKindsV1.contains(puzzle.kind),
+              Self.levels.contains(puzzle.difficulty) else { return nil }
         self.init(kind: puzzle.kind, difficulty: puzzle.difficulty, seed: puzzle.seed,
                   size: PuzzleGenerator.supportedSizes(puzzle.kind).contains(puzzle.size) ? puzzle.size : nil)
     }
