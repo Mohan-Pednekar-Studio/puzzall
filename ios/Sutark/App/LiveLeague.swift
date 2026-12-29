@@ -58,7 +58,12 @@ enum LiveLeague {
     private static var mayStart = false
     private static var revision = 0
     private static var worker: Task<Void, Never>?
-    private static let lastRequestedKey = "sutark.league-live-activity.last-requested"
+    private static let requestedKey = "sutark.league-live-activity.requested"
+
+    private static var requestedTokens: [String] {
+        get { UserDefaults.standard.stringArray(forKey: requestedKey) ?? [] }
+        set { UserDefaults.standard.set(Array(newValue.suffix(32)), forKey: requestedKey) }
+    }
 
     static func reconcile(_ snapshot: LeagueActivityPresentation?, mayStart: Bool) {
         desired = snapshot
@@ -80,17 +85,18 @@ enum LiveLeague {
         let current = allowed ? snapshot : nil
         let activities = Activity<LeagueActivityAttributes>.activities
         let matching = activities.first { activity in
-            activity.attributes.token == current?.token &&
+            activity.attributes.token == current?.token && activity.attributes.league == current?.league &&
                 (activity.activityState == .active || activity.activityState == .stale)
         }
         for activity in activities where activity.id != matching?.id {
+            let wasActive = activity.activityState == .active || activity.activityState == .stale
             await activity.end(nil, dismissalPolicy: .immediate)
             // An app-driven closure on save/attempt change is different from
             // the user dismissing the activity. Returning to a still-valid
             // other save's attempt may present it again.
             if allowed, activity.attributes.token != snapshot?.token,
-               UserDefaults.standard.string(forKey: lastRequestedKey) == activity.attributes.token {
-                UserDefaults.standard.removeObject(forKey: lastRequestedKey)
+               wasActive {
+                requestedTokens = requestedTokens.filter { $0 != activity.attributes.token }
             }
         }
         guard step == revision else { return }
@@ -107,11 +113,11 @@ enum LiveLeague {
         }
         // If iOS or the player dismissed the activity, don't resurrect it for
         // the same attempt (even after relaunch). Existing active ones reconcile.
-        guard mayStart, UserDefaults.standard.string(forKey: lastRequestedKey) != current.token else { return }
+        guard mayStart, !requestedTokens.contains(current.token) else { return }
         do {
             _ = try Activity.request(attributes: LeagueActivityAttributes(token: current.token, league: current.league),
                                      content: content, pushType: nil)
-            UserDefaults.standard.set(current.token, forKey: lastRequestedKey)
+            requestedTokens = requestedTokens.filter { $0 != current.token } + [current.token]
         } catch {
             // Optional OS surface only; a request denial changes no game state.
         }
