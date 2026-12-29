@@ -159,6 +159,36 @@ final class DevModeTests: XCTestCase {
     }
 
     @MainActor
+    func testOrdinaryWeeklyPracticeUsesPlayerSaveWithoutCompetitiveBenefits() async throws {
+        let store = ProgressStore(defaults: defaults)
+        let monday = DayKey(year: 2027, month: 1, day: 4)
+        store.now = { CanonicalCalendar.globalLeague.boundary(of:monday).addingTimeInterval(3600) }
+        store.prepareLocalWeeklyPractice()
+        XCTAssertTrue(store.allowsLocalWeeklyPractice)
+        XCTAssertEqual(store.saveKey, ProgressStore.playerSaveKey)
+        let ledger = try XCTUnwrap(store.league.weeklyLedger)
+        let entry = try XCTUnwrap(store.league.weeklyEntry)
+        XCTAssertFalse(ledger.isRanked)
+        XCTAssertEqual(ledger.announced.count,5)
+        let attempt = try XCTUnwrap(ledger.preview(ledger.announced[0],at:store.now().timeIntervalSince1970,entry:entry))
+        let wrapped = LeagueAttempt(scored:.init(weekly:attempt))
+        XCTAssertTrue(store.startLeagueAttempt(wrapped))
+        XCTAssertFalse(store.league.hasJoined)
+        XCTAssertEqual(store.league.weeklyLedger?.openAttempt,attempt)
+        store.abandonScoredLeagueAttempt(wrapped)
+        XCTAssertNil(store.league.weeklyLedger?.openAttempt)
+        XCTAssertEqual(store.league.weeklyLedger?.attempts[1],1)
+        XCTAssertEqual(store.tokensNow.leagueBonus,0)
+        XCTAssertEqual(store.tokensNow.earned,0)
+        XCTAssertNil(store.league.weeklyHonors)
+        store.now = { CanonicalCalendar.globalLeague.boundary(of:monday.offset(by:7)).addingTimeInterval(3600) }
+        let settled = await store.settleLeague(today: store.currentLeagueDay)
+        XCTAssertTrue(settled)
+        XCTAssertEqual(store.league.weeklyLedger?.week.monday,monday.offset(by:7))
+        XCTAssertTrue(store.league.results.isEmpty)
+    }
+
+    @MainActor
     func testLocalPracticeRolloverCannotBlockSoloOrAccrueBonus() async throws {
         let store = ProgressStore(defaults: defaults)
         let monday = LeagueRulesVersion.expansionMonday

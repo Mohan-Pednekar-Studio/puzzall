@@ -1781,6 +1781,26 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Up to Comet!"].exists)
     }
 
+    /// The actual player save (not the separate Dev/sample save) takes the weekly practice path.
+    @MainActor
+    func testOrdinaryLeagueShowsWeeklyPracticeNotLegacySimulation() {
+        let app = launchLeague([])
+        let first = app.buttons["league-slot-1"]
+        XCTAssertTrue(first.waitForExistence(timeout: 15))
+        let notice = app.descendants(matching: .any)["league-practice-notice"]
+        app.assertOnScreen(notice, "Practice is disclosed")
+        XCTAssertTrue(notice.label.contains("no live rank or rewards"))
+        for index in 1...5 {
+            XCTAssertTrue(app.buttons["league-slot-\(index)"].exists)
+        }
+        XCTAssertFalse(app.buttons["league-play"].exists)
+        XCTAssertFalse(app.staticTexts["Simulation · this week"].exists)
+        first.tap()
+        let pips = app.descendants(matching:.any)["league-slot-remaining-1"]
+        app.assertReachable(pips, "Actual weekly attempt bank")
+        XCTAssertTrue(pips.label.contains("5") || pips.label.contains("4"))
+    }
+
     /// A league with a week under way: the player's place, the zones and the table.
     @MainActor
     func testLeagueShowsWhereThePlayerStands() {

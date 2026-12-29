@@ -226,6 +226,61 @@ final class WeeklyLeagueTests: XCTestCase {
         XCTAssertEqual(honors.award(week: week.next.next.next, playerKey: 1, rank: 11), 0)
     }
 
+    func testLocalWeeklyPracticeUsesFirstEntryAndRollsWithoutRankOrReward() throws {
+        var state = LeagueState()
+        XCTAssertTrue(state.prepareLocalWeeklyPractice(today: week.monday, playerKey: 7))
+        let ledger = try XCTUnwrap(state.weeklyLedger)
+        let entry = try XCTUnwrap(state.weeklyEntry)
+        XCTAssertFalse(state.hasJoined)
+        XCTAssertFalse(ledger.isRanked)
+        XCTAssertEqual(ledger.announced.count, 5)
+        XCTAssertTrue(ledger.announced.allSatisfy { $0.tier == .lunar })
+        XCTAssertEqual(ledger.remaining(for: ledger.announced[0], entry: entry), 5)
+        XCTAssertNil(ledger.preview(ledger.announced[1], at: timestamp(0), entry: entry))
+        let attempt = try XCTUnwrap(ledger.preview(ledger.announced[0], at: timestamp(0), entry: entry))
+        XCTAssertTrue(state.startScoredAttempt(.init(scored:.init(weekly:attempt)), today:week.monday, at:timestamp(0)))
+        XCTAssertFalse(state.hasJoined)
+        XCTAssertTrue(state.recordScoredSolve(solve(attempt), today:week.monday, at:timestamp(0, 100)))
+        XCTAssertTrue(state.hasJoined)
+        XCTAssertEqual(state.leagueBonus,0)
+        XCTAssertGreaterThan(state.weeklyLedger?.total ?? 0,0)
+        XCTAssertNil(WeeklyLeagueScoreStatement(try XCTUnwrap(state.weeklyLedger)))
+        XCTAssertFalse(state.prepareCanonicalWeekly(today:week.monday, playerKey:7))
+        let restored = try JSONDecoder().decode(LeagueState.self, from:JSONEncoder().encode(state))
+        XCTAssertEqual(state,restored)
+        XCTAssertTrue(state.prepareLocalWeeklyPractice(today:week.next.monday, playerKey:7))
+        let next = try XCTUnwrap(state.weeklyLedger)
+        XCTAssertEqual(next.week,week.next)
+        XCTAssertFalse(next.isRanked)
+        XCTAssertTrue(state.results.isEmpty)
+        XCTAssertNil(state.weeklyHonors)
+        XCTAssertEqual(next.remaining(for:next.announced[0],entry:try XCTUnwrap(state.weeklyEntry)),4)
+        XCTAssertFalse(state.prepareLocalWeeklyPractice(today:week.monday,playerKey:7))
+        XCTAssertFalse(state.prepareLocalWeeklyPractice(today:week.next.monday,playerKey:8))
+    }
+
+    func testLocalWeeklyMigrationWaitsForAnOpenCivilDayTryAcrossUTCBoundary() throws {
+        var state = LeagueState()
+        let localMonday = week.monday
+        let utcSunday = localMonday.offset(by: -1)
+        state.join(today: localMonday)
+        let active = try XCTUnwrap(state.startAttempt(today: localMonday))
+        let unchanged = state
+        XCTAssertFalse(state.prepareLocalWeeklyPractice(today: utcSunday, playerKey: 8, legacyToday: localMonday))
+        XCTAssertEqual(state, unchanged)
+        XCTAssertEqual(state.openAttempt(today: localMonday), active)
+    }
+
+    func testLegacyBrowserPracticeKeepsFourAttemptsWhileNativePracticeHasFive() {
+        let entry = WeeklyLeagueEntry(playerKey: 7)
+        let browser = WeeklyLeagueLedger(week:week, league:.asteroid, playerKey:7, ranked:false)
+        let native = WeeklyLeagueLedger(week:week, league:.asteroid, playerKey:7, ranked:false,nativePractice:true)
+        XCTAssertFalse(browser.allowsFirstEntryGrace)
+        XCTAssertTrue(native.allowsFirstEntryGrace)
+        XCTAssertEqual(browser.remaining(for:browser.announced[0],entry:entry),4)
+        XCTAssertEqual(native.remaining(for:native.announced[0],entry:entry),5)
+    }
+
     func testSingularIsUnavailableInPracticeAndConcealedBeforeFive() {
         let practice = WeeklyLeagueLedger(week: week, league: .singularity, playerKey: 4, ranked: false)
         let ranked = WeeklyLeagueLedger(week: week, league: .singularity, playerKey: 4, ranked: true)

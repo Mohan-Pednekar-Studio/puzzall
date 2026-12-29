@@ -72,7 +72,7 @@ struct LeagueView: View {
     var body: some View {
         let _ = timeZone
         if store.league.rulesVersion.isScoreBased,
-           store.saveKey == ProgressStore.devSaveKey || authority?.weeklyLeagueConfigured == true {
+           store.saveKey == ProgressStore.devSaveKey || store.allowsLocalWeeklyPractice || authority?.weeklyLeagueConfigured == true {
             ScoredLeagueScreen()
                 // The persistent Dev dock queues a deliberate visual replay
                 // while minimizing. Weekly preview must consume that cue too.
@@ -91,6 +91,13 @@ struct LeagueView: View {
                 TabHeader(title: "League", subtitle: "Ranked play unavailable")
                 Text("Weekly ranking configuration is not connected. Your saved progress is safe.").font(.caption)
             }
+        } else if authority == nil, store.needsLocalWeeklyPracticePreparation {
+            TabScreen {
+                TabHeader(title: "League", subtitle: "Weekly score · Practice")
+                ProgressView("Preparing weekly puzzles…")
+                    .frame(maxWidth: .infinity)
+            }
+            .task { store.prepareLocalWeeklyPractice() }
         } else {
             legacyBody
         }
@@ -1328,10 +1335,14 @@ private struct ScoredLeagueScreen: View {
         let today = store.currentLeagueDay
         TabScreen {
             VStack(spacing: 4) {
-                TabHeader(title: "League", subtitle: authority == nil ? "Weekly score · Internal preview" : "Weekly score") {
+                TabHeader(title: "League", subtitle: store.allowsLocalWeeklyPractice ? "Weekly score · Practice" : authority == nil ? "Weekly score · Internal preview" : "Weekly score") {
                     LeagueDeadlineFallback(week: state.weeklyLedger?.week ?? LeagueWeek(containing: today))
                 }
                 LadderStrip(state: state) { inspected = $0 }
+            }
+            if store.allowsLocalWeeklyPractice {
+                Text("Practice · no live rank or rewards").font(.caption).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("league-practice-notice")
             }
             if let authority {
                 Text(authority.leaguePublicationStatus).font(.caption).foregroundStyle(.secondary)
@@ -1343,7 +1354,7 @@ private struct ScoredLeagueScreen: View {
             if let ledger = state.weeklyLedger, let entry = state.weeklyEntry {
                 if ledger.week.contains(today) {
                     let selection = ledger.announced.first { $0.number == selectedSlot }
-                        ?? ledger.openAttempt?.slot ?? ledger.announced.first
+                        ?? ledger.openAttempt?.slot ?? (store.allowsLocalWeeklyPractice ? ledger.announced.last(where: { $0.releasedOn <= today }) : nil) ?? ledger.announced.first
                     WeeklyLeagueOrbit(ledger: ledger, entry: entry, today: today, selected: selection?.number, choose: { selectedSlot = $0 })
                     if let opportunity = PuzzleReminderPolicy.league(ledger: ledger, entry: entry, joined: state.hasJoined,
                         rankedAvailable: PuzzleReminderAvailability.isEnabled && authority?.weeklyLeagueConfigured == true && authority?.mayMutate == true,
@@ -1390,7 +1401,7 @@ private struct ScoredLeagueScreen: View {
         .leagueCountdown(week: state.weeklyLedger?.week ?? LeagueWeek(containing: today), store: store)
         .onChange(of: state.weeklyLedger?.week) { _, _ in selectedSlot = nil }
         .sheet(item: $inspected) { league in
-            LeagueRulesSheet(league: league, version: .weeklyScored, canonical: true, practiceOnly: false, current: state.league == league, reached: state.hasReached(league))
+            LeagueRulesSheet(league: league, version: .weeklyScored, canonical: true, practiceOnly: store.allowsLocalWeeklyPractice, current: state.hasJoined && state.league == league, reached: state.hasReached(league))
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: Binding(get: { abandoning != nil }, set: { if !$0 { abandoning = nil } })) {
@@ -1580,7 +1591,7 @@ private struct WeeklySlotCard: View {
 
     var body: some View {
         let remaining = ledger.remaining(for: slot, entry: entry)
-        let maximum = WeeklyLeaguePolicy.maxAttempts(in: ledger.league, firstEntry: ledger.isRanked && entry.isFirst(ledger.week))
+        let maximum = WeeklyLeaguePolicy.maxAttempts(in: ledger.league, firstEntry: ledger.allowsFirstEntryGrace && entry.isFirst(ledger.week))
         let open = ledger.openAttempt.flatMap { $0.slot == slot ? $0 : nil }
         let released = today >= slot.releasedOn
         let solved = ledger.best[slot.number]
@@ -1733,6 +1744,13 @@ private struct LeagueRulesSheet: View {
     private var count: Double { Double(version.order.count) }
     private var rank: Double { Double(version.rank(league)) }
     private var bands: (up: Int, stay: Int, down: Int) { LeagueRules.bands(in: league, version: version) }
+    private var displayedAttempts: Int {
+        if version == .weeklyScored, let ledger = store.league.weeklyLedger, ledger.league == league,
+           let entry = store.league.weeklyEntry {
+            return WeeklyLeaguePolicy.maxAttempts(in: league, firstEntry: ledger.allowsFirstEntryGrace && entry.isFirst(ledger.week))
+        }
+        return version.tries(in: league)
+    }
 
     private func percent(_ share: Double) -> String {
         (share / count).formatted(.percent.precision(.fractionLength(0...1)))
@@ -1748,22 +1766,24 @@ private struct LeagueRulesSheet: View {
                         .font(.subheadline.weight(.semibold)).foregroundStyle(league.color)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 10) {
                         ruleTile("Difficulty", value: version == .weeklyScored ? Set(WeeklyLeaguePolicy.tiers(in: league).map(\.title)).count == 1 ? WeeklyLeaguePolicy.tiers(in: league)[0].title : "Mixed" : version.difficulty(in: league).displayName, symbol: "chart.bar.xaxis", tint: league.color)
-                        ruleTile(version == .weeklyScored ? "Attempts per puzzle" : version == .scored ? "Puzzles per day" : "Attempts per day", value: "\(version.tries(in: league))", symbol: "repeat", tint: league.color)
+                        ruleTile(version == .weeklyScored ? "Attempts per puzzle" : version == .scored ? "Puzzles per day" : "Attempts per day", value: "\(displayedAttempts)", symbol: "repeat", tint: league.color)
                         ruleTile("Undo penalty", value: "×\(LeagueRules.undoPenaltyMultiplier(in: league))", symbol: "arrow.uturn.backward", tint: .orange)
                         if !practiceOnly {
                             ruleTile("Core capacity", value: "+\(LeagueState.basePhotonReward(in: league))", symbol: "sun.max.fill", tint: Theme.hint)
                         }
                     }
-                    Panel(tint: league.color) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            SectionTitle(text: practiceOnly ? "Practice movement" : "Weekly movement")
-                            movementRow("Promote", value: canonical ? percent(count - rank) : "\(bands.up) of \(LeagueRules.groupSize)", symbol: "arrow.up", tint: Theme.lineDone)
-                            movementRow("Stay", value: canonical ? percent(1) : "\(bands.stay) of \(LeagueRules.groupSize)", symbol: "minus", tint: .white)
-                            movementRow("Drop", value: canonical ? percent(rank - 1) : "\(bands.down) of \(LeagueRules.groupSize)", symbol: "arrow.down", tint: Theme.conflict)
-                            if !canonical { ZoneBar(bands: bands, rank: nil, color: league.color) }
-                            if canonical {
-                                Text("Actual places depend on the number of players; promotion and drop bands round down.")
-                                    .font(.caption).foregroundStyle(.secondary)
+                    if !practiceOnly || version != .weeklyScored {
+                        Panel(tint: league.color) {
+                            VStack(alignment: .leading, spacing: 12) {
+                                SectionTitle(text: practiceOnly ? "Practice movement" : "Weekly movement")
+                                movementRow("Promote", value: canonical ? percent(count - rank) : "\(bands.up) of \(LeagueRules.groupSize)", symbol: "arrow.up", tint: Theme.lineDone)
+                                movementRow("Stay", value: canonical ? percent(1) : "\(bands.stay) of \(LeagueRules.groupSize)", symbol: "minus", tint: .white)
+                                movementRow("Drop", value: canonical ? percent(rank - 1) : "\(bands.down) of \(LeagueRules.groupSize)", symbol: "arrow.down", tint: Theme.conflict)
+                                if !canonical { ZoneBar(bands: bands, rank: nil, color: league.color) }
+                                if canonical {
+                                    Text("Actual places depend on the number of players; promotion and drop bands round down.")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
                             }
                         }
                     }
@@ -1778,7 +1798,7 @@ private struct LeagueRulesSheet: View {
                             }
                         }
                     } else {
-                        Text("Simulated results do not award Photons, Core capacity or competitive honors.")
+                        Text(version == .weeklyScored ? "Practice scores are local. No ranking, advancement, Photons, Core capacity or competitive honors." : "Simulated results do not award Photons, Core capacity or competitive honors.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Panel(tint: league.color) {
@@ -1787,7 +1807,7 @@ private struct LeagueRulesSheet: View {
                             if version == .weeklyScored {
                                 movementRow("Weekly slots", value: "\(store.league.weeklyLedger?.league == league && store.league.weeklyLedger?.crossedEventHorizon == true ? 6 : WeeklyLeaguePolicy.ordinarySlotCount)", symbol: "calendar", tint: league.color)
                                 movementRow("Benchmark", value: "\(WeeklyLeaguePolicy.benchmark(in: league)) pts", symbol: "star.fill", tint: league.color)
-                                movementRow("All-slot score", value: "Higher wins", symbol: "chart.bar.fill", tint: league.color)
+                                movementRow("All-slot score", value: practiceOnly ? "Personal best" : "Higher wins", symbol: "chart.bar.fill", tint: league.color)
                             } else if version == .scored {
                                 movementRow("Best scores per day", value: "\(LeagueScoring.countedSlots(in: league))", symbol: "star.fill", tint: league.color)
                                 movementRow("Weekly score", value: "Higher wins", symbol: "chart.bar.fill", tint: league.color)
@@ -1801,7 +1821,7 @@ private struct LeagueRulesSheet: View {
                             let week = store.league.weeklyLedger?.week ?? store.league.week ?? LeagueWeek(containing: store.currentLeagueDay)
                             Label("Closes \(store.leagueBoundary(week.next.monday).formatted(date: .abbreviated, time: .shortened))", systemImage: "calendar")
                                 .font(.caption)
-                            Text(version == .weeklyScored ? "Five slots open on the dates shown. Best solve per slot counts; unsolved scores zero. Equal totals share rank." : version == .scored ? "One ranked attempt per puzzle. Equal totals share rank." : "One new board per try. Real time continues until you finish.")
+                            Text(version == .weeklyScored ? "Five slots open on the dates shown. Best solve per slot counts; unsolved scores zero." + (practiceOnly ? "" : " Equal totals share rank.") : version == .scored ? "One ranked attempt per puzzle. Equal totals share rank." : "One new board per try. Real time continues until you finish.")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }

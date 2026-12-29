@@ -517,7 +517,7 @@ public struct LeagueState: Codable, Hashable, Sendable {
     }
 
     public static func basePhotonReward(in league: League) -> Int { LeagueRulesVersion.expanded.rank(league) * 10 }
-    public var leagueBonus: Int { hasJoined ? Self.basePhotonReward(in: league) : 0 }
+    public var leagueBonus: Int { hasJoined && weeklyLedger?.isRanked != false ? Self.basePhotonReward(in: league) : 0 }
 
     /// Prepares Asteroid trial attempts. A valid completed try, not opening this screen,
     /// is what actually enrolls the player.
@@ -537,7 +537,7 @@ public struct LeagueState: Codable, Hashable, Sendable {
     /// the existing deterministic inactivity rules.
     public func needsVerifiedRank(today: DayKey) -> Bool {
         guard hasJoined, let week, week < LeagueWeek(containing: today) else { return false }
-        if rulesVersion == .weeklyScored { return weeklyLedger?.played == true }
+        if rulesVersion == .weeklyScored { return weeklyLedger?.isRanked == true && weeklyLedger?.played == true }
         if rulesVersion == .scored { return scoredWeek?.played == true }
         let boundary = LeagueWeek(containing: today).monday
         return days.contains { key, record in
@@ -549,6 +549,7 @@ public struct LeagueState: Codable, Hashable, Sendable {
     @discardableResult
     public mutating func settleWithoutSyntheticRanking(today: DayKey) -> [LeagueResult] {
         guard !needsVerifiedRank(today: today) else { return [] }
+        if rulesVersion == .weeklyScored, weeklyLedger?.isRanked == false { return [] }
         if rulesVersion == .weeklyScored { return settleWeeklyInactivity(today: today) }
         guard !rulesVersion.isScoreBased else { return [] }
         return settle(today: today)
@@ -636,6 +637,7 @@ public struct LeagueState: Codable, Hashable, Sendable {
                                 players: ((LeagueWeek, League) -> [LeagueRival])? = nil,
                                 scoredPreview: Bool = false,
                                 allowSimulatedRewards: Bool = false) -> [LeagueResult] {
+        if rulesVersion == .weeklyScored, weeklyLedger?.isRanked == false { return [] }
         if rulesVersion == .weeklyScored { return settleWeeklyInactivity(today: today) }
         if rulesVersion == .scored { return scoredPreview ? settleScoredPreview(today: today) : [] }
         guard var playing = week else { return [] }
@@ -951,12 +953,42 @@ extension LeagueState {
     }
 
 
+    /// Ordinary local practice shares the weekly score rules, but has no ranked
+    /// receipt, rewards, promotion, or fabricated opponents. Only this explicit
+    /// local path may roll a played practice week without provider evidence.
+    public mutating func prepareLocalWeeklyPractice(today: DayKey, playerKey: UInt64, legacyToday: DayKey? = nil) -> Bool {
+        guard playerKey != 0 else { return false }
+        let current = LeagueWeek(containing: today)
+        if let ledger = weeklyLedger {
+            guard !ledger.isRanked, ledger.allowsFirstEntryGrace, ledger.playerKey == playerKey, weeklyEntry?.playerKey == playerKey,
+                  rulesVersion == .weeklyScored, ledger.week <= current,
+                  latestDay.map({ today >= $0 }) ?? true else { return false }
+            if ledger.week < current {
+                week = current
+                weeklyLedger = .init(week: current, league: league, playerKey: playerKey, ranked: false, nativePractice: true)
+            }
+            see(today)
+            return true
+        }
+        guard weeklyEntry == nil, !rulesVersion.isScoreBased else { return false }
+        // A currently open old local try can be completed before upgrading.
+        // Old practice results are not ranked, and never confer eligibility.
+        guard openAttempt(today: legacyToday ?? today) == nil else { return false }
+        let joined = hasJoined
+        league = joined ? league : .asteroid
+        week = current; rulesVersion = .weeklyScored; member = joined
+        weeklyEntry = .init(playerKey: playerKey)
+        weeklyLedger = .init(week: current, league: league, playerKey: playerKey, ranked: false, nativePractice: true)
+        latestDay = today
+        return true
+    }
+
     /// Canonical-only V4 cutover at a fresh occurrence; never import a local
     /// Dev entry, reinterpret a played time week, or reset an existing receipt.
     public mutating func prepareCanonicalWeekly(today: DayKey, playerKey: UInt64) -> Bool {
         guard playerKey != 0 else { return false }
         if rulesVersion == .weeklyScored {
-            return weeklyLedger?.version == WeeklyLeaguePolicy.version && weeklyLedger?.playerKey == playerKey && weeklyEntry?.playerKey == playerKey
+            return weeklyLedger?.isRanked == true && weeklyLedger?.version == WeeklyLeaguePolicy.version && weeklyLedger?.playerKey == playerKey && weeklyEntry?.playerKey == playerKey
         }
         guard weeklyLedger == nil, weeklyEntry == nil, !rulesVersion.isScoreBased,
               week == nil || week == LeagueWeek(containing: today),

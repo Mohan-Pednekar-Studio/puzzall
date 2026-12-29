@@ -160,6 +160,10 @@ public struct WeeklyLeagueLedger: Codable, Hashable, Sendable {
     public let league: League
     public let playerKey: UInt64
     public let isRanked: Bool
+    /// Only native ordinary practice adopts ranked first-entry forgiveness.
+    /// Older standalone web practice retains its established four-attempt rules.
+    private let nativePracticeFirstEntry: Bool?
+    public var allowsFirstEntryGrace: Bool { isRanked || nativePracticeFirstEntry == true }
     public let version: Int
     public private(set) var attempts: [Int: Int] = [:]
     public private(set) var best: [Int: Result] = [:]
@@ -172,9 +176,10 @@ public struct WeeklyLeagueLedger: Codable, Hashable, Sendable {
     private var preparedAttempts: [Int:WeeklyLeagueAttempt]?
 
     public init(week: LeagueWeek, league: League, playerKey: UInt64, ranked: Bool,
-                policyVersion: Int = WeeklyLeaguePolicy.version) {
+                policyVersion: Int = WeeklyLeaguePolicy.version, nativePractice: Bool = false) {
         self.week = week; self.league = league; self.playerKey = playerKey
         isRanked = ranked; version = policyVersion
+        nativePracticeFirstEntry = !ranked && nativePractice ? true : nil
     }
 
     private var isCalibrated: Bool { version == WeeklyLeaguePolicyV5.version }
@@ -215,7 +220,7 @@ public struct WeeklyLeagueLedger: Codable, Hashable, Sendable {
             }
             guard valid else { return false }
         } else if !(preparedAttempts ?? [:]).isEmpty { return false }
-        let limit = WeeklyLeaguePolicy.maxAttempts(in: league, firstEntry: isRanked)
+        let limit = WeeklyLeaguePolicy.maxAttempts(in: league, firstEntry: allowsFirstEntryGrace)
         guard attempts.allSatisfy({ key, count in slots.contains { $0.number == key } && (1...limit).contains(count) && boardKeys[key]?.count == count }),
               best.allSatisfy({ key, value in
                   guard let slot = slots.first(where: { $0.number == key }), let count = attempts[key],
@@ -255,7 +260,7 @@ public struct WeeklyLeagueLedger: Codable, Hashable, Sendable {
 
     public func remaining(for slot: WeeklyLeaguePolicy.Slot, entry: WeeklyLeagueEntry) -> Int {
         guard entry.playerKey == playerKey, announced.contains(slot) else { return 0 }
-        let limit = WeeklyLeaguePolicy.maxAttempts(in: league, firstEntry: isRanked && entry.isFirst(week))
+        let limit = WeeklyLeaguePolicy.maxAttempts(in: league, firstEntry: allowsFirstEntryGrace && entry.isFirst(week))
         return max(0, limit - (attempts[slot.number] ?? 0))
     }
 

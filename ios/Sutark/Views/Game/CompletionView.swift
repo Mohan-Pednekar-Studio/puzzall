@@ -90,7 +90,15 @@ struct CompletionView: View {
                         .accessibilityIdentifier("completion-journey-honor")
                 }
                 if let attempt = league?.scored {
-                    if leagueCounted, let result = store.league.scoredWeek?.day(attempt.day).solved[attempt.challenge.slot] {
+                    if let weekly = attempt.weekly, leagueCounted,
+                       let result = store.league.weeklyLedger?.best[weekly.slot.number] {
+                        Text((result.identity == weekly.identity ? "" : "Best ") + (Double(result.score) / Double(LeagueScoring.scale)).formatted(.number.precision(.fractionLength(2))) + " points")
+                            .font(.title.bold().monospacedDigit()).foregroundStyle(Theme.lineDone)
+                            .accessibilityIdentifier("league-score-result")
+                        if leaguePractice {
+                            Text("Local practice · no live rank or reward").font(.caption).foregroundStyle(.secondary)
+                        }
+                    } else if leagueCounted, let result = store.league.scoredWeek?.day(attempt.day).solved[attempt.challenge.slot] {
                         Text("\((Double(result.score) / Double(LeagueScoring.scale)).formatted(.number.precision(.fractionLength(2)))) points")
                             .font(.title.bold().monospacedDigit()).foregroundStyle(Theme.lineDone)
                             .accessibilityIdentifier("league-score-result")
