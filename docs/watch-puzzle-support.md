@@ -12,13 +12,15 @@ Watch practice is a distinct, free local game, never a smaller board substituted
 | Lone Numbers | 4×4 puzzle; original visible numbers, shade/circle states |
 | Cage Math | Next: compact cage boundaries and operation/target clues |
 | Maze | Next: path drawing/removal and undo per edge; not a number grid |
-| Sliding Tiles | Next: tile movement, actual shortest path and solved state; no tap-cycle substitute |
-| Peg Solitaire | Next: actual peg jumps and selection |
-| Tower of Hanoi, Water Jugs | Next: specialized move controls and real goal geometry |
-| Sowing, Storehouse Sowing | Next: pit/jug geometry and actual legal moves |
+| Sliding Tiles | Excluded from all Watch distribution pending the clearance decision in puzzle-clearance.md |
+| Peg Solitaire | 5×5 cut-corner holes, real peg jumps and marked goal |
+| Tower of Hanoi, Water Jugs | Three pegs with real top-disc moves and ringed target; three measured jugs with real pours/capacity/target |
+| Sowing, Storehouse Sowing | Actual 3×3 ring and two-row pits/storehouse, legal pit moves and seed counts |
 | Knight's Tour | Next: select and extend legal knight path, not arbitrary number cycling |
 | Map Colouring | Next: proper region tap/fill rather than changing one square |
 | Shape Fit | Next: actual piece selection, rotation/flip and fit controls |
 | Sudoku, Jigsaw Sudoku, Sum Cages | Existing phone-size boards are too dense for straightforward Watch targets; investigate genuinely small rule-compatible variants, not arbitrary crop/hidden clues |
 
 Six new clue families are independently generated with existing validators and a Watch-specific size; ordinary phone generation size/difficulty defaults unchanged. A 128-seed per-family test verifies deterministic unique validated puzzles, real tap/cycle solving, undo and persistence. Watch UI tests use visible actual icon buttons and board cells. No paid benefit, new competitive route or cloud data. The dormant canonical relay still supports only the original four types because its projection has no clue schema; new practice families fail closed there rather than presenting incomplete boards. Native compilation and physical screen/Crown verification remain separate.
+
+The second slice adds five cleared move-based families through the real GameSession.make and MoveRules paths: three-peg Hanoi, three Water Jugs, Peg Solitaire, Sowing and Storehouse Sowing. A visible goal marker is game information, never a solver recommendation. A source selection plays select; a confirmed actual move plays move, stuck or solved (one event); Undo continues the existing one-step semantics. Each generated family has a 64-seed real move-path/undo/persistence test and existing unique/solvable validator. Sliding Tiles is excluded from the entire Watch catalog, including internal builds; its isolated phone preview and clearance rules are unchanged. No canonical or competitive activation. The UI tests exercise real visible stacks/pits and selection/undo/resume, not hidden answer injection; actual Watch screen and haptic proof still pending.

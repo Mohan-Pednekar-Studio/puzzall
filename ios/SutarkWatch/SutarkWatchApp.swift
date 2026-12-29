@@ -346,9 +346,11 @@ private struct TinyPuzzleView: View {
         .onAppear {
             guard WatchPracticeAccess.isAllowed, !loaded else { return }
             if let state = try? JSONDecoder().decode(TinySave.self, from: saved),
+               TinyPuzzle.allCases.contains(state.type),
                state.session.puzzle.kind == state.type.kind,
                state.session.puzzle.size == state.type.size,
-               state.session.entries.count == state.session.puzzle.cellCount {
+               state.session.entries.count == state.session.puzzle.cellCount,
+               PuzzleValidator.validate(state.session.puzzle).isValid {
                 type = state.type
                 game = state.session
             }
@@ -423,12 +425,17 @@ private struct TinyPuzzleView: View {
             let boardHeight = max(0, proxy.size.height - footer - 2)
             let boardWidth = max(0, min(proxy.size.width - 4, boardHeight * 1.35))
             VStack(spacing: 2) {
-                TinyBoard(game: game, width: boardWidth, height: boardHeight, selectedCell: selectedCell, tap: tap)
-                    .focusable()
-                    .focused($crownFocused)
-                    .digitalCrownRotation(crownValue, from: 0, through: Double(symbols.count - 1),
-                                          by: 1, sensitivity: .medium, isContinuous: true,
-                                          isHapticFeedbackEnabled: hapticsEnabled)
+                if type.kind.isMoveBased {
+                    TinyMoveBoard(game: game, size: CGSize(width: boardWidth, height: boardHeight),
+                                  selection: selectedCell, tap: tapMoveTarget)
+                } else {
+                    TinyBoard(game: game, width: boardWidth, height: boardHeight, selectedCell: selectedCell, tap: tap)
+                        .focusable()
+                        .focused($crownFocused)
+                        .digitalCrownRotation(crownValue, from: 0, through: Double(symbols.count - 1),
+                                              by: 1, sensitivity: .medium, isContinuous: true,
+                                              isHapticFeedbackEnabled: hapticsEnabled)
+                }
                 HStack(spacing: 3) {
                     Button { showRules = true } label: {
                         HStack(spacing: 2) {
@@ -459,8 +466,7 @@ private struct TinyPuzzleView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .contentShape(Rectangle())
             .onAppear {
-                synchronizeCrown()
-                focusCrown()
+                if !type.kind.isMoveBased { synchronizeCrown(); focusCrown() }
             }
             // Opening the menu or the rules leaves the board: its verdict goes with it.
             .onDisappear {
@@ -520,6 +526,11 @@ private struct TinyPuzzleView: View {
     }
 
     private func progressText(_ session: GameSession) -> String {
+        if type.kind.isMoveBased {
+            if session.isStuck { return "Undo" }
+            if let left = session.movesLeft { return "\(left) left" }
+            return "\(session.entries.filter { $0 == 1 }.count) pegs"
+        }
         let progress = type.progress(session)
         return type == .queens ? "\(progress.done)/\(progress.total) queens" : "\(progress.done)/\(progress.total)"
     }
@@ -549,7 +560,7 @@ private struct TinyPuzzleView: View {
     }
 
     private func start(_ next: TinyPuzzle, replacing: Bool = false) {
-        guard WatchPracticeAccess.isAllowed else { return }
+        guard WatchPracticeAccess.isAllowed, TinyPuzzle.allCases.contains(next) else { return }
         verdict?.cancel()
         stepping = nil
         type = next
@@ -613,6 +624,37 @@ private struct TinyPuzzleView: View {
         focusCrown()
     }
 
+    private func tapMoveTarget(_ target: Int) {
+        guard WatchPracticeAccess.isAllowed, type.kind.isMoveBased,
+              var current = game, !current.completed else { return }
+        let legal = current.legalMoves
+        let action: PuzzleMove?
+        switch type {
+        case .sowing, .storehouse:
+            action = legal.first { $0.from == target }
+        default:
+            if let source = selectedCell, let move = legal.first(where: { $0.from == source && $0.to == target }) {
+                action = move
+            } else {
+                if legal.contains(where: { $0.from == target }), selectedCell != target {
+                    selectedCell = target
+                    play(.select)
+                } else if selectedCell == target { selectedCell = nil }
+                return
+            }
+        }
+        guard let action, current.make(action) else { return }
+        verdict?.cancel()
+        stepping = nil
+        selectedCell = nil
+        clockArmed = !current.completed
+        game = current
+        persist()
+        if current.completed { recordSolve(type); play(.solved) }
+        else if current.isStuck { play(.stuck) }
+        else { play(.move) }
+    }
+
     /// Taps and the crown both step a cell through its values, so most values are only on the way
     /// to the one the player wants. The touch is felt at once (the crown has its own detents); a
     /// broken rule or a finished line is felt once the player stops there.
@@ -649,11 +691,10 @@ private struct TinyPuzzleView: View {
         guard WatchPracticeAccess.isAllowed, var current = game, let cell = current.undo() else { return }
         verdict?.cancel()
         stepping = nil
-        selectedCell = cell
+        selectedCell = type.kind.isMoveBased ? nil : cell
         clockArmed = true
         game = current
-        synchronizeCrown()
-        focusCrown()
+        if !type.kind.isMoveBased { synchronizeCrown(); focusCrown() }
         persist()
         play(.undo)
     }
@@ -687,7 +728,9 @@ private struct TinyRulesView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("tiny-rules-description")
             Divider()
-            Text("Tap to cycle · Crown to edit")
+            Text(type.kind.isMoveBased
+                 ? ([.sowing, .storehouse].contains(type) ? "Tap a tile or pit" : "Tap source then destination")
+                 : "Tap to cycle · Crown to edit")
                 .font(.caption2)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)

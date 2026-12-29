@@ -231,6 +231,64 @@ final class TinyPuzzleUITests: XCTestCase {
         }
     }
 
+    func testWatchMovePuzzleSelectionUndoAndResumeUsesVisibleControls() throws {
+        let app = XCUIApplication()
+        app.launch()
+        func open(_ type: String) {
+            let button = app.buttons["tiny-picker-\(type)"]
+            for _ in 0..<5 where !button.isHittable { app.swipeDown() }
+            for _ in 0..<10 where !button.isHittable { app.swipeUp() }
+            XCTAssertTrue(button.exists && button.isHittable)
+            button.tap()
+            let replace = app.buttons["Start new"]
+            if replace.waitForExistence(timeout: 3) { replace.tap() }
+        }
+        // A valid source and destination can be chosen from the actual visible
+        // Hanoi stacks. The goal and disc sizes are all real player information.
+        open("hanoi")
+        let pegs = (0..<3).map { app.buttons["tiny-move-\($0)"] }
+        XCTAssertTrue(pegs[2].waitForExistence(timeout: 12))
+        func top(_ peg: XCUIElement) -> Int? {
+            let text = peg.value as? String ?? ""
+            guard let range = text.range(of: "Discs ") else { return nil }
+            return Int(text[range.upperBound...].prefix(while: \.isNumber))
+        }
+        guard let source = pegs.indices.filter({ top(pegs[$0]) != nil }).min(by: {
+            top(pegs[$0])! < top(pegs[$1])!
+        }), let destination = pegs.indices.first(where: { $0 != source }) else {
+            XCTFail("No visible top disc"); return
+        }
+        let before = pegs.map { $0.value as? String }
+        pegs[source].tap()
+        pegs[destination].tap()
+        XCTAssertNotEqual(pegs.map { $0.value as? String }, before)
+        bar(app, "tiny-undo").tap()
+        XCTAssertEqual(pegs.map { $0.value as? String }, before)
+        bar(app, "Puzzle menu").tap()
+        app.buttons["Resume"].tap()
+        XCTAssertEqual(pegs.map { $0.value as? String }, before)
+        bar(app, "Puzzle menu").tap()
+
+        // Sowing is one tap per genuine pit. The ring excludes the store and
+        // off-board square, and an undo restores every changed seed count.
+        open("sowing")
+        let pits = [1,2,3,5,6,7,8].map { app.buttons["tiny-move-\($0)"] }
+        XCTAssertTrue(pits.last!.waitForExistence(timeout: 12))
+        let active = try XCTUnwrap(pits.first { (Int($0.value as? String ?? "") ?? 0) > 0 })
+        let beforeSow = pits.map { $0.value as? String }
+        active.tap()
+        XCTAssertNotEqual(pits.map { $0.value as? String }, beforeSow)
+        let undo = bar(app, "tiny-undo")
+        if undo.exists && undo.isEnabled {
+            undo.tap()
+            XCTAssertEqual(pits.map { $0.value as? String }, beforeSow)
+        } else {
+            // A single move can finish a legitimately solvable start; the UI must say so.
+            XCTAssertTrue(app.staticTexts["tiny-progress"].label.contains("Solved"))
+        }
+        capture(app, named: "watch-sowing-real-board")
+    }
+
     /// watchOS can list a toolbar button more than once; use the copy on screen.
     private func bar(_ app: XCUIApplication, _ label: String) -> XCUIElement {
         let matches = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", label, label))

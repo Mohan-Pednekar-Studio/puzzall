@@ -4,6 +4,7 @@ import Foundation
 public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Identifiable {
     case latin, binary, magic, queens
     case futoshiki, kropki, skyscrapers, nonogram, lightUp, loneNumbers
+    case peg, sowing, storehouse, hanoi, jugs
     /// The dormant canonical relay currently exposes entries only, not clue
     /// metadata. New local practice families may never enter that path until
     /// a matched presentation schema and device handoff are verified.
@@ -16,14 +17,15 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         case .magic: "Magic Square"
         // The n-queens problem on five squares. Never the bare word "Queens" (see the clearance doc).
         case .queens: "Five Queens"
-        case .futoshiki, .kropki, .skyscrapers, .nonogram, .lightUp, .loneNumbers: kind.displayName
+        case .futoshiki, .kropki, .skyscrapers, .nonogram, .lightUp, .loneNumbers,
+             .peg, .sowing, .storehouse, .hanoi, .jugs: kind.displayName
         }
     }
     public var size: Int {
         switch self {
-        case .latin, .magic, .futoshiki, .skyscrapers: 3
-        case .binary, .kropki, .nonogram, .lightUp, .loneNumbers: 4
-        case .queens: 5
+        case .latin, .magic, .futoshiki, .skyscrapers, .sowing, .hanoi, .jugs: 3
+        case .binary, .kropki, .nonogram, .lightUp, .loneNumbers, .storehouse: 4
+        case .queens, .peg: 5
         }
     }
     public var instruction: String {
@@ -38,6 +40,11 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         case .nonogram: "Fill groups of squares matching the row and column clues"
         case .lightUp: "Light every open square; bulbs cannot see each other; numbered walls count bulbs"
         case .loneNumbers: "Shade repeats; shaded neighbours cannot touch, and the remaining cells stay connected"
+        case .peg: "Jump over one peg into a hole; leave one peg on the ringed goal"
+        case .sowing: "Sow clockwise; relay from occupied pits. Gather all seeds in the gold store"
+        case .storehouse: "Sow from your row; capture across into the storehouse"
+        case .hanoi: "Move top discs; never place a larger disc over a smaller one. Build the tower on the ringed peg"
+        case .jugs: "Pour until a jug empties or fills. Reach each shown target"
         }
     }
     public var kind: PuzzleKind {
@@ -52,6 +59,11 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         case .nonogram: .nonogram
         case .lightUp: .lightUp
         case .loneNumbers: .loneNumbers
+        case .peg: .pegSolitaire
+        case .sowing: .sowing
+        case .storehouse: .storehouseSowing
+        case .hanoi: .towerOfHanoi
+        case .jugs: .waterJugs
         }
     }
 
@@ -64,6 +76,7 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         case .binary, .nonogram, .lightUp, .loneNumbers: [nil, 1, 0]
         case .magic: [nil] + (1...9).map(Optional.some)
         case .queens: [nil, 1, 0]
+        case .peg, .sowing, .storehouse, .hanoi, .jugs: [nil]
         }
     }
 
@@ -88,6 +101,10 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
             return puzzle
         case .latin, .binary:
             return generateSmallGrid(seed: seed)
+        case .peg, .sowing, .storehouse, .hanoi, .jugs:
+            let puzzle = PuzzleGenerator.generate(kind: kind, difficulty: .beginner, seed: seed)
+            precondition(puzzle.size == size && PuzzleValidator.validate(puzzle).isValid)
+            return puzzle
         case .futoshiki, .kropki, .skyscrapers, .nonogram, .lightUp, .loneNumbers:
             var candidateSeed = seed
             // A miniature puzzle still needs more than one genuine placement.
@@ -148,7 +165,7 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
     /// UI taps cycle visible symbols; no hidden answers or automatic completion.
     @discardableResult
     public func tap(_ index: Int, session: inout GameSession) -> Bool {
-        guard session.puzzle.kind == kind, session.puzzle.size == size,
+        guard !kind.isMoveBased, session.puzzle.kind == kind, session.puzzle.size == size,
               session.entries.indices.contains(index) else { return false }
         return session.cycle(index, order: symbols)
     }
