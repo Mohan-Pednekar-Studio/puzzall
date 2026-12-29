@@ -34,7 +34,7 @@ final class TinyPuzzleTests: XCTestCase {
 
     func testWatchOnlyTypesUseCheckedBoardsAndCountProgress() throws {
         XCTAssertEqual(TinyPuzzle.canonicalCases.map(\.size), [3, 4, 3, 5])
-        XCTAssertEqual(TinyPuzzle.allCases.count, 10)
+        XCTAssertEqual(TinyPuzzle.allCases.count, 15)
         for type in TinyPuzzle.allCases {
             XCTAssertNil(type.symbols[0], "\(type) starts from empty")
             XCTAssertEqual(type.symbols.count, Set(type.symbols.map { $0 ?? -1 }).count)
@@ -63,7 +63,7 @@ final class TinyPuzzleTests: XCTestCase {
     }
 
     func testNewWatchClueGridsAreActuallyPlayableAndRoundTrip() throws {
-        let added = TinyPuzzle.allCases.filter { !TinyPuzzle.canonicalCases.contains($0) }
+        let added = TinyPuzzle.allCases.filter { !TinyPuzzle.canonicalCases.contains($0) && !$0.kind.isMoveBased }
         XCTAssertEqual(Set(added), [.futoshiki, .kropki, .skyscrapers, .nonogram, .lightUp, .loneNumbers])
         for type in added {
             for seed in UInt64(1)...128 {
@@ -91,6 +91,45 @@ final class TinyPuzzleTests: XCTestCase {
                 XCTAssertTrue(session.completed, "\(type) seed \(seed)")
                 XCTAssertEqual(try JSONDecoder().decode(GameSession.self, from: JSONEncoder().encode(session)), session)
             }
+        }
+    }
+
+    func testWatchMoveFamiliesUseLegalMovesUndoAndSolvableGeneratedBoards() throws {
+        let types = TinyPuzzle.allCases.filter { $0.kind.isMoveBased }
+        XCTAssertEqual(Set(types), [.peg, .sowing, .storehouse, .hanoi, .jugs])
+        // Clearance forbids Watch distribution even in internal builds.
+        XCTAssertFalse(TinyPuzzle.allCases.contains { $0.kind == .slidingTiles })
+        for type in types {
+            var witnessedUndo = false
+            for seed in UInt64(1)...64 {
+                let puzzle = type.generate(seed: seed)
+                XCTAssertEqual(puzzle, type.generate(seed: seed))
+                XCTAssertEqual(puzzle.kind, type.kind)
+                XCTAssertEqual(puzzle.size, type.size)
+                XCTAssertTrue(PuzzleValidator.validate(puzzle).isValid)
+                var session = GameSession(puzzle: puzzle)
+                let initial = session.entries
+                XCTAssertFalse(type.tap(0, session: &session), "Move puzzles never use grid cycling")
+                XCTAssertFalse(session.legalMoves.contains(.init(from: -1, to: -1)))
+                let first = try XCTUnwrap(MoveRules.nextMove(in: puzzle, entries: session.entries, movesMade: 0))
+                XCTAssertTrue(session.legalMoves.contains(first))
+                XCTAssertTrue(session.make(first))
+                if !session.completed {
+                    XCTAssertNotNil(session.undo())
+                    XCTAssertEqual(session.entries, initial)
+                    witnessedUndo = true
+                }
+                var stepCount = 0
+                while !session.completed && stepCount < 512 {
+                    let move = try XCTUnwrap(MoveRules.nextMove(in: puzzle, entries: session.entries, movesMade: session.movesMade))
+                    XCTAssertTrue(session.legalMoves.contains(move))
+                    XCTAssertTrue(session.make(move))
+                    stepCount += 1
+                }
+                XCTAssertTrue(session.completed, "\(type) seed \(seed)")
+                XCTAssertEqual(try JSONDecoder().decode(GameSession.self, from: JSONEncoder().encode(session)), session)
+            }
+            XCTAssertTrue(witnessedUndo, "\(type) must have nontrivial reversible play")
         }
     }
 
