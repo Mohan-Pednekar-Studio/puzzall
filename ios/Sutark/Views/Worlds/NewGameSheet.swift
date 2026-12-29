@@ -135,7 +135,7 @@ struct NewGameSheet: View {
             case .expert: return "Deep, nested reasoning"
             }
         }
-        switch (kind, difficulty) {
+        return switch (kind, difficulty) {
         case (_, .beginner): beginnerDetail
         case (.sudoku, .easy): "9×9 · lots of clues, no guessing"
         case (.sudoku, .medium): "9×9 · fewer clues, still no guessing"
