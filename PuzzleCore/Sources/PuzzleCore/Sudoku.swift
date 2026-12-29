@@ -192,3 +192,39 @@ enum Sudoku {
         return bad
     }
 }
+
+/// The Watch's independent miniature Sudoku. Fixed 2×2 box geometry is a rule,
+/// not a fixed puzzle. Seeded generation searches a fresh solution and removes
+/// givens only when singles prove a unique answer. Phone generation remains 9×9.
+enum TinySudoku {
+    static let size = 4
+    static let layout = (0..<16).map { box($0 / 4, $0 % 4) }
+    static func box(_ r: Int, _ c: Int) -> Int { (r / 2) * 2 + c / 2 }
+    static let boxes = (0..<4).map { b in (0..<16).filter { layout[$0] == b } }
+
+    static func matches(_ p: Puzzle) -> Bool {
+        p.kind == .sudoku && p.size == size && p.layout == layout &&
+            p.difficulty == .easy && p.calibratedRecipe == nil &&
+            p.cages == nil && p.inequalities.isEmpty && p.rowClues.isEmpty && p.columnClues.isEmpty
+    }
+
+    static func generate(seed: UInt64) -> Puzzle {
+        var rng = SeededRandom(seed: seed)
+        // There are only 288 completed 4×4 Sudoku grids; the existing solver
+        // can exhaust this search well within the fixed effort.
+        guard let solution = LatinCSP.randomSolution(n: size, grid: Array(repeating: 0, count: 16),
+                units: JigsawSudoku.units(n: size, layout: layout), rule: JigsawSudoku.noRule,
+                check: JigsawSudoku.check(n: size, layout: layout), rng: &rng) else {
+            preconditionFailure("4×4 Sudoku has a solution")
+        }
+        let grid = LatinCSP.thin(solution, rng: &rng) {
+            JigsawSudoku.solvableByLogic(n: size, grid: $0, layout: layout)
+        }
+        return Puzzle(kind: .sudoku, difficulty: .easy, seed: seed, size: size,
+                      givens: grid.map { $0 == 0 ? nil : $0 }, solution: solution, layout: layout)
+    }
+
+    static func valid(_ p: Puzzle) -> Bool {
+        matches(p) && JigsawSudoku.isValidSolution(n: size, p.solution, layout: layout)
+    }
+}

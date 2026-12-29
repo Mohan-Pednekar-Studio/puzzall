@@ -224,9 +224,9 @@ enum CageMath {
         return Cage(cells: cells, target: target, operation: op)
     }
 
-    static func generate(difficulty: Difficulty, seed: UInt64) -> Puzzle {
+    static func generate(difficulty: Difficulty, seed: UInt64, size overrideSize: Int? = nil) -> Puzzle {
         var rng = SeededRandom(seed: seed)
-        let n = size(for: difficulty)
+        let n = overrideSize ?? size(for: difficulty)
         let noRule: LatinCSP.Rule = { _ in true }
         func ok(_ g: [Int], _ cages: [Cage]) -> Bool {
             difficulty >= .hard ? countSolutions(n: n, grid: g, cages: cages) == 1 : solvableByLogic(n: n, grid: g, cages: cages)
@@ -294,9 +294,9 @@ enum JigsawSudoku {
                                  check: check(n: n, layout: layout))
     }
 
-    static func generate(difficulty: Difficulty, seed: UInt64) -> Puzzle {
+    static func generate(difficulty: Difficulty, seed: UInt64, size overrideSize: Int? = nil) -> Puzzle {
         var rng = SeededRandom(seed: seed)
-        let n = size(for: difficulty)
+        let n = overrideSize ?? size(for: difficulty)
         while true {
             let layout = Regions.jigsaw(n: n, rng: &rng, trades: n * n * 3)
             guard let solution = LatinCSP.randomSolution(n: n, grid: [Int](repeating: 0, count: n * n),
@@ -330,7 +330,7 @@ enum SumCages {
     static func size(for difficulty: Difficulty) -> Int { difficulty >= .hard ? 9 : 6 }
 
     /// Box height and width for an n×n grid.
-    static func box(_ n: Int) -> (rows: Int, columns: Int) { n == 9 ? (3, 3) : (2, 3) }
+    static func box(_ n: Int) -> (rows: Int, columns: Int) { n == 4 ? (2, 2) : n == 9 ? (3, 3) : (2, 3) }
 
     static func boxes(_ n: Int) -> [[Int]] {
         let (h, w) = box(n)
@@ -367,7 +367,7 @@ enum SumCages {
     }
 
     static func isValidSolution(n: Int, _ s: [Int], cages: [Cage]) -> Bool {
-        (n == 6 || n == 9) && s.count == n * n && s.allSatisfy { (1...n).contains($0) }
+        (n == 4 || n == 6 || n == 9) && s.count == n * n && s.allSatisfy { (1...n).contains($0) }
             && coversGrid(n: n, cages: cages) && check(n: n, cages: cages)(s)
     }
 
@@ -381,9 +381,9 @@ enum SumCages {
                                  check: check(n: n, cages: cages))
     }
 
-    static func generate(difficulty: Difficulty, seed: UInt64) -> Puzzle {
+    static func generate(difficulty: Difficulty, seed: UInt64, size overrideSize: Int? = nil) -> Puzzle {
         var rng = SeededRandom(seed: seed)
-        let n = size(for: difficulty)
+        let n = overrideSize ?? size(for: difficulty)
         let noRule: LatinCSP.Rule = { _ in true }
         let latin: ([Int]) -> Bool = { s in units(n).allSatisfy { Set($0.map { s[$0] }).count == n } }
         while true {
