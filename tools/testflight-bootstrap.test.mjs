@@ -41,22 +41,35 @@ function setup({badIdentity=false, oldTesters=[owner], initial=[]}={}){
 const silent=()=>{}
 test('dry run verifies identities and old sole tester without any mutation',async()=>{
   const f=setup(), result=await bootstrap({request:f.request,appId:APP_ID,copyOwner:true,log:silent})
-  assert.deepEqual(result,{created:4,added:3})
+  assert.deepEqual(result,{created:4,added:2})
   assert.equal(f.writes.length,0)
 })
 test('apply creates exactly four groups, adds only verified owner to internal, and is idempotent',async()=>{
   const f=setup()
-  assert.deepEqual(await bootstrap({request:f.request,appId:APP_ID,apply:true,copyOwner:true,log:silent}),{created:4,added:3})
-  assert.equal(f.writes.length,7)
+  assert.deepEqual(await bootstrap({request:f.request,appId:APP_ID,apply:true,copyOwner:true,log:silent}),{created:4,added:2})
+  assert.equal(f.writes.length,6)
   assert.deepEqual(f.current.map(g=>g.attributes),[
     {name:'Sutark Dev',isInternalGroup:true,hasAccessToAllBuilds:true},
     {name:'Sutark Nightly',isInternalGroup:true,hasAccessToAllBuilds:false},
-    {name:'Sutark Release Candidate',isInternalGroup:true,hasAccessToAllBuilds:false},
+    {name:'Sutark RC',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:false},
     {name:'Sutark Public',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:false}
   ])
   assert.deepEqual(await bootstrap({request:f.request,appId:APP_ID,apply:true,copyOwner:true,log:silent}),{created:0,added:0})
-  assert.equal(f.writes.length,7)
+  assert.equal(f.writes.length,6)
+  assert.equal(f.members.has('new-2'),false)
   assert.equal(f.members.has('new-3'),false)
+})
+test('legacy internal RC stays untouched; external RC stays invite-only',async()=>{
+  const legacy={type:'betaGroups',id:'legacy-rc',attributes:{name:'Sutark Release Candidate',isInternalGroup:true,hasAccessToAllBuilds:false}}
+  const f=setup({initial:[legacy]})
+  assert.deepEqual(await bootstrap({request:f.request,appId:APP_ID,apply:true,copyOwner:true,log:silent}),{created:4,added:2})
+  assert.equal(f.current[0],legacy)
+  assert.equal(f.writes.some(w=>w.p.includes(legacy.id)),false)
+  assert.equal(f.calls.some(c=>c.p.includes(legacy.id)),false)
+  const external=f.current.find(g=>g.attributes.name==='Sutark RC')
+  assert.equal(external.attributes.isInternalGroup,false)
+  assert.equal(external.attributes.publicLinkEnabled,false)
+  assert.equal(f.members.has(external.id),false)
 })
 test('without copy-owner option never reads old account or creates memberships',async()=>{
   const f=setup()
