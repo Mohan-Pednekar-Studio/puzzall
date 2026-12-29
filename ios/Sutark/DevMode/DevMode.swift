@@ -686,7 +686,11 @@ final class DevModeController {
 
     func forgetDiscoveries() {
         guard isActive, let store else { return }
-        store.editSave { save in save.discoveredFamilies = nil }
+        // Solved Odyssey puzzles count as discoveries, so they go too.
+        store.editSave { save in
+            save.discoveredFamilies = nil
+            save.packsSolved = save.packsSolved?.filter { !Expedition.isExpedition($0.key) }
+        }
         store.flush()
         status = "Only the starting puzzles are discovered."
     }
