@@ -55,6 +55,41 @@ final class OdysseyDiscoveryTests: XCTestCase {
         XCTAssertEqual(D.state(of: nonogramDoor, discovered: discovered, cleared: three), .charted)
     }
 
+    func testGuidanceUsesRealReachableChoicesAndRemainingMastery() {
+        let discovered = Set(D.starters)
+        let fresh = D.guidance(discovered: discovered, cleared: [:])
+        XCTAssertTrue(fresh.ready.isEmpty)
+        XCTAssertEqual(fresh.discoveredCount, 6)
+        XCTAssertEqual(fresh.nextRing, .nearOrbit)
+        XCTAssertEqual(fresh.missingMarks, 3)
+        XCTAssertEqual(fresh.missingDepth, 0)
+        XCTAssertEqual(fresh.nextLocked.map(\.kind), [.takuzu, .futoshiki, .pegSolitaire, .mapColouring])
+        let clears: [PuzzleKind: Set<Difficulty>] = [.sudoku: [.beginner], .maze: [.beginner], .queens: [.beginner]]
+        let unlocked = D.guidance(discovered: discovered, cleared: clears)
+        XCTAssertEqual(unlocked.ready.map(\.kind), fresh.nextLocked.map(\.kind))
+        XCTAssertEqual(unlocked.nextRing, .homeSystem)
+        XCTAssertEqual(unlocked.missingMarks, 6)
+        XCTAssertFalse(unlocked.complete)
+        let branched = D.guidance(discovered: discovered.union([.mapColouring]), cleared: clears)
+        XCTAssertFalse(branched.ready.contains { $0.kind == .mapColouring })
+        XCTAssertEqual(branched.discoveredCount, 7)
+    }
+
+    func testGuidanceExplainsDepthGateWithoutInventingATimeOrPurchaseGate() {
+        let discovered = Set(D.starters + D.destinations.filter { $0.ring <= .homeSystem }.map(\.kind))
+        let clears = allCleared(discovered).mapValues { $0.filter { $0 <= .easy } }
+        let guide = D.guidance(discovered: discovered, cleared: clears)
+        XCTAssertTrue(guide.ready.isEmpty)
+        XCTAssertEqual(guide.nextRing, .neighbouringStars)
+        XCTAssertEqual(guide.missingDepth, 2)
+        XCTAssertEqual(guide.missingMarks, max(0, 18 - guide.marks))
+        let complete = D.guidance(discovered: Set(D.catalogue), cleared: allCleared(Set(D.catalogue)))
+        XCTAssertTrue(complete.complete)
+        XCTAssertTrue(complete.ready.isEmpty)
+        XCTAssertNil(complete.nextRing)
+        XCTAssertEqual(complete.hiddenCount, 0)
+    }
+
     func testClearsOfUndiscoveredFamiliesEarnNoMarks() {
         let cleared: [PuzzleKind: Set<Difficulty>] = [.sudoku: [.beginner], .cageMath: [.beginner, .easy, .medium]]
         XCTAssertEqual(D.marks(discovered: Set(D.starters), cleared: cleared), 1)

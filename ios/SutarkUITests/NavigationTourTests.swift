@@ -1397,6 +1397,30 @@ final class NavigationTourTests: XCTestCase {
     }
 
     @MainActor
+    func testDiscoveryAccessoryRoutesToTheRealFrontierInBothStyles() throws {
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication.onTestDay()
+        app.launchArguments += ["-discovery-preview", "-sample-world-mastery", "-isolated-ui-test-profile",
+                                UUID().uuidString, "-test-store", "-reset-test-store"]
+        app.launch()
+        guard #available(iOS 26.1, *), !app.hasVerticalTabRail else {
+            throw XCTSkip("Both compact navigation presentations are tested on iOS 26.1+")
+        }
+        for style in ["settings-nav-classic", "settings-nav-liquid-glass"] {
+            chooseNavigationStyle(style, in: app)
+            app.openTab("Atlas")
+            let cue = app.buttons["nav-odyssey-discovery"]
+            XCTAssertTrue(cue.waitForExistence(timeout: 10) && cue.isHittable)
+            XCTAssertEqual(app.buttons.matching(identifier: cue.identifier).count, 1)
+            XCTAssertLessThanOrEqual(cue.frame.maxY, app.tabButton("Atlas").frame.minY + 2)
+            cue.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["frontier-progress"].waitForExistence(timeout: 10))
+            XCTAssertFalse(cue.exists && cue.isHittable, "No duplicate cue on its destination")
+            XCTAssertTrue(app.buttons["frontier-explore-takuzu"].waitForExistence(timeout: 10))
+        }
+    }
+
+    @MainActor
     private func chooseNavigationStyle(_ id: String, in app: XCUIApplication) {
         if !app.tabButton("Profile").isSelected { app.openTab("Profile") }
         let settings = app.buttons["profile-settings"]

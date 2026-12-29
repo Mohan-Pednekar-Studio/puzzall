@@ -211,6 +211,12 @@ private struct CanonicalDevGate: ViewModifier {
 
 /// Keep a single system TabView and its five stacks for every presentation choice.
 /// Classic/rail use our original console; compact Liquid Glass exposes the native bar.
+private enum RootNavigationCue {
+    case resume(GameSession)
+    case league(LeagueActivityPresentation)
+    case discovery(Int)
+}
+
 private struct AppTabs: View {
     @Binding var tab: AppTab
     let today: DayKey
@@ -228,6 +234,7 @@ private struct AppTabs: View {
     // The native accessory provides its content height; the floating system
     // glass adds its own surrounding clearance.
     @State private var nativeResumeHeight: CGFloat = 56
+    @State private var expiredLeagueToken: String?
     @AppStorage(GameNavigationStyle.storageKey) private var navigationStyle: GameNavigationStyle = .classic
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -251,6 +258,9 @@ private struct AppTabs: View {
             resumeLeagueActivity(token)
         }
         .modifier(PuzzleReminderSync(openLanding: openLanding))
+        .onChange(of: store.frontierRequest) { _, _ in
+            if store.discoveryEnabled { openLanding(.expedition) }
+        }
     }
 
     private func tabContent(navigation: AdaptiveNavigation) -> some View {
@@ -264,8 +274,20 @@ private struct AppTabs: View {
         let hasNativeAccessory = nativeBar && NativeResumeAccessory.supported(navigation: navigation, typeSize: typeSize)
         let hasClassicAccessory = navigationStyle.usesClassicResume(navigation: navigation, typeSize: typeSize,
                                                                     liquidGlassAvailable: GameNavigationStyle.liquidGlassAvailable)
-        let canOfferResume = !isPlaying && store.gameToContinue != nil && (authority?.mayMutate ?? true)
-        let showsNativeAccessory = hasNativeAccessory && canOfferResume
+        let leagueActivity = authority == nil ? LeagueActivityPresentation.read(store) : nil
+        let activeLeague: LeagueActivityPresentation? = leagueActivity.flatMap { $0.token == expiredLeagueToken ? nil : $0 }
+        let readyDiscoveries = tab == .worlds && store.discoveryEnabled ? store.chartedDestinations.count : 0
+        let solo = store.gameToContinue
+        let choice = NavigationAccessoryPolicy.choose(playing: isPlaying, permitted: authority?.mayMutate ?? true,
+            activeLeague: activeLeague != nil, onLeague: tab == .league, soloResume: solo != nil,
+            onAtlas: tab == .worlds, readyDiscoveries: readyDiscoveries)
+        let cue: RootNavigationCue? = switch choice {
+        case .some(.leagueResume): activeLeague.map(RootNavigationCue.league)
+        case .some(.soloResume): solo.map(RootNavigationCue.resume)
+        case .some(.discovery): .discovery(readyDiscoveries)
+        case .none: nil
+        }
+        let showsNativeAccessory = hasNativeAccessory && cue != nil
         // A UIKit-backed TabView with its system bar hidden does not reliably
         // honor a bottom safeAreaInset: its page can extend underneath the
         // Classic console while the console is laid out near mid-screen.
@@ -273,7 +295,7 @@ private struct AppTabs: View {
         // The compact Classic footer is a separate, intrinsically sized
         // sibling, so the page receives only the space above it.
         return VStack(spacing: 0) {
-            withNativeAccessory(tabs(hidesBar: !nativeBar || isPlaying, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting), enabled: showsNativeAccessory)
+            withNativeAccessory(tabs(hidesBar: !nativeBar || isPlaying, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting), cue: showsNativeAccessory ? cue : nil)
                 .environment(\.adaptiveNavigation, navigation)
                 .environment(\.usesRootResumeAccessory, hasNativeAccessory || hasClassicAccessory)
                 .environment(\.nativeResumeAccessoryClearance,
@@ -290,8 +312,8 @@ private struct AppTabs: View {
 
             if !isPlaying && !nativeBar && !navigation.isSide {
                 VStack(spacing: 0) {
-                    if hasClassicAccessory, canOfferResume, let session = store.gameToContinue {
-                        resumeAccessory(session, native: false)
+                    if hasClassicAccessory, let cue {
+                        navigationAccessory(cue, native: false)
                             .padding(.horizontal, 20)
                             .padding(.bottom, 8)
                             .frame(maxWidth: 720)
@@ -323,6 +345,13 @@ private struct AppTabs: View {
                     .accessibilityIdentifier("canonical-root-reconnect")
                 }
             }
+        }
+        .task(id: activeLeague?.token) {
+            guard let activeLeague else { return }
+            let remaining = activeLeague.state.expiresAt.timeIntervalSinceNow
+            if remaining > 0 { try? await Task.sleep(for: .seconds(remaining)) }
+            guard !Task.isCancelled else { return }
+            expiredLeagueToken = activeLeague.token
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, !isPlaying, let authority {
@@ -410,12 +439,12 @@ private struct AppTabs: View {
         }
     }
 
-    @ViewBuilder private func withNativeAccessory<T: View>(_ tabs: T, enabled: Bool) -> some View {
+    @ViewBuilder private func withNativeAccessory<T: View>(_ tabs: T, cue: RootNavigationCue?) -> some View {
         if #available(iOS 26.1, *) {
             tabs.tabBarMinimizeBehavior(.never)
-                .tabViewBottomAccessory(isEnabled: enabled) {
-                    if let session = store.gameToContinue {
-                        resumeAccessory(session, native: true)
+                .tabViewBottomAccessory(isEnabled: cue != nil) {
+                    if let cue {
+                        navigationAccessory(cue, native: true)
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                                 if height.isFinite && height > 0 { nativeResumeHeight = height }
                             }
@@ -424,6 +453,78 @@ private struct AppTabs: View {
         } else if #available(iOS 26.0, *) {
             tabs.tabBarMinimizeBehavior(.never)
         } else { tabs }
+    }
+
+    /// A shared contextual action; the glass material remains native where supported.
+    @ViewBuilder
+    private func navigationAccessory(_ cue: RootNavigationCue, native: Bool) -> some View {
+        let page = tab
+        let generation = store.saveGeneration
+        switch cue {
+        case .resume(let session): resumeAccessory(session, native: native)
+        case .league(let activity):
+            contextualAccessory(native: native, symbol: "trophy.fill", color: .mint, title: "League practice",
+                detail: "Resume active puzzle", timer: activity.state, id: "nav-league-resume") {
+                guard page == tab, generation == store.saveGeneration, games[page, default: []].isEmpty,
+                    authority == nil, LeagueActivityPresentation.read(store)?.token == activity.token else { return }
+                resumeLeagueActivity(activity.token)
+            }
+            .id(activity.token)
+        case .discovery(let count):
+            contextualAccessory(native: native, symbol: "scope", color: .cyan,
+                title: "\(count) discover\(count == 1 ? "y" : "ies") ready", detail: "Open Odyssey",
+                timer: nil, id: "nav-odyssey-discovery") {
+                guard page == tab, page == .worlds, generation == store.saveGeneration,
+                    games[page, default: []].isEmpty, store.discoveryEnabled,
+                    !store.chartedDestinations.isEmpty, authority?.mayMutate ?? true else { return }
+                // The existing frontier request opens the real landing while preserving saved boards.
+                store.frontierRequest += 1
+            }
+        }
+    }
+
+    private func contextualAccessory(native: Bool, symbol: String, color: Color, title: String,
+        detail: String, timer: LeagueActivityAttributes.ContentState?, id: String,
+        action: @escaping () -> Void) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 18)
+        return Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).foregroundStyle(color).font(.title3).frame(width: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                if let timer, timer.expiresAt > timer.openedAt {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(timerInterval: timer.openedAt...timer.expiresAt, countsDown: false, showsHours: true)
+                            .font(.subheadline.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.75)
+                            .accessibilityLabel("Elapsed wall time")
+                        if timer.penaltySeconds > 0 {
+                            Text("+\(Int(min(timer.penaltySeconds, Double(Int32.max))))s undo")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }.frame(maxWidth: 100, alignment: .trailing)
+                }
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(color)
+            }
+            .padding(.horizontal, 12).padding(.vertical, native ? 4 : 8)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background {
+            if !native {
+                shape.fill(.ultraThinMaterial)
+                    .overlay(shape.fill(Theme.space.opacity(0.75)))
+                    .overlay(shape.fill(color.opacity(0.10)))
+                    .overlay(shape.strokeBorder(Theme.panelStroke))
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(id)
+        .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     /// Same exact, generation-fenced resume transaction on both compact bars.
@@ -453,7 +554,7 @@ private struct AppTabs: View {
     private func screen(_ place: AppTab) -> some View {
         switch place {
         case .worlds: WorldsView()
-        case .expedition: ExpeditionView()
+        case .expedition: ExpeditionView(openAtlas: { openLanding(.worlds) })
         case .today: TodayView(today: today)
         case .league: LeagueView(today: today)
         case .profile: ProfileView(today: today)
@@ -903,7 +1004,7 @@ struct TabScreen<Bar: View, Content: View>: View {
             // viewport. Reserving it at the scroll boundary, rather than
             // padding an inner lazy grid, lets the final card scroll fully
             // into the usable screen above the native glass.
-            if reservesNativeResumeAccessory && nativeResumeAccessoryClearance > 0 {
+            if (title == nil || reservesNativeResumeAccessory) && nativeResumeAccessoryClearance > 0 {
                 Color.clear.frame(height: nativeResumeAccessoryClearance)
                     .accessibilityHidden(true).allowsHitTesting(false)
             }
