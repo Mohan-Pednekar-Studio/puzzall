@@ -18,6 +18,7 @@ struct FriendsView: View {
     @State private var sharingNote: String?
     @State private var visiting: FriendSky?
     @State private var loading: String?
+    @State private var skyVisitRequest: UUID?
     @State private var skyNote: String?
 
     private struct FriendSky: Identifiable {
@@ -54,10 +55,17 @@ struct FriendsView: View {
         .task {
             center.authenticate()
             await center.loadFriends(asking: false)
-            await games.refresh()
         }
         .refreshable { await games.refresh() }
-        .task(id: center.isSignedIn) { sharing = SkySharing.isOn }
+        .onChange(of: center.accountRevision) { _, _ in
+            visiting = nil; loading = nil; skyVisitRequest = nil; skyNote = nil; sharingNote = nil
+            seenHints = []
+            sheet = nil; invite = nil; race = nil
+        }
+        .task(id: center.accountRevision) {
+            sharing = SkySharing.isOn
+            if center.isSignedIn { await games.refresh() }
+        }
         .fullScreenCover(item: $visiting) { SkyView(sky: $0.sky) }
         // Only the Friends screen on show takes an invitation.
         .onAppear {
@@ -79,7 +87,13 @@ struct FriendsView: View {
             case .reply(let game): TurnRaceScreen(puzzle: game.match.puzzle, purpose: .reply(game))
             case .help(let game): HelpAnswerScreen(match: game.match, item: game)
             case .matchmaker:
+                let account = GameCenter.actualAccount
+                let revision = center.accountRevision
                 MatchmakerView(invite: invite) { match in
+                    guard account != nil, center.accountRevision == revision, GameCenter.actualAccount == account else {
+                        match.disconnect()
+                        return
+                    }
                     invite = nil
                     sheet = nil
                     race = LiveRaceController(match: match, offer: offer)
@@ -183,6 +197,7 @@ struct FriendsView: View {
     private static func hintKey(_ item: TurnMatches.Item) -> String { "friend.hint-noted.\(item.id)" }
 
     private func open(_ item: TurnMatches.Item) {
+        guard GameCenter.isCurrent(item.scope) else { return }
         if item.needsMe && item.sentByMe && !item.match.isFinished {
             Task { await games.discard(item) }
             return
@@ -219,14 +234,19 @@ struct FriendsView: View {
     }
 
     private func setSharing(_ on: Bool) {
+        guard let scope = SkySharing.captureScope() else {
+            sharing = false
+            sharingNote = "Sign in to Game Center to share your sky."
+            return
+        }
         sharing = on
         sharingNote = nil
         let sky = store.publicSky(today: store.currentGameDay)
         Task {
-            let done = on ? await SkySharing.turnOn(sky) : await SkySharing.turnOff()
-            // Turning on needs a signed-in player with a lasting ID.
-            if on, !SkySharing.isOn { sharing = false }
-            if !done {
+            let done = on ? await SkySharing.turnOn(sky, scope: scope) : await SkySharing.turnOff(scope: scope)
+            guard GameCenter.isCurrent(scope) else { return }
+            sharing = SkySharing.isOn
+            if !done, sharing == on {
                 sharingNote = on ? "Couldn't share just now. Check that iCloud is signed in."
                     : "Couldn't remove it just now. It will try again."
             }
@@ -234,19 +254,27 @@ struct FriendsView: View {
     }
 
     private func visit(_ friend: GKPlayer) {
+        guard let account = GameCenter.actualAccount else { return }
+        let revision = center.accountRevision
+        let request = UUID()
+        skyVisitRequest = request
         loading = friend.gamePlayerID
         skyNote = nil
         Task {
             do {
-                if let sky = try await SkySharing.sky(of: friend) {
+                let sky = try await SkySharing.sky(of: friend)
+                guard skyVisitRequest == request, center.accountRevision == revision, GameCenter.actualAccount == account else { return }
+                if let sky {
                     visiting = FriendSky(id: friend.gamePlayerID, sky: sky)
                 } else {
                     skyNote = "\(friend.displayName) hasn't shared a sky yet."
                 }
             } catch {
+                guard skyVisitRequest == request, center.accountRevision == revision, GameCenter.actualAccount == account else { return }
                 skyNote = "Couldn't load that sky. Try again."
             }
             loading = nil
+            skyVisitRequest = nil
         }
     }
 
@@ -349,6 +377,7 @@ struct NewFriendGameSheet: View {
     @State private var level = Difficulty.beginner
     @State private var sending = false
     @State private var failed = false
+    @State private var scope = GameCenter.accountScope
 
     var body: some View {
         NavigationStack {
@@ -360,10 +389,14 @@ struct NewFriendGameSheet: View {
                     ForEach(SharedPuzzle.levels) { Text($0.displayName).tag($0) }
                 }
                 Section {
-                    if let pending = TurnRaceScreen.pendingChallenge(for: friend) {
-                        Button("Finish the run you started") { start.run(.race(pending, friend)) }
+                    if let pending = TurnRaceScreen.pendingChallenge(for: friend, scope: scope) {
+                        Button("Finish the run you started") {
+                            guard scope.map({ GameCenter.isCurrent($0) }) == true else { dismiss(); return }
+                            start.run(.race(pending, friend))
+                        }
                     } else {
                         Button("Play first, then send my time") {
+                            guard scope.map({ GameCenter.isCurrent($0) }) == true else { dismiss(); return }
                             start.run(.race(.random(kind: kind, difficulty: level), friend))
                         }
                     }
@@ -374,17 +407,23 @@ struct NewFriendGameSheet: View {
             }
             .navigationTitle(friend.displayName)
             .navigationBarTitleDisplayMode(.inline)
+            .onChange(of: GameCenter.shared.accountRevision) { _, _ in
+                if scope.map({ GameCenter.isCurrent($0) }) != true { dismiss() }
+            }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
     }
 
     private func send() {
+        guard let scope, GameCenter.isCurrent(scope) else { dismiss(); return }
         sending = true
         failed = false
+        let match = FriendMatch.race(.random(kind: kind, difficulty: level), from: scope.identity)
         Task {
-            let match = FriendMatch.race(.random(kind: kind, difficulty: level), from: GKLocalPlayer.local.gamePlayerID)
-            if await TurnMatches.shared.send(match, to: friend) {
+            let delivered = await TurnMatches.shared.send(match, to: friend, scope: scope)
+            guard GameCenter.isCurrent(scope) else { return }
+            if delivered {
                 Haptics.shared.play(.confirm)
                 dismiss()
             } else {
@@ -405,19 +444,23 @@ struct ShareWithFriendSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var sending: String?
     @State private var failed = false
+    @State private var scope = GameCenter.accountScope
     private var center: GameCenter { .shared }
 
     var body: some View {
         NavigationStack {
             List {
-                if center.friendsAccess == .notAsked {
+                if scope.map({ GameCenter.isCurrent($0) }) != true {
+                    Text("Sign in to Game Center and reopen this screen.").font(.subheadline)
+                    Button("Close") { dismiss() }
+                } else if center.friendsAccess == .notAsked {
                     Button("Show my Game Center friends") { Task { await center.loadFriends(asking: true) } }
                 } else if center.friends.isEmpty {
                     Text("No Game Center friends to choose yet. Add some in the Settings app, under Game Center.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
-                ForEach(center.friends, id: \.gamePlayerID) { friend in
+                ForEach(scope.map({ GameCenter.isCurrent($0) }) == true ? center.friends : [], id: \.gamePlayerID) { friend in
                     Button {
                         send(to: friend)
                     } label: {
@@ -434,18 +477,25 @@ struct ShareWithFriendSheet: View {
             .navigationTitle(action == .ask ? "Ask a friend" : "Send this puzzle")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
-            .task { await center.loadFriends(asking: false) }
+            .task {
+                if scope.map({ GameCenter.isCurrent($0) }) == true { await center.loadFriends(asking: false) }
+            }
+            .onChange(of: center.accountRevision) { _, _ in
+                if scope.map({ GameCenter.isCurrent($0) }) != true { dismiss() }
+            }
         }
         .presentationDetents([.medium, .large])
     }
 
     private func send(to friend: GKPlayer) {
+        guard let scope, GameCenter.isCurrent(scope) else { dismiss(); return }
         sending = friend.gamePlayerID
         failed = false
+        let match = action == .ask ? FriendMatch.help(puzzle, from: scope.identity, board: board) : FriendMatch.race(puzzle, from: scope.identity)
         Task {
-            let me = GKLocalPlayer.local.gamePlayerID
-            let match = action == .ask ? FriendMatch.help(puzzle, from: me, board: board) : FriendMatch.race(puzzle, from: me)
-            if await TurnMatches.shared.send(match, to: friend) {
+            let delivered = await TurnMatches.shared.send(match, to: friend, scope: scope)
+            guard GameCenter.isCurrent(scope) else { return }
+            if delivered {
                 Haptics.shared.play(.confirm)
                 dismiss()
             } else {

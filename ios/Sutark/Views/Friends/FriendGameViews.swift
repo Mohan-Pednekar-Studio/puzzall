@@ -1,6 +1,24 @@
+import CryptoKit
 import GameKit
 import PuzzleCore
 import SwiftUI
+
+/// Only the account which started a run can reopen it. Old unowned keys cannot
+/// establish provenance, so they are left untouched and never imported automatically.
+enum TurnRaceSaveKey {
+    static func make(owner: String, target: String, kind: String) -> String {
+        let input = "\(owner.utf8.count):\(owner)\(target.utf8.count):\(target)"
+        let digest = SHA256.hash(data: Data(input.utf8)).map { String(format: "%02x", $0) }.joined()
+        return "sutark.friend-run.v2.\(kind).\(digest)"
+    }
+
+    /// An acknowledged send may clear only the bytes captured for that send.
+    /// A reopened or overwritten run survives a late completion.
+    static func removeIfUnchanged(key: String, expected: Data?, defaults: UserDefaults = .standard) {
+        guard let expected, defaults.data(forKey: key) == expected else { return }
+        defaults.removeObject(forKey: key)
+    }
+}
 
 /// A race against a friend's time, turn by turn. The board waits behind Start, and the clock then
 /// runs in real time until the solve, as a league try does.
@@ -23,22 +41,33 @@ struct TurnRaceScreen: View {
     @State private var sending = false
     @State private var sent = false
     @State private var confirmGiveUp = false
+    @State private var origin = GameCenter.accountScope
+
+    private var scope: SocialAccountScope? {
+        if case .reply(let item) = purpose { return item.scope }
+        return origin
+    }
+
+    private var canPlay: Bool {
+        if case .practice = purpose { return true }
+        return scope.map { GameCenter.isCurrent($0) } == true
+    }
 
     /// Where an unfinished or unsent run waits, so leaving keeps the board and never stops the
     /// clock, and a bad run can't be quietly dropped.
     private var saveKey: String? {
+        guard let scope else { return nil }
         switch purpose {
-        case .reply(let item): "friend-game.\(item.id)"
-        case .challenge(let friend): Self.challengeKey(friend)
-        case .practice: nil
+        case .reply(let item): return TurnRaceSaveKey.make(owner: scope.identity, target: item.id, kind: "reply")
+        case .challenge(let friend): return TurnRaceSaveKey.make(owner: scope.identity, target: friend.gamePlayerID, kind: "challenge")
+        case .practice: return nil
         }
     }
 
-    private static func challengeKey(_ friend: GKPlayer) -> String { "friend-challenge.\(friend.gamePlayerID)" }
-
-    /// The puzzle of a run started against this friend and not yet sent.
-    static func pendingChallenge(for friend: GKPlayer) -> SharedPuzzle? {
-        UserDefaults.standard.data(forKey: challengeKey(friend))
+    /// The puzzle of a run started by this exact account and not yet sent.
+    static func pendingChallenge(for friend: GKPlayer, scope: SocialAccountScope?) -> SharedPuzzle? {
+        guard let scope, GameCenter.isCurrent(scope) else { return nil }
+        return UserDefaults.standard.data(forKey: TurnRaceSaveKey.make(owner: scope.identity, target: friend.gamePlayerID, kind: "challenge"))
             .flatMap { try? JSONDecoder().decode(Saved.self, from: $0) }?.puzzle
     }
 
@@ -55,7 +84,12 @@ struct TurnRaceScreen: View {
         NavigationStack {
             ZStack {
                 StarfieldBackground(accent: puzzle.kind.color)
-                if let result {
+                if !canPlay {
+                    VStack(spacing: 10) {
+                        Text("Game Center account changed.")
+                        Button("Close") { dismiss() }.buttonStyle(.bordered)
+                    }
+                } else if let result {
                     finished(result)
                 } else if let session {
                     VStack(spacing: 12) {
@@ -89,7 +123,10 @@ struct TurnRaceScreen: View {
                     GameDialogAction(title: "Keep playing", primary: false) { confirmGiveUp = false }
                 }
             }
-            .interactiveDismissDisabled(session != nil && !sent)
+            .interactiveDismissDisabled(canPlay && session != nil && !sent)
+            .onChange(of: GameCenter.shared.accountRevision) { _, _ in
+                if !canPlay { dismiss() }
+            }
             .task { restore() }
             .task(id: started) {
                 while !Task.isCancelled, started != nil, result == nil {
@@ -149,7 +186,7 @@ struct TurnRaceScreen: View {
     }
 
     private func start() {
-        guard let board = puzzle.puzzle() else { return }
+        guard canPlay, let board = puzzle.puzzle() else { return }
         session = GameSession(puzzle: board)
         started = .now
         keep()
@@ -157,7 +194,7 @@ struct TurnRaceScreen: View {
     }
 
     private func restore() {
-        guard session == nil, result == nil, let saveKey,
+        guard canPlay, session == nil, result == nil, let saveKey,
               let data = UserDefaults.standard.data(forKey: saveKey),
               let saved = try? JSONDecoder().decode(Saved.self, from: data), saved.puzzle == puzzle else { return }
         session = saved.session
@@ -171,20 +208,20 @@ struct TurnRaceScreen: View {
     }
 
     private func keep() {
-        guard let saveKey, let started, let session,
+        guard canPlay, let saveKey, let started, let session,
               let data = try? JSONEncoder().encode(Saved(puzzle: puzzle, started: started, session: session, result: result)) else { return }
         UserDefaults.standard.set(data, forKey: saveKey)
     }
 
     private func tick() {
-        guard let started, var s = session, !s.completed, result == nil else { return }
+        guard canPlay, let started, var s = session, !s.completed, result == nil else { return }
         s.elapsed = Date.now.timeIntervalSince(started)
         session = s
     }
 
     private func perform(_ action: CanonicalBoardAction) -> Bool {
         tick()
-        guard result == nil, let session, let next = action.played(on: session) else { return false }
+        guard canPlay, result == nil, let session, let next = action.played(on: session) else { return false }
         self.session = next
         keep()
         if next.completed {
@@ -195,7 +232,7 @@ struct TurnRaceScreen: View {
     }
 
     private func end(solved: Bool) {
-        guard let session else { return }
+        guard canPlay, let session else { return }
         let time = min(Int(session.effectiveElapsed.rounded()), FriendMatch.seconds.upperBound)
         let outcome = FriendMatch.Result(seconds: time, solved: solved)
         result = outcome
@@ -205,25 +242,28 @@ struct TurnRaceScreen: View {
     }
 
     private func send(_ outcome: FriendMatch.Result) {
-        guard !sending, !sent else { return }
+        guard !sending, !sent, let scope, GameCenter.isCurrent(scope) else { return }
         sending = true
         // Held here: the screen may be closed before the send finishes.
         let key = saveKey
+        let savedAtSend = key.flatMap { UserDefaults.standard.data(forKey: $0) }
         Task {
-            let me = GKLocalPlayer.local.gamePlayerID
+            guard GameCenter.isCurrent(scope) else { return }
+            let me = scope.identity
             var delivered = false
             switch purpose {
             case .challenge(let friend):
-                delivered = await TurnMatches.shared.send(.race(puzzle, from: me, result: outcome), to: friend)
+                delivered = await TurnMatches.shared.send(.race(puzzle, from: me, result: outcome), to: friend, scope: scope)
             case .reply(let item):
                 var match = item.match
                 if (try? match.record(outcome, by: me)) != nil {
-                    delivered = await TurnMatches.shared.finish(item.game, with: match)
+                    delivered = await TurnMatches.shared.finish(item, with: match)
                 }
             case .practice:
                 break
             }
-            if delivered, let key { UserDefaults.standard.removeObject(forKey: key) }
+            if delivered, let key { TurnRaceSaveKey.removeIfUnchanged(key: key, expected: savedAtSend) }
+            guard GameCenter.isCurrent(scope) else { return }
             sent = delivered
             sending = false
         }
@@ -241,12 +281,15 @@ struct HelpAnswerScreen: View {
     @State private var failed = false
     @State private var puzzle: Puzzle?
     @State private var loaded = false
+    private var canView: Bool { item.map { GameCenter.isCurrent($0.scope) } ?? true }
 
     var body: some View {
         NavigationStack {
             ZStack {
                 StarfieldBackground(accent: match.puzzle.kind.color)
-                if let puzzle, let session = board(puzzle) {
+                if !canView {
+                    Button("Close") { dismiss() }.buttonStyle(.bordered)
+                } else if let puzzle, let session = board(puzzle) {
                     VStack(spacing: 14) {
                         PuzzleBoard(session: session, conflicts: session.conflicts,
                                     hintCells: Set(choice?.cells(for: puzzle) ?? []))
@@ -272,8 +315,12 @@ struct HelpAnswerScreen: View {
                 }
             }
             .task {
+                guard canView else { return }
                 puzzle = match.puzzle.puzzle()
                 loaded = true
+            }
+            .onChange(of: GameCenter.shared.accountRevision) { _, _ in
+                if !canView { dismiss() }
             }
             .navigationTitle("Give a hint")
             .navigationBarTitleDisplayMode(.inline)
@@ -297,12 +344,21 @@ struct HelpAnswerScreen: View {
             dismiss()
             return
         }
+        let scope = item.scope
+        guard GameCenter.isCurrent(scope) else { dismiss(); return }
         sending = true
         failed = false
         Task {
+            guard GameCenter.isCurrent(scope) else { return }
             var answered = match
-            if (try? answered.answer(choice, by: GKLocalPlayer.local.gamePlayerID)) != nil,
-               await TurnMatches.shared.finish(item.game, with: answered) {
+            let delivered: Bool
+            if (try? answered.answer(choice, by: scope.identity)) != nil {
+                delivered = await TurnMatches.shared.finish(item, with: answered)
+            } else {
+                delivered = false
+            }
+            guard GameCenter.isCurrent(scope) else { return }
+            if delivered {
                 Haptics.shared.play(.confirm)
                 dismiss()
             } else {

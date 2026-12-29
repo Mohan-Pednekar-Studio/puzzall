@@ -1,22 +1,74 @@
 import CloudKit
+import CryptoKit
 import Foundation
 import GameKit
 import PuzzleCore
 
-/// The player's sky, shared through CloudKit's public database so others can look at it. One
-/// record per Game Center player, holding only the reward days; nothing is published until the
-/// player turns sharing on (Friends), and turning it off removes the record. The choice belongs
-/// to the Game Center player who made it, so another signing in on the device shares nothing.
-/// Only builds signed for the internal container have it (see docs/public-sky.md).
+/// Account-scoped sharing preferences. Legacy single-account choices are adopted only by
+/// the exact account that originally made them; other accounts cannot erase those choices.
+/// Persisted preference keys contain a hash, not a new raw Game Center identifier.
+struct SkySharingPreferences {
+    private static let onKey = "sutark.share-sky"
+    private static let removalKey = "sutark.share-sky.removal"
+    private static let sentKey = "sutark.share-sky.sent"
+    let defaults: UserDefaults
+    private let suffix: String
+    private let account: String
+
+    init(defaults: UserDefaults = .standard, account: String) {
+        self.defaults = defaults
+        self.account = account
+        suffix = SHA256.hash(data: Data(account.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func key(_ base: String) -> String { base + "." + suffix }
+
+    func adoptLegacy() {
+        if defaults.string(forKey: Self.onKey) == account {
+            if defaults.object(forKey: key(Self.onKey)) == nil {
+                defaults.set(true, forKey: key(Self.onKey))
+            }
+            defaults.removeObject(forKey: Self.onKey)
+        }
+        if defaults.string(forKey: Self.removalKey) == account {
+            if defaults.object(forKey: key(Self.removalKey)) == nil {
+                defaults.set(true, forKey: key(Self.removalKey))
+            }
+            defaults.removeObject(forKey: Self.removalKey)
+        }
+    }
+
+    var isOn: Bool { defaults.bool(forKey: key(Self.onKey)) }
+    var removalPending: Bool { defaults.bool(forKey: key(Self.removalKey)) }
+
+    func consent(_ on: Bool) {
+        defaults.set(on, forKey: key(Self.onKey))
+        defaults.set(!on, forKey: key(Self.removalKey))
+        defaults.removeObject(forKey: key(Self.sentKey))
+    }
+
+    func hasSent(_ data: Data) -> Bool {
+        defaults.data(forKey: key(Self.sentKey)) == Data(SHA256.hash(data: data))
+    }
+
+    func markSent(_ data: Data) {
+        defaults.set(Data(SHA256.hash(data: data)), forKey: key(Self.sentKey))
+    }
+
+    func markRemoved() {
+        defaults.set(false, forKey: key(Self.removalKey))
+        defaults.removeObject(forKey: key(Self.sentKey))
+    }
+}
+
+/// Existing opt-in public Sky sharing. Each request captures the exact Game Center identity
+/// before any suspension and never targets a different player after an account change.
 @MainActor
 enum SkySharing {
     static let recordType = "PlayerSkyV1"
     private static let field = "sky"
-    private static let onKey = "sutark.share-sky"
-    private static let removalKey = "sutark.share-sky.removal"
-    private static let sentKey = "sutark.share-sky.sent"
+    private static var tail: Task<Bool, Never>?
 
-    /// Empty in builds without the CloudKit entitlement, where touching a container would crash.
     private static var database: CKDatabase? {
         guard let id = Bundle.main.object(forInfoDictionaryKey: "SutarkCanonicalContainer") as? String,
               !id.isEmpty else { return nil }
@@ -24,84 +76,106 @@ enum SkySharing {
     }
 
     static var isAvailable: Bool { database != nil }
-    static var isOn: Bool { chosen(onKey) }
-
-    /// Whether the signed-in player is the one stored under `key`.
-    private static func chosen(_ key: String) -> Bool {
-        guard let id = player?.gamePlayerID else { return false }
-        return UserDefaults.standard.string(forKey: key) == id
+    static var isOn: Bool {
+        guard let scope = captureScope() else { return false }
+        let preferences = SkySharingPreferences(account: scope.identity)
+        preferences.adoptLegacy()
+        return preferences.isOn
     }
 
-    /// The signed-in player, if their ID stays the same from one launch to the next.
-    private static var player: GKLocalPlayer? {
-        let local = GKLocalPlayer.local
-        return local.isAuthenticated && local.scopedIDsArePersistent() ? local : nil
+    static func captureScope() -> SocialAccountScope? {
+        guard let scope = GameCenter.accountScope,
+              GKLocalPlayer.local.scopedIDsArePersistent() else { return nil }
+        return scope
     }
 
-    private static func recordID(_ player: GKPlayer) -> CKRecord.ID {
-        CKRecord.ID(recordName: "sky-" + player.gamePlayerID)
+    private static func current(_ scope: SocialAccountScope) -> Bool {
+        GameCenter.isCurrent(scope) && GKLocalPlayer.local.scopedIDsArePersistent()
     }
 
-    static func turnOn(_ sky: PublicSky) async -> Bool {
-        guard let player else { return false }
-        UserDefaults.standard.set(player.gamePlayerID, forKey: onKey)
-        UserDefaults.standard.removeObject(forKey: removalKey)
-        UserDefaults.standard.removeObject(forKey: sentKey)
-        return await publish(sky)
+    private static func recordID(_ account: String) -> CKRecord.ID {
+        CKRecord.ID(recordName: "sky-" + account)
     }
 
-    static func turnOff() async -> Bool {
-        UserDefaults.standard.removeObject(forKey: onKey)
-        UserDefaults.standard.set(player?.gamePlayerID, forKey: removalKey)
-        return await remove()
+    static func turnOn(_ sky: PublicSky, scope: SocialAccountScope) async -> Bool {
+        guard current(scope) else { return false }
+        let preferences = SkySharingPreferences(account: scope.identity)
+        preferences.adoptLegacy()
+        preferences.consent(true)
+        return await enqueue(sky, scope: scope)
     }
 
-    /// Sends the sky if sharing is on and it changed since it was last sent, or finishes a
-    /// removal that didn't go through.
+    static func turnOff(scope: SocialAccountScope) async -> Bool {
+        guard current(scope) else { return false }
+        let preferences = SkySharingPreferences(account: scope.identity)
+        preferences.adoptLegacy()
+        preferences.consent(false)
+        return await enqueue(nil, scope: scope)
+    }
+
     @discardableResult
-    static func publish(_ sky: PublicSky) async -> Bool {
-        guard isOn else {
-            return chosen(removalKey) ? await remove() : true
+    static func publish(_ sky: PublicSky, scope: SocialAccountScope) async -> Bool {
+        await enqueue(sky, scope: scope)
+    }
+
+    // Serializes the original API's writes so a pending off cannot overtake a save, or
+    // delete a newer on. The most recent persisted consent determines the next operation.
+    private static func enqueue(_ sky: PublicSky?, scope: SocialAccountScope) async -> Bool {
+        guard current(scope) else { return false }
+        let previous = tail
+        let task = Task { @MainActor in
+            _ = await previous?.value
+            guard current(scope) else { return false }
+            return await reconcile(sky, scope: scope)
         }
-        guard let database, let player else { return false }
+        tail = task
+        return await task.value
+    }
+
+    private static func reconcile(_ sky: PublicSky?, scope: SocialAccountScope) async -> Bool {
+        guard current(scope) else { return false }
+        let preferences = SkySharingPreferences(account: scope.identity)
+        preferences.adoptLegacy()
+        guard let database else { return !preferences.isOn && !preferences.removalPending }
+        let id = recordID(scope.identity)
+        if !preferences.isOn {
+            guard preferences.removalPending else { return true }
+            do {
+                _ = try await database.deleteRecord(withID: id)
+            } catch let error as CKError where error.code == .unknownItem {
+                // Already removed.
+            } catch {
+                return false
+            }
+            guard current(scope) else { return false }
+            if !preferences.isOn { preferences.markRemoved() }
+            return !preferences.isOn
+        }
+        // A later explicit on operation provides its own sky. An old off may not publish one.
+        guard let sky else { return false }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         guard let data = try? encoder.encode(sky) else { return false }
-        let marker = Data(player.gamePlayerID.utf8) + data
-        if UserDefaults.standard.data(forKey: sentKey) == marker { return true }
+        if preferences.hasSent(data) { return true }
         do {
-            let id = recordID(player)
             let record = (try? await database.record(for: id)) ?? CKRecord(recordType: recordType, recordID: id)
+            guard current(scope), preferences.isOn else { return false }
             record[field] = data
             _ = try await database.save(record)
-            // Sharing may have been turned off while this was on its way.
-            guard isOn else { return await remove() }
-            UserDefaults.standard.set(marker, forKey: sentKey)
+            guard current(scope), preferences.isOn else { return false }
+            preferences.markSent(data)
             return true
         } catch {
             return false
         }
     }
 
-    private static func remove() async -> Bool {
-        guard let database, let player else { return false }
-        do {
-            _ = try await database.deleteRecord(withID: recordID(player))
-        } catch let error as CKError where error.code == .unknownItem {
-            // Nothing was there.
-        } catch {
-            return false
-        }
-        UserDefaults.standard.removeObject(forKey: removalKey)
-        UserDefaults.standard.removeObject(forKey: sentKey)
-        return true
-    }
-
     /// Another player's shared sky, or nil if they haven't shared one.
     static func sky(of other: GKPlayer) async throws -> PublicSky? {
         guard let database else { return nil }
+        let id = recordID(other.gamePlayerID)
         do {
-            let record = try await database.record(for: recordID(other))
+            let record = try await database.record(for: id)
             return (record[field] as? Data).flatMap(PublicSky.init(shared:))
         } catch let error as CKError where error.code == .unknownItem {
             return nil
