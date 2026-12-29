@@ -10,9 +10,8 @@ import Foundation
 // calendar is an input.
 //
 // Extending: a new family gets a new `Destination` at the end of the list, led to by families
-// already in the graph. Never move, re-ring or remove one (a player's charted destinations must
-// stay charted), and never derive a gate from how many families the catalogue holds. See
-// docs/ODYSSEY.md.
+// already in the graph, at a free angle on its ring. Never move, re-ring, re-band or remove one,
+// and never derive a gate from how many families the catalogue holds. See docs/ODYSSEY.md.
 
 public enum OdysseyDiscovery {
     /// Discovered from the start: number, picture, path, placement and move-planning puzzles,
@@ -64,37 +63,45 @@ public enum OdysseyDiscovery {
         public let ring: Ring
         /// Families that lead here. Discovering any one of them opens the route.
         public let routes: [PuzzleKind]
+        /// The discovery puzzle's difficulty: the family's easiest band when it joined the graph.
+        /// Frozen with the puzzle's ID, so a later band doesn't change a saved board.
+        public let band: Difficulty
+        /// Degrees clockwise from the top of the chart. Fixed, so additions move nothing.
+        public let angle: Double
         public var id: PuzzleKind { kind }
 
-        public init(kind: PuzzleKind, ring: Ring, routes: [PuzzleKind]) {
+        public init(kind: PuzzleKind, ring: Ring, routes: [PuzzleKind], band: Difficulty = .beginner,
+                    angle: Double) {
             self.kind = kind
             self.ring = ring
             self.routes = routes
+            self.band = band
+            self.angle = angle
         }
     }
 
     public static let destinations: [Destination] = [
-        .init(kind: .takuzu, ring: .nearOrbit, routes: [.sudoku, .nonogram]),
-        .init(kind: .futoshiki, ring: .nearOrbit, routes: [.latinSquare, .sudoku]),
-        .init(kind: .pegSolitaire, ring: .nearOrbit, routes: [.towerOfHanoi, .queens]),
-        .init(kind: .mapColouring, ring: .nearOrbit, routes: [.queens, .maze]),
+        .init(kind: .takuzu, ring: .nearOrbit, routes: [.sudoku, .nonogram], angle: 37),
+        .init(kind: .futoshiki, ring: .nearOrbit, routes: [.latinSquare, .sudoku], angle: 127),
+        .init(kind: .pegSolitaire, ring: .nearOrbit, routes: [.towerOfHanoi, .queens], angle: 217),
+        .init(kind: .mapColouring, ring: .nearOrbit, routes: [.queens, .maze], angle: 307),
 
-        .init(kind: .magicSquare, ring: .homeSystem, routes: [.futoshiki, .latinSquare]),
-        .init(kind: .lightUp, ring: .homeSystem, routes: [.takuzu, .mapColouring]),
-        .init(kind: .knightsTour, ring: .homeSystem, routes: [.mapColouring, .pegSolitaire]),
-        .init(kind: .sowing, ring: .homeSystem, routes: [.pegSolitaire]),
-        .init(kind: .waterJugs, ring: .homeSystem, routes: [.towerOfHanoi, .futoshiki]),
+        .init(kind: .magicSquare, ring: .homeSystem, routes: [.futoshiki, .latinSquare], angle: 74),
+        .init(kind: .lightUp, ring: .homeSystem, routes: [.takuzu, .mapColouring], band: .easy, angle: 146),
+        .init(kind: .knightsTour, ring: .homeSystem, routes: [.mapColouring, .pegSolitaire], angle: 218),
+        .init(kind: .sowing, ring: .homeSystem, routes: [.pegSolitaire], angle: 290),
+        .init(kind: .waterJugs, ring: .homeSystem, routes: [.towerOfHanoi, .futoshiki], angle: 2),
 
-        .init(kind: .jigsawSudoku, ring: .neighbouringStars, routes: [.magicSquare, .lightUp]),
-        .init(kind: .sumCages, ring: .neighbouringStars, routes: [.magicSquare]),
-        .init(kind: .shapeFit, ring: .neighbouringStars, routes: [.knightsTour]),
-        .init(kind: .storehouseSowing, ring: .neighbouringStars, routes: [.sowing]),
+        .init(kind: .jigsawSudoku, ring: .neighbouringStars, routes: [.magicSquare, .lightUp], angle: 111),
+        .init(kind: .sumCages, ring: .neighbouringStars, routes: [.magicSquare], angle: 201),
+        .init(kind: .shapeFit, ring: .neighbouringStars, routes: [.knightsTour], band: .easy, angle: 291),
+        .init(kind: .storehouseSowing, ring: .neighbouringStars, routes: [.sowing], angle: 21),
 
-        .init(kind: .skyscrapers, ring: .galaxy, routes: [.jigsawSudoku, .sumCages]),
-        .init(kind: .loneNumbers, ring: .galaxy, routes: [.shapeFit, .jigsawSudoku]),
-        .init(kind: .kropki, ring: .galaxy, routes: [.sumCages]),
+        .init(kind: .skyscrapers, ring: .galaxy, routes: [.jigsawSudoku, .sumCages], angle: 148),
+        .init(kind: .loneNumbers, ring: .galaxy, routes: [.shapeFit, .jigsawSudoku], band: .easy, angle: 268),
+        .init(kind: .kropki, ring: .galaxy, routes: [.sumCages], angle: 28),
 
-        .init(kind: .cageMath, ring: .deepField, routes: [.kropki, .skyscrapers]),
+        .init(kind: .cageMath, ring: .deepField, routes: [.kropki, .skyscrapers], angle: 185),
     ]
 
     public static func destination(for kind: PuzzleKind) -> Destination? {
@@ -126,7 +133,9 @@ public enum OdysseyDiscovery {
     public static func families(clearedAtLeast difficulty: Difficulty, discovered: Set<PuzzleKind>,
                                 cleared: [PuzzleKind: Set<Difficulty>]) -> Int {
         discovered.filter { kind in
-            isCatalogued(kind) && (cleared[kind] ?? []).contains { $0 >= difficulty }
+            isCatalogued(kind) && CalibratedPuzzleGenerator.availableDifficulties(for: kind).contains {
+                $0 >= difficulty && (cleared[kind] ?? []).contains($0)
+            }
         }.count
     }
 
@@ -158,11 +167,6 @@ public enum OdysseyDiscovery {
     /// Never change it: it is in save data.
     public static let packPrefix = Expedition.packPrefix + "discovery."
 
-    /// The family's easiest qualified band. Some start at Solar; none is given an invented Lunar.
-    public static func difficulty(for kind: PuzzleKind) -> Difficulty {
-        CalibratedPuzzleGenerator.availableDifficulties(for: kind).first ?? .easy
-    }
-
     public static func packID(for kind: PuzzleKind, calibrated: Bool) -> String {
         packPrefix + (calibrated ? "c1." : "v1.") + kind.rawValue
     }
@@ -176,9 +180,9 @@ public enum OdysseyDiscovery {
     }
 
     public static func pack(id: String) -> PuzzlePack? {
-        guard let parsed = parse(packID: id) else { return nil }
+        guard let parsed = parse(packID: id), let destination = destination(for: parsed.kind) else { return nil }
         let kind = parsed.kind
-        let tier = difficulty(for: kind)
+        let tier = destination.band
         let level = PackLevel(ref: PackLevelRef(packID: id, index: 0), kind: kind, difficulty: tier,
                               seed: Seeds.combine(0x4449_5343_4F56_0001, Seeds.code(for: id)), size: nil)
         return PuzzlePack(id: id, name: kind.displayName, regionID: "expedition-discovery", origin: "Discovery",
@@ -196,21 +200,17 @@ public enum OdysseyDiscovery {
     /// Platform-neutral, like the Expedition map.
     public static func chartPosition(of kind: PuzzleKind) -> Expedition.MapPoint {
         let radius: Double
-        let peers: [PuzzleKind]
-        let turn: Double
-        if starters.contains(kind) {
+        let degrees: Double
+        if let slot = starters.firstIndex(of: kind) {
             radius = 0.17
-            peers = starters
-            turn = 0
-        } else if let ring = destination(for: kind)?.ring {
-            radius = 0.36 + 0.16 * Double(ring.rawValue)
-            peers = destinations.filter { $0.ring == ring }.map(\.kind)
-            turn = 37 * Double(ring.rawValue + 1)
+            degrees = 60 * Double(slot)
+        } else if let destination = destination(for: kind) {
+            radius = 0.36 + 0.16 * Double(destination.ring.rawValue)
+            degrees = destination.angle
         } else {
             return Expedition.MapPoint(x: 0, y: 0)
         }
-        let slot = peers.firstIndex(of: kind) ?? 0
-        let angle = (turn - 90 + 360 * Double(slot) / Double(max(peers.count, 1))) * .pi / 180
+        let angle = (degrees - 90) * .pi / 180
         return Expedition.MapPoint(x: radius * cos(angle), y: radius * sin(angle))
     }
 }

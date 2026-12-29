@@ -122,6 +122,14 @@ final class DailyPinTests: XCTestCase {
         for kind in Expedition.kinds {
             if let level = Expedition.pack(for: kind)?.level(0) { result.append(("expedition \(kind.rawValue) 1", level.puzzle())) }
         }
+        for destination in OdysseyDiscovery.destinations {
+            for calibrated in [false, true] {
+                let ref = OdysseyDiscovery.ref(for: destination.kind, calibrated: calibrated)
+                if let puzzle = Expedition.level(ref)?.resolvedPuzzle() {
+                    result.append(("discovery \(calibrated ? "c1" : "v1") \(destination.kind.rawValue)", puzzle))
+                }
+            }
+        }
         return result
     }
 

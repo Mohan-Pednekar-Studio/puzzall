@@ -66,19 +66,29 @@ final class OdysseyDiscoveryTests: XCTestCase {
                        CalibratedPuzzleGenerator.availableDifficulties(for: .latinSquare).count)
     }
 
-    /// A family added later must not change what a player already has.
-    func testAddingAFamilyLeavesExistingDestinationsAlone() {
-        let discovered = Set(D.catalogue)
-        let cleared = allCleared(discovered)
+    /// The graph is permanent: a new family is appended, and nothing here is ever edited.
+    func testTheGraphAndItsGatesAreFrozen() {
+        XCTAssertEqual(D.Ring.allCases.map(\.requiredMarks), [3, 9, 18, 28, 40])
+        XCTAssertEqual(D.destinations.prefix(17).map { "\($0.kind.rawValue) \($0.ring.rawValue) \($0.band.rawValue)" }, [
+            "takuzu 0 beginner", "futoshiki 0 beginner", "pegSolitaire 0 beginner", "mapColouring 0 beginner",
+            "magicSquare 1 beginner", "lightUp 1 easy", "knightsTour 1 beginner", "sowing 1 beginner",
+            "waterJugs 1 beginner", "jigsawSudoku 2 beginner", "sumCages 2 beginner", "shapeFit 2 easy",
+            "storehouseSowing 2 beginner", "skyscrapers 3 beginner", "loneNumbers 3 easy", "kropki 3 beginner",
+            "cageMath 4 beginner",
+        ])
+    }
+
+    func testEveryDiscoveryPuzzleIsAtTheFamilysLowestBand() {
         for destination in D.destinations {
-            XCTAssertEqual(D.state(of: destination, discovered: discovered, cleared: cleared), .discovered)
+            XCTAssertEqual(destination.band,
+                           CalibratedPuzzleGenerator.availableDifficulties(for: destination.kind).first,
+                           "\(destination.kind): a new lowest band needs a new recipe, not an edit")
         }
-        let added = D.Destination(kind: .slidingTiles, ring: .nearOrbit, routes: [.maze])
-        XCTAssertEqual(D.state(of: added, discovered: discovered, cleared: cleared), .charted,
-                       "a late addition near home is open at once to a player far along")
-        for destination in D.destinations {
-            XCTAssertEqual(D.state(of: destination, discovered: discovered, cleared: cleared), .discovered)
-        }
+    }
+
+    func testOldClearsAtUnofferedBandsDoNotOpenTheDepthGate() {
+        let cleared: [PuzzleKind: Set<Difficulty>] = [.sudoku: [.hard], .queens: [.expert]]
+        XCTAssertEqual(D.families(clearedAtLeast: .hard, discovered: Set(D.starters), cleared: cleared), 0)
     }
 
     func testDiscoveryPuzzlesAreFreshSeededPuzzlesAtTheLowestBand() throws {
@@ -88,8 +98,7 @@ final class OdysseyDiscoveryTests: XCTestCase {
                 let ref = D.ref(for: destination.kind, calibrated: calibrated)
                 let level = try XCTUnwrap(Expedition.level(ref))
                 XCTAssertEqual(level.kind, destination.kind)
-                XCTAssertEqual(level.difficulty,
-                               CalibratedPuzzleGenerator.availableDifficulties(for: destination.kind).first)
+                XCTAssertEqual(level.difficulty, destination.band)
                 XCTAssertEqual(level.usesCalibratedRecipe, calibrated)
                 XCTAssertTrue(Expedition.isExpedition(ref.packID))
                 XCTAssertNil(ExpeditionCosmos.ID.parse(packID: ref.packID), "not a map site")
@@ -106,6 +115,8 @@ final class OdysseyDiscoveryTests: XCTestCase {
                 let level = try XCTUnwrap(Expedition.level(D.ref(for: destination.kind, calibrated: calibrated)))
                 let puzzle = try XCTUnwrap(level.resolvedPuzzle(), "\(destination.kind) calibrated \(calibrated)")
                 XCTAssertEqual(puzzle.kind, destination.kind)
+                XCTAssertEqual(puzzle.difficulty, destination.band)
+                XCTAssertTrue(PuzzleValidator.validate(puzzle).isValid, "\(destination.kind)")
                 XCTAssertEqual(level.resolvedPuzzle(), puzzle, "the same board every time")
             }
         }
