@@ -6,6 +6,7 @@ struct SutarkWidgetBundle: WidgetBundle {
     var body: some Widget {
         TodayWidget()
         TodayLiveActivity()
+        LeagueLiveActivity()
     }
 }
 

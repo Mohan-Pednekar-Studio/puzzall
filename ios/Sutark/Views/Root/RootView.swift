@@ -3,6 +3,12 @@ import SwiftUI
 import UIKit
 
 struct RootView: View {
+    @Binding private var leagueActivityToken: String?
+
+    init(leagueActivityToken: Binding<String?> = .constant(nil)) {
+        _leagueActivityToken = leagueActivityToken
+    }
+
     @State private var tab: AppTab = .today
     @State private var today = DayKey(date: .now)
     @Environment(\.scenePhase) private var scenePhase
@@ -37,7 +43,7 @@ struct RootView: View {
     }
 
     var body: some View {
-        AppTabs(tab: $tab, today: today)
+        AppTabs(tab: $tab, today: today, leagueActivityToken: $leagueActivityToken)
         // A new save (dev mode switching) starts every tab afresh, so no game from the old save
         // stays open.
         .id(store.saveGeneration)
@@ -207,6 +213,7 @@ private struct CanonicalDevGate: ViewModifier {
 private struct AppTabs: View {
     @Binding var tab: AppTab
     let today: DayKey
+    @Binding var leagueActivityToken: String?
     @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
     @Environment(ProgressStore.self) private var store
     @Environment(Purchases.self) private var purchases
@@ -216,6 +223,7 @@ private struct AppTabs: View {
     /// Bumped when the current tab is tapped again, which takes it back to its first page.
     @State private var visits: [AppTab: Int] = [:]
     @State private var accessoryResume: AccessoryResumeRequest?
+    @State private var leagueActivityResume: LeagueActivityResumeRequest?
     // The native accessory provides its content height; the floating system
     // glass adds its own surrounding clearance.
     @State private var nativeResumeHeight: CGFloat = 56
@@ -235,6 +243,12 @@ private struct AppTabs: View {
             tabContent(navigation: navigation(in: geometry.size))
         }
         .modifier(WidgetSync(openToday: { openLanding(.today) }))
+        .modifier(LeagueActivitySync())
+        .onChange(of: leagueActivityToken, initial: true) { _, token in
+            guard let token else { return }
+            leagueActivityToken = nil
+            resumeLeagueActivity(token)
+        }
         .modifier(PuzzleReminderSync(openLanding: openLanding))
     }
 
@@ -354,7 +368,8 @@ private struct AppTabs: View {
     }
 
     private func tabPage(_ place: AppTab, hidesBar: Bool) -> some View {
-        GameStack(path: path(in: place), accessoryResume: request(in: place)) { screen(place) }
+        GameStack(path: path(in: place), accessoryResume: request(in: place),
+                  leagueActivityResume: place == .league ? $leagueActivityResume : .constant(nil)) { screen(place) }
             .id(visits[place, default: 0])
             .toolbar(hidesBar ? .hidden : .visible, for: .tabBar)
             .environment(\.shoulderTabActive, place == tab)
@@ -453,14 +468,31 @@ private struct AppTabs: View {
     /// normal disappearance/checkpoint preserves the saved board and attempt.
     private func openLanding(_ place: AppTab) {
         accessoryResume = nil
+        leagueActivityResume = nil
         games[place] = []
         visits[place, default: 0] += 1
         tab = place
     }
 
+    /// A stale or foreign activity never opens a new try. Re-select an already
+    /// presented attempt without rebuilding the board; otherwise use the exact
+    /// read-only League resume admission in GameStack, with no navigation haptic.
+    private func resumeLeagueActivity(_ token: String) {
+        guard authority == nil, let current = LeagueActivityPresentation.read(store), current.token == token else { return }
+        let route = GameRoute.league(current.attempt)
+        if games[.league]?.last == route || games[.league]?.last == .resume(LeagueRound.puzzleID(for: current.attempt)) {
+            accessoryResume = nil
+            tab = .league
+            return
+        }
+        openLanding(.league)
+        leagueActivityResume = LeagueActivityResumeRequest(token: token, generation: store.saveGeneration)
+    }
+
     /// Switching tabs, and going back to a tab's first page, is navigation: no haptic.
     private func choose(_ place: AppTab) {
         accessoryResume = nil
+        leagueActivityResume = nil
         if place == tab {
             visits[place, default: 0] += 1
         } else {
@@ -496,6 +528,12 @@ struct AccessoryResumeRequest: Equatable {
     let id = UUID()
 }
 
+struct LeagueActivityResumeRequest: Equatable {
+    let token: String
+    let generation: Int
+    let id = UUID()
+}
+
 /// A tab's navigation stack. Games push full screen over it, and the tab bar hides so the
 /// board has the whole screen.
 struct GameStack<Content: View>: View {
@@ -505,17 +543,21 @@ struct GameStack<Content: View>: View {
     /// The game open over the tab's pages, if any.
     @Binding var path: [GameRoute]
     @Binding private var accessoryResume: AccessoryResumeRequest?
+    @Binding private var leagueActivityResume: LeagueActivityResumeRequest?
     @Environment(\.shoulderTabActive) private var activeTab
     /// A route the player can't open yet, and what would open it.
     @State private var locked: LockedRoute?
     @State private var paymentRoute: PresentedAdmission?
     @State private var pendingAttempts: [GameRoute: PendingAttempt] = [:]
     @State private var routeOwners: [GameRoute: UUID] = [:]
+    @State private var leagueActivityTokens: [GameRoute: String] = [:]
     private let content: Content
 
-    init(path: Binding<[GameRoute]>, accessoryResume: Binding<AccessoryResumeRequest?> = .constant(nil), @ViewBuilder content: () -> Content) {
+    init(path: Binding<[GameRoute]>, accessoryResume: Binding<AccessoryResumeRequest?> = .constant(nil),
+         leagueActivityResume: Binding<LeagueActivityResumeRequest?> = .constant(nil), @ViewBuilder content: () -> Content) {
         _path = path
         _accessoryResume = accessoryResume
+        _leagueActivityResume = leagueActivityResume
         self.content = content()
     }
 
@@ -531,7 +573,7 @@ struct GameStack<Content: View>: View {
                     }, authority: authority, canonicalPayment: ticket?.payment ?? .tokens,
                               canonicalAdmissionAllowed: { ticket == nil || (pendingAttempts[route]?.id == ticket?.id &&
                                   ticket?.evidence == admissionEvidence(route) && store.walletReady && purchases.hasLoaded &&
-                                  path.last == route && access(route).isPlayable) }, canonicalExpectedPhotonCost: ticket.map { $0.evidence.photonDebit(for: $0.payment) }, canonicalExpectedAdmissionDay: ticket?.evidence.day, isRouteCurrent: { owner != nil && routeOwners[route] == owner && path.last == route }) { next in
+                                  path.last == route && access(route).isPlayable) }, canonicalExpectedPhotonCost: ticket.map { $0.evidence.photonDebit(for: $0.payment) }, canonicalExpectedAdmissionDay: ticket?.evidence.day, requiredLeagueActivityToken: leagueActivityTokens[route], isRouteCurrent: { owner != nil && routeOwners[route] == owner && path.last == route }) { next in
                         // "Next puzzle" from the completion screen replaces the current game.
                         if !path.isEmpty { path.removeLast() }
                         if let next {
@@ -561,9 +603,21 @@ struct GameStack<Content: View>: View {
             let route = GameRoute.resume(request.puzzleID)
             if open(route), authority == nil { Haptics.shared.play(.confirm, soundTheme: route.soundTheme(in: store)) }
         }
+        .onChange(of: leagueActivityResume, initial: true) { _, request in
+            guard let request else { return }
+            leagueActivityResume = nil
+            guard activeTab, authority == nil, request.generation == store.saveGeneration, path.isEmpty,
+                  let current = LeagueActivityPresentation.read(store), current.token == request.token else { return }
+            let route = GameRoute.league(current.attempt)
+            // No generic open(), payment sheet, membership effects or new attempt.
+            routeOwners[route] = UUID()
+            leagueActivityTokens[route] = request.token
+            path.append(route)
+        }
         .onChange(of: path) { _, routes in
             pendingAttempts = pendingAttempts.filter { routes.contains($0.key) }
             routeOwners = routeOwners.filter { routes.contains($0.key) }
+            leagueActivityTokens = leagueActivityTokens.filter { routes.contains($0.key) }
         }
         .sheet(item: $locked) { item in
             UnlockSheet(lock: item.lock)
