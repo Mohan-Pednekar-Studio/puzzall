@@ -46,8 +46,9 @@ public enum LogicalDifficultyCalibration {
         // Assess only supported, well-formed number domains. The remaining
         // families must get actual rule proof adapters, not fabricated caps.
         guard instrumentedFamilies.contains(p.kind) else { return result(.notInstrumented) }
-        guard p.size > 0, p.size <= 9, p.givens.count == p.size * p.size,
-              p.givens.allSatisfy({ $0.map { (1...p.size).contains($0) } ?? true }),
+        guard p.size > 0, p.size <= 16, p.givens.count == p.size * p.size,
+              p.solution.count == p.givens.count,
+              p.givens.indices.allSatisfy({ i in p.givens[i].map { $0 == p.solution[i] } ?? true }),
               let model = Model(p) else {
             return result(.invalidBoard)
         }
@@ -55,14 +56,13 @@ public enum LogicalDifficultyCalibration {
         // its nominal tier. Do not invoke a generator's tier-specific logic
         // gate or unbounded search here: completing a sound deduction proof
         // itself establishes uniqueness. The reference grid is never an oracle.
-        guard p.solution.count == p.givens.count,
-              p.solution.allSatisfy({ (1...p.size).contains($0) }),
-              p.givens.indices.allSatisfy({ i in p.givens[i].map { $0 == p.solution[i] } ?? true }),
-              model.check(p.solution) else { return result(.invalidBoard) }
+        guard model.reference.allSatisfy({ (1...model.n).contains($0) }),
+              model.start.allSatisfy({ (0...model.n).contains($0) }),
+              model.check(model.reference) else { return result(.invalidBoard) }
         // Re-run each stronger solver from the original givens. A stronger
         // deduction never makes a board easier merely by being tried first.
         var budget = max(0, operationLimit)
-        let initial = LatinCSP.masks(n: p.size, grid: p.givens.map { $0 ?? 0 })
+        let initial = masks(n: model.n, grid: model.start)
         for level in 0...4 {
             var work = initial, trace = Trace()
             let outcome = solve(&work, model: model, combined: level >= 1,
@@ -84,7 +84,23 @@ public enum LogicalDifficultyCalibration {
     /// and procedural regression anchors for that family.
     public static let instrumentedFamilies: Set<PuzzleKind> = [
         .sudoku, .latinSquare, .futoshiki, .kropki, .jigsawSudoku, .skyscrapers, .sumCages, .cageMath,
+        .queens, .mapColouring, .takuzu, .nonogram, .lightUp, .loneNumbers, .magicSquare, .knightsTour,
     ]
+
+    private typealias Mask = UInt64
+    private typealias Rule = (inout [Mask]) -> Bool
+    private static func all(_ n: Int) -> Mask { (Mask(1) << (n + 1)) - 2 }
+    private static func values(_ mask: Mask, n: Int) -> [Int] { (1...n).filter { mask & (Mask(1) << $0) != 0 } }
+    private static func masks(n: Int, grid: [Int]) -> [Mask] { grid.map { $0 > 0 ? Mask(1) << $0 : all(n) } }
+    private static func applyLatinRule(_ rule: LatinCSP.Rule, _ masks: inout [Mask]) -> Bool {
+        // The existing grid rules operate on UInt16. Only small 1...9 domains
+        // enter this adapter; larger path/magic domains use native UInt64 rules.
+        guard masks.allSatisfy({ $0 <= UInt64(UInt16.max) }) else { return false }
+        var small = masks.map { UInt16($0) }
+        guard rule(&small) else { return false }
+        masks = small.map { Mask($0) }
+        return true
+    }
 
     private enum Outcome: Equatable { case solved, contradiction, exhausted, stalled }
     private struct Trace {
@@ -94,15 +110,138 @@ public enum LogicalDifficultyCalibration {
 
     private struct Model {
         let n: Int
+        /// Domain variables, not necessarily board cells. Queens use columns
+        /// by row and maps use one colour per region; binary domains map 0/1
+        /// to mask values 1/2. Zero remains unknown in every start grid.
+        let start: [Int]
+        let reference: [Int]
         let units: [[Int]]
-        let directRule: LatinCSP.Rule
-        let combinedRule: LatinCSP.Rule
+        let directRule: Rule
+        let combinedRule: Rule
         let check: ([Int]) -> Bool
 
         init?(_ p: Puzzle) {
-            n = p.size
-            let n = p.size
-            let noRule: LatinCSP.Rule = { _ in true }
+            let size = p.size
+            let noRule: Rule = { _ in true }
+            if p.kind == .magicSquare {
+                guard (3...5).contains(size), MagicSquare.isValidSolution(n: size, p.solution) else { return nil }
+                n = size*size; units = [Array(0..<(size*size))]
+                start = p.givens.map { $0 ?? 0 }; reference = p.solution
+                directRule = Self.magicRule(size: size, unresolvedLimit: 1)
+                combinedRule = Self.magicRule(size: size, unresolvedLimit: 3)
+                check = { MagicSquare.isValidSolution(n: size, $0) }
+                return
+            }
+            if p.kind == .knightsTour {
+                guard (5...6).contains(size), KnightsTour.isValidSolution(n: size, p.solution) else { return nil }
+                let count = size*size
+                n = count; units = [Array(0..<count)]
+                // Variables are numbered moves; each domain holds possible
+                // positions, not Arabic digits incorrectly treated as a row.
+                start = (1...count).map { step in p.givens.firstIndex(of: step).map { $0+1 } ?? 0 }
+                reference = (1...count).map { step in p.solution.firstIndex(of: step).map { $0+1 } ?? 0 }
+                let pairs = (0..<(count-1)).map { ($0,$0+1) }
+                let accepts: (Int,Int,Int) -> Bool = { _,x,y in KnightsTour.isKnightMove(x-1,y-1,n:size) }
+                directRule = Self.pairs(n: count, pairs: pairs, direct: true, accepts: accepts)
+                combinedRule = Self.pairs(n: count, pairs: pairs, direct: false, accepts: accepts)
+                check = { positions in
+                    guard positions.count == count, Set(positions).count == count,
+                          positions.allSatisfy({ (1...count).contains($0) }) else { return false }
+                    var board = [Int](repeating: 0, count: count)
+                    for (step,pos) in positions.enumerated() { board[pos-1] = step+1 }
+                    return KnightsTour.isValidSolution(n: size, board)
+                }
+                return
+            }
+            if p.kind == .queens {
+                guard size <= 12, Queens.isValidSolution(n: size, p.solution),
+                      p.givens.allSatisfy({ $0 == nil || $0 == 1 }) else { return nil }
+                n = size
+                // A valid queen solution has exactly one queen in each row.
+                start = (0..<size).map { row in
+                    (0..<size).first(where: { p.givens[row * size + $0] == 1 }).map { $0 + 1 } ?? 0
+                }
+                reference = (0..<size).map { row in
+                    (0..<size).first(where: { p.solution[row * size + $0] == 1 }).map { $0 + 1 } ?? 0
+                }
+                units = [Array(0..<size)] // columns must be a permutation
+                let pairs = (0..<size).flatMap { a in ((a+1)..<size).map { (a,$0) } }
+                let accepts: (Int,Int,Int) -> Bool = { i,x,y in x != y && abs(x-y) != abs(pairs[i].0-pairs[i].1) }
+                directRule = Self.pairs(n: size, pairs: pairs, direct: true, accepts: accepts)
+                combinedRule = Self.pairs(n: size, pairs: pairs, direct: false, accepts: accepts)
+                check = { columns in
+                    columns.count == size && columns.indices.allSatisfy { a in
+                        ((a+1)..<size).allSatisfy { b in columns[a] != columns[b] && abs(columns[a]-columns[b]) != abs(a-b) }
+                    }
+                }
+                return
+            }
+            if p.kind == .mapColouring {
+                guard let layout = p.layout, layout.count == size*size,
+                      layout.allSatisfy({ (0..<(size*size)).contains($0) }),
+                      MapColouring.isValidSolution(n: size, p.solution, layout: layout),
+                      MapColouring.givensColourWholeRegions(p) else { return nil }
+                n = MapColouring.colours
+                start = MapColouring.regionColours(p.givens.map { $0 ?? 0 }, layout: layout)
+                reference = MapColouring.regionColours(p.solution, layout: layout)
+                units = [] // adjacent regions differ; not all regions have distinct colours
+                let graph = MapColouring.borders(n: size, layout: layout)
+                let edges = graph.indices.flatMap { a in graph[a].sorted().filter { a < $0 }.map { (a,$0) } }
+                directRule = Self.pairs(n: MapColouring.colours, pairs: edges, direct: true, accepts: { _,x,y in x != y })
+                combinedRule = Self.pairs(n: MapColouring.colours, pairs: edges, direct: false, accepts: { _,x,y in x != y })
+                check = { colours in colours.count == graph.count && edges.allSatisfy { colours[$0.0] != colours[$0.1] } }
+                return
+            }
+            if [.takuzu, .nonogram, .lightUp, .loneNumbers].contains(p.kind) {
+                guard p.givens.allSatisfy({ $0 == nil || $0 == 0 || $0 == 1 }),
+                      p.solution.allSatisfy({ $0 == 0 || $0 == 1 }) else { return nil }
+                n = 2; units = []
+                start = p.givens.map { $0.map { $0 + 1 } ?? 0 }
+                reference = p.solution.map { $0 + 1 }
+                switch p.kind {
+                case .takuzu:
+                    guard size >= 4 && size.isMultiple(of: 2) else { return nil }
+                    directRule = Self.binaryRule { Takuzu.propagate(&$0, n: size, lines: Takuzu.lines(size)) }
+                    combinedRule = Self.binaryRule { grid in
+                        guard Takuzu.propagate(&grid, n: size, lines: Takuzu.lines(size)) else { return false }
+                        return Self.takuzuLineCheck(&grid, size: size)
+                    }
+                    check = { Takuzu.isValidSolution(n: size, $0.map { $0 - 1 }) }
+                case .nonogram:
+                    guard size <= 12, p.rowClues.count == size, p.columnClues.count == size,
+                          (p.rowClues + p.columnClues).allSatisfy({ line in line.allSatisfy { (1...size).contains($0) } && line.reduce(0,+) + max(0,line.count-1) <= size }) else { return nil }
+                    directRule = Self.binaryRule { Self.nonogramLines(&$0, size: size, clues: p.rowClues + p.columnClues, combined: false) }
+                    combinedRule = Self.binaryRule { Self.nonogramLines(&$0, size: size, clues: p.rowClues + p.columnClues, combined: true) }
+                    check = { Nonogram.isValidSolution(n: size, $0.map { $0 - 1 }, rows: p.rowClues, cols: p.columnClues) }
+                case .lightUp:
+                    guard let layout = p.layout, layout.count == size*size,
+                          layout.allSatisfy({ (-2...4).contains($0) }),
+                          p.givens.indices.allSatisfy({ (layout[$0] != LightUp.white) ? p.givens[$0] == 0 : true }) else { return nil }
+                    let board = LightUp.Board(n: size, layout: layout)
+                    directRule = Self.binaryRule { grid in
+                        switch LightUp.next(board, grid) {
+                        case .contradiction?: return false
+                        case .deduce(let d)?:
+                            if case .onlyLight = d.reason { return true } // intersecting sightlines
+                            grid[d.cell] = d.bulb ? 1 : 0; return true
+                        case nil: return true
+                        }
+                    }
+                    combinedRule = Self.binaryRule { LightUp.propagate(board, &$0) }
+                    check = { LightUp.isValidSolution(n: size, $0.map { $0 - 1 }, layout: layout) }
+                case .loneNumbers:
+                    guard let numbers = p.layout, numbers.count == size*size, size >= 3 else { return nil }
+                    directRule = Self.binaryRule { Self.loneStep(&$0, size: size, numbers: numbers, combined: false) }
+                    combinedRule = Self.binaryRule { Self.loneStep(&$0, size: size, numbers: numbers, combined: true) }
+                    check = { LoneNumbers.isValidSolution(n: size, $0.map { $0 - 1 }, numbers: numbers) }
+                default: return nil
+                }
+                return
+            }
+            let n = size
+            guard n <= 9, p.givens.allSatisfy({ $0.map { (1...n).contains($0) } ?? true }) else { return nil }
+            self.n = n
+            start = p.givens.map { $0 ?? 0 }; reference = p.solution
             switch p.kind {
             case .sudoku:
                 guard n == 9 else { return nil }
@@ -154,19 +293,51 @@ public enum LogicalDifficultyCalibration {
             }
         }
 
+        static func magicRule(size: Int, unresolvedLimit: Int) -> Rule {
+            let lines = MagicSquare.lines(size), target = MagicSquare.constant(size), symbols = size*size
+            return { masks in
+                for line in lines {
+                    let open = line.filter { masks[$0].nonzeroBitCount > 1 }
+                    let fixed = line.filter { masks[$0].nonzeroBitCount == 1 }.map { masks[$0].trailingZeroBitCount }
+                    let remainder = target - fixed.reduce(0,+)
+                    if open.isEmpty { if remainder != 0 { return false }; continue }
+                    guard remainder > 0 else { return false }
+                    guard open.count <= unresolvedLimit else { continue }
+                    var support = [Mask](repeating: 0, count: open.count)
+                    var chosen = [Int](repeating: 0, count: open.count)
+                    func enumerate(_ i: Int, _ sum: Int, _ used: Mask) {
+                        if i == open.count {
+                            if sum == remainder { for (k,v) in chosen.enumerated() { support[k] |= Mask(1) << v } }
+                            return
+                        }
+                        for v in LogicalDifficultyCalibration.values(masks[open[i]] & ~used, n: symbols) where sum+v <= remainder {
+                            chosen[i] = v
+                            enumerate(i+1, sum+v, used | (Mask(1) << v))
+                        }
+                    }
+                    enumerate(0, 0, fixed.reduce(Mask(0)) { $0 | (Mask(1) << $1) })
+                    for (i,cell) in open.enumerated() {
+                        masks[cell] &= support[i]
+                        if masks[cell] == 0 { return false }
+                    }
+                }
+                return true
+            }
+        }
+
         /// Elementary clue extremes, then only small (one or three unknown)
         /// line intersections. Enumerating an unrestricted 7! permutation set
         /// is not silently called Solar; the model stalls unless adequate.
-        static func towerRule(n: Int, rows: [[Int]], cols: [[Int]], unresolvedLimit: Int) -> LatinCSP.Rule {
+        static func towerRule(n: Int, rows: [[Int]], cols: [[Int]], unresolvedLimit: Int) -> Rule {
             { masks in
                 let lines = LatinCSP.lines(n)
                 let clues = rows + cols
                 var limited = clues
                 for (index, line) in lines.enumerated() {
                     for (cells, clue) in [(line, clues[index][0]), (Array(line.reversed()), clues[index][1])] {
-                        if clue == 1 { masks[cells[0]] &= UInt16(1) << n }
+                        if clue == 1 { masks[cells[0]] &= Mask(1) << n }
                         if clue == n {
-                            for (i, cell) in cells.enumerated() { masks[cell] &= UInt16(1) << (i + 1) }
+                            for (i, cell) in cells.enumerated() { masks[cell] &= Mask(1) << (i + 1) }
                         }
                     }
                     if line.filter({ masks[$0].nonzeroBitCount > 1 }).count > unresolvedLimit {
@@ -175,19 +346,106 @@ public enum LogicalDifficultyCalibration {
                 }
                 guard !masks.contains(0) else { return false }
                 let rule = Skyscrapers.rule(n: n, rows: Array(limited.prefix(n)), cols: Array(limited.suffix(n)))
-                return rule(&masks)
+                return LogicalDifficultyCalibration.applyLatinRule(rule, &masks)
             }
         }
 
         /// A one-unknown arithmetic relation is direct. Combining up to three
         /// unresolved cells is bounded clue work, not unrestricted cage search.
-        static func cageRule(n: Int, cages: [Cage], distinct: Bool, unresolvedLimit: Int) -> LatinCSP.Rule {
+        static func cageRule(n: Int, cages: [Cage], distinct: Bool, unresolvedLimit: Int) -> Rule {
             { masks in
                 let inspect = cages.filter { cage in
                     cage.cells.filter { masks[$0].nonzeroBitCount > 1 }.count <= unresolvedLimit
                 }
-                return Regions.cageRule(n: n, cages: inspect, distinct: distinct)(&masks)
+                return LogicalDifficultyCalibration.applyLatinRule(Regions.cageRule(n: n, cages: inspect, distinct: distinct), &masks)
             }
+        }
+
+        /// Convert actual binary puzzle values to and from finite domains. No
+        /// undecided value is treated as a solution; each returned bit is intersected.
+        static func binaryRule(_ rule: @escaping (inout [Int]) -> Bool) -> Rule {
+            { masks in
+                guard !masks.contains(0) else { return false }
+                var grid = masks.map { $0.nonzeroBitCount == 1 ? $0.trailingZeroBitCount - 1 : -1 }
+                guard rule(&grid) else { return false }
+                for i in masks.indices where grid[i] != -1 { masks[i] &= Mask(1) << (grid[i] + 1) }
+                return !masks.contains(0)
+            }
+        }
+
+        static func loneStep(_ grid: inout [Int], size: Int, numbers: [Int], combined: Bool) -> Bool {
+            switch LoneNumbers.next(n: size, numbers: numbers, grid) {
+            case .contradiction?: return false
+            case .deduce(let d)?:
+                switch d.reason {
+                case .besideShaded, .keptTwin: break
+                case .pairInLine, .sandwich: if !combined { return true }
+                default: return true // connectivity requires a separate contradiction proof
+                }
+                grid[d.cell] = d.shaded ? 1 : 0; return true
+            case nil: return true
+            }
+        }
+
+        /// An incomplete binary line can use the other completed lines as
+        /// constraints. Only enumerate at most three remaining unknown cells.
+        static func takuzuLineCheck(_ grid: inout [Int], size: Int) -> Bool {
+            for lines in [Array(Takuzu.lines(size).prefix(size)), Array(Takuzu.lines(size).suffix(size))] {
+                for line in lines {
+                    let values = line.map { grid[$0] }, open = values.indices.filter { values[$0] == -1 }
+                    guard !open.isEmpty && open.count <= 3 else { continue }
+                    let other = Set(lines.filter { $0 != line }.map { $0.map { grid[$0] } }.filter { !$0.contains(-1) })
+                    var supports = [Int](repeating: 0, count: open.count)
+                    for mask in 0..<(1 << open.count) {
+                        var candidate = values
+                        for (i,index) in open.enumerated() { candidate[index] = (mask >> i) & 1 }
+                        guard candidate.filter({ $0 == 1 }).count == size/2,
+                              !(0..<(size-2)).contains(where: { candidate[$0] == candidate[$0+1] && candidate[$0+1] == candidate[$0+2] }),
+                              !other.contains(candidate) else { continue }
+                        for (i,index) in open.enumerated() { supports[i] |= 1 << candidate[index] }
+                    }
+                    if supports.contains(0) { return false }
+                    for (i,index) in open.enumerated() where supports[i].nonzeroBitCount == 1 {
+                        grid[line[index]] = supports[i].trailingZeroBitCount
+                    }
+                }
+            }
+            return true
+        }
+
+        /// Direct overlap is clue-local even on a longer line. Combined uses
+        /// the existing line-intersection proof only for a small unresolved area.
+        static func nonogramLines(_ grid: inout [Int], size: Int, clues: [[Int]], combined: Bool) -> Bool {
+            for (index, line) in LatinCSP.lines(size).enumerated() {
+                let clue = clues[index], total = clue.reduce(0,+)
+                let current = line.map { grid[$0] }
+                let fixedFilled = current.filter { $0 == 1 }.count
+                let fixedEmpty = current.filter { $0 == 0 }.count
+                if fixedFilled > total || fixedEmpty > size-total { return false }
+                if fixedFilled == total || fixedEmpty == size-total {
+                    let fill = fixedFilled == total ? 0 : 1
+                    for cell in line where grid[cell] == -1 { grid[cell] = fill }
+                }
+                let span = total + max(0, clue.count-1), slack = size-span
+                var offset = 0
+                for run in clue {
+                    let latest = offset+slack, earliestEnd = offset+run
+                    if latest < earliestEnd {
+                        for spot in latest..<earliestEnd {
+                            let cell = line[spot]
+                            if grid[cell] == 0 { return false }
+                            grid[cell] = 1
+                        }
+                    }
+                    offset += run+1
+                }
+                let now = line.map { grid[$0] }
+                if combined && now.filter({ $0 == -1 }).count <= 5 {
+                    guard let forced = Nonogram.solveLine(clue, now) else { return false }
+                    for (i,cell) in line.enumerated() where forced[i] != -1 { grid[cell] = forced[i] }
+                } else if !now.contains(-1) && Nonogram.clue(for: now) != clue { return false }
+            }
+            return true
         }
 
         /// Direct: read an assigned neighbor (or the clue's own impossible
@@ -195,28 +453,23 @@ public enum LogicalDifficultyCalibration {
         /// two partially constrained domains. Both only remove candidates with
         /// no supporting value, so no hidden solution is consulted.
         static func pairs(n: Int, pairs: [(Int, Int)], direct: Bool,
-                          accepts: @escaping (Int, Int, Int) -> Bool) -> LatinCSP.Rule {
-            { masks in
+                          accepts: @escaping (Int, Int, Int) -> Bool) -> Rule {
+            let support = pairs.indices.map { index in
+                (1...n).map { x in (1...n).reduce(Mask(0)) { value, y in
+                    accepts(index,x,y) ? value | (Mask(1) << y) : value
+                }}
+            }
+            return { masks in
                 for (index, pair) in pairs.enumerated() {
                     let (a,b) = pair
-                    if direct && masks[a].nonzeroBitCount > 1 && masks[b].nonzeroBitCount > 1 {
-                        // Consider the clue alone, not correlated reductions from
-                        // two unresolved neighbors; those are combined reasoning.
-                        let all = LatinCSP.all(n)
-                        var keepA: UInt16 = 0, keepB: UInt16 = 0
-                        for x in 1...n { for y in 1...n where accepts(index,x,y) {
-                            keepA |= UInt16(1) << x; keepB |= UInt16(1) << y
-                        }}
-                        masks[a] &= keepA & all; masks[b] &= keepB & all
-                    } else {
-                        var keepA: UInt16 = 0, keepB: UInt16 = 0
-                        for x in LatinCSP.values(masks[a], n: n) {
-                            for y in LatinCSP.values(masks[b], n: n) where accepts(index,x,y) {
-                                keepA |= UInt16(1) << x; keepB |= UInt16(1) << y
-                            }
-                        }
-                        masks[a] &= keepA; masks[b] &= keepB
+                    let xMask = direct && masks[a].nonzeroBitCount > 1 && masks[b].nonzeroBitCount > 1 ? LogicalDifficultyCalibration.all(n) : masks[a]
+                    let yMask = direct && masks[a].nonzeroBitCount > 1 && masks[b].nonzeroBitCount > 1 ? LogicalDifficultyCalibration.all(n) : masks[b]
+                    var keepA: Mask = 0, keepB: Mask = 0
+                    for x in LogicalDifficultyCalibration.values(xMask, n: n) {
+                        let ys = support[index][x-1] & yMask
+                        if ys != 0 { keepA |= Mask(1) << x; keepB |= ys }
                     }
+                    masks[a] &= keepA; masks[b] &= keepB
                     if masks[a] == 0 || masks[b] == 0 { return false }
                 }
                 return true
@@ -226,13 +479,13 @@ public enum LogicalDifficultyCalibration {
 
     /// Fixed-point direct deductions, then optional hidden singles and
     /// constraint intersections. Repeat applications are not a higher tier.
-    private static func propagate(_ work: inout [UInt16], model: Model, combined: Bool,
+    private static func propagate(_ work: inout [Mask], model: Model, combined: Bool,
                                   budget: inout Int) -> Outcome {
         while true {
             guard budget > 0 else { return .exhausted }; budget -= 1
             let before = work
             for unit in model.units {
-                var fixed: UInt16 = 0
+                var fixed: Mask = 0
                 for i in unit where work[i].nonzeroBitCount == 1 {
                     if fixed & work[i] != 0 { return .contradiction }
                     fixed |= work[i]
@@ -241,7 +494,7 @@ public enum LogicalDifficultyCalibration {
                 if work.contains(0) { return .contradiction }
                 if combined {
                     for value in 1...model.n {
-                        let bit = UInt16(1) << value
+                        let bit = Mask(1) << value
                         let cells = unit.filter { work[$0] & bit != 0 }
                         if cells.isEmpty { return .contradiction }
                         if cells.count == 1 { work[cells[0]] = bit }
@@ -260,7 +513,7 @@ public enum LogicalDifficultyCalibration {
     /// proof using a weaker solver. A viable completion or stalled branch is
     /// never accepted as an answer, never commits a guess, and never scores as
     /// higher difficulty. Repeated alternative probes consume budget only.
-    private static func solve(_ work: inout [UInt16], model: Model, combined: Bool,
+    private static func solve(_ work: inout [Mask], model: Model, combined: Bool,
                               depth: Int, budget: inout Int, trace: inout Trace) -> Outcome {
         while true {
             let outcome = propagate(&work, model: model, combined: combined, budget: &budget)
@@ -269,9 +522,9 @@ public enum LogicalDifficultyCalibration {
                 .sorted { (work[$0].nonzeroBitCount, $0) < (work[$1].nonzeroBitCount, $1) }
             var eliminated = false
             outer: for cell in order {
-                for value in LatinCSP.values(work[cell], n: model.n) {
+                for value in values(work[cell], n: model.n) {
                     var branch = work, shadow = Trace()
-                    let bit = UInt16(1) << value
+                    let bit = Mask(1) << value
                     branch[cell] = bit
                     let verdict = solve(&branch, model: model, combined: true, depth: depth - 1,
                                         budget: &budget, trace: &shadow)

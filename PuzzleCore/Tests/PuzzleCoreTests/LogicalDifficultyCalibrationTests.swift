@@ -15,15 +15,45 @@ final class LogicalDifficultyCalibrationTests: XCTestCase {
         // no player-facing fixed puzzle or solution is introduced.
         for kind in PuzzleKind.allCases where LogicalDifficultyCalibration.instrumentedFamilies.contains(kind) {
             let board = PuzzleGenerator.generate(kind: kind, difficulty: .easy, seed: 1405)
-            var givens = board.solution.map(Optional.some); givens[0] = nil
+            var givens = board.solution.map(Optional.some)
+            // Queens and map boards have different variable granularity. Keep
+            // legal givens (whole regions and queens only), not invisible marks.
+            switch kind {
+            case .queens:
+                givens = board.solution.map { $0 == 1 ? 1 : nil }
+                if let queen = board.solution.firstIndex(of: 1) { givens[queen] = nil }
+            case .mapColouring:
+                let region = board.layout![0]
+                for i in board.givens.indices where board.layout![i] == region { givens[i] = nil }
+            case .lightUp:
+                let white = board.solution.indices.first { board.layout![$0] == LightUp.white && board.solution[$0] == 0 }!
+                givens[white] = nil  // an existing bulb forces it to remain dark
+            case .loneNumbers:
+                let shaded = board.solution.firstIndex(of: 1)!
+                let neighbor = MapColouring.neighbours(shaded, n: board.size).first!
+                givens[neighbor] = nil  // adjacent to a known shaded square
+            default: givens[0] = nil
+            }
             let direct = relabel(board, .expert, givens: givens)
             let evidence = LogicalDifficultyCalibration.assess(direct)
             XCTAssertEqual(evidence.status, .measured, "\(kind)")
             XCTAssertEqual(evidence.provisionalBand, .beginner, "\(kind)")
             XCTAssertEqual(evidence.provedAlternatives, 0)
-            XCTAssertEqual(evidence.emptyCells, 1)
+            XCTAssertEqual(evidence.emptyCells, givens.filter { $0 == nil }.count)
             XCTAssertEqual(evidence, LogicalDifficultyCalibration.assess(relabel(direct, .beginner)))
         }
+    }
+
+    func testRepeatingDirectDeductionsDoesNotRaiseReasoningBand() {
+        let board = PuzzleGenerator.generate(kind: .latinSquare, difficulty: .hard, seed: 711)
+        var small = board.solution.map(Optional.some); small[0] = nil
+        var long = board.solution.map(Optional.some)
+        for row in 0..<board.size { long[row * board.size + row] = nil }
+        let a = LogicalDifficultyCalibration.assess(relabel(board, .beginner, givens: small))
+        let b = LogicalDifficultyCalibration.assess(relabel(board, .expert, givens: long))
+        XCTAssertEqual(a.provisionalBand, .beginner)
+        XCTAssertEqual(b.provisionalBand, a.provisionalBand)
+        XCTAssertGreaterThan(b.emptyCells, a.emptyCells)
     }
 
     func testNominalDifficultyCannotInfluenceProofAndBudgetFailsClosed() {
