@@ -1691,20 +1691,38 @@ for(const reducedMotion of ['no-preference','reduce']){
             bounds[selector]=box
           }
           const mark=bounds['#startupMark'],word=bounds['#startupWord']
-          // Exact authored alpha extents, not the transparent square/frame.
-          // Mark's 680/1024 visible width, wordmark's 1146/1200 visible width.
-          const physicalRatio=(mark.width*680/1024)/(word.width*1146/1200)
+          // Measure the actual visible vector layers, not their transparent
+          // canvas or coordinates inherited from the old bilingual wordmark.
+          const painted=await page.locator('#startupWord').evaluate(svg=>{
+            const layers=['startupLatinShape','startupComet','startupSubtitle'].map(id=>{
+              const e=svg.querySelector('#'+id),b=e.getBBox(),m=e.getScreenCTM()
+              const a=new DOMPoint(b.x,b.y).matrixTransform(m)
+              const z=new DOMPoint(b.x+b.width,b.y+b.height).matrixTransform(m)
+              return {id,left:a.x,top:a.y,right:z.x,bottom:z.y}
+            })
+            return {layers,left:Math.min(...layers.map(b=>b.left)),right:Math.max(...layers.map(b=>b.right)),top:Math.min(...layers.map(b=>b.top)),bottom:Math.max(...layers.map(b=>b.bottom))}
+          })
+          for(const layer of painted.layers){
+            expect(layer.right-layer.left).toBeGreaterThan(0)
+            expect(layer.bottom-layer.top).toBeGreaterThan(0)
+            expect(layer.left).toBeGreaterThanOrEqual(safe.x)
+            expect(layer.right).toBeLessThanOrEqual(safe.x+safe.width)
+            expect(layer.top).toBeGreaterThanOrEqual(safe.y)
+            expect(layer.bottom).toBeLessThanOrEqual(safe.y+safe.height)
+          }
+          await expect(page.locator('#startupHindi')).toHaveCount(0)
+          await expect(page.locator('#startupComet path')).toHaveCount(5)
+          const physicalRatio=(mark.width*680/1024)/(painted.right-painted.left)
           expect(physicalRatio).toBeGreaterThan(.68)
           expect(physicalRatio).toBeLessThan(.75)
           const markTop=mark.y+mark.height*134/1024
           const markBottom=mark.y+mark.height*795/1024
-          const wordTop=word.y+word.height*21/629
-          const wordBottom=word.y+word.height*601/629
+          const wordTop=painted.top,wordBottom=painted.bottom
           const opticalCenter=((Math.min(markTop,wordTop)+Math.max(markBottom,wordBottom))/2-safe.y)/safe.height
           expect(bounds['#startupStatus'].y).toBeGreaterThan(Math.max(markBottom,wordBottom))
           if(wide){
             const markLeft=mark.x+mark.width*173/1024,markRight=mark.x+mark.width*853/1024
-            const wordLeft=word.x+word.width*29/1200,wordRight=word.x+word.width*1175/1200
+            const wordLeft=painted.left,wordRight=painted.right
             const gap=wordLeft-markRight
             expect(gap).toBeGreaterThan(word.width*.08)
             expect(gap).toBeLessThan(word.width*.30)
@@ -1712,14 +1730,10 @@ for(const reducedMotion of ['no-preference','reduce']){
             expect(Math.abs((markLeft+wordRight)/2-(safe.x+safe.width/2))).toBeLessThan(word.width*.05)
           }else{
             expect(wordTop).toBeGreaterThan(markBottom)
-            // The actual painted Hindi and descriptor are aligned to the
-            // emblem/status, not the transparent rectangle or right flourish.
-            for(const id of ['startupHindi','startupSubtitle']){
-              const center=await page.locator('#'+id).evaluate(el=>{
-                const b=el.getBBox(), transform=el.getScreenCTM()
-                return new DOMPoint(b.x+b.width/2,b.y+b.height/2).matrixTransform(transform).x
-              })
-              expect(Math.abs(center-(safe.x+safe.width/2))).toBeLessThan(word.width*.02)
+            // The Roman title and descriptor must align with the emblem and
+            // status; the five stars are a decorative arc, not a text layer.
+            for(const layer of painted.layers.filter(b=>b.id!=='startupComet')){
+              expect(Math.abs((layer.left+layer.right)/2-(safe.x+safe.width/2))).toBeLessThan(word.width*.02)
             }
           }
           // Large text is allowed extra room for a wrapping status, rather than
@@ -1747,9 +1761,10 @@ for(const reducedMotion of ['no-preference','reduce']){
         // independently, but the game must remain inert and status truthful.
         await expect(splash).toHaveClass(/startup-waiting/,{timeout:5000})
         await expect(page.locator('#startupWord')).toHaveCSS('opacity','1')
-        await expect(page.locator('#startupLatinWipe')).toHaveAttribute('width','1050')
+        await expect(page.locator('#startupLatinWipe')).toHaveAttribute('width','1200')
         await expect(page.locator('#startupLatinLight')).toHaveAttribute('opacity','0')
-        await expect(page.locator('#startupHindi')).toHaveCSS('opacity','1')
+        await expect(page.locator('#startupHindi')).toHaveCount(0)
+        await expect(page.locator('#startupComet path')).toHaveCount(5)
         await expect(page.locator('#startupSubtitle')).toHaveCSS('opacity','1')
         await expect(page.locator('#startupComet')).toHaveCSS('opacity','1')
         await expect(splash).toHaveAttribute('data-stage','fetch')

@@ -519,7 +519,7 @@ main.playing #streakButton{min-height:32px;min-width:40px;font-size:.7rem;paddin
  radial-gradient(ellipse at 93% 90%,#29144c 0%,transparent 62%),#090719;
  color:#f6f8ff;padding:16px;isolation:isolate;--startup-word-width:min(calc(72vw - 23.04px),380px,52vh)
 }
-#startupMark{width:calc(var(--startup-word-width) * 1.04);flex:none;overflow:visible;filter:drop-shadow(0 0 12px #69b5ff47)}
+#startupMark{width:calc(var(--startup-word-width) * 0.98);flex:none;overflow:visible;filter:drop-shadow(0 0 12px #69b5ff47)}
 /* The wordmark uses a centred single-script canvas. */
 #startupWord{position:relative;left:0;width:var(--startup-word-width);flex:none;margin-top:calc(var(--startup-word-width) * -0.10);opacity:0;transform:translateY(7px);overflow:visible}
 #startupLatinAlpha{mask-type:alpha}
@@ -535,9 +535,9 @@ main.playing #streakButton{min-height:32px;min-width:40px;font-size:.7rem;paddin
   --startup-word-width:min(calc(43vw - 13.76px),420px,calc(72vh - 23.04px))}
  #startupMark{grid-column:1;grid-row:1;position:relative;
   margin-inline-end:calc(var(--startup-word-width) * -0.08);
-  left:calc(var(--startup-word-width) * -0.075);top:calc(var(--startup-word-width) * 0.046)}
+  left:calc(var(--startup-word-width) * -0.058);top:calc(var(--startup-word-width) * 0.022)}
  #startupWord{grid-column:2;grid-row:1;margin-top:0;position:relative;
-  left:calc(var(--startup-word-width) * -0.075)}
+  left:calc(var(--startup-word-width) * -0.058)}
  #startupStatus{grid-column:1 / -1;grid-row:2}
 }
 @media(prefers-reduced-motion:reduce){
