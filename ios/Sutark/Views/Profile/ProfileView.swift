@@ -3,6 +3,49 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
+/// A quiet, read-only badge on the existing Friends destination, never a fabricated count.
+private struct ProfileFriendLink: View {
+    private var center: GameCenter { .shared }
+    private var games: TurnMatches { .shared }
+
+    private var pending: Int? {
+        guard center.isSignedIn, !games.failed else { return nil }
+        return ProfileFriendActivity.count(current: GameCenter.accountScope,
+            confirmed: games.confirmedScope, turns: games.items.map {
+                .init(scope: $0.scope, requiresPlayer: $0.needsMe, sentByPlayer: $0.sentByMe,
+                      finished: $0.match.isFinished)
+            })
+    }
+
+    var body: some View {
+        let count = pending ?? 0
+        NavigationLink {
+            FriendsView()
+        } label: {
+            HStack(spacing: 8) {
+                Label("Friends", systemImage: "person.2.fill")
+                    .font(.subheadline.weight(.semibold))
+                Spacer(minLength: 4)
+                if count > 0 {
+                    Label(count == 1 ? "1 turn" : "\(count) turns", systemImage: "sparkle")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.cyan)
+                        .lineLimit(1)
+                }
+                Image(systemName: "chevron.right").font(.caption)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(count > 0 ? "Friends, \(count) \(count == 1 ? "turn" : "turns") to play" : "Friends")
+        .accessibilityIdentifier("profile-friends")
+        .task(id: center.accountRevision) {
+            if center.isSignedIn && GameCenter.accountScope != nil { await games.refresh() }
+        }
+    }
+}
+
 /// Profile: totals at a glance and one tile per planet. A planet's full records and the
 /// settings each open on their own page, so this screen stays a single screen.
 struct ProfileView: View {
@@ -100,21 +143,8 @@ struct ProfileView: View {
                 .buttonStyle(PressableStyle())
                 .accessibilityIdentifier("profile-archive")
 
-                // Friends, leaderboards and challenges. Opening it is navigation: no haptic.
-                NavigationLink {
-                    FriendsView()
-                } label: {
-                    HStack {
-                        Label("Friends", systemImage: "person.2.fill")
-                            .font(.subheadline.weight(.semibold))
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.caption)
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("profile-friends")
+                // Show current actionable friend turns where players already go for social play.
+                ProfileFriendLink()
 
             } trailing: {
                 if let honor = store.journeyHonors.first(where: { $0.id == store.settings.journeyTitle && $0.kind == .cosmicTitle }) {
