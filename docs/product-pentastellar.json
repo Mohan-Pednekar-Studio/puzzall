@@ -1,0 +1,25 @@
+{
+  "id": "pentastellar",
+  "displayName": "PentaStellar",
+  "availability": "worldwide",
+  "audience": "global",
+  "theme": "cosmic",
+  "platforms": [
+    "ios",
+    "android"
+  ],
+  "sourceProduct": "sutark",
+  "identityMigration": "not-started",
+  "engine": {
+    "repository": "https://github.com/mohanpednekar/puzzlecore",
+    "revision": null,
+    "status": "awaiting-neutral-engine"
+  },
+  "crossPromotion": {
+    "sisterProduct": "panchatarka",
+    "enabled": false,
+    "placement": "other-games",
+    "optInNavigation": true
+  },
+  "publicDistributionAuthorized": false
+}
