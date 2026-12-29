@@ -41,6 +41,7 @@ struct WebJourneyProgress: Codable {
             && WorldCollectionID.parse($0.key)?.isCalibrated != true
             && ExpeditionCosmos.ID.parse(packID:$0.key)?.id.isCalibrated != true
             && JourneyAnomaly.mapID(of:$0.key)?.isCalibrated != true
+            && OdysseyDiscovery.parse(packID:$0.key)?.calibrated != true
         } &&
         !history.initial.isCalibrated && history.activated.count <= 5000 && Set(history.activated).count == history.activated.count && history.activated.allSatisfy { id in
             switch id {

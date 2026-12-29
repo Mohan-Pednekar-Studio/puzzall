@@ -40,6 +40,7 @@ public struct PackLevel: Hashable, Sendable, Identifiable {
 
     public var usesCalibratedRecipe: Bool {
         WorldCollectionID.parse(ref.packID)?.isCalibrated == true ||
+        OdysseyDiscovery.parse(packID: ref.packID)?.calibrated == true ||
         (ExpeditionCosmos.ID.parse(packID:ref.packID)?.id ?? JourneyAnomaly.mapID(of:ref.packID))?.isCalibrated == true
     }
 
@@ -59,7 +60,7 @@ public struct PackLevel: Hashable, Sendable, Identifiable {
         precondition(!usesCalibratedRecipe, "Use resolvedPuzzle() for a calibrated landing")
         // Weekly Cosmoi have a frozen recipe, including their puzzle generator version.
         let version: Int
-        if WorldCollectionID.parse(ref.packID) != nil {
+        if WorldCollectionID.parse(ref.packID) != nil || OdysseyDiscovery.parse(packID: ref.packID) != nil {
             version = 1
         } else if let cosmos = ExpeditionCosmos.ID.parse(packID: ref.packID)?.id, cosmos != .curated {
             version = 1
