@@ -69,14 +69,28 @@ extension AccessPolicy {
     /// a tier (the player's saved dailies).
     public func archiveProgress(of kind: PuzzleKind, today: DayKey, player: UInt64,
                                 solved: (DayKey, Difficulty) -> Set<PuzzleKind>) -> ArchiveKindProgress {
-        let days = archiveDays(of: kind, today: today, player: player)
+        archiveProgress(of:kind,today:today,tierForDay: {
+            DailyChallenge.archiveTier(of:kind,on:$0,player:player)
+        },solved:solved)
+    }
+
+    /// Version-aware archives use the actual issued manifest (not the old
+    /// nominal schedule). Unprepared dates have no family assignment yet.
+    public func archiveProgress(of kind:PuzzleKind,today:DayKey,
+                                tierForDay:(DayKey)->Difficulty?,
+                                solved:(DayKey,Difficulty)->Set<PuzzleKind>) -> ArchiveKindProgress {
+        let days = archiveDays(today:today,tierForDay:tierForDay)
         return ArchiveKindProgress(
-            solved: days.filter { day in
-                DailyChallenge.archiveTier(of: kind, on: day, player: player).map { solved(day, $0).contains(kind) } ?? false
+            solved:days.filter { day in
+                tierForDay(day).map { solved(day,$0).contains(kind) } ?? false
             }.count,
-            playable: days.filter { access(toDaily: $0, today: today).isPlayable }.count,
-            total: days.count
+            playable:days.filter { access(toDaily:$0,today:today).isPlayable }.count,
+            total:days.count
         )
+    }
+
+    public func archiveDays(today:DayKey,tierForDay:(DayKey)->Difficulty?) -> [DayKey] {
+        archiveDays(today:today).filter { tierForDay($0) != nil }
     }
 
     /// Archive days, newest first, where `kind` is in one of the player's daily sets.

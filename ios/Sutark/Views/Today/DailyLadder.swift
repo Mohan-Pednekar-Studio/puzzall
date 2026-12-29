@@ -38,7 +38,7 @@ struct DailyLadder: View {
                         ProgressView()
                         Text("Charting your daily puzzles…").font(.subheadline)
                     } else {
-                        Text("Today's calibrated puzzles aren’t ready yet.").font(.subheadline)
+                        Text("These daily puzzles aren’t ready yet.").font(.subheadline)
                         Button("Prepare puzzles") { store.prepareCalibratedDay(day) }
                             .buttonStyle(PressableStyle())
                     }

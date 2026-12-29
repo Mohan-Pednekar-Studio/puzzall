@@ -2,7 +2,7 @@ import Foundation
 
 /// Experimental recipe profile derived from exact independent measurements
 /// and fresh seed-admission trials. Not selected by PuzzleGenerator.currentVersion
-/// or any live game mode. The profile is versioned and independent of the
+/// or public/authoritative game modes. The profile is versioned and independent of the
 /// historical V1 nominal tier catalogue. No puzzle boards or seed answers
 /// are stored here; only generation parameter preferences.
 public enum CalibratedPuzzleGenerator {

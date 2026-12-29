@@ -31,6 +31,16 @@ enum DevMode {
         #endif
         return isCompiledIn
     }
+
+    /// Ship the experimental catalogue only in internal archives. Debug
+    /// tests explicitly opt into the new recipe, leaving historic fixtures
+    /// and public builds on their pinned catalogue.
+    static var calibratedDifficultyAvailable: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-calibrated-difficulty-preview") { return true }
+        #endif
+        return isCompiledIn
+    }
 }
 
 @MainActor
@@ -216,17 +226,22 @@ final class DevModeController {
             game.stop()
             return false
         }
-        game.solveForDev()
+        let solved = game.solveForDev()
         game.stop()
-        return true
+        return solved
     }
 
-    private static let stopped = "Stopped: the save changed."
+    private static let stopped = "Stopped: the save changed or the puzzle is unavailable."
 
     /// Solves the next unsolved puzzle on today's ladder through the real game.
     func solveNextDaily() async {
         guard isActive, let store else { return }
         let day = today, generation = store.saveGeneration
+        guard store.calibratedDayReady(day) else {
+            store.prepareCalibratedDay(day)
+            status = "Preparing today's real puzzles. Try again when they are ready."
+            return
+        }
         for level in dailyLadder {
             if let kind = level.kinds.first(where: { !store.dailyCompleted(day, tier: level.tier).contains($0) }) {
                 guard await play(kind, tier: level.tier, day: day, in: store, generation: generation) else {
@@ -245,6 +260,11 @@ final class DevModeController {
     func clearNextLevel() async {
         guard isActive, let store else { return }
         let day = today, generation = store.saveGeneration
+        guard store.calibratedDayReady(day) else {
+            store.prepareCalibratedDay(day)
+            status = "Preparing today's real puzzles. Try again when they are ready."
+            return
+        }
         guard let level = dailyLadder.first(where: { !store.dailyCleared(day, tier: $0.tier) }) else {
             status = "Today's ladder is all solved."
             return
@@ -261,6 +281,11 @@ final class DevModeController {
     func solveAllDailies() async {
         guard isActive, let store else { return }
         let day = today, generation = store.saveGeneration
+        guard store.calibratedDayReady(day) else {
+            store.prepareCalibratedDay(day)
+            status = "Preparing today's real puzzles. Try again when they are ready."
+            return
+        }
         for level in dailyLadder {
             for kind in level.kinds where !store.dailyCompleted(day, tier: level.tier).contains(kind) {
                 guard await play(kind, tier: level.tier, day: day, in: store, generation: generation) else {
@@ -284,7 +309,11 @@ final class DevModeController {
     func streakOneShort(of length: Int) {
         guard isActive, let store, length > 1 else { return }
         let today = today, seed = store.playerSeed, tier = DailyChallenge.tiers[0]
+        let calibrated = store.calibratedSoloEnabled
         store.editSave { save in
+            // Past preset days use their original recipe; today still plays
+            // the real calibrated manifest in the isolated dev save.
+            if calibrated { save.calibratedDailyStart = today }
             save.dailyCompleted = [:]
             save.dailySolvedOn = [:]
             save.dailyStarOn = [:]
@@ -319,8 +348,10 @@ final class DevModeController {
     private func earn(_ sample: PublicSky) {
         guard isActive, let store else { return }
         let seed = store.playerSeed
+        let today = today, calibrated = store.calibratedSoloEnabled
         let nebulae = Set(sample.nebulae), supernovae = Set(sample.supernovae)
         store.editSave { save in
+            if calibrated { save.calibratedDailyStart = today }
             save.dailyCompleted = [:]
             save.dailySolvedOn = [:]
             save.dailyStarOn = [:]
@@ -479,7 +510,7 @@ final class DevModeController {
         if state.rulesVersion.isScoreBased {
             state.devLeaveScoredLeagues()
         } else {
-            if CalibratedDifficultyRollout.leaguePreviewEnabled {
+            if CalibratedDifficultyRollout.leaguePreviewEnabled && DevMode.calibratedDifficultyAvailable {
                 state.devUseCalibratedWeeklyLeagues(today:CanonicalCalendar.globalLeague.day(at:store.now()),playerKey:max(1,store.playerSeed))
             } else {
                 state.devUseWeeklyLeagues(today: CanonicalCalendar.globalLeague.day(at: store.now()), playerKey: max(1, store.playerSeed))
@@ -578,8 +609,9 @@ final class DevModeController {
         guard isActive, let store else { return }
         resetExpedition()
         let start = store.now().addingTimeInterval(-2 * ExpeditionCosmos.cooldown)
+        let calibrated = store.calibratedSoloEnabled
         store.editSave { save in
-            var history = ExpeditionCosmosHistory()
+            var history = ExpeditionCosmosHistory(calibrated:calibrated)
             var solved = save.packsSolved ?? [:]
             func clearPlanet(_ map: ExpeditionCosmos, _ kind: PuzzleKind) {
                 solved[map.packID(for: kind)] = Set(map.siteDifficulties(for: kind).indices)
@@ -588,27 +620,27 @@ final class DevModeController {
                 let map = ExpeditionCosmos(id: id)
                 for kind in map.kinds { clearPlanet(map, kind) }
             }
-            let curated = ExpeditionCosmos(id: .curated)
+            let curated = ExpeditionCosmos(id:history.initial)
             if target >= .probe, let first = curated.kinds.first { clearPlanet(curated, first) }
             if target >= .expedition {
                 for kind in curated.systems.prefix(2).flatMap(\.kinds) { clearPlanet(curated, kind) }
             }
             if target >= .traverse {
-                clearMap(.curated)
-                if let first = history.advanceJourneyIfEligible(now: start, solved: { solved[$0] ?? [] }) {
+                clearMap(history.initial)
+                if let first = history.advanceJourneyIfEligible(now:start,calibrated:calibrated,solved:{ solved[$0] ?? [] }) {
                     clearMap(first)
                     if target >= .voyage {
                         let roots = target == .odyssey ? 2 : 1
                         for root in 0..<roots {
                             let rootStart = start.addingTimeInterval(Double(root) * ExpeditionCosmos.cooldown)
-                            while case .journeyV3(let started, let galaxy) = history.current,
-                                  JourneyTopology(started: started).mapID(galaxy + 1) != nil,
-                                  let next = history.advanceJourneyIfEligible(now: rootStart, solved: { solved[$0] ?? [] }) {
+                            while let location = history.current.journeyLocation,
+                                  JourneyTopology(started:location.started,calibrated:location.calibrated).mapID(location.galaxy+1) != nil,
+                                  let next = history.advanceJourneyIfEligible(now:rootStart,calibrated:calibrated,solved:{ solved[$0] ?? [] }) {
                                 clearMap(next)
                             }
                             if root + 1 < roots,
-                               let next = history.advanceJourneyIfEligible(now: rootStart.addingTimeInterval(ExpeditionCosmos.cooldown),
-                                                                           solved: { solved[$0] ?? [] }) {
+                               let next = history.advanceJourneyIfEligible(now:rootStart.addingTimeInterval(ExpeditionCosmos.cooldown),
+                                                                           calibrated:calibrated,solved:{ solved[$0] ?? [] }) {
                                 clearMap(next)
                             }
                         }

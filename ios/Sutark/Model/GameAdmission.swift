@@ -52,8 +52,10 @@ enum GameAdmission {
             return store.dailyKinds(day, tier: tier).contains(kind) ? tierAccess : policy.access(to: .dailyExtras)
         case .pack(let ref):
             guard store.isWorldLevelOpen(ref), let level = PackCatalog.bundled.level(ref) else { return .locked(.unavailable) }
-            if !store.hasStartedWorldLevel(ref), let prior = store.prerequisite(for: level.kind, difficulty: level.difficulty) {
-                return .locked(.prerequisite(prior))
+            if !store.hasStartedWorldLevel(ref) {
+                let prior = level.usesCalibratedRecipe ? store.calibratedPrerequisite(for:level.kind,difficulty:level.difficulty)
+                    : store.prerequisite(for:level.kind,difficulty:level.difficulty)
+                if let prior { return .locked(.prerequisite(prior)) }
             }
             return policy.access(to: ref)
         // A site on the route needs its system (free, or in Odyssey) and its difficulty.

@@ -40,6 +40,32 @@ final class CalibratedJourneyTests: XCTestCase {
         XCTAssertTrue(level.usesCalibratedRecipe)
     }
 
+    func testCalibratedCollectionsUseOnlyActualBandsAndNewProceduralIdentities() throws {
+        let catalog = PackCatalog.bundled
+        for base in catalog.packs {
+            let first = try XCTUnwrap(catalog.collection(baseID:base.id,cycle:0,calibrated:true))
+            let next = try XCTUnwrap(catalog.collection(baseID:base.id,cycle:1,calibrated:true))
+            XCTAssertEqual(first.levels.count,base.levels.count)
+            XCTAssertEqual(first.name,base.name)
+            XCTAssertEqual(catalog.pack(id:first.id),first)
+            XCTAssertEqual(WorldCollectionID.parse(first.id)?.version,2)
+            XCTAssertEqual(WorldCollectionID.parse(first.id)?.cycle,0)
+            XCTAssertNotEqual(first.id,base.id)
+            XCTAssertTrue(first.levels.allSatisfy { $0.usesCalibratedRecipe &&
+                CalibratedPuzzleGenerator.supports($0.difficulty,for:$0.kind) })
+            XCTAssertTrue(zip(first.levels,next.levels).allSatisfy { pair in pair.0.seed != pair.1.seed })
+            XCTAssertEqual(catalog.activeCollection(baseID:base.id,calibrated:true,solved:{ _ in [] }),first)
+            XCTAssertEqual(catalog.activeCollection(baseID:base.id,calibrated:true,solved:{
+                $0 == first.id ? Set(first.levels.indices) : []
+            }),next)
+            XCTAssertEqual(catalog.collection(baseID:base.id,cycle:0),base)
+        }
+        let first = try XCTUnwrap(catalog.collection(baseID:"lo-shu",cycle:0,calibrated:true)?.level(0))
+        let board = try XCTUnwrap(first.resolvedPuzzle())
+        XCTAssertTrue(PuzzleValidator.validate(board).isValid)
+        XCTAssertEqual(board.difficulty,first.difficulty)
+    }
+
     func testHistoryKeepsVersionedRootAndActualContiguousCompletion() {
         var history = ExpeditionCosmosHistory(calibrated:true)
         XCTAssertEqual(history.current,.calibratedCuratedV4)

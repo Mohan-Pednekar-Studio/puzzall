@@ -64,6 +64,22 @@ final class ArchiveTests: XCTestCase {
         }
     }
 
+    func testCalibratedArchiveUsesActualPinnedTierAndSkipsUnpreparedDays() {
+        let policy = AccessPolicy(rules:rules,entitlements:.none)
+        let today = day(12,31)
+        let yesterday = today.offset(by:-1)
+        let lookup: (DayKey)->Difficulty? = { date in
+            date == today ? .medium : (date == yesterday ? .easy : nil)
+        }
+        XCTAssertEqual(policy.archiveDays(today:today,tierForDay:lookup),[today,yesterday])
+        let progress = policy.archiveProgress(of:.nonogram,today:today,tierForDay:lookup) { date,tier in
+            date == today && tier == .medium ? [.nonogram] : []
+        }
+        XCTAssertEqual(progress.total,2)
+        XCTAssertEqual(progress.solved,1)
+        XCTAssertEqual(progress.playable,2)
+    }
+
     func testBrowseModesRoundTripByName() {
         XCTAssertEqual(ArchiveBrowse.allCases, [.byDate, .byPuzzle])
         XCTAssertEqual(ArchiveBrowse(rawValue: "byPuzzle"), .byPuzzle)

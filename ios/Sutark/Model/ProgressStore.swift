@@ -65,6 +65,7 @@ struct SaveData: Codable {
     /// not yet prepared, never a completed daily set.
     var calibratedDailyStart: DayKey?
     var calibratedDailyManifests: [String:CalibratedDailyManifest]?
+    var calibratedDailyRetryOrdinals: [String:Int]?
     /// Entitlement head starts, separate from actual solves and statistics.
     var dailyPrecleared: [String: Set<Difficulty>]?
     var dailyHeadStartLatestDay: DayKey?
@@ -1151,7 +1152,7 @@ final class ProgressStore {
     /// catalogue are qualified. A canonical-authority build never bypasses
     /// its versioned admission path.
     var calibratedSoloEnabled: Bool {
-        CalibratedDifficultyRollout.localModesEnabled && DevMode.isAvailable && !isCanonicalCandidate
+        CalibratedDifficultyRollout.localModesEnabled && DevMode.calibratedDifficultyAvailable && !isCanonicalCandidate
     }
 
     func availableSoloDifficulties(for kind: PuzzleKind) -> [Difficulty] {
@@ -1208,25 +1209,32 @@ final class ProgressStore {
               calibratedDailyPreparing.isEmpty else { return }
         if data.calibratedDailyStart == nil { data.calibratedDailyStart = nextCalibratedDailyStart }
         let generation = saveGeneration, player = playerSeed
+        let retryOrdinal = (data.calibratedDailyRetryOrdinals ?? [:])[day.description] ?? 0
         calibratedDailyPreparing.insert(day)
         calibratedDailyFailed.remove(day)
         Task { [weak self] in
             let manifests = await Task.detached(priority:.utility) { () -> [CalibratedDailyManifest]? in
                 var result = [CalibratedDailyManifest]()
                 for tier in DailyChallenge.tiers {
-                    guard let manifest = CalibratedDailyManifest.produceForPlayer(day:day,tier:tier,player:player) else { return nil }
+                    guard let manifest = CalibratedDailyManifest.produceForPlayer(day:day,tier:tier,player:player,retryOrdinal:retryOrdinal) else { return nil }
                     result.append(manifest)
                 }
                 return result
             }.value
             guard let self else { return }
-            self.calibratedDailyPreparing.remove(day)
+            defer { self.calibratedDailyPreparing.remove(day) }
             guard self.saveGeneration == generation else { return }
-            guard let manifests else { self.calibratedDailyFailed.insert(day); return }
-            self.calibratedDailyFailed.remove(day)
+            guard let manifests else {
+                var ordinals = self.data.calibratedDailyRetryOrdinals ?? [:]
+                ordinals[day.description] = min(10_000,retryOrdinal+1)
+                self.data.calibratedDailyRetryOrdinals = ordinals
+                self.calibratedDailyFailed.insert(day)
+                return
+            }
             var pinned = self.data.calibratedDailyManifests ?? [:]
             for manifest in manifests { pinned[self.calibratedDailyKey(day,tier:manifest.tier)] = manifest }
             self.data.calibratedDailyManifests = pinned
+            self.calibratedDailyFailed.remove(day)
         }
     }
 
@@ -1415,15 +1423,18 @@ final class ProgressStore {
 
     /// The current collection is the earliest incomplete one; previous ones remain playable.
     func activeWorldCollection(_ base: PuzzlePack, catalog: PackCatalog = .bundled) -> PuzzlePack {
-        catalog.activeCollection(baseID: WorldCollectionID.parse(base.id)?.baseID ?? base.id,
-                                 solved: { self.solvedLevels(in: $0) }) ?? base
+        catalog.activeCollection(baseID:WorldCollectionID.parse(base.id)?.baseID ?? base.id,
+                                 calibrated:calibratedSoloEnabled,solved: { self.solvedLevels(in: $0) }) ?? base
     }
 
     func isWorldLevelOpen(_ ref: PackLevelRef) -> Bool {
         let catalog = PackCatalog.bundled
         guard let pack = catalog.pack(id: ref.packID), pack.level(ref.index) != nil else { return false }
         let baseID = WorldCollectionID.parse(pack.id)?.baseID ?? pack.id
-        guard let active = catalog.activeCollection(baseID: baseID, solved: { self.solvedLevels(in: $0) }) else { return false }
+        let calibrated = WorldCollectionID.parse(pack.id)?.isCalibrated == true
+        guard !calibrated || calibratedSoloEnabled,
+              calibrated || !calibratedSoloEnabled || hasStartedWorldLevel(ref),
+              let active = catalog.activeCollection(baseID:baseID,calibrated:calibrated,solved:{ self.solvedLevels(in:$0) }) else { return false }
         let cycle = WorldCollectionID.parse(pack.id)?.cycle ?? 0
         let activeCycle = WorldCollectionID.parse(active.id)?.cycle ?? 0
         return cycle <= activeCycle && isUnlocked(ref)
@@ -2184,7 +2195,7 @@ final class ProgressStore {
     /// view's main actor, and merging one slot preserves other valid slots.
     /// Canonical ranked boards still require their own authoritative provider.
     func prepareCalibratedWeeklySlot(_ slot: WeeklyLeaguePolicy.Slot) async {
-        guard CalibratedDifficultyRollout.leaguePreviewEnabled, allowsInternalPuzzlePreview,
+        guard CalibratedDifficultyRollout.leaguePreviewEnabled, DevMode.calibratedDifficultyAvailable, allowsInternalPuzzlePreview,
               let snapshot = league.weeklyLedger, snapshot.version == WeeklyLeaguePolicyV5.version,
               let entry = league.weeklyEntry else { return }
         let generation = saveGeneration

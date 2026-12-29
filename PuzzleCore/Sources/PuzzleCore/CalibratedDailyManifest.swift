@@ -59,9 +59,12 @@ public struct CalibratedDailyManifest: Codable, Hashable, Sendable {
 
     /// Local prewarming variant: generate only the player's five distinct
     /// families, in deterministic preference order. The seed for a family
-    /// remains globally identical for that day/tier. Extras can be generated
-    /// separately on demand without affecting the set or rewards.
-    public static func produceForPlayer(day: DayKey, tier: Difficulty, player: UInt64) -> CalibratedDailyManifest? {
+    /// prefers the canonical day/tier seed. A retry may choose a different
+    /// certified seed only before an unissued manifest exists. Extras can
+    /// be generated on demand without affecting the set or rewards.
+    public static func produceForPlayer(day:DayKey,tier:Difficulty,player:UInt64,
+                                        retryOrdinal:Int = 0) -> CalibratedDailyManifest? {
+        guard (0...10_000).contains(retryOrdinal) else { return nil }
         let eligible = PuzzleKind.releasedKindsV1.filter { CalibratedPuzzleGenerator.supports(tier,for:$0) }
         guard eligible.count >= DailyChallenge.setSize else { return nil }
         var rng = SeededRandom(seed: Seeds.combine(0x43414C4441494C59,
@@ -69,8 +72,15 @@ public struct CalibratedDailyManifest: Codable, Hashable, Sendable {
         let ordered = rng.shuffled(eligible)
         var accepted = [PuzzleKind:UInt64]()
         for family in ordered {
-            if let board = CalibratedPuzzleGenerator.prepare(kind:family,difficulty:tier,
-                seed:sourceSeed(kind:family,day:day,tier:tier)) {
+            let initial = sourceSeed(kind:family,day:day,tier:tier)
+            // A failed unissued day can request a new bounded source rather
+            // than running exactly the failed deterministic search again.
+            // Keep the first valid canonical board whenever it exists.
+            let initialBoard = CalibratedPuzzleGenerator.prepare(kind:family,difficulty:tier,seed:initial)
+            let board = initialBoard ?? (retryOrdinal > 0
+                ? CalibratedPuzzleGenerator.prepare(kind:family,difficulty:tier,
+                    seed:Seeds.combine(initial,0x5245545259,UInt64(retryOrdinal))) : nil)
+            if let board {
                 accepted[family] = board.seed
                 if accepted.count == DailyChallenge.setSize { break }
             }

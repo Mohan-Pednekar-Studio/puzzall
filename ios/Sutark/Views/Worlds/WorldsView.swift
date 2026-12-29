@@ -48,7 +48,7 @@ struct WorldsView: View {
                                 }
                             } header: {
                                 RegionHeader(region: region,
-                                             done: packs.filter { store.activeWorldCollection($0, catalog: catalog).id != $0.id }.count,
+                                             done:packs.filter { (WorldCollectionID.parse(store.activeWorldCollection($0,catalog:catalog).id)?.cycle ?? 0) > 0 }.count,
                                              total: packs.count)
                             }
                         }
@@ -237,7 +237,7 @@ struct PackSheet: View {
     }
 
     private var active: PuzzlePack { store.activeWorldCollection(base) }
-    private var pack: PuzzlePack { archiveCycle.flatMap { PackCatalog.bundled.collection(baseID: base.id, cycle: $0) } ?? active }
+    private var pack: PuzzlePack { archiveCycle.flatMap { PackCatalog.bundled.collection(baseID:base.id,cycle:$0,calibrated:WorldCollectionID.parse(active.id)?.isCalibrated == true) } ?? active }
 
     private var kind: PuzzleKind { pack.kinds.first ?? .sudoku }
 
@@ -304,7 +304,9 @@ struct PackSheet: View {
                 }
 
                 if let next = store.nextLevel(in: pack) {
-                    let prior = store.hasStartedWorldLevel(next.ref) ? nil : store.prerequisite(for: next.kind, difficulty: next.difficulty)
+                    let prior = store.hasStartedWorldLevel(next.ref) ? nil : (next.usesCalibratedRecipe
+                        ? store.calibratedPrerequisite(for:next.kind,difficulty:next.difficulty)
+                        : store.prerequisite(for:next.kind,difficulty:next.difficulty))
                     if let prior {
                         Text("Solve \(prior.displayName) \(next.kind.displayName) to continue.")
                             .font(.caption).foregroundStyle(.white.opacity(0.75))

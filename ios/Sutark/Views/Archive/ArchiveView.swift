@@ -94,7 +94,7 @@ struct ArchiveView: View {
     private func byPuzzle(policy: AccessPolicy) -> some View {
         LazyVGrid(columns: tileColumns(compact: 2, regular: 3, sizeClass: sizeClass, typeSize: typeSize), spacing: 10) {
             ForEach(PuzzleKind.releasedKindsV1) { kind in
-                let progress = policy.archiveProgress(of: kind, today: today, player: store.playerSeed) { store.dailyCompleted($0, tier: $1) }
+                let progress = policy.archiveProgress(of:kind,today:today,tierForDay:{ store.dailyArchiveTier(of:kind,on:$0) }) { store.dailyCompleted($0,tier:$1) }
                 // Opening a puzzle's days is navigation; the haptic comes when a game starts.
                 NavigationLink {
                     ArchiveKindView(kind: kind, today: today)
@@ -159,9 +159,9 @@ struct ArchiveKindView: View {
 
     var body: some View {
         let policy = purchases.policy(for: store)
-        let progress = policy.archiveProgress(of: kind, today: today, player: store.playerSeed) { store.dailyCompleted($0, tier: $1) }
+        let progress = policy.archiveProgress(of:kind,today:today,tierForDay:{ store.dailyArchiveTier(of:kind,on:$0) }) { store.dailyCompleted($0,tier:$1) }
         let months = policy.calendarMonths(today: today)
-        let days = Set(policy.archiveDays(of: kind, today: today, player: store.playerSeed))
+        let days = Set(policy.archiveDays(today:today,tierForDay:{ store.dailyArchiveTier(of:kind,on:$0) }))
         let shown = Binding(get: { month.flatMap { months.contains($0) ? $0 : nil } ?? months.last ?? CalendarMonth(containing: today) },
                             set: { month = $0 })
         ScrollView {

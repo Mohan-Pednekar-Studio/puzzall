@@ -17,7 +17,7 @@ struct WebJourneyProgress: Codable {
     }
     func worldOpen(_ ref: PackLevelRef) -> Bool {
         let catalog = PackCatalog.bundled
-        guard let pack = catalog.pack(id: ref.packID), pack.level(ref.index) != nil,
+        guard let pack = catalog.pack(id:ref.packID), let level = pack.level(ref.index), !level.usesCalibratedRecipe,
               let active = catalog.activeCollection(baseID: WorldCollectionID.parse(pack.id)?.baseID ?? pack.id,
                                                     solved: solvedLevels)
         else { return false }
@@ -36,7 +36,12 @@ struct WebJourneyProgress: Codable {
         JourneyHonors.earned(history: history, solved: solvedLevels).sorted { $0.id < $1.id }
     }
     var isValid: Bool {
-        solved.count <= 50_000 && solved.allSatisfy { $0.key.utf8.count <= 300 && $0.value.count <= 5000 && $0.value.allSatisfy { (0..<5000).contains($0) } } &&
+        solved.count <= 50_000 && solved.allSatisfy {
+            $0.key.utf8.count <= 300 && $0.value.count <= 5000 && $0.value.allSatisfy { (0..<5000).contains($0) }
+            && WorldCollectionID.parse($0.key)?.isCalibrated != true
+            && ExpeditionCosmos.ID.parse(packID:$0.key)?.id.isCalibrated != true
+            && JourneyAnomaly.mapID(of:$0.key)?.isCalibrated != true
+        } &&
         !history.initial.isCalibrated && history.activated.count <= 5000 && Set(history.activated).count == history.activated.count && history.activated.allSatisfy { id in
             switch id {
             case .curated, .calibratedCuratedV4, .journeyV4: return false

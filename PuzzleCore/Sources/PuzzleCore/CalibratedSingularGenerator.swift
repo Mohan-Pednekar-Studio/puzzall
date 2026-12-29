@@ -11,7 +11,7 @@ public enum CalibratedSingularGenerator {
     /// Bounded root-seed search; each candidate's guided search has its own
     /// fixed mutation and operation budget. An unavailable result is not an
     /// admitted challenge and cannot be substituted with an ordinary Cosmic.
-    public static func prepare(seed: UInt64, maximumRoots: Int = 16) -> Puzzle? {
+    public static func prepare(seed: UInt64, maximumRoots: Int = 32) -> Puzzle? {
         guard (1...32).contains(maximumRoots) else { return nil }
         for ordinal in 0..<maximumRoots {
             let root = ordinal == 0 ? seed : Seeds.combine(0x53494E4750524550,seed,UInt64(ordinal))

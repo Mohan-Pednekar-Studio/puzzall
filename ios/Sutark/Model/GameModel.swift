@@ -412,7 +412,7 @@ final class GameModel: SaveWriter {
                 begin(saved,isNew:false)
                 return
             }
-            if level.usesCalibratedRecipe { store.pinCalibratedJourneyIfNeeded() }
+            if level.usesCalibratedRecipe && Expedition.isExpedition(ref.packID) { store.pinCalibratedJourneyIfNeeded() }
             let retryOffset = level.usesCalibratedRecipe ? store.calibratedSiteRetryOffset(ref) : 0
             let generated = await Task.detached(priority:.userInitiated) { level.resolvedPuzzle(retryOffset:retryOffset) }.value
             guard let puzzle = generated else {
