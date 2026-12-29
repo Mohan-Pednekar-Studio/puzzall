@@ -84,6 +84,10 @@ final class GameMusic {
     typealias Renderer = @Sendable (SoundTheme) async -> Data
     private let player: any GameMusicPlaying
     private let renderer: Renderer
+    private let filmRenderer: @Sendable (LeagueFilmCue) async -> Data
+    private enum Program: Hashable {
+        case ambient(SoundTheme), film(LeagueFilmCue)
+    }
     private var enabled = false
     private var volume: Float = 0.25
     private var active = false
@@ -94,35 +98,57 @@ final class GameMusic {
     private var theme: SoundTheme = .cosmic
     /// One presentation at a time. Its token prevents a stale completion from restoring
     /// volume over a newer film or completion; existing theme and track remain unchanged.
-    private var anticipation: (id: UUID, grandeur: FlightGrandeur, approaching: Bool)?
+    private var anticipation: (id: UUID, grandeur: FlightGrandeur, approaching: Bool, cue: LeagueFilmCue?)?
     private var playbackVolume: Float {
         volume * Float(anticipation.map { $0.grandeur.musicGain(approaching: $0.approaching) } ?? 1)
     }
 
-    func beginAnticipation(_ id: UUID, grandeur: FlightGrandeur, approaching: Bool = false) {
+    func beginAnticipation(_ id: UUID, grandeur: FlightGrandeur, approaching: Bool = false,
+                           cue: LeagueFilmCue? = nil) {
         guard eligible else { return }
-        anticipation = (id, grandeur, approaching)
-        if playingTheme != nil { player.setVolume(playbackVolume) }
+        anticipation = (id, grandeur, approaching, cue)
+        if playingProgram != nil { player.setVolume(playbackVolume) }
+        refresh()
     }
 
     func approach(_ id: UUID) {
         guard anticipation?.id == id else { return }
         anticipation?.approaching = true
-        if playingTheme != nil { player.setVolume(playbackVolume) }
+        if playingProgram != nil { player.setVolume(playbackVolume) }
+    }
+
+    func filmPhase(_ id: UUID, _ phase: LeagueFilmCue.Phase) {
+        guard anticipation?.id == id, var cue = anticipation?.cue else { return }
+        cue.phase = phase
+        anticipation?.cue = cue
+        refresh()
     }
 
     func endAnticipation(_ id: UUID) {
         guard anticipation?.id == id else { return }
         anticipation = nil
-        if playingTheme != nil { player.setVolume(playbackVolume) }
+        if playingProgram != nil { player.setVolume(playbackVolume) }
+        refresh()
     }
     private var route: GameRoute?
-    private(set) var playingTheme: SoundTheme?
-    private var pendingTheme: SoundTheme?
+    private var playingProgram: Program?
+    private var pendingProgram: Program?
+    var playingTheme: SoundTheme? {
+        if case .some(.ambient(let theme)) = playingProgram { return theme }
+        return nil
+    }
+    var playingFilm: LeagueFilmCue? {
+        if case .some(.film(let cue)) = playingProgram { return cue }
+        return nil
+    }
+    private var wantedProgram: Program {
+        if let cue = anticipation?.cue { return .film(cue) }
+        return .ambient(theme)
+    }
     private var renderTask: Task<Void, Never>?
     private var generation = UUID()
-    private var cache: [SoundTheme: Data] = [:]
-    private var cacheOrder: [SoundTheme] = []
+    private var cache: [Program: Data] = [:]
+    private var cacheOrder: [Program] = []
 
     init(player: (any GameMusicPlaying)? = nil,
          renderer: @escaping Renderer = { theme in
@@ -132,9 +158,13 @@ final class GameMusic {
              } onCancel: {
                  task.cancel()
              }
+         }, filmRenderer: @escaping @Sendable (LeagueFilmCue) async -> Data = { cue in
+             let task = Task.detached(priority: .utility) { cue.wav() }
+             return await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
          }) {
         self.player = player ?? SystemGameMusicPlayer()
         self.renderer = renderer
+        self.filmRenderer = filmRenderer
     }
 
     private var eligible: Bool {
@@ -152,7 +182,7 @@ final class GameMusic {
         let ceiling = Float(min(1, max(0, volume.isFinite ? volume : 0.25)))
         if ceiling < self.volume { player.limitVolume(ceiling) }
         self.volume = ceiling
-        if playingTheme != nil { player.setVolume(playbackVolume) }
+        if playingProgram != nil { player.setVolume(playbackVolume) }
         refresh()
     }
 
@@ -202,43 +232,47 @@ final class GameMusic {
         generation = UUID()
         renderTask?.cancel()
         renderTask = nil
-        pendingTheme = nil
+        pendingProgram = nil
     }
 
     private func stop() {
         cancelRender()
         player.stop()
-        playingTheme = nil
+        playingProgram = nil
     }
 
     private func refresh() {
         guard eligible else { stop(); return }
-        guard playingTheme != theme else { cancelRender(); return }
-        guard pendingTheme != theme else { return }
+        let wanted = wantedProgram
+        guard playingProgram != wanted else { cancelRender(); return }
+        guard pendingProgram != wanted else { return }
         cancelRender()
-        let wanted = theme
         if let data = cache[wanted] {
-            if player.crossfade(to: data, volume: playbackVolume) { playingTheme = wanted }
+            if player.crossfade(to: data, volume: playbackVolume) { playingProgram = wanted }
             return
         }
         let token = generation
-        pendingTheme = wanted
-        let render = renderer
+        pendingProgram = wanted
+        let render = renderer, renderFilm = filmRenderer
         renderTask = Task { [weak self] in
-            // Avoid rendering fleeting themes during rapid tab changes.
-            try? await Task.sleep(for: .milliseconds(120))
+            // Skip fleeting ambient route changes, but begin short film phases immediately.
+            if case .ambient = wanted { try? await Task.sleep(for: .milliseconds(120)) }
             guard !Task.isCancelled else { return }
-            let data = await render(wanted)
+            let data: Data
+            switch wanted {
+            case .ambient(let theme): data = await render(theme)
+            case .film(let cue): data = await renderFilm(cue)
+            }
             guard !Task.isCancelled, let self, self.generation == token,
-                  self.eligible, self.theme == wanted else { return }
-            self.pendingTheme = nil
+                  self.eligible, self.wantedProgram == wanted else { return }
+            self.pendingProgram = nil
             self.renderTask = nil
             guard !data.isEmpty else { return }
             self.cache[wanted] = data
             self.cacheOrder.removeAll { $0 == wanted }
             self.cacheOrder.append(wanted)
             if self.cacheOrder.count > 3 { self.cache.removeValue(forKey: self.cacheOrder.removeFirst()) }
-            if self.player.crossfade(to: data, volume: self.playbackVolume) { self.playingTheme = wanted }
+            if self.player.crossfade(to: data, volume: self.playbackVolume) { self.playingProgram = wanted }
         }
     }
 }

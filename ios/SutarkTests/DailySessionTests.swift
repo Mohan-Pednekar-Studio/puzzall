@@ -550,6 +550,31 @@ final class FlightDeckTests: XCTestCase {
 
 
     @MainActor
+    func testLeagueHeldTableauKeepsMovingUntilLandingWithoutRepeatingHaptics() throws {
+        let recorder = RecordingHapticPlayer()
+        let haptics = Haptics(player: recorder, reduceMotion: { false }, clock: { 0 })
+        let deck = FlightDeck(haptics: haptics)
+        let body = FlightBody { LeagueBody(league: .moon, size: $0) }
+        let flight = SpaceFlight(route: .travel(from: body, to: body), title: "Returning to Moon",
+                                 waitsForTap: true, leagueCue: .init(league: .moon, direction: .descent),
+                                 arrival: .relegated)
+        deck.fly(flight)
+        deck.advance(flight.id)
+        let arrival = try XCTUnwrap(deck.arrivedAt)
+        let held = deck.moment(at: arrival.addingTimeInterval(25), reduceMotion: false)
+        XCTAssertEqual(held.p, FlightPath.held)
+        XCTAssertEqual(SpaceFlightView.arrivalTime(held, flight: flight), 25, accuracy: 0.001)
+        XCTAssertEqual(recorder.events, [.relegated])
+        deck.advance(flight.id)
+        let landed = deck.moment(at: .distantFuture, reduceMotion: false)
+        XCTAssertEqual(landed.p, 1)
+        XCTAssertLessThan(landed.waited, 25, "landing uses the acknowledged instant, not continuing drift")
+        deck.finish(flight.id)
+        XCTAssertEqual(recorder.events, [.relegated])
+        XCTAssertNil(deck.flight)
+    }
+
+    @MainActor
     func testBackgroundStopsHeldArrivalAndRejectsStaleCallbacks() throws {
         let recorder = RecordingHapticPlayer()
         let haptics = Haptics(player: recorder, reduceMotion: { false }, clock: { 0 })

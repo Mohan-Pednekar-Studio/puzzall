@@ -102,7 +102,7 @@ A flight's haptic lasts as long as the flight and is built from `FlightPath`, so
 | `gather` | a tap at lift-off, a swell as the four other bodies come out and a beat for each as they circle, 2 s (fallback and Reduce Motion: soft impact) | The last daily level is cleared, so there is nowhere further to fly: all five bodies come together (after the first time, which is a `voyage`) | A gathering, not a journey | Used: `DailyLadder` |
 | `arrive` | a deep thud that settles (fallback: heavy impact; Reduce Motion: medium impact) | A flight to Solar or Stellar lands, by itself or because the player tapped to skip | Touchdown | Used: `DailyLadder` |
 | `arriveGrand` | a deep thud, a swell and a second, wider one, 1.2 s | A flight to Galactic or Cosmic, or the gathering of all five, or an advanced Odyssey flight, lands | The arrival rolls on, higher up | Used: `DailyLadder`, `ExpeditionView` |
-| `relegated` | two soft taps sinking away (fallback: soft impact) | A league week dropped the player, on their tap on *Onward*. Staying in a league plays nothing | Gentler than a warning: it's news, not a mistake | Used: `LeagueView.acknowledge` |
+| `relegated` | two soft taps sinking away (fallback: soft impact) | A settled local practice league week moved the player down, once on arrival (or early *Onward*); an actual authorized ranked outcome retains its acknowledgement haptic. Staying or leaving inactive Asteroid plays nothing | Gentler than a warning: it's news, not a mistake | Used: `LeagueView.acknowledge` |
 
 ## Where nothing plays, and why
 

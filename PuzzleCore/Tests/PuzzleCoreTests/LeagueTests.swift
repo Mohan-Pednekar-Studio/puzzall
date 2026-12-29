@@ -490,7 +490,16 @@ final class LeagueTests: XCTestCase {
         XCTAssertEqual(empty.map(\.rank), [LeagueRules.groupSize])
         XCTAssertEqual(state.league, .asteroid)
         XCTAssertEqual(state.unseenResult?.outcome, .down)
-        XCTAssertNil(state.promotionToFly, "a drop has no flight")
+        XCTAssertNil(state.promotionToFly, "a drop is not a promotion")
+        let descent = try! XCTUnwrap(empty.last)
+        XCTAssertEqual(state.transitionToFly, descent)
+        state.markTransitionFlown(results[0])
+        XCTAssertEqual(state.transitionToFly, descent, "stale completion cannot consume the new descent")
+        state.markTransitionFlown(descent)
+        XCTAssertNil(state.transitionToFly)
+        XCTAssertEqual(state.unseenResult, descent)
+        let afterDescent = try! JSONDecoder().decode(LeagueState.self, from: JSONEncoder().encode(state))
+        XCTAssertNil(afterDescent.transitionToFly)
     }
 
     func testStaleFlightCannotConsumeNextPromotion() {
@@ -584,6 +593,7 @@ final class LeagueTests: XCTestCase {
         _ = state.open(today: monday.offset(by: 7))
         let dropped = state.settle(today: monday.offset(by: 14), rivals: rivals(at: 1))
         XCTAssertEqual(dropped.last?.leftLeague, true)
+        XCTAssertNil(state.transitionToFly, "an inactive exit does not fake a descent")
         XCTAssertFalse(state.hasJoined)
         let later = monday.offset(by: 35)
         XCTAssertTrue(state.settle(today: later).isEmpty, "nonmembers do not acquire missed results")

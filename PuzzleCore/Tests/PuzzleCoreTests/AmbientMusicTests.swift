@@ -36,4 +36,30 @@ final class AmbientMusicTests: XCTestCase {
     func testRenderingSameThemeIsDeterministic() {
         XCTAssertEqual(AmbientMusic.wav(for: .cosmic), AmbientMusic.wav(for: .cosmic))
     }
+    func testLeagueFilmLoopsAreDistinctAndBoundedAcrossEveryLeagueAndPhase() {
+        var fingerprints = Set<UInt64>()
+        for league in League.allCases {
+            for direction in [LeagueFilmCue.Direction.ascent, .descent] {
+                for phase in [LeagueFilmCue.Phase.travel, .arrival, .landing] {
+                    let cue = LeagueFilmCue(league: league, direction: direction, phase: phase)
+                    let wave = cue.wav()
+                    XCTAssertEqual(wave.count, 44 + cue.frames * 2)
+                    guard wave.count == 44 + cue.frames * 2 else { continue }
+                    let samples = stride(from: 44, to: wave.count, by: 2).map {
+                        Int(Int16(bitPattern: UInt16(wave[$0]) | (UInt16(wave[$0+1]) << 8)))
+                    }
+                    XCTAssertGreaterThan(samples.map { abs($0) }.max() ?? 0, 1000)
+                    XCTAssertLessThanOrEqual(samples.map { abs($0) }.max() ?? 0, 9176)
+                    XCTAssertLessThan(abs(samples[0] - samples[samples.count - 1]), 1000)
+                    let hash = stride(from: 0, to: samples.count, by: 503).reduce(UInt64(1469598103934665603)) {
+                        ($0 ^ UInt64(bitPattern: Int64(samples[$1]))) &* 1099511628211
+                    }
+                    XCTAssertTrue(fingerprints.insert(hash).inserted)
+                }
+            }
+        }
+        let cue = LeagueFilmCue(league: .quasar, direction: .ascent, phase: .arrival)
+        XCTAssertEqual(cue.wav(), cue.wav())
+    }
+
 }

@@ -586,6 +586,15 @@ final class DevModeTests: XCTestCase {
             flight.onHidden()
             flight.onFinish()
         }
+        for league in League.allCases where league.down != nil {
+            let flight = try XCTUnwrap(DevPreviewFlight.demotion(from: league))
+            XCTAssertEqual(flight.leagueCue?.direction, .descent)
+            XCTAssertNil(flight.departure)
+            XCTAssertNil(flight.arrival)
+            XCTAssertTrue(flight.waitsForTap)
+            flight.onHidden()
+            flight.onFinish()
+        }
         XCTAssertEqual(defaults.data(forKey: ProgressStore.playerSaveKey), saved)
         XCTAssertNil(defaults.data(forKey: ProgressStore.devSaveKey))
         XCTAssertEqual(store.clockRevision, clock)
