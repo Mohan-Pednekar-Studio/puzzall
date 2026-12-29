@@ -45,3 +45,5 @@ unresolved P0 or P1 finding fails it, and P2 or P3 findings don't.
 Merge once every required check passes and the current head has an `APPROVE` marker; a draft is never merged.
 Merging to `main` ships to internal TestFlight only. Releasing to the App Store or any public channel always
 needs the owner's explicit word.
+
+Current supported difficulty bands: [Puzzle difficulty matrix](docs/puzzle-difficulty-matrix.md). Update it in the same code PR when puzzle difficulty support changes.

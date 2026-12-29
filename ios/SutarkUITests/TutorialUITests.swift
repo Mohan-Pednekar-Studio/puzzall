@@ -38,7 +38,15 @@ final class TutorialUITests: XCTestCase {
         var solution = values
         func fill() -> Bool {
             guard let i = solution.firstIndex(of: 0) else { return true }
-            let used = Set((0..<n).flatMap { [solution[(i/n)*n+$0], solution[$0*n+i%n]] })
+            let rowStart = (i / n) * n
+            let column = i % n
+            var used = Set<Int>()
+            for offset in 0..<n {
+                let rowIndex = rowStart + offset
+                let columnIndex = offset * n + column
+                used.insert(solution[rowIndex])
+                used.insert(solution[columnIndex])
+            }
             for number in 1...n where !used.contains(number) {
                 solution[i] = number
                 if fill() { return true }

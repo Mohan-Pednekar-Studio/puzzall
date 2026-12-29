@@ -12,6 +12,7 @@ import SwiftUI
 /// an ad (`AdUnlockView`).
 struct DailyLadder: View {
     let day: DayKey
+    var reportsLaunchOrbit = false
     @Environment(ProgressStore.self) private var store
     @Environment(\.adaptiveNavigation) private var navigation
     @Environment(Purchases.self) private var purchases
@@ -67,7 +68,7 @@ struct DailyLadder: View {
         let arrangement = navigation.isSide ? AnyLayout(PaneLayout(navigation: navigation, daily: true)) : AnyLayout(VStackLayout(spacing: 14))
         arrangement {
             LevelPicker(states: states, state: state) { pick($0) }
-            LevelOrbit(day: day, state: state, settled: settled) { frame in
+            LevelOrbit(day: day, state: state, settled: settled, reportsLaunchOrbit: reportsLaunchOrbit) { frame in
                 // While a journey carries the screen, its frame moves with it: keep the place it
                 // will land back in.
                 guard deck.flight?.journey != true else { return }
@@ -358,6 +359,7 @@ private struct LevelOrbit: View {
     let state: LevelState
     /// Whether the planets are in their places; false holds them back until a flight lands.
     let settled: Bool
+    var reportsLaunchOrbit = false
     /// Reports where the body in the middle sits on screen, or nil when there is none.
     let onMiddle: (CGRect?) -> Void
     @Environment(\.playGame) private var play
@@ -386,6 +388,7 @@ private struct LevelOrbit: View {
             // while the orbit itself stays put.
             OrbitLayout(sun: bodySize, fit: fit) {
                 OrbitRing(colors: state.kinds.map { state.isOpen && state.completed.contains($0) ? $0.color : nil })
+                    .brandLaunchFrame(.ring, enabled: reportsLaunchOrbit)
                     .accessibilityHidden(true)
                 ZStack {
                     OrbitMiddle(state: state, size: bodySize)
@@ -393,6 +396,7 @@ private struct LevelOrbit: View {
                         .transition(reduceMotion ? .opacity : .riseAndSet)
                 }
                 .frame(width: bodySize, height: bodySize)
+                .brandLaunchFrame(.middle, art: .emblem(level, glow: Double(state.completed.count) / Double(max(state.kinds.count, 1)), locked: state.looksLocked), enabled: reportsLaunchOrbit)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onMiddle($0) }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(level.displayName): \(state.spoken)")
@@ -401,7 +405,7 @@ private struct LevelOrbit: View {
                 ForEach(Array(state.kinds.enumerated()), id: \.offset) { index, kind in
                     ZStack(alignment: .top) {
                         if state.isOpen {
-                            DailyPlanet(kind: kind, level: level, done: state.solved.contains(kind), precleared: state.precleared && !state.solved.contains(kind), size: fit.planet) {
+                            DailyPlanet(kind: kind, level: level, done: state.solved.contains(kind), precleared: state.precleared && !state.solved.contains(kind), size: fit.planet, launchIndex: reportsLaunchOrbit ? index : nil) {
                                 play(.daily(kind, day, tier: level))
                             }
                             // Clockwise from the top, after the middle.
@@ -410,7 +414,7 @@ private struct LevelOrbit: View {
                             .transition(.opacity)
                         } else {
                             // What's waiting stays a surprise; the footer says what opens it.
-                            UnlitPlanet(size: fit.planet).accessibilityHidden(true)
+                            UnlitPlanet(size: fit.planet, launchIndex: reportsLaunchOrbit ? index : nil).accessibilityHidden(true)
                                 .transition(.opacity)
                         }
                     }
@@ -611,11 +615,12 @@ private struct DailyPlanet: View {
     var isExtra = false
     /// The planet's diameter.
     let size: CGFloat
+    var launchIndex: Int? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            PlanetCell(kind: kind, done: done, precleared: precleared, isExtra: isExtra, size: size)
+            PlanetCell(kind: kind, done: done, precleared: precleared, isExtra: isExtra, size: size, launchIndex: launchIndex)
                 // In the orbit it takes the whole width its name may use. At its own exact width a
                 // name could still wrap once drawn, and pull its planet off the ring.
                 .frame(maxWidth: isExtra ? nil : .infinity)
@@ -631,6 +636,7 @@ private struct PlanetCell: View {
     var precleared = false
     let isExtra: Bool
     let size: CGFloat
+    var launchIndex: Int? = nil
 
     /// Names grow with their planets.
     private var font: Font { size < 60 ? .caption2 : size < 70 ? .caption : .footnote }
@@ -643,6 +649,7 @@ private struct PlanetCell: View {
                 .overlay(alignment: .bottomTrailing) {
                     if done || precleared { SolvedMark(precleared: precleared).font(.system(size: size * 0.34, weight: .bold)).offset(x: 3, y: 2) }
                 }
+                .brandLaunchFrame(.planet(launchIndex ?? 0), art: .planet(kind), enabled: launchIndex != nil)
             Text(kind.displayName)
                 .font(font.weight(.semibold))
                 .multilineTextAlignment(.center)
@@ -661,12 +668,14 @@ private struct PlanetCell: View {
 
 private struct UnlitPlanet: View {
     let size: CGFloat
+    var launchIndex: Int? = nil
 
     var body: some View {
         Circle()
             .fill(Theme.space.opacity(0.6))
             .overlay(Circle().strokeBorder(.white.opacity(0.28), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])))
             .frame(width: size, height: size)
+            .brandLaunchFrame(.planet(launchIndex ?? 0), art: .locked, enabled: launchIndex != nil)
             .padding(.bottom, 20)
     }
 }

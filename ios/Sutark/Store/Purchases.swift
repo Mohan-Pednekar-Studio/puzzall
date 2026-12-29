@@ -198,8 +198,10 @@ final class Purchases {
     }
 
     /// Asks for prices until some arrive: an offline launch tries again from each store screen.
-    func loadItems() async {
-        guard items.isEmpty, !requestingItems else { return }
+    func loadItems(retryMissingMemberships: Bool = false) async {
+        let missingMembership = [rules.products.plusMonthly, rules.products.plusYearly, rules.odysseyProductID]
+            .contains { items[$0] == nil }
+        guard !requestingItems, items.isEmpty || (retryMissingMemberships && missingMembership) else { return }
         requestingItems = true
         defer {
             requestingItems = false
@@ -519,6 +521,12 @@ final class TestStoreBackend: PurchaseBackend {
     func loadItems(_ ids: [String], kinds: [String: StoreItem.Kind]) async -> [StoreItem] {
         let catalog = Self.catalog(ids, kinds: kinds)
         #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-sample-membership-products-unavailable") {
+            return catalog.filter { item in
+                if case .photons = item.kind { return true }
+                return false
+            }
+        }
         if ProcessInfo.processInfo.arguments.contains("-sample-photon-packs-unavailable") {
             return catalog.filter { item in
                 if case .photons = item.kind { return false }

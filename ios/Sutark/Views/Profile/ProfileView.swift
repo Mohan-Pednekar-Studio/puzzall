@@ -171,6 +171,8 @@ struct ProfileView: View {
                 .presentationBackground(.ultraThinMaterial)
         }
         .sheet(isPresented: $showPhotonShop) { PhotonShopView() }
+        .shoulderReadout(ShoulderReadout(text: "\(streak.current)", symbol: "flame.fill",
+                                        label: "\(streak.current) day streak", identifier: "profile-streak-readout"))
     }
 
     private var plusGold: Color { Color(red: 1.0, green: 0.80, blue: 0.36) }

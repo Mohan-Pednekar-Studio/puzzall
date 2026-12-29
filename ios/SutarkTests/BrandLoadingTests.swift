@@ -12,20 +12,40 @@ final class BrandLoadingTests: XCTestCase {
                                                  active: true, alreadyFinished: false))
     }
 
-    func testEarlyImmediateAndLateReadyNeverExtendIntroOrJumpAtRetarget() {
-        for time in [0.0, 0.5, 1.3, 2.45, 2.60, 4.0] {
-            var motion = BrandIntroMotion(now: 0)
-            let before = motion.progress(at: time)
-            motion.accelerate(at: time)
-            XCTAssertEqual(motion.progress(at: time), before, accuracy: 1e-10)
-            let remaining = motion.remaining(at: time)
-            XCTAssertLessThanOrEqual(remaining, BrandIntroMotion.acceleratedDuration + 1e-10)
-            let samples = (0...100).map { motion.progress(at: time + remaining * Double($0) / 100) }
-            XCTAssertTrue(samples.allSatisfy { (0.0...1.0).contains($0) })
-            XCTAssertTrue(zip(samples, samples.dropFirst()).allSatisfy { pair in pair.0 <= pair.1 })
-            XCTAssertEqual(samples.last!, 1, accuracy: 1e-10)
-            XCTAssertEqual(motion.progress(at: time + remaining + 10), 1)
+    func testFullRevealIsNeverShortenedAndPausesInBackground() {
+        var motion = BrandIntroMotion(now: 0)
+        XCTAssertEqual(motion.remaining(at: 0), 2.6, accuracy: 1e-10)
+        XCTAssertEqual(motion.progress(at: 1), 1 / 2.6, accuracy: 1e-10)
+        motion.pause(at: 1)
+        XCTAssertEqual(motion.progress(at: 20), 1 / 2.6, accuracy: 1e-10)
+        motion.pause(at: 21)
+        motion.resume(at: 30)
+        XCTAssertEqual(motion.remaining(at: 30), 1.6, accuracy: 1e-10)
+        XCTAssertEqual(motion.progress(at: 31.6), 1, accuracy: 1e-10)
+        motion.resume(at: 100)
+        XCTAssertEqual(motion.progress(at: 100), 1)
+    }
+
+    func testSweepUsesAllRealMeasuredTargetsAndRejectsMissingOrClippedOrbit() {
+        let viewport = CGRect(x: 0, y: 0, width: 430, height: 932)
+        let frame = CGRect(x: 20, y: 80, width: 80, height: 80)
+        var pieces: [BrandLaunchPart: BrandLaunchPiece] = [
+            .mark: .init(frame: frame), .wordmark: .init(frame: frame),
+            .title: .init(frame: frame), .ring: .init(frame: frame),
+            .middle: .init(frame: frame, art: .emblem(.beginner, glow: 0.4, locked: false))
+        ]
+        for index in 0..<5 {
+            pieces[.planet(index)] = .init(frame: frame.offsetBy(dx: CGFloat(index * 20), dy: 100), art: .locked)
         }
+        XCTAssertNotNil(BrandOrbitSweep(pieces: pieces, viewport: viewport))
+        XCTAssertEqual(Set(BrandOrbitSweep.roles.filter { $0 >= 0 }), Set(0...5))
+        let start = CGPoint(x: 10, y: 20), end = CGPoint(x: 200, y: 300)
+        XCTAssertEqual(BrandOrbitSweep.point(from: start, to: end, progress: 0), start)
+        XCTAssertEqual(BrandOrbitSweep.point(from: start, to: end, progress: 1), end)
+        pieces[.planet(3)] = .init(frame: frame.offsetBy(dx: 500, dy: 0), art: .locked)
+        XCTAssertNil(BrandOrbitSweep(pieces: pieces, viewport: viewport))
+        pieces.removeValue(forKey: .planet(3))
+        XCTAssertNil(BrandOrbitSweep(pieces: pieces, viewport: viewport))
     }
 
     func testReadyAndVisibleActiveGenerationGatePreventsDuplicateOrStaleFinish() {
