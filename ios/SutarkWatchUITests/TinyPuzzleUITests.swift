@@ -301,13 +301,10 @@ final class TinyPuzzleUITests: XCTestCase {
         if replace.waitForExistence(timeout: 2) { replace.tap() }
         let cells = (0..<25).map { app.descendants(matching: .any)["tiny-maze-cell-\($0)"].firstMatch }
         XCTAssertTrue(cells.last!.waitForExistence(timeout: 15))
-        let from = try XCTUnwrap(cells.indices.first { cells[$0].label.contains("entrance") })
-        let openLabel = cells[from].label
-        let directions = [("east", 1), ("north", -5), ("south", 5)]
-        let choice = try XCTUnwrap(directions.first {
-            (0..<25).contains(from + $0.1) && openLabel.contains($0.0)
-        })
-        let to = from + choice.1
+        // Every connected 5x5 maze has horizontal links. Exercise both
+        // directions explicitly: parent navigation swipes must not steal them.
+        let from = try XCTUnwrap(cells.indices.first { $0 % 5 < 4 && cells[$0].label.contains("east") })
+        let to = from + 1
         let start = cells[from].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let end = cells[to].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let midpoint = start.withOffset(CGVector(dx: (cells[to].frame.midX - cells[from].frame.midX) / 2,
@@ -316,9 +313,14 @@ final class TinyPuzzleUITests: XCTestCase {
         midpoint.tap() // An empty edge must do nothing.
         XCTAssertTrue(cells[from].label.contains("No drawn edges"))
         start.press(forDuration: 0.05, thenDragTo: end)
-        XCTAssertTrue(cells[from].label.contains("Drawn " + choice.0))
-        start.press(forDuration: 0.05, thenDragTo: end)
-        XCTAssertTrue(cells[from].label.contains("Drawn " + choice.0))
+        XCTAssertTrue(cells[from].label.contains("Drawn east"))
+        end.press(forDuration: 0.05, thenDragTo: start)
+        XCTAssertTrue(cells[from].label.contains("Drawn east"), "reverse swipe is a no-op, not Undo")
+        midpoint.tap()
+        XCTAssertTrue(cells[from].label.contains("No drawn edges"))
+        end.press(forDuration: 0.05, thenDragTo: start)
+        XCTAssertTrue(cells[from].label.contains("Drawn east"), "leftward drawing remains on the board")
+        XCTAssertTrue(cells[to].label.contains("Drawn west"))
         midpoint.tap()
         XCTAssertTrue(cells[from].label.contains("No drawn edges"))
     }

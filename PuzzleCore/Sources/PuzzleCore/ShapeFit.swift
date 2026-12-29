@@ -327,6 +327,7 @@ public enum TinyShapeFit {
         session.beginBatch()
         for cell in old.subtracting(next).sorted() { session.set(cell, to: nil) }
         for cell in next.subtracting(old).sorted() { session.set(cell, to: piece) }
+        session.trackWholeShapeEntry(piece: piece)
         session.endBatch()
         return true
     }

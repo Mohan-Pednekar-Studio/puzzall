@@ -360,6 +360,36 @@ final class TinyPuzzleTests: XCTestCase {
         XCTAssertFalse(TinyPuzzle.canonicalCases.contains(.shape))
     }
 
+    func testOverlappingWatchShapeMoveIsOneWholeLatestEntry() throws {
+        var witnessedOverlap = false
+        for seed in UInt64(1)...64 {
+            let puzzle = TinyPuzzle.shape.generate(seed: seed)
+            let shape = TinyShapeFit.baseShape(piece: 1, puzzle: puzzle)
+            let blank = GameSession(puzzle: puzzle)
+            let anchors = TinyShapeFit.legalAnchors(piece: 1, shape: shape, session: blank).sorted()
+            for first in anchors {
+                var session = blank
+                XCTAssertTrue(TinyShapeFit.place(piece: 1, shape: shape, anchor: first, session: &session))
+                let old = Set(session.entries.indices.filter { session.entries[$0] == 1 })
+                if let next = TinyShapeFit.legalAnchors(piece: 1, shape: shape, session: session).sorted().first(where: {
+                    guard let cells = TinyShapeFit.targetCells(piece: 1, shape: shape, anchor: $0, session: session) else { return false }
+                    return !old.isDisjoint(with: Set(cells))
+                }) {
+                    witnessedOverlap = true
+                    XCTAssertTrue(TinyShapeFit.place(piece: 1, shape: shape, anchor: next, session: &session))
+                    let before = session.undoPenaltySeconds
+                    XCTAssertTrue(TinyShapeFit.remove(piece: 1, session: &session))
+                    XCTAssertEqual(session.undoPenaltySeconds, before, "removing the latest whole piece must be free")
+                    XCTAssertEqual(session.entries, blank.entries)
+                    XCTAssertNotNil(session.undo())
+                    XCTAssertTrue(TinyShapeFit.validBoard(session))
+                    break
+                }
+            }
+        }
+        XCTAssertTrue(witnessedOverlap, "exercise a real overlapping placement")
+    }
+
     func testPhoneSizesAreUnchanged() {
         XCTAssertEqual(PuzzleGenerator.generate(kind: .queens, difficulty: .easy, seed: 1).size, 6)
         XCTAssertEqual(PuzzleGenerator.generate(kind: .magicSquare, difficulty: .easy, seed: 1).size, 3)

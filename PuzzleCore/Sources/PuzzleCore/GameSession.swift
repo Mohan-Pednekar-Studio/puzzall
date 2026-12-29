@@ -404,6 +404,14 @@ public struct GameSession: Codable, Hashable, Sendable {
         batching = false
     }
 
+    /// A whole Shape Fit placement is one latest entry, including cells that
+    /// overlap its old position and therefore did not require a history record.
+    /// Only the validated piece-placement reducer calls this during its real batch.
+    mutating func trackWholeShapeEntry(piece: Int) {
+        guard puzzle.kind == .shapeFit, batching, lastEntryGroup == nextGroup, piece > 0 else { return }
+        lastEntryCells = Set(entries.indices.filter { entries[$0] == piece })
+    }
+
     private mutating func record(_ cell: Int, sameGroup: Bool = false) {
         if !batching && !sameGroup { nextGroup += 1 }
         history.append(Move(cell: cell, oldValue: entries[cell], oldNotes: notes[cell], group: nextGroup))

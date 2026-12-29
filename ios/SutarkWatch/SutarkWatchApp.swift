@@ -489,13 +489,14 @@ private struct TinyPuzzleView: View {
                 crownFocused = false
                 verdict?.cancel(); verdict = nil; stepping = nil
             }
+            // Maze owns horizontal drags; its explicit toolbar buttons remain available.
             .highPriorityGesture(DragGesture(minimumDistance: 20).onEnded { value in
                 let dx = value.translation.width
                 let dy = value.translation.height
                 guard abs(dx) > abs(dy) * 1.5 else { return }
                 if dx > 20 { onBoard = false }
                 else if dx < -20, !game.completed { undo() }
-            })
+            }, including: type == .maze ? .subviews : .all)
         }
         .padding(.horizontal, 2)
     }
