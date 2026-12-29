@@ -61,6 +61,10 @@ struct Settings: Codable, Hashable {
 struct SaveData: Codable {
     var stats: [PuzzleKind: KindStats] = [:]
     var dailyCompleted: [String: Set<PuzzleKind>] = [:]
+    /// Date-pinned, all-five-tier procedural manifests. Missing is V1 or
+    /// not yet prepared, never a completed daily set.
+    var calibratedDailyStart: DayKey?
+    var calibratedDailyManifests: [String:CalibratedDailyManifest]?
     /// Entitlement head starts, separate from actual solves and statistics.
     var dailyPrecleared: [String: Set<Difficulty>]?
     var dailyHeadStartLatestDay: DayKey?
@@ -1141,6 +1145,89 @@ final class ProgressStore {
         }
     }
 
+    /// Build-scoped, not a user toggle or an alternate save. Keep the
+    /// experimental recipe off until all ordinary modes and the high league
+    /// catalogue are qualified. A canonical-authority build never bypasses
+    /// its versioned admission path.
+    var calibratedSoloEnabled: Bool {
+        CalibratedDifficultyRollout.localModesEnabled && DevMode.isAvailable && !isCanonicalCandidate
+    }
+
+    func availableSoloDifficulties(for kind: PuzzleKind) -> [Difficulty] {
+        calibratedSoloEnabled ? CalibratedPuzzleGenerator.availableDifficulties(for: kind) : Difficulty.allCases
+    }
+
+    func soloPrerequisite(for kind: PuzzleKind, difficulty: Difficulty) -> Difficulty? {
+        guard calibratedSoloEnabled else { return prerequisite(for: kind, difficulty: difficulty) }
+        let record = stats(for: kind)
+        let levels = record.byDifficulty ?? [:]
+        let mastered = Set(Difficulty.allCases.filter {
+            (levels[$0]?.solved ?? 0) > 0 || record.bestTimes[$0] != nil
+        })
+        if case .locked(let previous) = CalibratedModePolicy.atlasAvailability(
+            kind: kind, tier: difficulty, mastered: mastered) { return previous }
+        return nil
+    }
+
+    private func calibratedDailyKey(_ day: DayKey, tier: Difficulty) -> String {
+        "\(day.description)|\(tier.rawValue)"
+    }
+
+    private var nextCalibratedDailyStart: DayKey {
+        let today = currentGameDay
+        let started = hasSavedDaily(on: today) || DailyChallenge.tiers.contains { !dailyCompleted(today,tier:$0).isEmpty }
+        return started ? today.offset(by:1) : today
+    }
+
+    func requiresCalibratedDaily(_ day: DayKey) -> Bool {
+        calibratedSoloEnabled && day >= (data.calibratedDailyStart ?? nextCalibratedDailyStart)
+    }
+
+    func calibratedDailyManifest(_ day: DayKey, tier: Difficulty) -> CalibratedDailyManifest? {
+        guard requiresCalibratedDaily(day) else { return nil }
+        return data.calibratedDailyManifests?[calibratedDailyKey(day,tier:tier)]
+    }
+
+    func calibratedDayReady(_ day: DayKey) -> Bool {
+        !requiresCalibratedDaily(day) || DailyChallenge.tiers.allSatisfy {
+            calibratedDailyManifest(day,tier:$0)?.families(for:playerSeed)?.count == DailyChallenge.setSize
+        }
+    }
+
+    private(set) var calibratedDailyPreparing: Set<DayKey> = []
+    /// Produce a complete versioned set off the main actor. Never write
+    /// the results into a different save or issue a partially prepared day.
+    func prepareCalibratedDay(_ day: DayKey) {
+        guard requiresCalibratedDaily(day), !calibratedDayReady(day),
+              calibratedDailyPreparing.isEmpty else { return }
+        if data.calibratedDailyStart == nil { data.calibratedDailyStart = nextCalibratedDailyStart }
+        let generation = saveGeneration, player = playerSeed
+        calibratedDailyPreparing.insert(day)
+        Task { [weak self] in
+            let manifests = await Task.detached(priority:.utility) { () -> [CalibratedDailyManifest]? in
+                var result = [CalibratedDailyManifest]()
+                for tier in DailyChallenge.tiers {
+                    guard let manifest = CalibratedDailyManifest.produceForPlayer(day:day,tier:tier,player:player) else { return nil }
+                    result.append(manifest)
+                }
+                return result
+            }.value
+            guard let self else { return }
+            self.calibratedDailyPreparing.remove(day)
+            guard self.saveGeneration == generation, let manifests else { return }
+            var pinned = self.data.calibratedDailyManifests ?? [:]
+            for manifest in manifests { pinned[self.calibratedDailyKey(day,tier:manifest.tier)] = manifest }
+            self.data.calibratedDailyManifests = pinned
+        }
+    }
+
+    func dailyArchiveTier(of kind: PuzzleKind, on day: DayKey) -> Difficulty? {
+        if requiresCalibratedDaily(day) {
+            return DailyChallenge.tiers.first { dailyKinds(day,tier:$0).contains(kind) }
+        }
+        return DailyChallenge.archiveTier(of:kind,on:day,player:playerSeed)
+    }
+
     /// Mastery is per kind. Prior solves (including best times from legacy saves) count.
     func prerequisite(for kind: PuzzleKind, difficulty: Difficulty) -> Difficulty? {
         guard let index = Difficulty.allCases.firstIndex(of: difficulty), index > 0 else { return nil }
@@ -1691,17 +1778,24 @@ final class ProgressStore {
 
     /// The player's own five types in a tier of a day's ladder.
     func dailyKinds(_ day: DayKey, tier: Difficulty) -> [PuzzleKind] {
-        DailyChallenge.kinds(on: day, tier: tier, player: playerSeed)
+        if requiresCalibratedDaily(day) { return calibratedDailyManifest(day,tier:tier)?.families(for:playerSeed) ?? [] }
+        return DailyChallenge.kinds(on: day, tier: tier, player: playerSeed)
     }
 
     /// The rest of a tier's types: extras for Plus once the tier is cleared, with no reward.
     func dailyExtras(_ day: DayKey, tier: Difficulty) -> [PuzzleKind] {
-        DailyChallenge.extras(on: day, tier: tier, player: playerSeed)
+        if requiresCalibratedDaily(day) {
+            guard calibratedDailyManifest(day,tier:tier) != nil else { return [] }
+            let selected = Set(dailyKinds(day,tier:tier))
+            return PuzzleKind.releasedKindsV1.filter { !selected.contains($0) && CalibratedPuzzleGenerator.supports(tier,for:$0) }
+        }
+        return DailyChallenge.extras(on: day, tier: tier, player: playerSeed)
     }
 
     /// Whether the player solved all of their five in a tier that day.
     func dailyCleared(_ day: DayKey, tier: Difficulty) -> Bool {
-        Set(dailyKinds(day, tier: tier)).isSubset(of: dailyCompleted(day, tier: tier))
+        let kinds = Set(dailyKinds(day,tier:tier))
+        return kinds.count == DailyChallenge.setSize && kinds.isSubset(of:dailyCompleted(day,tier:tier))
     }
 
     /// Levels the player has cleared on `DailyChallenge.masteryRun` days in a row, so they may

@@ -369,14 +369,28 @@ final class GameModel: SaveWriter {
         case .resume(let id):
             if let saved = store.savedSession(id: id) { begin(saved, isNew: false) }
         case .new(let kind, let difficulty, _):
-            let puzzle = await Task.detached(priority: .userInitiated) {
-                PuzzleGenerator.random(kind: kind, difficulty: difficulty)
+            let calibrated = store.calibratedSoloEnabled
+            let generated = await Task.detached(priority: .userInitiated) { () -> Puzzle? in
+                if calibrated {
+                    return CalibratedPuzzleGenerator.generate(kind: kind,difficulty: difficulty,
+                        seed: UInt64.random(in: 1...UInt64.max))
+                }
+                return PuzzleGenerator.random(kind: kind, difficulty: difficulty)
             }.value
+            // No charge, attempt record or a mislabeled substitute when the
+            // bounded generation recipe cannot certify this requested band.
+            guard let puzzle = generated else { attemptRejected = true; return }
             begin(GameSession(puzzle: puzzle), isNew: true)
         case .daily(let kind, let day, let tier):
-            let puzzle = await Task.detached(priority: .userInitiated) {
-                DailyChallenge.puzzle(for: kind, day: day, tier: tier)
+            let calibrated = store.requiresCalibratedDaily(day)
+            let manifest = store.calibratedDailyManifest(day,tier:tier)
+            let generated = await Task.detached(priority:.userInitiated) { () -> Puzzle? in
+                if calibrated {
+                    return manifest?.puzzle(for:kind) ?? manifest?.extraPuzzle(for:kind)
+                }
+                return DailyChallenge.puzzle(for:kind,day:day,tier:tier)
             }.value
+            guard let puzzle = generated else { attemptRejected = true; return }
             if var saved = store.savedSession(id: puzzle.id) {
                 saved.identifyDaily(day)
                 begin(saved, isNew: false)

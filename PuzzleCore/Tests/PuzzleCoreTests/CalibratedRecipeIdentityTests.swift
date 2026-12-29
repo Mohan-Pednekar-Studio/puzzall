@@ -26,7 +26,7 @@ final class CalibratedRecipeIdentityTests: XCTestCase {
         let legacyData = try JSONEncoder().encode(raw)
         XCTAssertFalse(String(decoding: legacyData, as: UTF8.self).contains("calibratedRecipe"))
         XCTAssertEqual(try JSONDecoder().decode(Puzzle.self, from: legacyData), raw)
-        // A V2 seed cannot be silently sent to a V1 friend.
+        // Internal-only Sliding Tiles still cannot be shared to a friend.
         XCTAssertNil(SharedPuzzle(sharing: calibrated))
     }
 
@@ -41,5 +41,17 @@ final class CalibratedRecipeIdentityTests: XCTestCase {
                             size: good.size, givens: good.givens, solution: good.solution,
                             layout: good.layout, calibratedRecipe: good.calibratedRecipe)
         XCTAssertFalse(PuzzleValidator.validate(forged).isValid)
+    }
+    func testFreeCalibratedFriendBoardReplaysExactlyWithoutChangingV1() throws {
+        let p = try XCTUnwrap(CalibratedPuzzleGenerator.generate(kind:.towerOfHanoi,difficulty:.easy,seed:741))
+        let share = try XCTUnwrap(SharedPuzzle(sharing:p))
+        XCTAssertEqual(share.version,2)
+        XCTAssertEqual(share.puzzle(),p)
+        let legacy = PuzzleGenerator.generate(kind:.towerOfHanoi,difficulty:.easy,seed:741)
+        let legacyShare = try XCTUnwrap(SharedPuzzle(sharing:legacy))
+        XCTAssertEqual(legacyShare.version,1)
+        XCTAssertEqual(legacyShare.puzzle(),legacy)
+        XCTAssertFalse(SharedPuzzle(kind:.sudoku,difficulty:.expert,seed:741,version:2).isPlayable)
+        XCTAssertFalse(SharedPuzzle(kind:.sudoku,difficulty:.beginner,seed:741,version:99).isPlayable)
     }
 }

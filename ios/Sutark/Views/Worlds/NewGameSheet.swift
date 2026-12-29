@@ -33,8 +33,8 @@ struct NewGameSheet: View {
                 UnfinishedGames(games: store.unfinishedGames(of: kind), resume: resume)
 
                 VStack(spacing: 10) {
-                    ForEach(Difficulty.allCases) { difficulty in
-                        let prior = store.prerequisite(for: kind, difficulty: difficulty)
+                    ForEach(store.availableSoloDifficulties(for: kind)) { difficulty in
+                        let prior = store.soloPrerequisite(for: kind, difficulty: difficulty)
                         let locked = prior != nil
                         let cost = purchases.policy(for: store).attemptCost(difficulty)
                         // A level in Plus offers Plus or an ad here rather than closing the sheet.
@@ -121,11 +121,20 @@ struct NewGameSheet: View {
     private func rowLabel(_ difficulty: Difficulty, locked: Bool) -> String {
         var parts = [difficulty.displayName, detail(for: difficulty)]
         if let best = store.stats(for: kind).bestTimes[difficulty] { parts.append("best time \(best.clockString)") }
-        if let prior = store.prerequisite(for: kind, difficulty: difficulty) { parts.append("Clear \(prior.displayName) first") } else { let cost = purchases.policy(for: store).attemptCost(difficulty); parts.append(cost == 0 ? "No photon cost" : "\(cost) photon\(cost == 1 ? "" : "s")") }
+        if let prior = store.soloPrerequisite(for: kind, difficulty: difficulty) { parts.append("Clear \(prior.displayName) first") } else { let cost = purchases.policy(for: store).attemptCost(difficulty); parts.append(cost == 0 ? "No photon cost" : "\(cost) photon\(cost == 1 ? "" : "s")") }
         return parts.joined(separator: ", ")
     }
 
     private func detail(for difficulty: Difficulty) -> String {
+        if store.calibratedSoloEnabled {
+            switch difficulty {
+            case .beginner: return "Direct rule application"
+            case .easy: return "Combine clues or plan local moves"
+            case .medium: return "Look beyond the immediate clues"
+            case .hard: return "Interdependent deductions"
+            case .expert: return "Deep, nested reasoning"
+            }
+        }
         switch (kind, difficulty) {
         case (_, .beginner): beginnerDetail
         case (.sudoku, .easy): "9×9 · lots of clues, no guessing"

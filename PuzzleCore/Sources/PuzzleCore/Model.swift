@@ -375,7 +375,7 @@ public struct Cage: Codable, Hashable, Sendable {
 /// Explicit provenance for a future proof-calibrated generator. Nil on
 /// every historical V1 puzzle; no V1 identity or persisted fields change.
 public struct CalibratedPuzzleRecipe: Codable, Hashable, Sendable {
-    public enum Source: String, Codable, Hashable, Sendable { case legacy, proceduralVariant }
+    public enum Source: String, Codable, Hashable, Sendable { case legacy, proceduralVariant, singularGuided }
     public let version: Int
     public let proofVersion: Int
     public let source: Source
@@ -435,7 +435,7 @@ public struct Puzzle: Codable, Hashable, Sendable, Identifiable {
 
     public var id: String {
         let legacy = "\(kind.rawValue)-\(difficulty.rawValue)-\(seed)"
-        return calibratedRecipe.map { "v\($0.version)-" + legacy } ?? legacy
+        return calibratedRecipe.map { ($0.source == .singularGuided ? "singular-v" : "v") + String($0.version) + "-" + legacy } ?? legacy
     }
     public var cellCount: Int { size * size }
 

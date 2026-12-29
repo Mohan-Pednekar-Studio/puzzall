@@ -22,10 +22,16 @@ enum GameAdmission {
         switch route {
         case .new(let kind, let difficulty, _):
             guard PuzzleKind.releasedKindsV1.contains(kind) || (store.allowsInternalPuzzlePreview) else { return .locked(.unavailable) }
-            if let prior = store.prerequisite(for: kind, difficulty: difficulty) { return .locked(.prerequisite(prior)) }
+            guard store.availableSoloDifficulties(for: kind).contains(difficulty) else { return .locked(.unavailable) }
+            if let prior = store.soloPrerequisite(for: kind, difficulty: difficulty) { return .locked(.prerequisite(prior)) }
             return .free
         case .daily(let kind, let day, let tier):
             guard PuzzleKind.releasedKindsV1.contains(kind) else { return .locked(.unavailable) }
+            if store.requiresCalibratedDaily(day) && !store.hasSavedDaily(kind,day:day,tier:tier) {
+                guard store.calibratedDayReady(day), CalibratedPuzzleGenerator.supports(tier,for:kind) else {
+                    return .locked(.unavailable)
+                }
+            }
             let dayAccess = policy.access(toDaily: day, today: store.currentGameDay)
             // A previously started valid puzzle remains resumable after entitlement expiry.
             guard dayAccess != .locked(.unavailable) else { return dayAccess }

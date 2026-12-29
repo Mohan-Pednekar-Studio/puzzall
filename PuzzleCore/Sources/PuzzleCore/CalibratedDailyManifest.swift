@@ -48,13 +48,44 @@ public struct CalibratedDailyManifest: Codable, Hashable, Sendable {
         guard pool.count >= DailyChallenge.setSize else { return nil }
         var accepted = [PuzzleKind:UInt64]()
         for kind in pool {
-            if let board = CalibratedPuzzleGenerator.generate(kind: kind,difficulty: tier,
+            if let board = CalibratedPuzzleGenerator.prepare(kind: kind,difficulty: tier,
                 seed: sourceSeed(kind:kind,day:day,tier:tier)) {
                 accepted[kind] = board.seed
             }
         }
         guard accepted.count >= DailyChallenge.setSize else { return nil }
         return .init(day:day,tier:tier,seeds:accepted)
+    }
+
+    /// Local prewarming variant: generate only the player's five distinct
+    /// families, in deterministic preference order. The seed for a family
+    /// remains globally identical for that day/tier. Extras can be generated
+    /// separately on demand without affecting the set or rewards.
+    public static func produceForPlayer(day: DayKey, tier: Difficulty, player: UInt64) -> CalibratedDailyManifest? {
+        let eligible = PuzzleKind.releasedKindsV1.filter { CalibratedPuzzleGenerator.supports(tier,for:$0) }
+        guard eligible.count >= DailyChallenge.setSize else { return nil }
+        var rng = SeededRandom(seed: Seeds.combine(0x43414C4441494C59,
+            UInt64(bitPattern:Int64(day.dayNumber)),player,Seeds.code(for:tier)))
+        let ordered = rng.shuffled(eligible)
+        var accepted = [PuzzleKind:UInt64]()
+        for family in ordered {
+            if let board = CalibratedPuzzleGenerator.prepare(kind:family,difficulty:tier,
+                seed:sourceSeed(kind:family,day:day,tier:tier)) {
+                accepted[family] = board.seed
+                if accepted.count == DailyChallenge.setSize { break }
+            }
+        }
+        guard accepted.count == DailyChallenge.setSize else { return nil }
+        return .init(day:day,tier:tier,seeds:accepted)
+    }
+
+    public func extraPuzzle(for family: PuzzleKind) -> Puzzle? {
+        guard let seeds = seedMap(), seeds[family] == nil,
+              PuzzleKind.releasedKindsV1.contains(family),
+              CalibratedPuzzleGenerator.supports(tier,for:family)
+        else { return nil }
+        return CalibratedPuzzleGenerator.generate(kind:family,difficulty:tier,
+            seed:Self.sourceSeed(kind:family,day:day,tier:tier))
     }
 
     /// Every published manifest must have the requested number of certified

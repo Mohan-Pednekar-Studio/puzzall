@@ -26,7 +26,8 @@ public enum CalibratedPuzzleGenerator {
     // 156 recipe admission trials, followed by 219 versioned replay trials.
     // Require both admission and all three replay trials to succeed. The
     // single incomplete Queens Galactic pair remains a research candidate.
-    // This is still provisional, especially for rare high-band recipes.
+    // Knight and Nonogram Cosmic subsequently passed 6/6 each with
+    // offline prewarming (95cee07d rare trial). Still not a live rollout.
     private static let profile: [PuzzleKind: [Difficulty: [Source]]] = [
         .sudoku: [
             .beginner: [.legacy(.beginner), .legacy(.easy), .legacy(.medium)],
@@ -42,6 +43,7 @@ public enum CalibratedPuzzleGenerator {
             .medium: [.legacy(.easy), .legacy(.beginner), .legacy(.medium)],
         ],
         .knightsTour: [
+            .expert: [.legacy(.hard)],
             .beginner: [.legacy(.beginner)],
             .easy: [.legacy(.easy), .legacy(.medium), .legacy(.beginner)],
             .medium: [.legacy(.hard), .legacy(.expert)],
@@ -120,6 +122,7 @@ public enum CalibratedPuzzleGenerator {
             .medium: [.legacy(.medium), .legacy(.easy)],
         ],
         .nonogram: [
+            .expert: [.legacy(.expert)],
             .beginner: [.legacy(.easy), .legacy(.beginner), .legacy(.medium)],
             .easy: [.legacy(.medium), .legacy(.beginner), .legacy(.hard), .legacy(.easy), .legacy(.expert)],
             .medium: [.legacy(.hard), .legacy(.expert)],
@@ -170,6 +173,19 @@ public enum CalibratedPuzzleGenerator {
     /// return a puzzle from a different actual band. Call off the UI thread.
     public static func generate(kind: PuzzleKind, difficulty: Difficulty, seed: UInt64) -> Puzzle? {
         find(kind: kind, difficulty: difficulty, seed: seed, attempts: 32)
+    }
+
+    /// Rare Cosmic source recipes passed six additional independent
+    /// offline-prewarming trials each, but one used 93 candidates. Do not
+    /// stretch an interactive admission: this producer runs before offering
+    /// a day/league board. It keeps each candidate chunk bounded to 32.
+    public static func prepare(kind: PuzzleKind, difficulty: Difficulty, seed: UInt64) -> Puzzle? {
+        let rare = difficulty == .expert && [.knightsTour,.nonogram].contains(kind)
+        for chunk in 0..<(rare ? 4 : 1) {
+            let chunkSeed = chunk == 0 ? seed : Seeds.combine(seed,UInt64(chunk))
+            if let board = find(kind:kind,difficulty:difficulty,seed:chunkSeed,attempts:32) { return board }
+        }
+        return nil
     }
 
     /// For an already accepted versioned seed, do not silently advance to a

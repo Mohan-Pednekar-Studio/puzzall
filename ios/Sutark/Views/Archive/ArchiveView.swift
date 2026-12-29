@@ -180,7 +180,7 @@ struct ArchiveKindView: View {
                 if !months.isEmpty {
                     ArchiveCalendar(months: months, shown: shown, isActive: { days.contains($0) }) { day in
                         // The lowest level of the player's ladder that day that has this type.
-                        let tier = DailyChallenge.archiveTier(of: kind, on: day, player: store.playerSeed) ?? DailyChallenge.tiers[0]
+                        let tier = store.dailyArchiveTier(of: kind,on:day) ?? DailyChallenge.tiers[0]
                         let solved = store.dailyCompleted(day, tier: tier).contains(kind)
                         let locked = !store.hasSavedDaily(kind, day: day, tier: tier) &&
                             (!policy.access(toDaily: day, today: today).isPlayable

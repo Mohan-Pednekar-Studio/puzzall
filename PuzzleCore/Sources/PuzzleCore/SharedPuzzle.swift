@@ -24,26 +24,54 @@ public struct SharedPuzzle: Codable, Hashable, Sendable {
 
     /// Nil for a puzzle above the free levels.
     public init?(sharing puzzle: Puzzle) {
-        // Until the V2 generator is installed and version-pinned, never
-        // encode a calibrated board as a V1 shared seed.
-        guard puzzle.calibratedRecipe == nil, PuzzleKind.releasedKindsV1.contains(puzzle.kind),
+        guard PuzzleKind.releasedKindsV1.contains(puzzle.kind),
               Self.levels.contains(puzzle.difficulty) else { return nil }
-        self.init(kind: puzzle.kind, difficulty: puzzle.difficulty, seed: puzzle.seed,
-                  size: PuzzleGenerator.supportedSizes(puzzle.kind).contains(puzzle.size) ? puzzle.size : nil)
+        if let recipe = puzzle.calibratedRecipe {
+            // The accepted V2 seed and actual free band reproduce the
+            // board, never a V1 recipe or an independently regenerated board.
+            guard recipe.version == CalibratedPuzzleGenerator.version,
+                  CalibratedPuzzleGenerator.supports(puzzle.difficulty,for:puzzle.kind)
+            else { return nil }
+            self.init(kind:puzzle.kind,difficulty:puzzle.difficulty,seed:puzzle.seed,version:recipe.version)
+        } else {
+            self.init(kind: puzzle.kind, difficulty: puzzle.difficulty, seed: puzzle.seed,
+                      size: PuzzleGenerator.supportedSizes(puzzle.kind).contains(puzzle.size) ? puzzle.size : nil,
+                      version: 1)
+        }
     }
 
     public static func random(kind: PuzzleKind, difficulty: Difficulty) -> SharedPuzzle {
         SharedPuzzle(kind: kind, difficulty: difficulty, seed: UInt64.random(in: 1...UInt64.max))
     }
 
-    /// Whether this app can build it. A newer app's recipe is refused, never guessed at.
+    /// Calibrated friend creation must accept a genuine free-tier board
+    /// first. Its final accepted seed, not an arbitrary request seed, is
+    /// what is shared. Not used by V1 creation routes.
+    public static func randomCalibrated(kind: PuzzleKind, difficulty: Difficulty) -> SharedPuzzle? {
+        guard PuzzleKind.releasedKindsV1.contains(kind), levels.contains(difficulty),
+              let board = CalibratedPuzzleGenerator.generate(kind:kind,difficulty:difficulty,
+                    seed:UInt64.random(in:1...UInt64.max)) else { return nil }
+        return SharedPuzzle(sharing:board)
+    }
+
+    /// Whether this app understands the recipe. Unknown versions are refused,
+    /// and V2 seeds must additionally pass exact replay at admission.
     public var isPlayable: Bool {
-        version == PuzzleGenerator.currentVersion && PuzzleKind.releasedKindsV1.contains(kind) && Self.levels.contains(difficulty)
-            && (size.map { PuzzleGenerator.supportedSizes(kind).contains($0) } ?? true)
+        guard PuzzleKind.releasedKindsV1.contains(kind), Self.levels.contains(difficulty) else { return false }
+        if version == 1 {
+            return size.map { PuzzleGenerator.supportedSizes(kind).contains($0) } ?? true
+        }
+        if version == CalibratedPuzzleGenerator.version {
+            return size == nil && CalibratedPuzzleGenerator.supports(difficulty,for:kind)
+        }
+        return false
     }
 
     public func puzzle() -> Puzzle? {
         guard isPlayable else { return nil }
-        return PuzzleGenerator.generate(kind: kind, difficulty: difficulty, seed: seed, size: size, version: version)
+        if version == CalibratedPuzzleGenerator.version {
+            return CalibratedPuzzleGenerator.replay(kind:kind,difficulty:difficulty,seed:seed)
+        }
+        return PuzzleGenerator.generate(kind:kind,difficulty:difficulty,seed:seed,size:size,version:1)
     }
 }

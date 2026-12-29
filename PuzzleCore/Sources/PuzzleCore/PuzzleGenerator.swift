@@ -134,6 +134,13 @@ public enum PuzzleValidator {
                                 columnClues: p.columnClues, layout: p.layout, cages: p.cages)
             let validity = validate(source)
             guard validity.isValid else { return validity }
+            if recipe.source == .singularGuided {
+                guard p.difficulty == .expert,
+                      LogicalDifficultyCalibration.assessSingular(source).status == .certified else {
+                    return Report(issues: [.malformed("exclusive Singular certificate")])
+                }
+                return validity
+            }
             let proof = LogicalDifficultyCalibration.assess(source)
             guard proof.status == .measured, proof.provisionalBand == p.difficulty else {
                 return Report(issues: [.malformed("calibrated difficulty certificate")])
