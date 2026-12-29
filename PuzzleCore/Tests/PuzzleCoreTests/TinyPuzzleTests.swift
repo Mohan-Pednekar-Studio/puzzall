@@ -34,7 +34,7 @@ final class TinyPuzzleTests: XCTestCase {
 
     func testWatchOnlyTypesUseCheckedBoardsAndCountProgress() throws {
         XCTAssertEqual(TinyPuzzle.canonicalCases.map(\.size), [3, 4, 3, 5])
-        XCTAssertEqual(TinyPuzzle.allCases.count, 15)
+        XCTAssertEqual(TinyPuzzle.allCases.count, 18)
         for type in TinyPuzzle.allCases {
             XCTAssertNil(type.symbols[0], "\(type) starts from empty")
             XCTAssertEqual(type.symbols.count, Set(type.symbols.map { $0 ?? -1 }).count)
@@ -64,7 +64,7 @@ final class TinyPuzzleTests: XCTestCase {
 
     func testNewWatchClueGridsAreActuallyPlayableAndRoundTrip() throws {
         let added = TinyPuzzle.allCases.filter { !TinyPuzzle.canonicalCases.contains($0) && !$0.kind.isMoveBased }
-        XCTAssertEqual(Set(added), [.futoshiki, .kropki, .skyscrapers, .nonogram, .lightUp, .loneNumbers])
+        XCTAssertEqual(Set(added), [.futoshiki, .kropki, .skyscrapers, .nonogram, .lightUp, .loneNumbers, .cageMath, .jigsawSudoku, .sumCages])
         for type in added {
             for seed in UInt64(1)...128 {
                 let puzzle = type.generate(seed: seed)
@@ -91,6 +91,21 @@ final class TinyPuzzleTests: XCTestCase {
                 XCTAssertTrue(session.completed, "\(type) seed \(seed)")
                 XCTAssertEqual(try JSONDecoder().decode(GameSession.self, from: JSONEncoder().encode(session)), session)
             }
+        }
+    }
+
+    func testWatchCagesAndRegionsUseRealRulesWithoutChangingPhoneSizes() {
+        XCTAssertEqual(CageMath.generate(difficulty: .easy, seed: 1).size, 4)
+        XCTAssertEqual(JigsawSudoku.generate(difficulty: .easy, seed: 1).size, 6)
+        XCTAssertEqual(SumCages.generate(difficulty: .easy, seed: 1).size, 6)
+        for seed in UInt64(1)...64 {
+            let arithmetic = TinyPuzzle.cageMath.generate(seed: seed)
+            XCTAssertTrue(CageMath.isValidSolution(n: 3, arithmetic.solution, cages: arithmetic.cages ?? []))
+            let jigsaw = TinyPuzzle.jigsawSudoku.generate(seed: seed)
+            XCTAssertTrue(JigsawSudoku.isValidSolution(n: 4, jigsaw.solution, layout: jigsaw.layout ?? []))
+            let sums = TinyPuzzle.sumCages.generate(seed: seed)
+            XCTAssertTrue(SumCages.isValidSolution(n: 4, sums.solution, cages: sums.cages ?? []))
+            XCTAssertEqual(SumCages.boxes(4).count, 4)
         }
     }
 

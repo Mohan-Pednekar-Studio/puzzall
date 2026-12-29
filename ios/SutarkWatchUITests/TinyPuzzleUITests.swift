@@ -231,6 +231,34 @@ final class TinyPuzzleUITests: XCTestCase {
         }
     }
 
+    func testWatchCageAndRegionCluesAreAccessibleAndPlayable() {
+        let app = XCUIApplication()
+        app.launch()
+        for (type, count, clue) in [("cageMath", 9, "Cage"), ("jigsawSudoku", 16, "Irregular region"), ("sumCages", 16, "Cage")] {
+            let open = app.buttons["tiny-picker-\(type)"]
+            for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeUp() }
+            for _ in 0..<10 where !open.exists || !open.isHittable { app.swipeDown() }
+            XCTAssertTrue(open.exists && open.isHittable, type)
+            guard open.exists && open.isHittable else { return }
+            open.tap()
+            let replace = app.buttons["Start new"]
+            if replace.waitForExistence(timeout: 2) { replace.tap() }
+            let cells = (0..<count).map { app.buttons["tiny-cell-\($0)"] }
+            XCTAssertTrue(cells[count - 1].waitForExistence(timeout: 15), type)
+            XCTAssertTrue(cells.allSatisfy { $0.exists && app.frame.contains($0.frame) })
+            guard let editable = cells.first(where: {
+                $0.isEnabled && $0.isHittable && (($0.value as? String)?.contains("Empty") == true)
+            }) else { XCTFail("No visible editable square on \(type)"); return }
+            let before = editable.value as? String
+            XCTAssertTrue(before?.contains(clue) == true, "The actual public clue must be present")
+            editable.tap()
+            XCTAssertTrue((editable.value as? String)?.hasPrefix("1") == true)
+            bar(app, "tiny-undo").tap()
+            XCTAssertEqual(editable.value as? String, before)
+            bar(app, "Puzzle menu").tap()
+        }
+    }
+
     func testWatchMovePuzzleSelectionUndoAndResumeUsesVisibleControls() throws {
         let app = XCUIApplication()
         app.launch()

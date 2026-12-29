@@ -809,17 +809,18 @@ private struct TinyBoardDisplay {
     let columnClues: [[Int]]
     let inequalities: [Inequality]
     let layout: [Int]
+    let cages: [Cage]
     init(_ game: GameSession) {
         kind = game.puzzle.kind; size = game.puzzle.size; entries = game.entries
         given = Set(game.puzzle.givens.indices.filter { game.isGiven($0) })
         conflicts = game.conflicts; completed = game.completed
         rowClues = game.puzzle.rowClues; columnClues = game.puzzle.columnClues
-        inequalities = game.puzzle.inequalities; layout = game.puzzle.layout ?? []
+        inequalities = game.puzzle.inequalities; layout = game.puzzle.layout ?? []; cages = game.puzzle.cages ?? []
     }
     init(_ board: CanonicalTinyPresentation.Board) {
         kind = board.type.kind; size = board.type.size; entries = board.entries
         given = board.given; conflicts = board.conflicts; completed = board.completed
-        rowClues = []; columnClues = []; inequalities = []; layout = []
+        rowClues = []; columnClues = []; inequalities = []; layout = []; cages = []
     }
 }
 
@@ -890,6 +891,7 @@ private struct TinyBoard: View {
                     .strokeBorder(conflict ? Color.orange : selected ? Color.cyan : Color.accentColor.opacity(given ? 0.1 : 0.45),
                                   lineWidth: conflict || selected ? 2 : 1)
                 tileContents(index, value: value, given: given)
+                    .offset(y: display.cages.contains(where: { $0.cells.min() == index }) ? cellHeight * 0.13 : 0)
             }
             .frame(width: cellWidth, height: cellHeight)
             .contentShape(Rectangle())
@@ -968,7 +970,33 @@ private struct TinyBoard: View {
     @ViewBuilder
     private var clueLayer: some View {
         let n = display.size
-        if display.kind == .futoshiki {
+        if display.kind == .jigsawSudoku, display.layout.count == n * n {
+            boundaryPath(ids: display.layout, inset: 0)
+                .stroke(Color.white.opacity(0.8), lineWidth: 2)
+                .accessibilityHidden(true)
+        } else if !display.cages.isEmpty {
+            if display.kind == .sumCages {
+                let boxes = (0..<(n * n)).map { ($0 / n / 2) * (n / 2) + ($0 % n / 2) }
+                boundaryPath(ids: boxes, inset: 0)
+                    .stroke(Color.white.opacity(0.85), lineWidth: 2)
+                    .accessibilityHidden(true)
+            }
+            boundaryPath(ids: cageIDs, inset: 2.5)
+                .stroke(Color.yellow.opacity(0.9), style: StrokeStyle(lineWidth: 1.2, dash: [3, 2]))
+                .accessibilityHidden(true)
+            ForEach(display.cages.indices, id: \.self) { i in
+                let cage = display.cages[i]
+                if let first = cage.cells.min() {
+                    Text(cageLabel(cage))
+                        .font(.system(size: max(8, min(11, cell * 0.27)), weight: .bold, design: .monospaced))
+                        .foregroundStyle(.yellow)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .frame(width: max(1, cellWidth - 8), alignment: .leading)
+                        .position(x: center(first).x, y: center(first).y - cellHeight / 2 + max(8, cellHeight * 0.16))
+                        .accessibilityHidden(true)
+                }
+            }
+        } else if display.kind == .futoshiki {
             ForEach(display.inequalities.indices, id: \.self) { index in
                 let clue = display.inequalities[index]
                 let a = min(clue.less, clue.greater), b = max(clue.less, clue.greater)
@@ -1016,6 +1044,52 @@ private struct TinyBoard: View {
         }
     }
 
+    private var cageIDs: [Int] {
+        var ids = Array(repeating: -1, count: display.size * display.size)
+        for (i, cage) in display.cages.enumerated() {
+            for cell in cage.cells where ids.indices.contains(cell) { ids[cell] = i }
+        }
+        return ids
+    }
+
+    // Mark only real region/cage boundaries, never the hidden answer.
+    private func boundaryPath(ids: [Int], inset: CGFloat) -> Path {
+        let n = display.size
+        var result = Path()
+        guard ids.count == n * n else { return result }
+        let pad = max(0, gap / 2 - inset)
+        let w = max(0, cellWidth / 2 + pad - max(0, inset - gap / 2))
+        let h = max(0, cellHeight / 2 + pad - max(0, inset - gap / 2))
+        for i in ids.indices {
+            let p = center(i), r = i / n, c = i % n
+            let x0 = p.x - w, x1 = p.x + w, y0 = p.y - h, y1 = p.y + h
+            if r == 0 || ids[i - n] != ids[i] {
+                result.move(to: CGPoint(x: x0, y: y0)); result.addLine(to: CGPoint(x: x1, y: y0))
+            }
+            if c == 0 || ids[i - 1] != ids[i] {
+                result.move(to: CGPoint(x: x0, y: y0)); result.addLine(to: CGPoint(x: x0, y: y1))
+            }
+            if r == n - 1 || ids[i + n] != ids[i] {
+                result.move(to: CGPoint(x: x0, y: y1)); result.addLine(to: CGPoint(x: x1, y: y1))
+            }
+            if c == n - 1 || ids[i + 1] != ids[i] {
+                result.move(to: CGPoint(x: x1, y: y0)); result.addLine(to: CGPoint(x: x1, y: y1))
+            }
+        }
+        return result
+    }
+
+    private func cageLabel(_ cage: Cage) -> String {
+        if display.kind == .sumCages || cage.cells.count == 1 { return String(cage.target) }
+        let op: String = switch cage.operation {
+        case .add: "+"
+        case .subtract: "−"
+        case .multiply: "×"
+        case .divide: "÷"
+        }
+        return String(cage.target) + op
+    }
+
     private func clueText(_ numbers: [Int], separator: String) -> String {
         numbers.isEmpty ? "0" : numbers.map(String.init).joined(separator: separator)
     }
@@ -1033,6 +1107,14 @@ private struct TinyBoard: View {
     /// VoiceOver can read the same public clues from each tile; never inspect the solution.
     private func cellClue(_ index: Int) -> String {
         let n = display.size, r = index / n, c = index % n
+        if display.kind == .jigsawSudoku, display.layout.indices.contains(index) {
+            return ", Irregular region \(display.layout[index] + 1)"
+        }
+        if let cageIndex = display.cages.firstIndex(where: { $0.cells.contains(index) }) {
+            let cage = display.cages[cageIndex]
+            let box = display.kind == .sumCages ? ", Box \((r / 2) * (n / 2) + c / 2 + 1)" : ""
+            return ", Cage \(cageIndex + 1), \(cage.operation.rawValue) target \(cage.target)" + box
+        }
         if display.kind == .nonogram || display.kind == .skyscrapers {
             guard display.rowClues.indices.contains(r), display.columnClues.indices.contains(c) else { return "" }
             return ", Row clues " + clueText(display.rowClues[r], separator: ", ") +
@@ -1069,6 +1151,9 @@ private struct TinyBoard: View {
         case .futoshiki: "Numbers once per line, obey every inequality"
         case .kropki: "Numbers once per line, obey every dot and gap"
         case .skyscrapers: "Numbers once per line, count visible towers"
+        case .cageMath: "One through three per line; follow each cage operation and target"
+        case .jigsawSudoku: "One through four per row, column, and outlined region"
+        case .sumCages: "One through four per row, column and box; follow each cage total"
         default: "Each row and column contains 1, 2, 3"
         }
     }
