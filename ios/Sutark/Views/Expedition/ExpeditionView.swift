@@ -27,6 +27,9 @@ struct ExpeditionView: View {
     @State private var chosenCosmos: ExpeditionCosmos.ID?
     @State private var showOdyssey = false
     @State private var showJourneyAtlas = false
+    @State private var showFrontier = false
+    @State private var pendingDiscovery: PackLevelRef?
+    @Environment(\.shoulderTabActive) private var tabActive
     @State private var zoom: CGFloat = 0.85
     @GestureState private var pinch: CGFloat = 1
 
@@ -49,7 +52,7 @@ struct ExpeditionView: View {
         let policy = purchases.policy(for: store)
         let location = store.expeditionLocation(policy: policy, in: cosmos)
         let next = cosmos.suggestedPlanet(solved: { store.solvedLevels(in: $0) }, canEnter: { policy.access(to: $0).isPlayable })
-        let suggested: PuzzleKind? = store.solvedLevels(in: cosmos.packID(for: next)).count < cosmos.siteDifficulties(for: next).count ? next : nil
+        let suggested: PuzzleKind? = store.solvedLevels(in: cosmos.packID(for: next)).count < cosmos.siteDifficulties(for: next).count && !isUncharted(next) ? next : nil
         GeometryReader { geometry in
             // Create the scroll container with its real two-axis starting offset.
             // A ScrollViewReader request after layout can be silently ignored for
@@ -89,6 +92,22 @@ struct ExpeditionView: View {
         .onAppear {
             selected = nil
             focusRequest += 1
+            showRequestedFrontier()
+        }
+        .onChange(of: store.frontierRequest) { _, _ in showRequestedFrontier() }
+        .onChange(of: tabActive) { _, _ in showRequestedFrontier() }
+        .sheet(isPresented: $showFrontier, onDismiss: {
+            if let ref = pendingDiscovery {
+                pendingDiscovery = nil
+                play(.expedition(ref))
+            }
+        }) {
+            DiscoveryFrontierView { ref in
+                showFrontier = false
+                pendingDiscovery = ref
+            }
+            .presentationDragIndicator(.visible)
+            .presentationBackground(.ultraThinMaterial)
         }
         .background { CosmosBackdropColor() }
         .safeAreaInset(edge: .top, spacing: 0) { header }
@@ -136,6 +155,13 @@ struct ExpeditionView: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackground(.ultraThinMaterial)
         }
+    }
+
+    private func showRequestedFrontier() {
+        guard tabActive, store.discoveryEnabled, store.frontierRequest > store.frontierHandled else { return }
+        store.frontierHandled = store.frontierRequest
+        selected = nil
+        showFrontier = true
     }
 
     /// What stands between the player and a system. Odyssey comes first: without it, charting the
@@ -188,6 +214,23 @@ struct ExpeditionView: View {
                     .overlay(Capsule().strokeBorder(Theme.panelStroke))
                     if !shoulderHUD { TokenStatus() }
                 }
+            }
+            if store.discoveryEnabled {
+                // Opening the frontier is navigation: no haptic.
+                Button { showFrontier = true } label: {
+                    HStack {
+                        Label("Discoveries", systemImage: "scope")
+                        Spacer()
+                        let ready = store.chartedDestinations.count
+                        Text(ready > 0 ? "\(ready) ready" : "\(store.discoveredCount) of \(OdysseyDiscovery.catalogue.count)")
+                            .font(.caption)
+                        Image(systemName: "chevron.right")
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 44)
+                    .background(Theme.panel, in: Capsule())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityIdentifier("odyssey-frontier")
             }
             if !cosmos.id.isInitial {
                 Text(cosmosName(cosmos.id))
@@ -302,7 +345,42 @@ struct ExpeditionView: View {
         .accessibilityLabel(label)
     }
 
+    /// A planet whose family is still to be discovered, unless the player already explored it.
+    private func isUncharted(_ kind: PuzzleKind) -> Bool {
+        let packID = cosmos.packID(for: kind)
+        return !store.isDiscovered(kind) && !cosmos.siteDifficulties(for: kind).indices.contains {
+            store.hasStartedExpeditionSite(PackLevelRef(packID: packID, index: $0))
+        }
+    }
+
+    @ViewBuilder
     private func panel(for kind: PuzzleKind) -> some View {
+        // Only where the route and membership are already open: otherwise the usual panel
+        // says what really stands in the way.
+        if isUncharted(kind), gate(kind, policy: purchases.policy(for: store)) == .open {
+            Panel(tint: kind.color) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text(kind.planetName).font(.headline)
+                        Spacer()
+                        Button("Close") { selected = nil }
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("expedition-panel-close")
+                    }
+                    Text("Discover \(kind.displayName) on the frontier to land here.")
+                        .font(.subheadline)
+                    Button("Show the frontier") { showFrontier = true }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("expedition-undiscovered")
+                }
+            }
+            .padding(.horizontal, 12)
+        } else {
+            planetPanel(for: kind)
+        }
+    }
+
+    private func planetPanel(for kind: PuzzleKind) -> some View {
         let packID = cosmos.packID(for: kind)
         let policy = purchases.policy(for: store)
         return PlanetPanel(

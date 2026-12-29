@@ -18,11 +18,19 @@ enum GameAdmission {
         }
     }
 
+    /// What an attempt costs: the free first discovery puzzle, or the usual price.
+    static func cost(_ route: GameRoute, difficulty: Difficulty, retry: Bool, store: ProgressStore,
+                     policy: AccessPolicy) -> Int {
+        if case .expedition(let ref) = route, store.isFreeDiscovery(ref) { return 0 }
+        return policy.attemptCost(difficulty, retry: retry)
+    }
+
     static func access(_ route: GameRoute, store: ProgressStore, policy: AccessPolicy) -> Access {
         switch route {
         case .new(let kind, let difficulty, _):
             guard PuzzleKind.releasedKindsV1.contains(kind) || (store.allowsInternalPuzzlePreview) else { return .locked(.unavailable) }
             guard store.availableSoloDifficulties(for: kind).contains(difficulty) else { return .locked(.unavailable) }
+            guard store.isDiscovered(kind) else { return .locked(.undiscovered(kind)) }
             if let prior = store.soloPrerequisite(for: kind, difficulty: difficulty) { return .locked(.prerequisite(prior)) }
             return .free
         case .daily(let kind, let day, let tier):
@@ -53,6 +61,7 @@ enum GameAdmission {
         case .pack(let ref):
             guard store.isWorldLevelOpen(ref), let level = PackCatalog.bundled.level(ref) else { return .locked(.unavailable) }
             if !store.hasStartedWorldLevel(ref) {
+                guard store.isDiscovered(level.kind) else { return .locked(.undiscovered(level.kind)) }
                 let prior = level.usesCalibratedRecipe ? store.calibratedPrerequisite(for:level.kind,difficulty:level.difficulty)
                     : store.prerequisite(for:level.kind,difficulty:level.difficulty)
                 if let prior { return .locked(.prerequisite(prior)) }
@@ -62,6 +71,10 @@ enum GameAdmission {
         case .expedition(let ref):
             guard let site = Expedition.level(ref), store.isExpeditionSiteOpen(ref) else { return .locked(.unavailable) }
             let started = store.hasStartedExpeditionSite(ref)
+            // The discovery puzzle has no system, price or prerequisite: being charted is enough.
+            if OdysseyDiscovery.parse(packID: ref.packID) != nil { return .free }
+            // Before the system's price: buying a system never discovers a family.
+            if !started, !store.isDiscovered(site.kind) { return .locked(.undiscovered(site.kind)) }
             let siteAccess = policy.access(toSite: site, started: started)
             guard siteAccess.isPlayable else { return siteAccess }
             if !started {

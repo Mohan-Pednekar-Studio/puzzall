@@ -37,7 +37,10 @@ struct CompletionView: View {
 
     private var isExpedition: Bool { pack.map { Expedition.isExpedition($0.id) } ?? false }
 
+    private var isDiscovery: Bool { pack.map { OdysseyDiscovery.parse(packID: $0.id) != nil } ?? false }
+
     private var headline: String {
+        if isDiscovery { return "Puzzle discovered!" }
         if earnedVoyage { return "Voyage complete!" }
         if journeyHonors.contains(where: { $0.kind == .prestigeHonor }) { return "Odyssey begins!" }
         if journeyHonors.contains(where: { $0.kind == .cosmosTrophy }) { return "Cosmos explored!" }
@@ -65,6 +68,12 @@ struct CompletionView: View {
                         .font(.headline)
                         .foregroundStyle(Theme.hint)
                         .accessibilityIdentifier("completion-voyage-reward")
+                } else if isDiscovery {
+                    Label("\(session.puzzle.kind.displayName) is now in your Atlas", systemImage: "globe")
+                        .font(.headline)
+                        .foregroundStyle(session.puzzle.kind.color)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("completion-discovery")
                 } else if finishedPack, let pack {
                     Label(JourneyAnomaly.isAnomaly(pack.id) ? "Hidden destination explored" : isExpedition ? "Every site on \(session.puzzle.kind.planetName)" : "Every level of \(pack.name)",
                           systemImage: "rosette")

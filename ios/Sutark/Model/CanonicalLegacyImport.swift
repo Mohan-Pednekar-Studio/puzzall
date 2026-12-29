@@ -63,6 +63,7 @@ enum CanonicalLegacyImport {
         saved.league == nil && saved.expeditionCosmosHistory == nil && saved.expeditionLocation == nil &&
         (saved.rewardedVoyages ?? []).isEmpty && (saved.journeyHonors ?? [:]).isEmpty && saved.latestVoyageStart == nil &&
         (saved.expeditionCosmosLocations ?? [:]).isEmpty && (saved.rulesSeen ?? []).isEmpty &&
+        (saved.discoveredFamilies ?? []).isEmpty &&
         (saved.tokens.map { $0.plan == .standard && $0.stored == $0.capacity && $0.reserve == 0 && $0.leagueBonus == 0 } ?? true)
     }
 
@@ -141,6 +142,9 @@ enum CanonicalLegacyImport {
             }
         }
         clean.packsSolved = solved.isEmpty ? nil : solved
+        // Discoveries open solo puzzles only: nothing ranked, paid or rewarded follows them.
+        let discoveries = ProgressStore.recordedDiscoveries(in: saved)
+        clean.discoveredFamilies = discoveries.isEmpty ? nil : discoveries
         return clean
     }
 

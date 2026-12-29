@@ -65,3 +65,15 @@ To add a family: give it a `Destination` at the end of the list, with routes fro
 already there, its lowest calibrated band and a free angle on its ring; add its row to the
 frozen table in `OdysseyDiscoveryTests` and its boards to `DailyPinTests`. Never edit an
 existing destination.
+
+In the app (`ProgressStore.discoveryEnabled`, internal builds): the Odyssey tab has a
+Discoveries button opening the frontier; Atlas shows Resume, Discovered with mastery,
+Collections and Undiscovered. An undiscovered family can't be started from Atlas, a
+collection or a map site (something already started stays playable). Daily may still offer
+it as a trial, and League is unaffected. Public builds, the web app and the dormant
+canonical host keep every family open.
+
+Required discoveries gate the next scale: a journey map that needs every site in a system
+waits until the families there are discovered. All of them are reachable free of charge.
+A family already solved on a journey map counts as discovered; one only played in Atlas
+doesn't.

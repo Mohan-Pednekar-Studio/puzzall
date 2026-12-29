@@ -160,6 +160,7 @@ struct RootView: View {
                 store.applyDailyHeadStart(purchases.policy(for: store), on: store.currentGameDay)
             }
         }
+        .onChange(of: store.frontierRequest) { _, _ in tab = .expedition }
         .onChange(of: GameCenter.shared.destination, initial: true) { _, destination in
             // Asked for from Apple's Games app or an invite. A game that is open stays open.
             guard let destination else { return }
@@ -547,6 +548,7 @@ struct GameStack<Content: View>: View {
     @Environment(\.shoulderTabActive) private var activeTab
     /// A route the player can't open yet, and what would open it.
     @State private var locked: LockedRoute?
+    @State private var wantsFrontier = false
     @State private var paymentRoute: PresentedAdmission?
     @State private var pendingAttempts: [GameRoute: PendingAttempt] = [:]
     @State private var routeOwners: [GameRoute: UUID] = [:]
@@ -619,8 +621,16 @@ struct GameStack<Content: View>: View {
             routeOwners = routeOwners.filter { routes.contains($0.key) }
             leagueActivityTokens = leagueActivityTokens.filter { routes.contains($0.key) }
         }
-        .sheet(item: $locked) { item in
-            UnlockSheet(lock: item.lock)
+        .sheet(item: $locked, onDismiss: {
+            if wantsFrontier {
+                wantsFrontier = false
+                store.frontierRequest += 1
+            }
+        }) { item in
+            UnlockSheet(lock: item.lock, discover: {
+                wantsFrontier = true
+                locked = nil
+            })
                 .presentationDragIndicator(.visible)
                 .presentationBackground(.ultraThinMaterial)
         }
@@ -668,7 +678,8 @@ struct GameStack<Content: View>: View {
 
     private func cost(_ route: GameRoute) -> Int {
         guard let attempt = attempt(route) else { return 0 }
-        return purchases.policy(for: store).attemptCost(attempt.difficulty, retry: attempt.retry)
+        return GameAdmission.cost(route, difficulty: attempt.difficulty, retry: attempt.retry,
+                                  store: store, policy: purchases.policy(for: store))
     }
 
     private func canVoucher(_ route: GameRoute) -> Bool {
@@ -737,7 +748,8 @@ struct GameStack<Content: View>: View {
               ticket.evidence == admissionEvidence(route), ticket.evidence.allows(ticket.payment),
               let entry = attempt(route) else { return false }
         store.setTokenPlan(purchases.hasPlus ? .infinity : .standard)
-        let tokenCost = purchases.policy(for: store).attemptCost(entry.difficulty, retry: entry.retry)
+        let tokenCost = GameAdmission.cost(route, difficulty: entry.difficulty, retry: entry.retry,
+                                           store: store, policy: purchases.policy(for: store))
         guard tokenCost == ticket.evidence.tokenCost else { return false }
         let paid: Bool
         switch ticket.payment {

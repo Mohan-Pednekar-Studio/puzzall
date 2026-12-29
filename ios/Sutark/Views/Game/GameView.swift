@@ -541,6 +541,7 @@ struct GameView: View {
     }
     private var restartCost: Int {
         guard let difficulty = model.session?.puzzle.difficulty else { return 0 }
+        if store.isFreeDiscovery(model.packLevel) { return 0 }
         return purchases.policy(for: store).attemptCost(difficulty, retry: true)
     }
 
@@ -552,7 +553,7 @@ struct GameView: View {
         }
         guard purchases.hasLoaded, store.walletReady, model.canRestart, let session = model.session, !session.completed else { return }
         store.setTokenPlan(purchases.hasPlus ? .infinity : .standard)
-        let cost = purchases.policy(for: store).attemptCost(session.puzzle.difficulty, retry: true)
+        let cost = restartCost
         if store.spendTokens(cost) { model.restart(preservePaid: cost > 0); return }
         shortOfTokens(.retry)
     }
@@ -749,6 +750,7 @@ struct GameView: View {
     private func title(_ session: GameSession) -> String {
         if model.daily != nil { return "Daily \(session.puzzle.kind.displayName)" }
         if let pack = model.pack, let level = model.packLevel {
+            if OdysseyDiscovery.parse(packID: pack.id) != nil { return "\(pack.name) · Discovery" }
             return "\(pack.name) · \(level.index + 1)/\(pack.levels.count)"
         }
         return session.puzzle.kind.displayName

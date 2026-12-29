@@ -18,8 +18,17 @@ struct WorldsView: View {
     @State private var selectedLevel: PackLevelRef?
 
     var body: some View {
+        if store.discoveryEnabled {
+            AtlasView(catalog: catalog)
+        } else {
+            openAtlas
+        }
+    }
+
+    /// Atlas with every family open, as public builds ship it.
+    private var openAtlas: some View {
         let complete = catalog.packs.reduce(0) { $0 + (WorldCollectionID.parse(store.activeWorldCollection($1, catalog: catalog).id)?.cycle ?? 0) }
-        TabScreen(reservesNativeResumeAccessory: true) {
+        return TabScreen(reservesNativeResumeAccessory: true) {
             TabHeader(title: "Atlas") {
                 if !shoulderHUD {
                     Label("\(complete)", systemImage: "rosette")
@@ -231,8 +240,12 @@ struct PackSheet: View {
     @State private var showWholeStory = false
     @State private var archiveCycle: Int?
 
-    init(pack: PuzzlePack, start: @escaping (PackLevel) -> Void) {
+    /// Closes the sheet and then opens the discovery frontier.
+    let discover: () -> Void
+
+    init(pack: PuzzlePack, discover: @escaping () -> Void = {}, start: @escaping (PackLevel) -> Void) {
         self.base = pack
+        self.discover = discover
         self.start = start
     }
 
@@ -240,6 +253,11 @@ struct PackSheet: View {
     private var pack: PuzzlePack { archiveCycle.flatMap { store.worldCollection(base,cycle:$0) } ?? active }
 
     private var kind: PuzzleKind { pack.kinds.first ?? .sudoku }
+
+    /// A level of a family still to be discovered, unless the player already began it.
+    private func needsDiscovery(_ level: PackLevel) -> Bool {
+        !store.isDiscovered(level.kind) && !store.hasStartedWorldLevel(level.ref)
+    }
 
     var body: some View {
         let solved = store.solvedLevels(in: pack.id)
@@ -303,7 +321,19 @@ struct PackSheet: View {
                     .accessibilityIdentifier("pack-story-toggle")
                 }
 
-                if let next = store.nextLevel(in: pack) {
+                if let next = store.nextLevel(in: pack), needsDiscovery(next) {
+                    Text("Discover \(next.kind.displayName) in Odyssey to continue.")
+                        .font(.caption).foregroundStyle(.white.opacity(0.75))
+                    Button(action: discover) {
+                        Label("Show the frontier", systemImage: "scope")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(Theme.panel, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityIdentifier("pack-discover")
+                } else if let next = store.nextLevel(in: pack) {
                     let prior = store.hasStartedWorldLevel(next.ref) ? nil : (next.usesCalibratedRecipe
                         ? store.calibratedPrerequisite(for:next.kind,difficulty:next.difficulty)
                         : store.prerequisite(for:next.kind,difficulty:next.difficulty))
@@ -329,7 +359,7 @@ struct PackSheet: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 12) {
                     ForEach(pack.levels) { level in
                         LevelTile(level: level, solved: solved.contains(level.ref.index),
-                                  unlocked: store.isUnlocked(level.ref), forSale: false,
+                                  unlocked: store.isUnlocked(level.ref) && !needsDiscovery(level), forSale: false,
                                   freeTag: false,
                                   showsKind: mixed) { start(level) }
                     }
