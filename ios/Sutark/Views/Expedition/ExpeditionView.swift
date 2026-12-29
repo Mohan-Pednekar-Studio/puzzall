@@ -189,7 +189,7 @@ struct ExpeditionView: View {
                     if !shoulderHUD { TokenStatus() }
                 }
             }
-            if cosmos.id != .curated {
+            if !cosmos.id.isInitial {
                 Text(cosmosName(cosmos.id))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Theme.hint)
@@ -276,8 +276,8 @@ struct ExpeditionView: View {
     }
 
     private func cosmosName(_ id: ExpeditionCosmos.ID) -> String {
-        if case .journeyV3(let started, let galaxy) = id,
-           let region = JourneyTopology(started: started).galaxy(galaxy) {
+        if let location = id.journeyLocation,
+           let region = JourneyTopology(started:location.started,calibrated:location.calibrated).galaxy(location.galaxy) {
             return region.name
         }
         if let start = id.startedAt {
@@ -320,7 +320,10 @@ struct ExpeditionView: View {
             },
             prerequisite: { index in
                 let ref = PackLevelRef(packID: packID, index: index)
-                return store.hasStartedExpeditionSite(ref) ? nil : store.prerequisite(for: kind, difficulty: cosmos.siteDifficulties(for: kind)[index])
+                if store.hasStartedExpeditionSite(ref) { return nil }
+                let difficulty = cosmos.siteDifficulties(for:kind)[index]
+                return cosmos.id.isCalibrated ? store.calibratedPrerequisite(for:kind,difficulty:difficulty)
+                    : store.prerequisite(for:kind,difficulty:difficulty)
             },
             onOdyssey: { showOdyssey = true },
             onLand: { index in play(.expedition(PackLevelRef(packID: packID, index: index))) },

@@ -372,6 +372,25 @@ public struct Cage: Codable, Hashable, Sendable {
     }
 }
 
+/// Explicit provenance for a future proof-calibrated generator. Nil on
+/// every historical V1 puzzle; no V1 identity or persisted fields change.
+public struct CalibratedPuzzleRecipe: Codable, Hashable, Sendable {
+    public enum Source: String, Codable, Hashable, Sendable { case legacy, proceduralVariant, singularGuided }
+    public let version: Int
+    public let proofVersion: Int
+    public let source: Source
+    public let sourceDifficulty: Difficulty
+    public let sourceSeed: UInt64
+
+    init(source: Source, sourceDifficulty: Difficulty, sourceSeed: UInt64) {
+        version = 2
+        proofVersion = LogicalDifficultyCalibration.version
+        self.source = source
+        self.sourceDifficulty = sourceDifficulty
+        self.sourceSeed = sourceSeed
+    }
+}
+
 /// A fully specified, validated puzzle. Cells are stored row-major.
 ///
 /// Value conventions per kind:
@@ -410,8 +429,14 @@ public struct Puzzle: Codable, Hashable, Sendable, Identifiable {
     public let layout: [Int]?
     /// Sum cages and cage math only. Optional so saves from before it existed still load.
     public let cages: [Cage]?
+    /// Absent on V1. The displayed tier and source generation parameters
+    /// are distinct for a proof-calibrated puzzle.
+    public let calibratedRecipe: CalibratedPuzzleRecipe?
 
-    public var id: String { "\(kind.rawValue)-\(difficulty.rawValue)-\(seed)" }
+    public var id: String {
+        let legacy = "\(kind.rawValue)-\(difficulty.rawValue)-\(seed)"
+        return calibratedRecipe.map { ($0.source == .singularGuided ? "singular-v" : "v") + String($0.version) + "-" + legacy } ?? legacy
+    }
     public var cellCount: Int { size * size }
 
     public init(
@@ -425,7 +450,8 @@ public struct Puzzle: Codable, Hashable, Sendable, Identifiable {
         rowClues: [[Int]] = [],
         columnClues: [[Int]] = [],
         layout: [Int]? = nil,
-        cages: [Cage]? = nil
+        cages: [Cage]? = nil,
+        calibratedRecipe: CalibratedPuzzleRecipe? = nil
     ) {
         self.kind = kind
         self.difficulty = difficulty
@@ -438,6 +464,7 @@ public struct Puzzle: Codable, Hashable, Sendable, Identifiable {
         self.columnClues = columnClues
         self.layout = layout
         self.cages = cages
+        self.calibratedRecipe = calibratedRecipe
     }
 
     /// The values a player can enter into a cell.

@@ -279,7 +279,9 @@ struct KindStatsView: View {
     @State private var showPlus = false
 
     var body: some View {
-        let s = store.stats(for: kind)
+        let s = store.stats(for:kind)
+        let supported = Set(store.availableSoloDifficulties(for:kind))
+        let levels = Difficulty.allCases.filter { supported.contains($0) || s.bestTimes[$0] != nil || (s.byDifficulty?[$0]?.solved ?? 0) > 0 }
         List {
             Section {
                 HStack(spacing: 14) {
@@ -296,13 +298,13 @@ struct KindStatsView: View {
                 LabeledContent("Average time", value: s.averageTime?.clockString ?? "—")
             }
             Section("Best times") {
-                ForEach(Difficulty.allCases) { d in
+                ForEach(levels) { d in
                     LabeledContent(d.displayName, value: s.bestTimes[d]?.clockString ?? "—")
                 }
             }
             Section {
                 if purchases.policy(for: store).access(to: .deepStats).isPlayable {
-                    ForEach(Difficulty.allCases) { d in
+                    ForEach(levels) { d in
                         let level = s.byDifficulty?[d] ?? DifficultyStats()
                         LabeledContent(d.displayName) {
                             Text(detail(level)).font(.footnote.monospacedDigit())

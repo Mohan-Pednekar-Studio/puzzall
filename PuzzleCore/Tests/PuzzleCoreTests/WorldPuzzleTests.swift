@@ -273,7 +273,7 @@ final class PackTests: XCTestCase {
             }
         }
         XCTAssertEqual(catalog.collection(baseID: "lo-shu", cycle: 1)?.levels.first?.seed, 16091219660759964818)
-        for id in ["world-v1/lo-shu/0", "world-v1/lo-shu/01", "world-v1/lo-shu/-1", "world-v1/ghost/1", "world-v2/lo-shu/1", "world-v1/lo-shu/1/extra"] {
+        for id in ["world-v1/lo-shu/0", "world-v1/lo-shu/01", "world-v1/lo-shu/-1", "world-v1/ghost/1", "world-v3/lo-shu/1", "world-v1/lo-shu/1/extra"] {
             XCTAssertNil(catalog.pack(id: id), id)
         }
     }

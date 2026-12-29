@@ -31,6 +31,34 @@ struct DailyLadder: View {
     @State private var settled = true
 
     var body: some View {
+        Group {
+            if store.requiresCalibratedDaily(day) && !store.calibratedDayReady(day) {
+                VStack(spacing:12) {
+                    if !store.calibratedDailyFailed.contains(day) {
+                        ProgressView()
+                        Text("Charting your daily puzzles…").font(.subheadline)
+                    } else {
+                        Text("These daily puzzles aren’t ready yet.").font(.subheadline)
+                        Button("Prepare puzzles") { store.prepareCalibratedDay(day) }
+                            .buttonStyle(PressableStyle())
+                    }
+                }
+                .frame(maxWidth:.infinity)
+                .padding(24)
+                .accessibilityIdentifier("daily-calibration-preparing")
+            } else {
+                ladderBody
+            }
+        }
+        .task(id:day) { store.prepareCalibratedDay(day) }
+        .onChange(of:store.calibratedDailyPreparing) { _, preparing in
+            if preparing.isEmpty && !store.calibratedDailyFailed.contains(day) {
+                store.prepareCalibratedDay(day)
+            }
+        }
+    }
+
+    private var ladderBody: some View {
         let level = chosen ?? store.currentDailyTier(day)
         // Worked out once for all five: which levels are open looks through the player's history.
         let open = store.openDailyTiers(day)
@@ -215,7 +243,7 @@ private struct LevelState: Identifiable {
     var id: Difficulty { level }
     /// Closed until the preceding level is earned.
     var looksLocked: Bool { !isOpen }
-    var isCleared: Bool { precleared || solved.count == kinds.count }
+    var isCleared: Bool { !kinds.isEmpty && (precleared || solved.count == kinds.count) }
     var completed: Set<PuzzleKind> { precleared ? Set(kinds) : solved }
     var hasUntimed: Bool { precleared && solved.count < kinds.count }
 

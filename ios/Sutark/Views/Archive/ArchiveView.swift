@@ -94,7 +94,7 @@ struct ArchiveView: View {
     private func byPuzzle(policy: AccessPolicy) -> some View {
         LazyVGrid(columns: tileColumns(compact: 2, regular: 3, sizeClass: sizeClass, typeSize: typeSize), spacing: 10) {
             ForEach(PuzzleKind.releasedKindsV1) { kind in
-                let progress = policy.archiveProgress(of: kind, today: today, player: store.playerSeed) { store.dailyCompleted($0, tier: $1) }
+                let progress = policy.archiveProgress(of:kind,today:today,tierForDay:{ store.dailyArchiveTier(of:kind,on:$0) }) { store.dailyCompleted($0,tier:$1) }
                 // Opening a puzzle's days is navigation; the haptic comes when a game starts.
                 NavigationLink {
                     ArchiveKindView(kind: kind, today: today)
@@ -159,9 +159,9 @@ struct ArchiveKindView: View {
 
     var body: some View {
         let policy = purchases.policy(for: store)
-        let progress = policy.archiveProgress(of: kind, today: today, player: store.playerSeed) { store.dailyCompleted($0, tier: $1) }
+        let progress = policy.archiveProgress(of:kind,today:today,tierForDay:{ store.dailyArchiveTier(of:kind,on:$0) }) { store.dailyCompleted($0,tier:$1) }
         let months = policy.calendarMonths(today: today)
-        let days = Set(policy.archiveDays(of: kind, today: today, player: store.playerSeed))
+        let days = Set(policy.archiveDays(today:today,tierForDay:{ store.dailyArchiveTier(of:kind,on:$0) }))
         let shown = Binding(get: { month.flatMap { months.contains($0) ? $0 : nil } ?? months.last ?? CalendarMonth(containing: today) },
                             set: { month = $0 })
         ScrollView {
@@ -180,7 +180,7 @@ struct ArchiveKindView: View {
                 if !months.isEmpty {
                     ArchiveCalendar(months: months, shown: shown, isActive: { days.contains($0) }) { day in
                         // The lowest level of the player's ladder that day that has this type.
-                        let tier = DailyChallenge.archiveTier(of: kind, on: day, player: store.playerSeed) ?? DailyChallenge.tiers[0]
+                        let tier = store.dailyArchiveTier(of: kind,on:day) ?? DailyChallenge.tiers[0]
                         let solved = store.dailyCompleted(day, tier: tier).contains(kind)
                         let locked = !store.hasSavedDaily(kind, day: day, tier: tier) &&
                             (!policy.access(toDaily: day, today: today).isPlayable

@@ -1,0 +1,166 @@
+name: Extended logical calibration
+on:
+  workflow_dispatch:
+    inputs:
+      seed_count:
+        description: Independent seeds per family and legacy nominal level
+        required: true
+        type: number
+        default: 5
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+jobs:
+  sample:
+    if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'measure-logical-difficulty' || github.event.label.name == 'measure-logical-difficulty-deep')
+    runs-on: ubuntu-latest
+    container: swift:6.0-noble
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      LOGICAL_CALIBRATION_SEEDS: ${{ inputs.seed_count || (github.event.label.name == 'measure-logical-difficulty-deep' && 10 || 3) }}
+      LOGICAL_CALIBRATION_SHARD: ${{ matrix.shard }}
+      LOGICAL_CALIBRATION_SHARDS: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Measure deterministic procedural corpus
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$LOGICAL_CALIBRATION_SEEDS" =~ ^[0-9]+$ ]]
+          [[ "$LOGICAL_CALIBRATION_SEEDS" -ge 2 && "$LOGICAL_CALIBRATION_SEEDS" -le 20 ]]
+          swift test --package-path PuzzleCore -c release --filter LogicalDifficultyCalibrationTests.testExtendedCorpusIfRequested 2>&1 | tee corpus.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: calibration-rows-${{ matrix.shard }}
+          path: corpus.log
+  report:
+    needs: sample
+    runs-on: ubuntu-latest
+    env:
+      LOGICAL_CALIBRATION_SEEDS: ${{ inputs.seed_count || (github.event.label.name == 'measure-logical-difficulty-deep' && 10 || 3) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: calibration-rows-*
+          path: calibration-rows
+      - run: |
+          set -euo pipefail
+          cat calibration-rows/calibration-rows-*/corpus.log > corpus.log
+          node tools/logical-calibration-report.mjs corpus.log 24 "$LOGICAL_CALIBRATION_SEEDS" > calibration.json
+          {
+            echo '### Shadow evidence only; not a release support matrix'
+            echo '```json'
+            cat calibration.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: logical-calibration-report
+          path: calibration.json
+  qualification:
+    if: github.event_name == 'pull_request' && github.event.label.name == 'measure-logical-difficulty-qualification'
+    runs-on: ubuntu-latest
+    container: swift:6.0-noble
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      LOGICAL_CALIBRATION_SHARD: ${{ matrix.shard }}
+      LOGICAL_CALIBRATION_SHARDS: 4
+      LOGICAL_CALIBRATION_RECIPES: 1
+      LOGICAL_CALIBRATION_SINGULAR: 1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test independently seeded candidate admission
+        shell: bash
+        run: |
+          set -euo pipefail
+          swift test --package-path PuzzleCore -c release --filter CalibrationRecipeTrialsTests.testRecipeTrialsIfRequested 2>&1 | tee recipes.log
+      - name: Probe exclusive Singular reasoning certificates
+        shell: bash
+        run: |
+          set -euo pipefail
+          swift test --package-path PuzzleCore -c release --filter LogicalSingularCalibrationTests.testExtendedSingularProbeIfRequested 2>&1 | tee singular.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: calibration-qualification-${{ matrix.shard }}
+          path: |
+            recipes.log
+            singular.log
+  guided:
+    if: github.event_name == 'pull_request' && (github.event.label.name == 'measure-logical-difficulty-guided' || github.event.label.name == 'measure-logical-difficulty-rare')
+    runs-on: ubuntu-latest
+    container: swift:6.0-noble
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      LOGICAL_CALIBRATION_SHARD: ${{ matrix.shard }}
+      LOGICAL_CALIBRATION_SHARDS: 4
+      LOGICAL_CALIBRATION_PROFILE: ${{ github.event.label.name == 'measure-logical-difficulty-guided' && 1 || 0 }}
+      LOGICAL_CALIBRATION_GUIDED: 1
+      LOGICAL_CALIBRATION_RARE: ${{ github.event.label.name == 'measure-logical-difficulty-rare' && 1 || 0 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test versioned calibrated profile and accepted-seed replay
+        if: github.event.label.name == 'measure-logical-difficulty-guided'
+        shell: bash
+        run: |
+          set -euo pipefail
+          swift test --package-path PuzzleCore -c release --filter CalibratedPuzzleGeneratorTests.testProfileQualificationIfRequested 2>&1 | tee profile.log
+      - name: Qualify rare Cosmic families with offline prewarming
+        if: github.event.label.name == 'measure-logical-difficulty-rare'
+        shell: bash
+        run: |
+          set -euo pipefail
+          swift test --package-path PuzzleCore -c release --filter CalibrationRareCosmicTrialsTests.testRareCosmicQualificationIfRequested 2>&1 | tee rare.log
+      - name: Search procedurally for harder clue topologies
+        shell: bash
+        run: |
+          set -euo pipefail
+          swift test --package-path PuzzleCore -c release --filter CalibrationGuidedHighCandidatesTests.testGuidedQualificationIfRequested 2>&1 | tee guided.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: calibration-guided-${{ matrix.shard }}
+          path: |
+            profile.log
+            guided.log
+            rare.log
+  singular-prepare:
+    if: github.event_name == 'pull_request' && github.event.label.name == 'measure-logical-difficulty-singular-prepare'
+    runs-on: ubuntu-latest
+    container: swift:6.0-noble
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      LOGICAL_CALIBRATION_SHARD: ${{ matrix.shard }}
+      LOGICAL_CALIBRATION_SHARDS: 4
+      LOGICAL_CALIBRATION_SINGULAR_PREPARE: 1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prove repeatable exclusive challenge generation and exact replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          swift test --package-path PuzzleCore -c release --filter CalibratedSingularGeneratorTests.testExclusivePreparationIfRequested 2>&1 | tee singular-prepare.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: calibration-singular-preparation-${{ matrix.shard }}
+          path: singular-prepare.log

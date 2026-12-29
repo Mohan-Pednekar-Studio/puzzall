@@ -47,10 +47,10 @@ public enum JourneyHonors {
     /// Only activated maps can grant honors. Bounds-checked, contiguous site progress
     /// determines every reward. The legacy map and pack IDs are never rewritten.
     public static func earned(history: ExpeditionCosmosHistory, solved: (String) -> Set<Int>) -> Set<JourneyHonor> {
-        let ids: [ExpeditionCosmos.ID] = [.curated] + history.activated
+        let ids: [ExpeditionCosmos.ID] = [history.initial] + history.activated
         let admitted = Set(ids)
         var result = Set<JourneyHonor>()
-        var starts = Set<Int64>()
+        var roots = Set<JourneyTopology>()
         func completed(_ map: ExpeditionCosmos, _ kind: PuzzleKind) -> Bool {
             Set(map.siteDifficulties(for: kind).indices).isSubset(of: solved(map.packID(for: kind)))
         }
@@ -59,12 +59,12 @@ public enum JourneyHonors {
             guard !map.kinds.isEmpty else { continue }
             let mapKey = map.packID(for: .sudoku)
             let mapName: String
-            if case .journeyV3(let started, let galaxy) = id,
-               let region = JourneyTopology(started: started).galaxy(galaxy) {
-                starts.insert(started)
+            if let location = id.journeyLocation,
+               let region = JourneyTopology(started:location.started,calibrated:location.calibrated).galaxy(location.galaxy) {
+                roots.insert(JourneyTopology(started:location.started,calibrated:location.calibrated))
                 mapName = region.name
             } else {
-                mapName = id == .curated ? "Original Cosmos" : "Voyage"
+                mapName = id.isInitial ? "Original Cosmos" : "Voyage"
             }
             for system in map.systems {
                 for kind in system.kinds {
@@ -86,15 +86,14 @@ public enum JourneyHonors {
             if map.isComplete(solved: solved) {
                 result.insert(honor(.galaxyTheme, mapKey, "\(mapName) Sky", mapName))
                 result.insert(honor(.hiddenDestination, mapKey, "\(mapName) Anomaly", mapName))
-                if case .journeyV3 = id {} else {
+                if id.journeyLocation == nil {
                     result.insert(honor(.cosmosTrophy, mapKey, "\(mapName) Trophy", mapName))
                 }
             }
         }
         var completeRoots = 0
-        for started in starts.sorted() {
-            let cosmos = JourneyTopology(started: started)
-            let key = "cosmos.\(started)"
+        for cosmos in roots.sorted(by: { ($0.started,$0.calibrated ? 1 : 0) < ($1.started,$1.calibrated ? 1 : 0) }) {
+            let key = cosmos.calibrated ? "cosmos.v4.\(cosmos.started)" : "cosmos.\(cosmos.started)"
             for cluster in cosmos.clusters {
                 guard cluster.galaxies.allSatisfy({ galaxy in
                     guard let id = cosmos.mapID(galaxy.index), admitted.contains(id) else { return false }

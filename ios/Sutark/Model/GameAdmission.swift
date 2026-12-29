@@ -22,10 +22,16 @@ enum GameAdmission {
         switch route {
         case .new(let kind, let difficulty, _):
             guard PuzzleKind.releasedKindsV1.contains(kind) || (store.allowsInternalPuzzlePreview) else { return .locked(.unavailable) }
-            if let prior = store.prerequisite(for: kind, difficulty: difficulty) { return .locked(.prerequisite(prior)) }
+            guard store.availableSoloDifficulties(for: kind).contains(difficulty) else { return .locked(.unavailable) }
+            if let prior = store.soloPrerequisite(for: kind, difficulty: difficulty) { return .locked(.prerequisite(prior)) }
             return .free
         case .daily(let kind, let day, let tier):
             guard PuzzleKind.releasedKindsV1.contains(kind) else { return .locked(.unavailable) }
+            if store.requiresCalibratedDaily(day) && !store.hasSavedDaily(kind,day:day,tier:tier) {
+                guard store.calibratedDayReady(day), CalibratedPuzzleGenerator.supports(tier,for:kind) else {
+                    return .locked(.unavailable)
+                }
+            }
             let dayAccess = policy.access(toDaily: day, today: store.currentGameDay)
             // A previously started valid puzzle remains resumable after entitlement expiry.
             guard dayAccess != .locked(.unavailable) else { return dayAccess }
@@ -46,8 +52,10 @@ enum GameAdmission {
             return store.dailyKinds(day, tier: tier).contains(kind) ? tierAccess : policy.access(to: .dailyExtras)
         case .pack(let ref):
             guard store.isWorldLevelOpen(ref), let level = PackCatalog.bundled.level(ref) else { return .locked(.unavailable) }
-            if !store.hasStartedWorldLevel(ref), let prior = store.prerequisite(for: level.kind, difficulty: level.difficulty) {
-                return .locked(.prerequisite(prior))
+            if !store.hasStartedWorldLevel(ref) {
+                let prior = level.usesCalibratedRecipe ? store.calibratedPrerequisite(for:level.kind,difficulty:level.difficulty)
+                    : store.prerequisite(for:level.kind,difficulty:level.difficulty)
+                if let prior { return .locked(.prerequisite(prior)) }
             }
             return policy.access(to: ref)
         // A site on the route needs its system (free, or in Odyssey) and its difficulty.
@@ -56,8 +64,11 @@ enum GameAdmission {
             let started = store.hasStartedExpeditionSite(ref)
             let siteAccess = policy.access(toSite: site, started: started)
             guard siteAccess.isPlayable else { return siteAccess }
-            if !started, let prior = store.prerequisite(for: site.kind, difficulty: site.difficulty) {
-                return .locked(.prerequisite(prior))
+            if !started {
+                let prior = site.usesCalibratedRecipe
+                    ? store.calibratedPrerequisite(for:site.kind,difficulty:site.difficulty)
+                    : store.prerequisite(for:site.kind,difficulty:site.difficulty)
+                if let prior { return .locked(.prerequisite(prior)) }
             }
             return siteAccess
         // A saved game was open when it started.

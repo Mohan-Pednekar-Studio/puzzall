@@ -48,7 +48,7 @@ enum SlidingTiles {
         guard let layout = p.layout, layout.count == p.cellCount else { return Array(repeating: nil, count: p.cellCount) }
         return layout.map(Optional.some)
     }
-    static func limit(_ p: Puzzle) -> Int { (distance(startEntries(p)) ?? 0) + slack(p.difficulty) }
+    static func limit(_ p: Puzzle) -> Int { (distance(startEntries(p)) ?? 0) + slack(p.calibratedRecipe?.sourceDifficulty ?? p.difficulty) }
     static func legalMoves(in p: Puzzle, entries: [Int?]) -> [PuzzleMove] {
         guard p.size == 3, let values = valid(entries), values != goal, let blank = values.firstIndex(of: 0) else { return [] }
         return neighbors[blank].map { PuzzleMove(from: $0, to: blank) }
@@ -74,6 +74,6 @@ enum SlidingTiles {
     static func isWellFormed(_ p: Puzzle) -> Bool {
         guard p.size == 3, p.givens.count == 9, p.givens.allSatisfy({ $0 == nil }), p.solution == goal,
               p.layout?.count == 9, let d = distance(startEntries(p)) else { return false }
-        return band(p.difficulty).contains(d)
+        return band(p.calibratedRecipe?.sourceDifficulty ?? p.difficulty).contains(d)
     }
 }

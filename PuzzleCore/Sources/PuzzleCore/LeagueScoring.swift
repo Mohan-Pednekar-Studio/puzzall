@@ -83,7 +83,10 @@ public enum LeagueScoring {
                           UInt64(league.rawValue), UInt64(challenge.slot), Seeds.code(for: challenge.kind), playerKey)
         }
 
-        public var puzzleID: String { "\(challenge.kind.rawValue)-\(challenge.difficulty.rawValue)-\(seed)" }
+        public var puzzleID: String {
+            if let weekly { return weekly.puzzle.id }
+            return "\(challenge.kind.rawValue)-\(challenge.difficulty.rawValue)-\(seed)"
+        }
 
         public func puzzle() -> Puzzle {
             if let weekly { return weekly.puzzle }

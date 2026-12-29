@@ -19,12 +19,14 @@ public struct JourneyTopology: Sendable, Hashable {
     }
 
     public let started: Int64
+    public let calibrated: Bool
     public let clusters: [Cluster]
     public var galaxies: [Galaxy] { clusters.flatMap(\.galaxies) }
 
-    public init(started: Int64) {
-        self.started = started
-        var rng = SeededRandom(seed: Seeds.combine(0x4A4F_5552_4E45_5903, UInt64(bitPattern: started)))
+    public init(started: Int64, calibrated: Bool = false) {
+        self.started = started; self.calibrated = calibrated
+        let recipe: UInt64 = calibrated ? 0x4A4F_5552_4E45_5904 : 0x4A4F_5552_4E45_5903
+        var rng = SeededRandom(seed: Seeds.combine(recipe, UInt64(bitPattern: started)))
         let names = rng.shuffled(["Asterion", "Cygnus", "Lyra", "Vela", "Phoenix", "Carina"])
         let clusterNames = rng.shuffled(["Aurora", "Horizon", "Celestia", "Solstice"])
         var index = 0
@@ -46,7 +48,7 @@ public struct JourneyTopology: Sendable, Hashable {
 
     public func mapID(_ index: Int) -> ExpeditionCosmos.ID? {
         guard (0...253_402_300_799).contains(started), galaxy(index) != nil else { return nil }
-        return .journeyV3(started: started, galaxy: index)
+        return calibrated ? .journeyV4(started:started,galaxy:index) : .journeyV3(started:started,galaxy:index)
     }
 
     public func isComplete(solved: (String) -> Set<Int>) -> Bool {
