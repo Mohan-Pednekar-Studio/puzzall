@@ -7,7 +7,7 @@ final class BrandStartupUITests: XCTestCase {
         app.launchArguments += ["-sample-dailies", "1", "-test-store", "-reset-test-store"]
         app.launch()
         let completed = app.buttons["daily-sudoku"]
-        XCTAssertTrue(completed.waitForExistence(timeout: 15) && completed.isHittable)
+        app.waitForPlayable(completed)
         XCTAssertTrue(completed.label.contains("completed"), "The actual saved state is visible after launch")
         XCTAssertFalse(app.descendants(matching: .any)["brand-loading"].exists)
         let wordmark = app.descendants(matching: .any)["today-brand-wordmark"]

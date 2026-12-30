@@ -6,6 +6,7 @@ final class PuzzleReminderUITests: XCTestCase {
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-isolated-ui-test-profile", UUID().uuidString, "-test-store", "-reset-test-store"]
         app.launch()
+        app.waitForGameLanding()
         // First launch is never interrupted by a notification-permission prompt.
         let today = app.tabButton("Today")
         XCTAssertTrue(today.waitForExistence(timeout: 20) && today.isHittable)
