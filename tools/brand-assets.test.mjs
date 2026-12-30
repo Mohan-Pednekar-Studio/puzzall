@@ -96,6 +96,11 @@ test('custom Roman wordmark fits its authored compact crop and five-star sweep',
   const accents=read(vectors+'wordmark-layer-accents.svg').toString()
   // Five detached stars plus the independent upper orbital flourish.
   assert.equal(paths(accents).length,6)
+  const web=read('web/index.html').toString()
+  const group=web.match(/<g id="startupComet">[\s\S]*?<\/g>/)?.[0]
+  assert.ok(group)
+  assert.equal([...group.matchAll(/data-brand-accent="star"/g)].length,5)
+  assert.equal([...group.matchAll(/data-brand-accent="orbit"/g)].length,1)
   assert.ok(paths(roman).length>=10)
   assert.match(read(vectors+'wordmark-layer-descriptor.svg').toString(),/translate\(0 30\)/)
 })

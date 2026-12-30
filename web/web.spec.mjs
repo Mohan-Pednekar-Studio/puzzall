@@ -1711,7 +1711,10 @@ for(const reducedMotion of ['no-preference','reduce']){
             expect(layer.bottom).toBeLessThanOrEqual(safe.y+safe.height)
           }
           await expect(page.locator('#startupHindi')).toHaveCount(0)
-          await expect(page.locator('#startupComet path')).toHaveCount(5)
+          await expect(page.locator('#startupComet path')).toHaveCount(6)
+          await expect(page.locator('#startupComet path[data-brand-accent="star"]')).toHaveCount(5)
+          await expect(page.locator('#startupComet path[data-brand-accent="orbit"]')).toHaveCount(1)
+          await expect(page.locator('#startupComet path[data-brand-accent="orbit"]')).toBeVisible()
           const physicalRatio=(mark.width*680/1024)/(painted.right-painted.left)
           expect(physicalRatio).toBeGreaterThan(.68)
           expect(physicalRatio).toBeLessThan(.75)
@@ -1731,7 +1734,7 @@ for(const reducedMotion of ['no-preference','reduce']){
           }else{
             expect(wordTop).toBeGreaterThan(markBottom)
             // The Roman title and descriptor must align with the emblem and
-            // status; the five stars are a decorative arc, not a text layer.
+            // status; the five stars and orbital flourish are decorative, not a text layer.
             for(const layer of painted.layers.filter(b=>b.id!=='startupComet')){
               expect(Math.abs((layer.left+layer.right)/2-(safe.x+safe.width/2))).toBeLessThan(word.width*.02)
             }
@@ -1764,7 +1767,10 @@ for(const reducedMotion of ['no-preference','reduce']){
         await expect(page.locator('#startupLatinWipe')).toHaveAttribute('width','1200')
         await expect(page.locator('#startupLatinLight')).toHaveAttribute('opacity','0')
         await expect(page.locator('#startupHindi')).toHaveCount(0)
-        await expect(page.locator('#startupComet path')).toHaveCount(5)
+        await expect(page.locator('#startupComet path')).toHaveCount(6)
+        await expect(page.locator('#startupComet path[data-brand-accent="star"]')).toHaveCount(5)
+        await expect(page.locator('#startupComet path[data-brand-accent="orbit"]')).toHaveCount(1)
+        await expect(page.locator('#startupComet path[data-brand-accent="orbit"]')).toBeVisible()
         await expect(page.locator('#startupSubtitle')).toHaveCSS('opacity','1')
         await expect(page.locator('#startupComet')).toHaveCSS('opacity','1')
         await expect(splash).toHaveAttribute('data-stage','fetch')
