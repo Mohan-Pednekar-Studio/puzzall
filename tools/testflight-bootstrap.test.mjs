@@ -49,10 +49,10 @@ test('apply creates exactly four groups, adds only verified owner to internal, a
   assert.deepEqual(await bootstrap({request:f.request,appId:APP_ID,apply:true,copyOwner:true,log:silent}),{created:4,added:2})
   assert.equal(f.writes.length,6)
   assert.deepEqual(f.current.map(g=>g.attributes),[
-    {name:'Sutark Dev',isInternalGroup:true,hasAccessToAllBuilds:true},
-    {name:'Sutark Nightly',isInternalGroup:true,hasAccessToAllBuilds:false},
-    {name:'Sutark RC',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:false},
-    {name:'Sutark Public',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:false}
+    {name:'PentaStellar Dev',isInternalGroup:true,hasAccessToAllBuilds:false},
+    {name:'PentaStellar Nightly',isInternalGroup:true,hasAccessToAllBuilds:false},
+    {name:'PentaStellar RC',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:false},
+    {name:'PentaStellar Public',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:false}
   ])
   assert.deepEqual(await bootstrap({request:f.request,appId:APP_ID,apply:true,copyOwner:true,log:silent}),{created:0,added:0})
   assert.equal(f.writes.length,6)
@@ -60,13 +60,13 @@ test('apply creates exactly four groups, adds only verified owner to internal, a
   assert.equal(f.members.has('new-3'),false)
 })
 test('legacy internal RC stays untouched; external RC stays invite-only',async()=>{
-  const legacy={type:'betaGroups',id:'legacy-rc',attributes:{name:'Sutark Release Candidate',isInternalGroup:true,hasAccessToAllBuilds:false}}
+  const legacy={type:'betaGroups',id:'legacy-rc',attributes:{name:'PentaStellar Release Candidate',isInternalGroup:true,hasAccessToAllBuilds:false}}
   const f=setup({initial:[legacy]})
   assert.deepEqual(await bootstrap({request:f.request,appId:APP_ID,apply:true,copyOwner:true,log:silent}),{created:4,added:2})
   assert.equal(f.current[0],legacy)
   assert.equal(f.writes.some(w=>w.p.includes(legacy.id)),false)
   assert.equal(f.calls.some(c=>c.p.includes(legacy.id)),false)
-  const external=f.current.find(g=>g.attributes.name==='Sutark RC')
+  const external=f.current.find(g=>g.attributes.name==='PentaStellar RC')
   assert.equal(external.attributes.isInternalGroup,false)
   assert.equal(external.attributes.publicLinkEnabled,false)
   assert.equal(f.members.has(external.id),false)
@@ -78,7 +78,7 @@ test('without copy-owner option never reads old account or creates memberships',
   assert.equal(f.calls.some(c=>c.p.includes(oldId)),false)
 })
 test('wrong bundle, ambiguous tester, duplicate or incompatible group fails before all writes',async()=>{
-  const sample={type:'betaGroups',id:'existing',attributes:{name:'Sutark Public',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:true}}
+  const sample={type:'betaGroups',id:'existing',attributes:{name:'PentaStellar Public',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:true}}
   for(const [options,regex] of [
     [{badIdentity:true},/App identity mismatch/],
     [{oldTesters:[owner,{...owner,id:'unexpected'}]},/exactly one tester/],
@@ -97,4 +97,4 @@ test('an unverified app ID refuses all requests even when apply was requested',a
   assert.equal(f.calls.length,0)
 })
 
-test('production CLI targets only the verified fresh Sutark Apple ID',()=>{assert.equal(configuredAppId,'6853097681')})
+test('production CLI targets only the verified fresh PentaStellar Apple ID',()=>{assert.equal(configuredAppId,'6853781340')})

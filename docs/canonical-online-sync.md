@@ -1,7 +1,7 @@
 # Canonical native online state (#149) — transport foundation
 
 **Not activated.** This change is a transport and revision/intent protocol, not a claim that
-Sutark now syncs or prohibits offline play. All existing iPhone, iPad, Watch and web paths
+PentaStellar now syncs or prohibits offline play. All existing iPhone, iPad, Watch and web paths
 remain unchanged. No login prompt, signing setting, entitlement, app record or live IAP is
 changed. `CanonicalCloudRollout.isEnabled` is false; no application path starts the adapter.
 
@@ -285,7 +285,7 @@ for existing revisions remains separate. A changed account locks old UI and scop
 only explicit provenance confirmation can initialize a different scope from ambiguous
 older local state. Before canonical initialization with an imported fingerprint, the native transport also
 requires an immutable Apple-private ownership claim. The custom schema needs a
-`SutarkLegacyClaimV1` record type in `SutarkCanonicalV1` with Bytes field
+`PentaStellarLegacyClaimV1` record type in `PentaStellarCanonicalV1` with Bytes field
 `ownerScope` (32-byte SHA-256 of the sorted canonical scope encoding). The record ID
 `legacy-<hex source SHA-256>` is independent of Game Center player identity. A confirmed
 eligible import journals the candidate, then CAS-creates the claim only if absent;
@@ -390,7 +390,7 @@ No capability, provisioning or signing changes are made here.
 Competitive mirror gap confirmed from source: `ProgressStore.reduceCanonicalSolo`
 stores a best absolute `CanonicalLeagueScore` per week and a ledger identity,
 but `LeagueGameCenter.submit` is still gated off, has only one recurring leaderboard
-ID (`sutark.league.weekly`), context 0, no occurrence/rank/version validation,
+ID (`pentastellar.league.weekly`), context 0, no occurrence/rank/version validation,
 and its legacy completion ignores the response. `LeagueView` suppresses the legacy
 standings and explicitly says rankings are not connected. The legacy `LeagueState.settle` generates deterministic synthetic rivals when no
 field is provided. The canonical route now explicitly holds any prior played
@@ -423,16 +423,16 @@ cancels publication and prevents stale UI acknowledgement.
 
 The native board map is now compiled only when the phone's explicit Dev and
 canonical-signing settings are both YES, using saved `rulesVersion:league` raw
-identities. The 18 proposed fresh Sutark internal IDs use
-`sutark.internal.league.v1.<league>` (raw 1–8) and
-`sutark.internal.league.v2.<league>` (raw 1–10). Raw 1–8 retain
+identities. The 18 proposed fresh PentaStellar internal IDs use
+`pentastellar.internal.league.v1.<league>` (raw 1–8) and
+`pentastellar.internal.league.v2.<league>` (raw 1–10). Raw 1–8 retain
 asteroid, comet, moon, planet, magnetar, pulsar, quasar, singularity; raw 9
 is protostar and raw 10 hypergiant. The v2 ladder order is 1,2,3,4,9,10,6,5,7,8;
 board names and saved identities never follow that reordered position.
 All 18 boards must be independently verified hidden/unsubmitted in App Store Connect, recurring
 Monday 00:00 UTC with duration 7 days and recurrence 7 days, ascending seconds
 and Best Score. Prior app verification does not transfer. GameKit cannot independently read
-direction/keep-best, so the fresh Sutark compile-time attestation is explicitly false.
+direction/keep-best, so the fresh PentaStellar compile-time attestation is explicitly false.
 No board map or attestation Info.plist keys exist in the public/default app;
 the internal provider still requires sandbox receipt, the exact isolated
 container, compiled Dev, complete/unique map, and the independently false
@@ -636,8 +636,8 @@ provider configuration has changed.
 ### Approved internal Apple configuration; runtime remains dormant
 
 The phone-only `ios/CanonicalInternal.entitlements` template and the provider's
-internal board mapping compile only with both `SUTARK_DEV_MODE=YES` and
-`SUTARK_CANONICAL_SIGNING=YES`. The internal TestFlight caller passes those two
+internal board mapping compile only with both `PENTASTELLAR_DEV_MODE=YES` and
+`PENTASTELLAR_CANONICAL_SIGNING=YES`. The internal TestFlight caller passes those two
 settings on distinct lines and requests same-run private container signing
 verification from the shared reusable workflow. Both settings default to NO;
 public, legacy, simulator and Watch archives retain their prior configuration
@@ -645,9 +645,9 @@ public, legacy, simulator and Watch archives retain their prior configuration
 is empty unless both flags are on. The source rollout remains false; signing
 does not activate gameplay or service requests.
 
-The separately approved fresh iOS App ID `com.mohanpednekar.sutark` requires Game
+The separately approved fresh iOS App ID `com.mohanpednekar.pentastellar` requires Game
 Center and CloudKit with the exact isolated private container
-`iCloud.com.mohanpednekar.sutark.canonical-internal`. Its private-only schema
+`iCloud.com.mohanpednekar.pentastellar.canonical-internal`. Its private-only schema
 must be separately deployed and verified before activation, using the record types and fields in
 [canonical-internal-schema.json](canonical-internal-schema.json). Existing code
 uses exact record IDs and server change tags, not a public/shared database or

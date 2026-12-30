@@ -33,7 +33,7 @@ class NestedPreview(SimpleHTTPRequestHandler):
         # The test toggles only the worker script response through a test-only
         # cookie. The URL and registration scope stay identical across updates.
         path = urlsplit(self.path).path
-        if path == "/web/service-worker.js" and "sutark-test-worker=legacy" in self.headers.get("Cookie", "").split("; "):
+        if path == "/web/service-worker.js" and "pentastellar-test-worker=legacy" in self.headers.get("Cookie", "").split("; "):
             data = LEGACY_WORKER.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/javascript; charset=utf-8")
@@ -61,7 +61,7 @@ class NestedPreview(SimpleHTTPRequestHandler):
             return
         # Reproduce the actual custom-host Cloudflare Analytics HTML mutation
         # during a worker upgrade. Nothing here is staged or deployed.
-        if path == "/web/" and "sutark-test-transform=beacon" in self.headers.get("Cookie", "").split("; "):
+        if path == "/web/" and "pentastellar-test-transform=beacon" in self.headers.get("Cookie", "").split("; "):
             data = (ROOT / "index.html").read_bytes()
             marker = b"</body></html>"
             assert data.count(marker) == 1

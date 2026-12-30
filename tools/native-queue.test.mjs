@@ -16,8 +16,8 @@ test('all native dispatch entrypoints have an exact Linux admission prerequisite
     assert.match(w,/^run-name: macq:\$\{\{ inputs\.queue_id \}\}/m);
     assert.match(w,/^  workflow_dispatch:/m);
     assert.doesNotMatch(w,/^  (pull_request|push|schedule|workflow_run):/m);
-    assert.match(w,/admission:\n    runs-on: ubuntu-latest[\s\S]*actions\/mac-admission@(?:main|[0-9a-f]{40})/);
-    if(['testflight','native-validation'].includes(name)) assert.doesNotMatch(w,/uses: mohanpednekar\/\.github\/actions\/[^@\n]+@main/);
+    assert.match(w,/admission:\n    runs-on: ubuntu-latest[\s\S]*actions\/mac-admission@9181459f7a64eedcdef1e5236ccee9e332a63e35/);
+    assert.doesNotMatch(w,/uses: mohanpednekar\/\.github\/actions\/[^@\n]+@main/);
     assert.match(w,/attempt: \$\{\{ steps\.admit\.outputs\.attempt \}\}/);
     assert.match(w,/needs\.admission\.outputs\.attempt == format\('\{0\}', github\.run_attempt\)/);
     assert.match(w,/expected-sha: \$\{\{ inputs\.expected_sha \}\}/);
@@ -35,7 +35,7 @@ test('fast Dev waits exact Linux checks only; candidate retains full native and 
   assert.match(tf,/native-tests:\n    needs: \[admission, preflight\]\n    if: .*needs\.preflight\.outputs\.ship == 'true' && !inputs\.internal_only/);
   assert.match(tf,/swift-codeql:\n[\s\S]*needs: \[admission, native-tests\][\s\S]*!inputs\.internal_only/);
   assert.match(tf,/inputs\.internal_only \|\| \(needs\.native-tests\.result == 'success' && needs\.swift-codeql\.result == 'success'\)/);
-  assert.match(tf,/uses: mohanpednekar\/\.github\/\.github\/workflows\/ios-testflight\.yml@[0-9a-f]{40}/);
+  assert.match(tf,/uses: mohanpednekar\/\.github\/\.github\/workflows\/ios-testflight\.yml@3c8756c124f49890d82b55a1237e2741083c079f/);
   assert.match(tf,/pinned-sha: \$\{\{ inputs\.expected_sha \}\}/);
   assert.match(tf,/admitted-attempt: \$\{\{ needs\.admission\.outputs\.attempt \}\}/);
   assert.match(tf,/verify-watch-companion: true/);

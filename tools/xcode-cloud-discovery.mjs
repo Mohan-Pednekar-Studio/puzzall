@@ -6,7 +6,7 @@ import { token } from './store-setup.mjs';
 const origin = 'https://api.appstoreconnect.apple.com';
 const apps = Object.freeze([
   { id: '6841083265', bundleId: 'com.mohanpednekar.tens' },
-  { id: '6853097681', bundleId: 'com.mohanpednekar.sutark' },
+  { id: '6853781340', bundleId: 'com.mohanpednekar.pentastellar' },
 ]);
 const safeId = id => typeof id === 'string' && /^[a-zA-Z0-9-]+$/.test(id);
 function checkURL(path) {

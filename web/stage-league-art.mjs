@@ -3,7 +3,7 @@ import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {resolve,join} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {leagueArtFiles} from './league-art-files.mjs'
-const native=fileURLToPath(new URL('../ios/Sutark/Resources/Assets.xcassets/',import.meta.url))
+const native=fileURLToPath(new URL('../ios/PentaStellar/Resources/Assets.xcassets/',import.meta.url))
 export async function stageLeagueArt(destination=resolve('dist/league-art')){
   await mkdir(destination,{recursive:true})
   for(const file of leagueArtFiles){

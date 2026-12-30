@@ -117,7 +117,7 @@ html[data-reduce-motion=true] *,html[data-reduce-motion=true] *::before,html[dat
 :is(#board,#tutorialBoard)[data-kind=slidingTiles] button.sliding-blank{background:#090e18;border-color:#1b3344}
 :is(#board,#tutorialBoard)[data-kind=slidingTiles] button.focus{outline:3px solid #e7c66b}
 
-/* Native SuTark visual vocabulary: Theme.swift, CosmicTabBar, LevelOrbit,
+/* Native PentaStellar visual vocabulary: Theme.swift, CosmicTabBar, LevelOrbit,
    PlanetDot, PackCard and PhotonShop. The browser adapts the same placement
    to safe areas and wide displays without presenting a second set of rules. */
 :root{--space:#090818;--space-top:#1c1245;--panel:#ffffff12;--edge:#ffffff22;--accent:#b094ff;--gold:#ffdb5a;--cyan:#62e2f5;--nav-height:76px;font-family:system-ui,-apple-system,BlinkMacSystemFont,sans-serif}
@@ -519,13 +519,11 @@ main.playing #streakButton{min-height:32px;min-width:40px;font-size:.7rem;paddin
  radial-gradient(ellipse at 93% 90%,#29144c 0%,transparent 62%),#090719;
  color:#f6f8ff;padding:16px;isolation:isolate;--startup-word-width:min(calc(72vw - 23.04px),380px,52vh)
 }
-#startupMark{width:calc(var(--startup-word-width) * 1.04);flex:none;overflow:visible;filter:drop-shadow(0 0 12px #69b5ff47)}
-/* The right-hand comet makes the canvas symmetric, but Hindi and the descriptor
-   are centered at about 42% of it. Align that lettering axis with the emblem
-   and status in portrait; keep the separately balanced wide lockup. */
-#startupWord{position:relative;left:calc(var(--startup-word-width) * 0.08);width:var(--startup-word-width);flex:none;margin-top:calc(var(--startup-word-width) * -0.10);opacity:0;transform:translateY(7px);overflow:visible}
+#startupMark{width:calc(var(--startup-word-width) * 0.98);flex:none;overflow:visible;filter:drop-shadow(0 0 12px #69b5ff47)}
+/* The wordmark uses a centred single-script canvas. */
+#startupWord{position:relative;left:0;width:var(--startup-word-width);flex:none;margin-top:calc(var(--startup-word-width) * -0.10);opacity:0;transform:translateY(7px);overflow:visible}
 #startupLatinAlpha{mask-type:alpha}
-#startupHindi,#startupSubtitle,#startupComet{opacity:0}
+#startupSubtitle,#startupComet{opacity:0}
 #startupStatus{font-size:.83rem;color:#c6a8f7;line-height:1.4;margin:8px 0 0;text-align:center;min-height:1.4em}
 .startup-edge{stroke-dasharray:1;stroke-dashoffset:1;opacity:0}
 .startup-node{opacity:0;transform-box:fill-box;transform-origin:center}
@@ -537,9 +535,9 @@ main.playing #streakButton{min-height:32px;min-width:40px;font-size:.7rem;paddin
   --startup-word-width:min(calc(43vw - 13.76px),420px,calc(72vh - 23.04px))}
  #startupMark{grid-column:1;grid-row:1;position:relative;
   margin-inline-end:calc(var(--startup-word-width) * -0.08);
-  left:calc(var(--startup-word-width) * -0.075);top:calc(var(--startup-word-width) * 0.046)}
+  left:calc(var(--startup-word-width) * -0.058);top:calc(var(--startup-word-width) * 0.022)}
  #startupWord{grid-column:2;grid-row:1;margin-top:0;position:relative;
-  left:calc(var(--startup-word-width) * -0.075)}
+  left:calc(var(--startup-word-width) * -0.058)}
  #startupStatus{grid-column:1 / -1;grid-row:2}
 }
 @media(prefers-reduced-motion:reduce){
@@ -547,8 +545,8 @@ main.playing #streakButton{min-height:32px;min-width:40px;font-size:.7rem;paddin
  .startup-edge{stroke-dashoffset:0;opacity:1}
  .startup-node{opacity:1;transform:none}
  #startupWord{opacity:1;transform:none}
- #startupLatinWipe{width:1050px}
- #startupHindi,#startupSubtitle,#startupComet{opacity:1}
+ #startupLatinWipe{width:1200px}
+ #startupSubtitle,#startupComet{opacity:1}
 }
 
 #tutorialDialog{width:min(94vw,720px);max-width:none;max-height:94dvh;padding:16px}#tutorialDialog .dialogHeader{margin-top:0}#tutorialPracticeLayout{display:grid;gap:12px;align-items:center}#tutorialDialog #tutorialBoard{width:min(100%,48dvh,480px);margin:8px auto;touch-action:none}#tutorialPad{grid-template-columns:repeat(var(--columns,9),minmax(0,1fr));display:grid;gap:4px}#tutorialPhotons{color:#81e7ef;font-weight:700}#tutorialHintText{color:#81e7ef}#tutorialResult{color:#8ee8ad}#tutorialCatalog #tutorialKinds{display:grid;gap:8px;margin-top:12px}#tutorialFinish{width:100%;margin-top:10px;background:#594d98}#tutorialNotes[aria-pressed=true]{background:#6759a9}@media(min-width:700px) and (max-height:650px){#tutorialPracticeLayout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}#tutorialDialog{width:min(96vw,960px)}#tutorialDialog #tutorialBoard{width:min(100%,58dvh)}}

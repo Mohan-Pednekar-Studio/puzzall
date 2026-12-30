@@ -1,7 +1,7 @@
 // Explicit local test-only setup. No publisher tag ships in the checked-in HTML.
 // Google's test mode must never send live ad requests.
 export async function loadPrivateH5Test() {
-  const publisher=document.querySelector('meta[name="sutark-h5-test-publisher"]')?.content
+  const publisher=document.querySelector('meta[name="pentastellar-h5-test-publisher"]')?.content
   if(!/^ca-pub-\d{16}$/.test(publisher??'')) return null
   if(!['localhost','127.0.0.1'].includes(location.hostname)) return null
   window.adsbygoogle ||= []

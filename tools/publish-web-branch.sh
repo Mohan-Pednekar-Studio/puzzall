@@ -22,7 +22,7 @@ validate_manifest "$site/web/release-features.json" "$source_sha" >/dev/null
 if find "$site" \( -type l -o -name '*.wasm' -o -name '.git' -o -type f -size +26214399c \) -print -quit | grep -q .; then
   echo 'Invalid static deployment asset' >&2; exit 1
 fi
-branch=sutark-web-public
+branch=pentastellar-web-public
 tmp=$(mktemp -d)
 worktree="$tmp/tree"
 cleanup() { git worktree remove --force "$worktree" >/dev/null 2>&1 || true; rm -rf "$tmp"; }
@@ -42,7 +42,7 @@ if [[ "$rc" == 0 ]]; then
   git -C "$worktree" rm -r --ignore-unmatch -- .
 elif [[ "$rc" == 2 ]]; then
   git worktree add --detach --no-checkout "$worktree" "$source_sha"
-  git -C "$worktree" switch --orphan sutark-web-bootstrap
+  git -C "$worktree" switch --orphan pentastellar-web-bootstrap
 else
   echo "Cannot determine hosting branch (git exit $rc)" >&2; exit "$rc"
 fi

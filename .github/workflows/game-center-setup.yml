@@ -12,7 +12,7 @@ permissions:
   contents: read
 jobs:
   setup:
-    if: github.repository == 'mohanpednekar/sutark' && github.ref == 'refs/heads/main'
+    if: (github.repository == 'mohanpednekar/pentastellar' || github.repository == 'Mohan-Pednekar-Studio/pentastellar') && github.repository_id == '1504612837' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

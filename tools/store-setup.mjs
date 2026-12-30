@@ -211,12 +211,12 @@ function client(credentials) {
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { ASC_KEY_ID: keyId, ASC_ISSUER_ID: issuerId, ASC_KEY_P8: key, BUNDLE_ID } = process.env;
-  if (process.env.BUNDLE_ID && process.env.BUNDLE_ID !== 'com.mohanpednekar.sutark') throw new Error('Refusing a different app identity');
+  if (process.env.BUNDLE_ID && process.env.BUNDLE_ID !== 'com.mohanpednekar.pentastellar') throw new Error('Refusing a different app identity');
   if (!keyId || !issuerId || !key) throw new Error('Set ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8');
   const catalog = JSON.parse(readFileSync(new URL('./store-products.json', import.meta.url)));
   const apply = process.argv.includes('--apply');
   const { created, failures } = await setUp({
-    catalog, apply, bundleId: BUNDLE_ID || 'com.mohanpednekar.sutark', request: client({ keyId, issuerId, key }),
+    catalog, apply, bundleId: BUNDLE_ID || 'com.mohanpednekar.pentastellar', request: client({ keyId, issuerId, key }),
   });
   console.log(`${apply ? 'Created' : 'Would create'} ${created} item(s); ${failures.length} failed.`);
   if (failures.length) process.exit(1);

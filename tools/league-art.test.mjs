@@ -15,7 +15,7 @@ test('League sprites stage exact native RGBA PNG bytes, all ten stable ids plus 
   for(const file of leagueArtFiles){
     const bytes=await readFile(join(destination,file))
     const name=file==='mist.png'?'Mist':file.slice(0,-4)
-    const source=fileURLToPath(new URL('../ios/Sutark/Resources/Assets.xcassets/LeagueOrbit'+name+'.imageset/image.png',import.meta.url))
+    const source=fileURLToPath(new URL('../ios/PentaStellar/Resources/Assets.xcassets/LeagueOrbit'+name+'.imageset/image.png',import.meta.url))
     assert.deepEqual(bytes,await readFile(source))
     assert.equal(bytes[25],6,'RGBA alpha channel')
     const w=bytes.readUInt32BE(16),h=bytes.readUInt32BE(20)

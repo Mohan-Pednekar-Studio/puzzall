@@ -24,18 +24,20 @@ jobs:
     outputs:
       attempt: ${{ steps.admit.outputs.attempt }}
     steps:
-      - name: Verify fresh Sutark release identity before Mac admission
+      - name: Verify fresh PentaStellar release identity before Mac admission
         env:
-          APP_BUNDLE: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.sutark' }}
-          DEV_GROUP: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Sutark Dev' }}
-          NIGHTLY_GROUP: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'Sutark Nightly' }}
+          APP_BUNDLE: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.pentastellar' }}
+          DEV_GROUP: ${{ vars.TESTFLIGHT_DEV_GROUP || 'PentaStellar Dev' }}
+          NIGHTLY_GROUP: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'PentaStellar Nightly' }}
         run: |
-          test "$GITHUB_REPOSITORY" = mohanpednekar/sutark
-          test "$APP_BUNDLE" = com.mohanpednekar.sutark
-          test "$DEV_GROUP" = 'Sutark Dev'
-          test "$NIGHTLY_GROUP" = 'Sutark Nightly'
+          set -eu
+          case "$GITHUB_REPOSITORY" in mohanpednekar/pentastellar|Mohan-Pednekar-Studio/pentastellar) ;; *) exit 1 ;; esac
+          test "$GITHUB_REPOSITORY_ID" = '1504612837'
+          test "$APP_BUNDLE" = com.mohanpednekar.pentastellar
+          test "$DEV_GROUP" = 'PentaStellar Dev'
+          test "$NIGHTLY_GROUP" = 'PentaStellar Nightly'
       - id: admit
-        uses: mohanpednekar/.github/actions/mac-admission@c0d77a668d6353e35ab4d1fc9d43cda1a06c0b56
+        uses: mohanpednekar/.github/actions/mac-admission@9181459f7a64eedcdef1e5236ccee9e332a63e35
         with:
           queue-id: ${{ inputs.queue_id }}
           expected-sha: ${{ inputs.expected_sha }}
@@ -101,18 +103,18 @@ jobs:
   testflight:
     needs: [admission, preflight, native-tests, swift-codeql]
     if: ${{ !cancelled() && needs.admission.outputs.attempt == format('{0}', github.run_attempt) && needs.preflight.outputs.ship == 'true' && (inputs.internal_only || (needs.native-tests.result == 'success' && needs.swift-codeql.result == 'success')) }}
-    uses: mohanpednekar/.github/.github/workflows/ios-testflight.yml@173f5a80eac49f129513ee6e0e7ae070d41aba5a
+    uses: mohanpednekar/.github/.github/workflows/ios-testflight.yml@3c8756c124f49890d82b55a1237e2741083c079f
     with:
-      project: ios/Sutark.xcodeproj
-      scheme: Sutark
+      project: ios/PentaStellar.xcodeproj
+      scheme: PentaStellar
       xcodegen-dir: ios
       version-file: ios/project.yml
-      bundle-id: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.sutark' }}
+      bundle-id: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.pentastellar' }}
       # Keep the distinct Watch identifier; do not override every target with the phone ID.
       override-bundle-id: false
       ad-hoc-archive: true
       verify-watch-companion: true
-      dev-group: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Sutark Dev' }}
+      dev-group: ${{ vars.TESTFLIGHT_DEV_GROUP || 'PentaStellar Dev' }}
       runner: ${{ vars.MAC_RUNNER || 'macos-26' }}
       branch: main
       pinned-sha: ${{ inputs.expected_sha }}
@@ -123,10 +125,10 @@ jobs:
       admitted-attempt: ${{ needs.admission.outputs.attempt }}
       internal-only: ${{ inputs.internal_only }}
       # Dev requires exact Linux success. Candidates also require native + Swift validation.
-      # Dev mode is compiled into internal-only builds alone (see ios/Sutark/DevMode).
+      # Dev mode is compiled into internal-only builds alone (see ios/PentaStellar/DevMode).
       internal-build-settings: |-
-        SUTARK_DEV_MODE=YES
-        SUTARK_CANONICAL_SIGNING=YES
-      verify-internal-cloudkit-container: iCloud.com.mohanpednekar.sutark.canonical-internal
+        PENTASTELLAR_DEV_MODE=YES
+        PENTASTELLAR_CANONICAL_SIGNING=YES
+      verify-internal-cloudkit-container: iCloud.com.mohanpednekar.pentastellar.canonical-internal
     secrets: inherit
 

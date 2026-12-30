@@ -37,10 +37,10 @@ function harness(t,initialReduced=false){
   const edge={dataset:{start:0,end:1},style:{}},node={dataset:{at:0},style:{}}
   const classes=new Set(),word={style:{}},status={textContent:''}
   const element=()=>({style:{},attrs:{},setAttribute(k,v){this.attrs[k]=v}})
-  const wipe=element(),light=element(),hindi=element(),subtitle=element(),comet=element()
+  const wipe=element(),light=element(),subtitle=element(),comet=element()
   const panel={hidden:false,dataset:{},classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)},querySelectorAll:key=>key==='.startup-edge'?[edge]:[node]}
   const media={matches:initialReduced,addEventListener:(_,fn)=>mediaListeners.add(fn),removeEventListener:(_,fn)=>mediaListeners.delete(fn)}
-  const document={hidden:false,getElementById:key=>({startupSplash:panel,startupStatus:status,startupWord:word,startupLatinWipe:wipe,startupLatinLight:light,startupHindi:hindi,startupSubtitle:subtitle,startupComet:comet})[key],querySelector:()=>main,addEventListener:(_,fn)=>documentListeners.add(fn),removeEventListener:(_,fn)=>documentListeners.delete(fn)}
+  const document={hidden:false,getElementById:key=>({startupSplash:panel,startupStatus:status,startupWord:word,startupLatinWipe:wipe,startupLatinLight:light,startupSubtitle:subtitle,startupComet:comet})[key],querySelector:()=>main,addEventListener:(_,fn)=>documentListeners.add(fn),removeEventListener:(_,fn)=>documentListeners.delete(fn)}
   const overrides={document,matchMedia:()=>media,performance:{now:()=>now},
     requestAnimationFrame:fn=>{const id=next++;frames.set(id,fn);return id},
     cancelAnimationFrame:id=>frames.delete(id),setTimeout:(fn,ms)=>{const id=next++;timers.set(id,{fn,due:now+ms});return id},
@@ -56,19 +56,19 @@ function harness(t,initialReduced=false){
     if(draw){const pending=[...frames.values()];frames.clear();for(const fn of pending)fn(time)}
     for(const [id,{fn,due}] of [...timers])if(due<=now&&timers.delete(id))fn()
   }
-  return {startup,tick,frames,timers,mediaListeners,documentListeners,media,document,panel,main,control,word,edge,status,classes,wipe,light,hindi,subtitle,comet}
+  return {startup,tick,frames,timers,mediaListeners,documentListeners,media,document,panel,main,control,word,edge,status,classes,wipe,light,subtitle,comet}
 }
 
-test('held loading draws constellation, Latin, Hindi/subtitle and comet in order, then holds without false readiness',async t=>{
+test('held loading draws constellation, Latin, subtitle and accent stars in order, then holds without false readiness',async t=>{
   const h=harness(t)
   h.tick(850)
-  assert.equal(h.wipe.attrs.width,'0');assert.equal(h.hindi.style.opacity,'0')
+  assert.equal(h.wipe.attrs.width,'0')
   h.tick(1300)
-  assert.ok(Number(h.wipe.attrs.width)>0&&Number(h.wipe.attrs.width)<1050)
-  assert.ok(Number(h.light.attrs.opacity)>0);assert.equal(h.hindi.style.opacity,'0')
+  assert.ok(Number(h.wipe.attrs.width)>0&&Number(h.wipe.attrs.width)<1200)
+  assert.ok(Number(h.light.attrs.opacity)>0)
   h.tick(2120)
-  assert.equal(h.wipe.attrs.width,'1050');assert.equal(h.light.attrs.opacity,'0')
-  assert.ok(Number(h.hindi.style.opacity)>0);assert.equal(h.comet.style.opacity,'0')
+  assert.equal(h.wipe.attrs.width,'1200');assert.equal(h.light.attrs.opacity,'0')
+  assert.equal(h.comet.style.opacity,'0')
   h.tick(2600)
   assert.equal(h.subtitle.style.opacity,'1');assert.equal(h.comet.style.opacity,'1')
   assert.equal(h.frames.size,0);assert.ok(h.classes.has('startup-waiting'))

@@ -153,7 +153,7 @@ export async function assembleSite({site,web,out,workerSha256,headersSha256,read
   const payload=await checkPayload(web,inventory)
   const stagedHeaders=mergeHeaders(await readFile(join(site,'_headers'),'utf8'),artifactHeaders.toString('utf8'))
   const stagedLanding=readyLanding(await readFile(join(site,'index.html'),'utf8'))
-  const staging=await mkdtemp(join(dirname(out),'.sutark-stage-'))
+  const staging=await mkdtemp(join(dirname(out),'.pentastellar-stage-'))
   try{
     for(const rel of siteFiles){
       await mkdir(dirname(join(staging,rel)),{recursive:true})

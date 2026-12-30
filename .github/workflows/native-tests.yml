@@ -56,7 +56,7 @@ jobs:
           # can exceed XCUIApplication's launch timeout on hosted runners.
           xcrun simctl boot "$DEVICE_ID" || true
           xcrun simctl bootstatus "$DEVICE_ID" -b
-          xcodebuild -project ios/Sutark.xcodeproj -scheme Sutark \
+          xcodebuild -project ios/PentaStellar.xcodeproj -scheme PentaStellar \
             -destination "platform=iOS Simulator,id=$DEVICE_ID" -configuration Debug \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test 2>&1 | tee "$RUNNER_TEMP/ios-test.log"
       - name: Show iOS build and test failures
@@ -74,7 +74,7 @@ jobs:
         run: |
           set -o pipefail
           perl -e 'alarm shift; exec @ARGV' 840 \
-            xcodebuild -project ios/Sutark.xcodeproj -scheme SutarkWatch \
+            xcodebuild -project ios/PentaStellar.xcodeproj -scheme PentaStellarWatch \
             -destination 'generic/platform=watchOS Simulator' -configuration Debug \
             -derivedDataPath "$RUNNER_TEMP/watch-dd" CODE_SIGNING_ALLOWED=NO build-for-testing 2>&1 | tee "$RUNNER_TEMP/watch-build.log" | tail -n 40
       - name: Boot an Apple Watch simulator
@@ -94,7 +94,7 @@ jobs:
           watch_tests() {
             rm -rf "$RUNNER_TEMP/watch-ui.xcresult"
             perl -e 'alarm shift; exec @ARGV' 720 \
-              xcodebuild -project ios/Sutark.xcodeproj -scheme SutarkWatch \
+              xcodebuild -project ios/PentaStellar.xcodeproj -scheme PentaStellarWatch \
               -destination "platform=watchOS Simulator,id=$WATCH_ID" -configuration Debug \
               -derivedDataPath "$RUNNER_TEMP/watch-dd" \
               -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \

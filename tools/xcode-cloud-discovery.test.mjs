@@ -10,10 +10,10 @@ function api({mismatch=false,product=false,badNext=false,badProduct=false,badPro
     if(u.pathname==='/v1/ciProducts') {
       const app=u.searchParams.get('filter[app]');
       if(productError) throw Error('404');
-      return {data:product?[{type:'ciProducts',id:'ci-'+app,attributes:{name:'CI product'},relationships:{app:{data:{type:'apps',id:badProduct?'other':app}}}}]:[],included:product&&!missingIncluded?[{type:'apps',id:app,attributes:{bundleId:badIncluded?'wrong':app==='6841083265'?'com.mohanpednekar.tens':'com.mohanpednekar.sutark'}}]:[],links:badProductNext?{next:'/v1/ciProducts?filter[app]=wrong'}:{}};
+      return {data:product?[{type:'ciProducts',id:'ci-'+app,attributes:{name:'CI product'},relationships:{app:{data:{type:'apps',id:badProduct?'other':app}}}}]:[],included:product&&!missingIncluded?[{type:'apps',id:app,attributes:{bundleId:badIncluded?'wrong':app==='6841083265'?'com.mohanpednekar.tens':'com.mohanpednekar.pentastellar'}}]:[],links:badProductNext?{next:'/v1/ciProducts?filter[app]=wrong'}:{}};
     }
     if(u.pathname.includes('/ciProducts/')) return {data:[{type:'ciWorkflows',id:'workflow-'+id,attributes:{name:'Weekly',isEnabled:false}}],links:badNext?{next:'https://example.com/steal'}:{}};
-    return {data:{type:'apps',id,attributes:{bundleId:mismatch?'wrong':id==='6841083265'?'com.mohanpednekar.tens':'com.mohanpednekar.sutark'}}};
+    return {data:{type:'apps',id,attributes:{bundleId:mismatch?'wrong':id==='6841083265'?'com.mohanpednekar.tens':'com.mohanpednekar.pentastellar'}}};
   };
   return {get,calls};
 }
@@ -44,16 +44,16 @@ test('post-clone bootstrap verifies checked-out commit, bundle, XcodeGen version
   const {tmpdir}=await import('node:os');
   const {join}=await import('node:path');
   const {fileURLToPath}=await import('node:url');
-  const dir=mkdtempSync(join(tmpdir(),'sutark-xcode-cloud-'));
+  const dir=mkdtempSync(join(tmpdir(),'pentastellar-xcode-cloud-'));
   try {
-    mkdirSync(join(dir,'ios'));writeFileSync(join(dir,'ios','project.yml'),'name: sutark\n');
+    mkdirSync(join(dir,'ios'));writeFileSync(join(dir,'ios','project.yml'),'name: pentastellar\n');
     execFileSync('git',['init','--quiet',dir]);execFileSync('git',['-C',dir,'add','ios/project.yml']);
     execFileSync('git',['-C',dir,'-c','user.name=Test','-c','user.email=test@example.invalid','commit','--quiet','-m','fixture']);
     const sha=execFileSync('git',['-C',dir,'rev-parse','HEAD'],{encoding:'utf8'}).trim();
     mkdirSync(join(dir,'bin'));
-    writeFileSync(join(dir,'bin','xcodegen'),'#!/bin/bash\nset -e\nif [[ "$1" == "--version" ]]; then echo "Version: ${FAKE_XCODEGEN_VERSION:-2.49.1}"; exit 0; fi\nmkdir -p Sutark.xcodeproj/xcshareddata/xcschemes\ntouch Sutark.xcodeproj/project.pbxproj Sutark.xcodeproj/xcshareddata/xcschemes/{Sutark,SutarkWatch}.xcscheme\n',{mode:0o755});
+    writeFileSync(join(dir,'bin','xcodegen'),'#!/bin/bash\nset -e\nif [[ "$1" == "--version" ]]; then echo "Version: ${FAKE_XCODEGEN_VERSION:-2.49.1}"; exit 0; fi\nmkdir -p PentaStellar.xcodeproj/xcshareddata/xcschemes\ntouch PentaStellar.xcodeproj/project.pbxproj PentaStellar.xcodeproj/xcshareddata/xcschemes/{PentaStellar,PentaStellarWatch}.xcscheme\n',{mode:0o755});
     const script=fileURLToPath(new URL('../ios/ci_scripts/ci_post_clone.sh',import.meta.url));
-    const env={...process.env,PATH:join(dir,'bin')+':'+process.env.PATH,CI_XCODE_CLOUD:'TRUE',CI_PRIMARY_REPOSITORY_PATH:dir,CI_COMMIT:sha,CI_BUNDLE_ID:'com.mohanpednekar.sutark'};
+    const env={...process.env,PATH:join(dir,'bin')+':'+process.env.PATH,CI_XCODE_CLOUD:'TRUE',CI_PRIMARY_REPOSITORY_PATH:dir,CI_COMMIT:sha,CI_BUNDLE_ID:'com.mohanpednekar.pentastellar'};
     assert.equal(spawnSync('bash',[script],{env}).status,0);
     for(const changes of [{CI_COMMIT:'a'.repeat(40)},{CI_BUNDLE_ID:'wrong'},{FAKE_XCODEGEN_VERSION:'1.0.0'}]) assert.notEqual(spawnSync('bash',[script],{env:{...env,...changes}}).status,0);
   }finally{rmSync(dir,{recursive:true,force:true})}
