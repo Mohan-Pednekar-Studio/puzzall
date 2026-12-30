@@ -62,3 +62,12 @@ test('prior release is authenticated by exact actual production run, successful 
  assert.equal(await verifyPriorRun({request,download,receipt}),true);assert.equal(await verifyPriorRun({request,download:async()=>({...receipt.browser,passed:false}),receipt}),false)
  run.event='pull_request';assert.equal(await verifyPriorRun({request,download,receipt}),false);run.event='workflow_run';artifact.expired=true;assert.equal(await verifyPriorRun({request,download,receipt}),false);artifact.expired=false;jobs[2].conclusion='failure';assert.equal(await verifyPriorRun({request,download,receipt}),false)
 })
+
+// The actual Swift container checkout is owned by the runner. Trust only the
+// exact workspace in the binding shell, never all directories or a substituted SHA.
+test('artifact identity binding uses a single exact container checkout trust exception',()=>{
+ const wf=readFileSync(new URL('../.github/workflows/solo-web-proof.yml',import.meta.url),'utf8');
+ assert.match(wf,/git config --global --add safe\.directory "\$GITHUB_WORKSPACE"\n          node solo-web\/production-proof\.mjs create solo-web\/site/);
+ assert.equal((wf.match(/safe\.directory/g)||[]).length,1);assert.doesNotMatch(wf,/safe\.directory ["']?\*/);
+ assert.match(readFileSync(new URL('../solo-web/production-proof.mjs',import.meta.url),'utf8'),/actual!==expected\|\|!validIdentity\(identity\)/);
+})

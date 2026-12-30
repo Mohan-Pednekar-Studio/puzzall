@@ -31,7 +31,11 @@ jobs:
       - name: Bind exact candidate bytes
         env:
           EXPECTED_SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
-        run: node solo-web/production-proof.mjs create solo-web/site
+        # checkout configures an action-local HOME; the Swift container shell
+        # must trust only this runner checkout before resolving the exact SHA.
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          node solo-web/production-proof.mjs create solo-web/site
       - uses: actions/upload-artifact@v4
         with:
           name: puzzall-solo-public-candidate-${{ github.run_attempt }}
