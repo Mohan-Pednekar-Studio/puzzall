@@ -135,5 +135,11 @@ jobs:
         PUZZALL_DEV_MODE=YES
         PUZZALL_CANONICAL_SIGNING=YES
       verify-internal-cloudkit-container: iCloud.com.mohanpednekar.puzzall.canonical-internal
-    secrets: inherit
+    # The reusable workflow lives in the personal repository, outside the
+    # Studio organization. Pass only its four declared Apple signing inputs.
+    secrets:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 

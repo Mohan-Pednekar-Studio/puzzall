@@ -94,3 +94,13 @@ test('Watch diagnostic is opt-in, centrally admitted, receipt-pinned and can nev
   assert.doesNotMatch(n,/name: (Build tiny puzzles for Apple Watch testing|Boot an Apple Watch simulator|Test tiny puzzles on Apple Watch)\n        if:/);
   assert.doesNotMatch(tf,/watch_only:/,'Release candidates always use the default full test suite');
 });
+
+test('cross-owner signing reusable call maps only its four explicitly declared Apple secrets',()=>{
+  const tf=workflow('testflight');
+  const signing=tf.split('  testflight:\n')[1];
+  assert.ok(signing,'actual signing caller exists');
+  assert.match(signing,/uses: mohanpednekar\/\.github\/\.github\/workflows\/ios-testflight\.yml@1ca5a3881ab2787ceb4d954626dc0db14b726741/);
+  assert.doesNotMatch(signing,/^    secrets:\s*inherit\s*$/m);
+  const map=signing.match(/^    secrets:\n((?:      [^\n]+\n)+)/m)?.[1];
+  assert.equal(map,['ASC_KEY_ID','ASC_ISSUER_ID','ASC_KEY_P8','APPLE_TEAM_ID'].map(key=>`      ${key}: `+'${{ secrets.'+key+' }}\n').join(''));
+});
