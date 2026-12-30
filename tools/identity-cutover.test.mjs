@@ -43,7 +43,7 @@ test('new release and native entrypoints fail closed before external cutover',()
     const workflow=read('.github/workflows/'+name+'.yml')
     assert.ok(workflow.includes('case "$GITHUB_REPOSITORY" in mohanpednekar/puzzall|Mohan-Pednekar-Studio/puzzall) ;; *) exit 1 ;; esac'))
     assert.ok(workflow.includes('test "$GITHUB_REPOSITORY_ID" = \'1504612837\''))
-    assert.match(workflow,/actions\/mac-admission@28c429df3bd368def86c594193d63f931a72eedf/)
+    assert.match(workflow,/actions\/mac-admission@9b568cce8d3dbc5af970f83313abdb6c00933f05/)
     if(['testflight','native-validation'].includes(name)){
       assert.match(workflow,/test "\$APP_BUNDLE" = com\.mohanpednekar\.puzzall[\s\S]*test "\$DEV_GROUP" = 'Puzzall Dev'/)
       assert.match(workflow,/jq -e [^\n]+appStoreConnectId[^\n]+tools\/app-identity\.json/)
@@ -62,3 +62,11 @@ test('new release and native entrypoints fail closed before external cutover',()
 })
 
 test('fresh Apple record is the exact verified ID and never a historical record',()=>{assert.equal(appIdentity.bundleId,bundle);assert.equal(appIdentity.displayName,'Puzzall');assert.equal(appIdentity.appStoreConnectId,'6854122195');assert.ok(!appIdentity.historicalAppStoreConnectIds.includes(appIdentity.appStoreConnectId))})
+
+test('Studio transfer preserves the original maintainer-only auto-merge author',()=>{
+  const workflow=read('.github/workflows/auto-merge.yml')
+  assert.match(workflow,/^      authors: mohanpednekar(?:\s+#.*)?$/m)
+  assert.equal(workflow.match(/^      authors:/gm).length,1)
+  assert.match(workflow,/^      ci-workflows: CI$/m)
+  assert.match(workflow,/^      merge-method: squash$/m)
+})
