@@ -1,5 +1,5 @@
 import {readFile,writeFile,copyFile,mkdir,readdir,lstat} from 'node:fs/promises'
-import {createHash} from 'node:crypto'
+import {expectedHeaders,ROOT_REDIRECT} from './production-proof.mjs'
 import {join} from 'node:path'
 const profile=JSON.parse(await readFile('../release-features.json','utf8'))
 const expected=['soloFreePlay','calibratedDifficulty','localProgress','rules','undo','notes','restart']
@@ -17,9 +17,8 @@ if(!first[0].startsWith(':root')||!first[2].startsWith(':is(#board,#tutorialBoar
 const lines=[first[0],first[2],first[4],first[5],first[6],first[26],first[27],first[28],first[29]].filter(Boolean)
 if(lines.some(line=>line.includes('url(')))throw Error('Unexpected external/shared board asset')
 await writeFile('dist/board.css',lines.join('\n')+'\n[hidden]{display:none!important}\n')
-const html=await readFile('dist/index.html','utf8'),block=html.split('<script type="importmap">')[1]?.split('</script>')[0]
-if(!block||html.match(/<script\b/g)?.length!==2)throw Error('Unexpected script inventory')
-const hash=createHash('sha256').update(block).digest('base64')
+const html=await readFile('dist/index.html','utf8')
 await copyFile('../release-features.json','dist/release-features.json')
 await mkdir('site',{recursive:true})
-await writeFile('site/_headers',`/web/*\n  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-${hash}'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()\n  Cache-Control: no-cache, no-transform\n`)
+await writeFile('site/_headers',expectedHeaders(html))
+await writeFile('site/_redirects',ROOT_REDIRECT)

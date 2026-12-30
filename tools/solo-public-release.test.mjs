@@ -28,6 +28,6 @@ test('proof is Linux-only artifact with no write, deploy or existing preview mut
  const wf=read('.github/workflows/solo-web-proof.yml'),build=read('solo-web/build.sh'),stage=read('solo-web/stage.mjs')
  assert.match(wf,/permissions:\n  contents: read/);assert.doesNotMatch(wf,/runs-on:\s*macos|contents:\s*write|secrets\.|git push|deploy/i)
  assert.match(wf,/puzzall-solo-public-candidate/);assert.match(wf,/playwright install --with-deps chromium webkit/)
- assert.match(build,/node \.\.\/web\/pack-wasm\.mjs/);assert.match(stage,/connect-src 'self'/);assert.match(stage,/payment=\(\)/)
+ assert.match(build,/node \.\.\/web\/pack-wasm\.mjs/);assert.match(read('solo-web/production-proof.mjs'),/connect-src 'self'/);assert.match(read('solo-web/production-proof.mjs'),/payment=\(\)/)
  assert.match(stage,/release-features\.json/);assert.match(stage,/\.\.\/web\/style\.css/);assert.match(stage,/\['boards\.js','wasm-payload\.js'\]/)
 })
