@@ -1,0 +1,196 @@
+import PuzzleCore
+import SwiftUI
+
+/// One public solo screen family; no full tabs, wallet, ranking or provider routes.
+struct PublicSoloRoot: View {
+    let store: PublicSoloStore
+    @Environment(\.dynamicTypeSize) private var textSize
+    @State private var choosing: Bool
+    @State private var kind: PuzzleKind = .sudoku
+    @State private var level: Difficulty = .beginner
+    @State private var replacement = false
+    @State private var restarting = false
+    @State private var selected: Int?
+    @State private var notes = false
+    @State private var brush = 1
+    @State private var shapeRotation = 0
+    @State private var shapeFlipped = false
+    @State private var paintCells: [Int] = []
+    @State private var paintValue: Int?
+    @State private var mazeGesture: UUID?
+
+    init(store: PublicSoloStore) {
+        self.store = store
+        _choosing = State(initialValue: store.session == nil)
+        _kind = State(initialValue: store.session?.puzzle.kind ?? .sudoku)
+        _level = State(initialValue: store.session?.puzzle.difficulty ?? .beginner)
+    }
+    private var levels: [Difficulty] { CalibratedPuzzleGenerator.availableDifficulties(for: kind) }
+    private var controlsLocked: Bool { store.blocked || store.busy || store.session?.completed != false }
+    var body: some View {
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(spacing: 12) {
+                    let headerLayout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+                    headerLayout {
+                        Image("BrandWordmarkRoman").resizable().scaledToFit().frame(maxWidth: 150, maxHeight: 44).accessibilityLabel("Puzzall")
+                        if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
+                        Text("\(store.solved) solved").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary).accessibilityIdentifier("public-solo-solved")
+                    }
+                    if let error = store.error { Text(error).font(.footnote).foregroundStyle(.orange).accessibilityIdentifier("public-solo-error") }
+                    if choosing || store.session == nil { picker }
+                    else if let session = store.session { game(session, wide: geometry.size.width >= 700 && !textSize.isAccessibilitySize) }
+                    Text("Solo play. Progress stays on this device.").font(.caption).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .frame(maxWidth: 1080)
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .background(LinearGradient(colors: [Theme.spaceTop, Theme.space], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+        .tint(Theme.difficultyTint)
+        .confirmationDialog("Replace the current unfinished puzzle?", isPresented: $replacement, titleVisibility: .visible) {
+            Button("Replace puzzle", role: .destructive) { begin() }
+        }
+        .confirmationDialog("Restart this puzzle and discard its current moves?", isPresented: $restarting, titleVisibility: .visible) {
+            Button("Restart puzzle", role: .destructive) { if store.restart() { clearTools() } }
+        }
+    }
+    private var picker: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Choose a puzzle").font(.title3.weight(.semibold))
+            Picker("Puzzle", selection: $kind) {
+                ForEach(PuzzleKind.releasedKindsV1) { puzzle in Text(puzzle.displayName).tag(puzzle) }
+            }.pickerStyle(.menu).accessibilityIdentifier("public-solo-kind")
+            .onChange(of: kind) { _, _ in if !levels.contains(level) { level = levels.first ?? .beginner } }
+            Picker("Difficulty", selection: $level) {
+                ForEach(levels) { difficulty in Text(difficulty.displayName).tag(difficulty) }
+            }.pickerStyle(.menu).accessibilityIdentifier("public-solo-level")
+            Button("Play") { if let session = store.session, !session.completed { replacement = true } else { begin() } }
+                .buttonStyle(.borderedProminent).frame(maxWidth: .infinity).disabled(store.blocked || store.busy || !levels.contains(level))
+                .accessibilityIdentifier("public-solo-play")
+            if store.busy { ProgressView("Preparing puzzle…") }
+            if store.session != nil { Button("Return to puzzle") { choosing = false; clearTools() }.disabled(store.busy) }
+            rules(kind)
+        }.frame(maxWidth: 460).padding(14).background(Theme.panel, in: RoundedRectangle(cornerRadius: 18))
+    }
+    private func begin() {
+        let requestedKind = kind, requestedLevel = level
+        Task { if await store.start(kind: requestedKind, difficulty: requestedLevel) { clearTools(); choosing = false } }
+    }
+    private func rules(_ puzzle: PuzzleKind) -> some View {
+        DisclosureGroup("How to play") {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(puzzle.rules, id: \.self) { rule in Text(rule).font(.footnote).frame(maxWidth: .infinity, alignment: .leading) }
+                if let credit = puzzle.credit { Text(credit).font(.caption).foregroundStyle(.secondary) }
+            }
+        }
+    }
+    private func game(_ session: GameSession, wide: Bool) -> some View {
+        VStack(spacing: 8) {
+            let titleLayout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+            titleLayout {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(session.puzzle.kind.displayName).font(.headline)
+                    Text(session.puzzle.difficulty.displayName).font(.caption).foregroundStyle(.secondary)
+                }
+                if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
+                Button("Choose puzzle") { choosing = true; clearTools() }.buttonStyle(.bordered).disabled(store.busy)
+            }
+            if session.completed { Text("Puzzle solved!").font(.title3.weight(.bold)).foregroundStyle(Theme.lineDone).accessibilityIdentifier("public-solo-complete") }
+            let gameLayout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 18)) : AnyLayout(VStackLayout(spacing: 8))
+            gameLayout {
+                board(session).frame(maxWidth: .infinity)
+                controls(session).frame(maxWidth: wide ? 340 : .infinity)
+            }
+        }
+    }
+    private func board(_ session: GameSession) -> some View {
+        let displayed = paintCells.isEmpty ? session : ((try? CanonicalBoardAction.paint(cells: paintCells, value: paintValue).replay(on: session)) ?? session)
+        return PuzzleBoard(session: displayed, selected: selected, conflicts: displayed.conflicts,
+            onTap: tap, onPaint: collectPaint, onPaintEnd: endPaint, mazeGestureVersion: store.gestureVersion,
+            mazeLocked: controlsLocked, onMazeBegin: {
+                guard !controlsLocked else { return nil }; let id = UUID(); mazeGesture = id; return id
+            }, onMazeCancel: { id in if mazeGesture == id { mazeGesture = nil } }, onMaze: { action, _, id in
+                guard mazeGesture == id, !controlsLocked else { return }; mazeGesture = nil; store.perform(action)
+            })
+            .aspectRatio(1, contentMode: .fit).frame(maxWidth: 540)
+            .allowsHitTesting(!controlsLocked).accessibilityIdentifier("public-solo-board")
+    }
+    private func controls(_ session: GameSession) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if session.puzzle.kind.usesNumberPad {
+                NumberPad(session: session, tint: session.puzzle.kind.color, noteMode: notes) { value in enter(value) }
+                    .disabled(controlsLocked || selected == nil)
+            } else if session.puzzle.kind == .mapColouring {
+                ColourTray(colours: session.puzzle.symbols, selected: brush) { brush = $0 }.disabled(controlsLocked)
+            } else if session.puzzle.kind == .shapeFit {
+                PieceTray(pieces: displayedPieces(session.puzzle.shapePieces), selected: brush, placed: session.completedGroups) { brush = $0; shapeRotation = 0; shapeFlipped = false }.disabled(controlsLocked)
+                let rotateLayout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+                rotateLayout {
+                    Button("Turn piece", systemImage: "rotate.right") { shapeRotation = (shapeRotation + 1) % 4 }
+                    Button("Flip piece", systemImage: "arrow.left.and.right") { shapeFlipped.toggle() }
+                }.buttonStyle(.bordered).disabled(controlsLocked)
+            } else if session.puzzle.kind == .nonogram {
+                Picker("Paint mode", selection: $brush) { Text("Fill").tag(1); Text("Cross").tag(0) }.pickerStyle(.segmented).disabled(controlsLocked)
+            }
+            if let moves = session.movesLeft { Text("Moves left \(moves)").font(.footnote).foregroundStyle(.secondary) }
+            if let sum = session.puzzle.magicConstant { Text("Target sum \(sum)").font(.footnote).foregroundStyle(.secondary) }
+            let toolsLayout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+            toolsLayout {
+                Button("Undo") { store.perform(.undo) }.disabled(controlsLocked || !session.canUndo)
+                if session.puzzle.kind.usesNumberPad {
+                    Button("Erase") { enter(nil) }.disabled(controlsLocked || selected == nil)
+                    Button(notes ? "Notes on" : "Notes") { notes.toggle() }.accessibilityAddTraits(notes ? .isSelected : []).disabled(controlsLocked)
+                }
+                if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
+                Button("Restart") { restarting = true }.disabled(controlsLocked)
+            }.buttonStyle(.bordered)
+            rules(session.puzzle.kind)
+        }
+    }
+    private func displayedPieces(_ pieces: [[GridPoint]]) -> [[GridPoint]] {
+        pieces.enumerated().map { index, cells in
+            guard index + 1 == brush else { return cells }
+            let rotated = cells.map { point -> GridPoint in
+                var r = point.row, c = shapeFlipped ? -point.column : point.column
+                for _ in 0..<shapeRotation { let old = r; r = c; c = -old }
+                return GridPoint(r, c)
+            }
+            let minR = rotated.map(\.row).min() ?? 0, minC = rotated.map(\.column).min() ?? 0
+            return rotated.map { GridPoint($0.row - minR, $0.column - minC) }
+        }
+    }
+    private func clearTools() { selected = nil; notes = false; brush = 1; shapeRotation = 0; shapeFlipped = false; paintCells = []; paintValue = nil; mazeGesture = nil }
+    private func enter(_ value: Int?) {
+        guard let selected, !controlsLocked else { return }
+        if notes, let value { store.perform(.note(cell: selected, value: value)) }
+        else { store.perform(.set(cell: selected, value: value)) }
+    }
+    private func tap(_ cell: Int) {
+        guard !controlsLocked, let session = store.session, session.entries.indices.contains(cell) || session.puzzle.kind.isMoveBased else { return }
+        let kind = session.puzzle.kind
+        if kind.isMoveBased {
+            let legal = session.legalMoves, direct = legal.first { $0.from == cell && $0.to == cell }
+            let arrivals = legal.filter { $0.to == cell }
+            if let move = direct ?? legal.first(where: { $0.from == selected && $0.to == cell }) ?? (kind == .pegSolitaire && selected == nil && arrivals.count == 1 ? arrivals.first : nil) {
+                selected = nil; store.perform(.move(move))
+            } else { selected = selected == cell ? nil : (legal.contains { $0.from == cell } ? cell : nil) }
+        } else if kind.usesNumberPad { if !session.isGiven(cell) { selected = cell } }
+        else if kind != .maze && !session.isGiven(cell) {
+            let old = session.entries[cell]
+            let value: Int? = kind == .mapColouring ? (old == brush ? nil : brush) : (old == nil ? 1 : old == 1 ? 0 : nil)
+            store.perform(.set(cell: cell, value: value))
+        }
+    }
+    private func collectPaint(_ cell: Int, first: Bool) {
+        guard !controlsLocked, let session = store.session, session.entries.indices.contains(cell), !session.isGiven(cell) else { return }
+        if first || paintCells.isEmpty { paintCells = []; paintValue = session.entries[cell] == brush ? nil : brush }
+        if !paintCells.contains(cell) { paintCells.append(cell) }
+    }
+    private func endPaint() {
+        let cells = paintCells, value = paintValue
+        paintCells = []; paintValue = nil
+        if !cells.isEmpty, !controlsLocked { store.perform(.paint(cells: cells, value: value)) }
+    }
+}

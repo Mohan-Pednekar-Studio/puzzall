@@ -1,0 +1,71 @@
+import Foundation
+import Observation
+import PuzzleCore
+
+/// Owns only the public local solo file. A corrupt/foreign file is preserved,
+/// never interpreted as a full Dev profile or silently replaced.
+@MainActor @Observable
+final class PublicSoloStore {
+    static let namespace = "puzzall.native.solo.v1"
+    private var progress: LocalSoloProgress?
+    private let file: URL?
+    private var lastSaved: Data?
+    private(set) var blocked = false
+    private(set) var busy = false
+    private(set) var error: String?
+    private(set) var gestureVersion = UUID()
+    var session: GameSession? { progress?.session }
+    var solved: Int { progress?.solved ?? 0 }
+
+    init(file: URL? = nil) {
+        self.file = file ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("PuzzallPublicSolo", isDirectory: true).appendingPathComponent("save-v1.json")
+        guard let file = self.file else { blocked = true; error = "Local storage is unavailable."; return }
+        do {
+            if FileManager.default.fileExists(atPath: file.path) {
+                let bytes = try Data(contentsOf: file, options: .mappedIfSafe)
+                let restored = try LocalSoloProgress.restore(bytes, namespace: Self.namespace)
+                lastSaved = bytes; progress = restored
+            } else { progress = try LocalSoloProgress(namespace: Self.namespace) }
+        } catch { blocked = true; self.error = "Local progress could not be opened. Its existing file is unchanged." }
+    }
+
+    private func commit(_ next: LocalSoloProgress) -> Bool {
+        guard !blocked, let file else { return false }
+        do {
+            let actual: Data? = FileManager.default.fileExists(atPath: file.path) ? try Data(contentsOf: file, options: .mappedIfSafe) : nil
+            guard actual == lastSaved else { blocked = true; error = "Local progress changed in another window. Reopen the app."; return false }
+            let bytes = try next.encoded()
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try bytes.write(to: file, options: .atomic)
+            lastSaved = bytes; progress = next; error = nil; gestureVersion = UUID()
+            return true
+        } catch { blocked = true; self.error = "Progress could not be saved. Reopen the app; previous progress was not replaced."; return false }
+    }
+    func start(kind: PuzzleKind, difficulty: Difficulty) async -> Bool {
+        guard !blocked, !busy, let previous = progress else { return false }
+        busy = true; error = nil
+        defer { busy = false }
+        let seed = UInt64.random(in: UInt64.min...UInt64.max)
+        // Calibration can examine many candidates. Do not block UI while generating.
+        let next = await Task.detached(priority: .userInitiated) { () -> LocalSoloProgress? in
+            var candidate = previous
+            do { try candidate.start(kind: kind, difficulty: difficulty, seed: seed); return candidate }
+            catch { return nil }
+        }.value
+        guard !Task.isCancelled else { return false }
+        guard let next else { error = "No puzzle available at this level. Try again."; return false }
+        return commit(next)
+    }
+    @discardableResult func perform(_ action: CanonicalBoardAction) -> Bool {
+        guard !blocked, !busy, var next = progress else { return false }
+        do { try next.apply(action); return commit(next) }
+        catch LocalSoloProgress.Failure.limitReached { self.error = "This puzzle has reached its local save limit."; return false }
+        catch { self.error = "That move is unavailable."; return false }
+    }
+    @discardableResult func restart() -> Bool {
+        guard !blocked, !busy, var next = progress else { return false }
+        do { try next.restart(); return commit(next) }
+        catch { self.error = "Restart unavailable."; return false }
+    }
+}
