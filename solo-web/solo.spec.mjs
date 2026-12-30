@@ -5,7 +5,7 @@ async function open(page,url='/web/'){await page.goto(url);await dismissNotice(p
 function solve(cells,n){const answer=[...cells],box=Math.sqrt(n);if(!Number.isInteger(box))throw Error('Unsupported Sudoku shape');function fill(){const i=answer.indexOf(0);if(i===-1)return true;const row=Math.floor(i/n),col=i%n;for(let v=1;v<=n;v++){let ok=true;for(let j=0;j<n;j++){if(answer[row*n+j]===v||answer[j*n+col]===v||answer[(Math.floor(row/box)*box+Math.floor(j/box))*n+Math.floor(col/box)*box+j%box]===v){ok=false;break}}if(!ok)continue;answer[i]=v;if(fill())return true;answer[i]=0}return false}if(!fill())throw Error('No Sudoku solution from visible clues');return answer}
 test('actual released catalogue and calibrated Sudoku, accepted actions, reload and completion',async({page})=>{
  const external=[],errors=[];page.on('request',r=>{if(!r.url().startsWith('http://127.0.0.1:4183/'))external.push(r.url())});page.on('pageerror',e=>errors.push(String(e)))
- await open(page);await expect(page.getByLabel('Puzzle',{exact:true}).locator('option')).toHaveCount(23)
+ await open(page,'/');expect(new URL(page.url()).pathname).toBe('/web/');await expect(page.getByLabel('Puzzle',{exact:true}).locator('option')).toHaveCount(23)
  await expect(page.getByLabel('Puzzle',{exact:true}).locator('option[value="slidingTiles"]')).toHaveCount(0)
  await page.getByLabel('Puzzle',{exact:true}).selectOption('sudoku');await expect(page.getByLabel('Difficulty').locator('option')).toHaveText(['Lunar','Solar','Stellar'])
  await page.getByLabel('Difficulty').selectOption('beginner');await page.getByRole('button',{name:'Play',exact:true}).click();await expect(page.getByRole('group',{name:'Sudoku board'})).toBeVisible({timeout:90000})

@@ -1,0 +1,72 @@
+name: Puzzall solo web production
+on:
+  workflow_run:
+    workflows: [CI, CodeQL]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: solo-web-production-${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: false
+jobs:
+  gate:
+    # Never execute artifact/source from a PR in the privileged publisher. The
+    # only source checkout is the actual default-branch SHA in this workflow.
+    if: ${{ github.repository == 'Mohan-Pednekar-Studio/puzzall' && github.repository_id == '1504612837' && github.ref == 'refs/heads/main' && vars.PUZZALL_PUBLIC_WEB_PRODUCTION_READY == 'true' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.id == 1504612837)) }}
+    runs-on: ubuntu-latest
+    outputs:
+      eligible: ${{ steps.gate.outputs.eligible }}
+      source_sha: ${{ steps.gate.outputs.source_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: gate
+        env:
+          EXPECTED_SOURCE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node solo-web/production-gate.mjs
+  prove:
+    needs: gate
+    if: ${{ needs.gate.outputs.eligible == 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/solo-web-proof.yml
+    with:
+      source_sha: ${{ needs.gate.outputs.source_sha }}
+  publish:
+    needs: [gate, prove]
+    if: ${{ needs.gate.outputs.eligible == 'true' && needs.prove.result == 'success' && vars.PUZZALL_PUBLIC_WEB_PRODUCTION_READY == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.source_sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: puzzall-solo-public-candidate-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/puzzall-solo-candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: puzzall-solo-browser-proof-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/puzzall-solo-proof
+      - name: Verify exact tested bytes and fast-forward only web-production
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EXPECTED_SOURCE_SHA: ${{ needs.gate.outputs.source_sha }}
+        run: bash solo-web/publish-production.sh "$RUNNER_TEMP/puzzall-solo-candidate" "$RUNNER_TEMP/puzzall-solo-proof/browser-proof.json"
