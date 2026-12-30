@@ -1,0 +1,49 @@
+name: Puzzall solo web proof
+on:
+  pull_request:
+    paths: ['solo-web/**', 'release-features.json', 'PuzzleCore/**', 'web/boards.js', 'web/style.css', 'web/wasm-payload.js', 'web/pack-wasm.mjs', 'web/embed-resources.mjs', 'web/brand/**', 'site/brand/wordmark-dark.svg', '.github/workflows/solo-web-proof.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: solo-web-proof-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: swift:6.4.4-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install exact matching WASM SDK
+        run: swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
+      - run: bash solo-web/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: puzzall-solo-public-candidate
+          path: solo-web/site
+          if-no-files-found: error
+  browser:
+    needs: build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: solo-web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: puzzall-solo-public-candidate
+          path: solo-web/site
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm test
