@@ -73,10 +73,10 @@ struct BrandLoadingView: View {
         GeometryReader { proxy in
             let wide = proxy.size.width >= 1.2 * proxy.size.height
             let heightShare: CGFloat = wide
-                ? (dynamicTypeSize.isAccessibilitySize ? 0.54 : 0.72)
-                : (dynamicTypeSize.isAccessibilitySize ? 0.40 : 0.52)
-            let widthShare: CGFloat = wide ? 0.43 : 0.72
-            let wordmarkWidth = min(wide ? 420 : 380, proxy.size.width * widthShare, proxy.size.height * heightShare)
+                ? (dynamicTypeSize.isAccessibilitySize ? 0.62 : 0.90)
+                : (dynamicTypeSize.isAccessibilitySize ? 0.48 : 0.62)
+            let widthShare: CGFloat = wide ? 0.50 : 0.84
+            let wordmarkWidth = min(wide ? 470 : 440, proxy.size.width * widthShare, proxy.size.height * heightShare)
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
                 TimelineView(.animation(minimumInterval: 1.0 / 60,
@@ -85,7 +85,7 @@ struct BrandLoadingView: View {
                     let pulse = introCompleted && waiting && !reduceMotion
                         ? (sin(context.date.timeIntervalSinceReferenceDate * .pi / 1.2) + 1) / 2 : 0
                     BrandLockup(reveal: reveal, glow: pulse, wordmarkWidth: wordmarkWidth, wide: wide)
-                        .frame(width: wordmarkWidth * (wide ? 1.96 : 1.04))
+                        .frame(width: wordmarkWidth * (wide ? 1.598 : 1))
                 }
                 Text(status)
                     .font(.footnote.weight(.medium))
@@ -184,13 +184,13 @@ private struct BrandLockup: View {
     var body: some View {
         Group {
             if wide {
-                HStack(spacing: -wordmarkWidth * 0.08) {
-                    // Transparent mark padding biases its optical center up
-                    // and the group right. Align the actual glyphs instead.
-                    mark.offset(y: wordmarkWidth * 0.046)
+                HStack(spacing: -wordmarkWidth * 0.12) {
+                    // Align optical centers of the painted mark and Puzzall
+                    // lettering, not their transparent canvas edges.
+                    mark.offset(y: wordmarkWidth * 0.015)
                     lettering
                 }
-                .offset(x: -wordmarkWidth * 0.075)
+                .offset(x: wordmarkWidth * 0.023, y: wordmarkWidth * 0.008)
             } else {
                 VStack(spacing: 0) {
                     mark
@@ -212,7 +212,7 @@ private struct BrandLockup: View {
             Image("BrandMark").resizable().scaledToFit().opacity(finalBlend)
         }
         .aspectRatio(1, contentMode: .fit)
-        .frame(width: wordmarkWidth * 1.04)
+        .frame(width: wordmarkWidth * 0.718)
         .brandLaunchFrame(.mark)
         .shadow(color: Color(red: 0.41, green: 0.71, blue: 1).opacity(0.28 + glow * 0.12),
                 radius: 12 + glow * 6)

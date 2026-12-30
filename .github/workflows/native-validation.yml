@@ -44,7 +44,7 @@ jobs:
           test "$DEV_GROUP" = 'Puzzall Dev'
           test "$NIGHTLY_GROUP" = 'Puzzall Nightly'
       - id: admit
-        uses: mohanpednekar/.github/actions/mac-admission@9181459f7a64eedcdef1e5236ccee9e332a63e35
+        uses: mohanpednekar/.github/actions/mac-admission@28c429df3bd368def86c594193d63f931a72eedf
         with:
           queue-id: ${{ inputs.queue_id }}
           expected-sha: ${{ inputs.expected_sha }}

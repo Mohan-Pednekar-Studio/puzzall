@@ -43,7 +43,7 @@ test('new release and native entrypoints fail closed before external cutover',()
     const workflow=read('.github/workflows/'+name+'.yml')
     assert.ok(workflow.includes('case "$GITHUB_REPOSITORY" in mohanpednekar/puzzall|Mohan-Pednekar-Studio/puzzall) ;; *) exit 1 ;; esac'))
     assert.ok(workflow.includes('test "$GITHUB_REPOSITORY_ID" = \'1504612837\''))
-    assert.match(workflow,/actions\/mac-admission@9181459f7a64eedcdef1e5236ccee9e332a63e35/)
+    assert.match(workflow,/actions\/mac-admission@28c429df3bd368def86c594193d63f931a72eedf/)
     if(['testflight','native-validation'].includes(name)){
       assert.match(workflow,/test "\$APP_BUNDLE" = com\.mohanpednekar\.puzzall[\s\S]*test "\$DEV_GROUP" = 'Puzzall Dev'/)
       assert.match(workflow,/jq -e [^\n]+appStoreConnectId[^\n]+tools\/app-identity\.json/)
