@@ -198,6 +198,8 @@ final class MessagesModel {
         clear()
         screen = .match(match)
         // A bubble that already carries this player's time has nothing left to restore.
+        // Such a bubble was sent, even if Messages never said so.
+        if match.result(of: me) != nil { forgetDraft(match.id) }
         guard match.result(of: me) == nil, let run,
               run.match.puzzle == match.puzzle, run.match.creator == match.creator else { return }
         session = run.session

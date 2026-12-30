@@ -43,12 +43,11 @@ final class MessagesViewController: MSMessagesAppViewController {
 
     private func insert(_ match: FriendMatch, image: UIImage?) async -> Bool {
         guard let conversation = activeConversation, let url = MatchLink.url(for: match) else { return false }
-        // Answering in the same session replaces that bubble; a new puzzle gets its own, and so
-        // does a second answer in a group, so it doesn't write over the first.
+        // Answering one friend replaces their bubble. A new puzzle gets its own, and so does every
+        // answer in a group, so nobody's result is written over.
         let selected = conversation.selectedMessage
-        let answers = selected?.url.map { url in
-            MatchLink.peek(url) == match.id && MatchLink.responder(url).map { $0 == match.responder } ?? true
-        } ?? false
+        let answers = conversation.remoteParticipantIdentifiers.count == 1
+            && selected?.url.flatMap { MatchLink.peek($0) } == match.id
         let message = MSMessage(session: (answers ? selected?.session : nil) ?? MSSession())
         let layout = MSMessageTemplateLayout()
         layout.image = image
