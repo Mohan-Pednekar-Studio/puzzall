@@ -1,0 +1,178 @@
+{
+  "schema": 1,
+  "profile": "solo-v1",
+  "candidate": {
+    "schema": 1,
+    "profile": "solo-v1",
+    "identity": {
+      "repository": "Mohan-Pednekar-Studio/puzzall",
+      "repositoryId": 1504612837,
+      "sourceSha": "07ec14bdbe9f96044b03272fe4a4035aa658f9fc",
+      "runId": 52816824211,
+      "attempt": 1
+    },
+    "files": [
+      {
+        "path": "_headers",
+        "bytes": 465,
+        "sha256": "12f5895487430839620210afdc70b17177b01ced169f7959573864109e18aa1c"
+      },
+      {
+        "path": "_redirects",
+        "bytes": 12,
+        "sha256": "b789959ee101c36007493bbcc7e6ab0c7a93521963616badeeb1ad5c184a686a"
+      },
+      {
+        "path": "web/app.js",
+        "bytes": 10687,
+        "sha256": "b7d36b80eb3fc786c70a3c3f6f348d2822466298718cdbf8933d5d729f1d9720"
+      },
+      {
+        "path": "web/board.css",
+        "bytes": 6104,
+        "sha256": "ab2d435155c2218930102a9a76e2412c436d7a7dabe4642782b22ed113b55c99"
+      },
+      {
+        "path": "web/boards.js",
+        "bytes": 9945,
+        "sha256": "f90812c5f95a44f1d20f97119a5718d0be2d71587ab030eaece5d777213ee280"
+      },
+      {
+        "path": "web/brand-license.txt",
+        "bytes": 4400,
+        "sha256": "861d64229728cd65a98d119612c12769582574d1a092f0b63c8b0fd474e7065f"
+      },
+      {
+        "path": "web/engine/bridge-js.js",
+        "bytes": 18744,
+        "sha256": "b268dfdef2098bd5f8dbee3a94fe0abd25ffbc0fae71c6612b8931ecfb6a49d0"
+      },
+      {
+        "path": "web/engine/index.js",
+        "bytes": 860,
+        "sha256": "d58e2436590b2ae29452f3e80c3c414f530f87a9fa1328f2241999f9ce403f06"
+      },
+      {
+        "path": "web/engine/instantiate.js",
+        "bytes": 3057,
+        "sha256": "774ec9e8dcdb9f33e8169df0132b057f8bbf6a13a07b90d04a7fc12829e8de8e"
+      },
+      {
+        "path": "web/engine/payload-000.bin",
+        "bytes": 23932658,
+        "sha256": "b070ae9ac15fd3a5bdfab403aa1012c151b04db4899b53459629eebbd78020c4"
+      },
+      {
+        "path": "web/engine/platforms/browser.js",
+        "bytes": 1118,
+        "sha256": "7f829a2f4839dfe24ca8e2692358f3dffd0fe7b97889e9c08bfad30e7aea7767"
+      },
+      {
+        "path": "web/engine/platforms/browser.worker.js",
+        "bytes": 621,
+        "sha256": "5cf73217888d7f80a58d10568f924bb97d2d8840bf1b31ab89df6ddaf790f686"
+      },
+      {
+        "path": "web/engine/platforms/node.js",
+        "bytes": 3109,
+        "sha256": "5cff308fc8d64cff7c31f8c3e17baab7d44cbd09d0e0f8f26e8ff56b29679fa5"
+      },
+      {
+        "path": "web/engine/runtime.js",
+        "bytes": 45006,
+        "sha256": "523de5d094d571f25001d7c79cd4fa30be5db9208e7fb777464290a74e0ef868"
+      },
+      {
+        "path": "web/engine/vendor/browser_wasi_shim/dist/debug.js",
+        "bytes": 414,
+        "sha256": "a91848ee180529e2a60c05dfb9584cad19cd4e1c6f391fdb76a938bcae4c0328"
+      },
+      {
+        "path": "web/engine/vendor/browser_wasi_shim/dist/fd.js",
+        "bytes": 1776,
+        "sha256": "c15cdb56ab9f88b0de0197aee6e67c47fb4baf56c62b78357f0b3dcb843c96ff"
+      },
+      {
+        "path": "web/engine/vendor/browser_wasi_shim/dist/fs_mem.js",
+        "bytes": 11915,
+        "sha256": "7cdfdd5634807c5aa1bfe5ebda703bee0209128528b3150a03030fbe4e344fba"
+      },
+      {
+        "path": "web/engine/vendor/browser_wasi_shim/dist/fs_opfs.js",
+        "bytes": 2235,
+        "sha256": "fbfedac5731817063421f69b40af9ed72dc700ac8e6b452461582d804bb2299e"
+      },
+      {
+        "path": "web/engine/vendor/browser_wasi_shim/dist/index.js",
+        "bytes": 316,
+        "sha256": "7e2fd52ee3f728bb0b1d6e449724e0f13e3d586bb25bde6e02a66366175b5605"
+      },
+      {
+        "path": "web/engine/vendor/browser_wasi_shim/dist/strace.js",
+        "bytes": 318,
+        "sha256": "ece435d3784d928d02bff4d015b7cb686f8c06de8536ff9f8ebc38a8f403a3be"
+      },
+      {
+        "path": "web/engine/vendor/browser_wasi_shim/dist/wasi.js",
+        "bytes": 15225,
+        "sha256": "70ee1f86ca95ac0783d97e081163905f05f288085647cea9ff9d296308e4944b"
+      },
+      {
+        "path": "web/engine/vendor/browser_wasi_shim/dist/wasi_defs.js",
+        "bytes": 8374,
+        "sha256": "23dd11802b72ce94c1aa60cbe1d645a9cd3b20988e649d528f598c46f30a4701"
+      },
+      {
+        "path": "web/engine/wasm-payload.json",
+        "bytes": 340,
+        "sha256": "a9dfbf9ae69599cd08ed243250b17c380b51bd0ce0771b8e320b90face991e2e"
+      },
+      {
+        "path": "web/icon-32.png",
+        "bytes": 1628,
+        "sha256": "6b01508c306a69cd2543a50648aad04f61731641478f0a9d163ef1b716b7e2e8"
+      },
+      {
+        "path": "web/index.html",
+        "bytes": 2625,
+        "sha256": "bc72043df00075715365303ed4ea1c8f416e4c694e19d872f173a2cd66e71a98"
+      },
+      {
+        "path": "web/release-features.json",
+        "bytes": 745,
+        "sha256": "eaf5d48f88b9dfdeed613944c0f476bf87c25b3a91ecd216458e15faedcc5e97"
+      },
+      {
+        "path": "web/solo.css",
+        "bytes": 2520,
+        "sha256": "9acb454a8fbf906de4c5b3a36cc79050e0d77ffab8c835e837045acc4a3f61b2"
+      },
+      {
+        "path": "web/wasm-payload.js",
+        "bytes": 3840,
+        "sha256": "542276c14f1a64c5b75efee03bbea831c31900608155c0581d1c416dd81fdedf"
+      },
+      {
+        "path": "web/wordmark-dark.svg",
+        "bytes": 19182,
+        "sha256": "f619bbbc996d5d5b02f2c35ee2a52eb02a62b8784d7eccd581c3e16b7ed2b4b7"
+      }
+    ]
+  },
+  "browser": {
+    "schema": 1,
+    "identity": {
+      "repository": "Mohan-Pednekar-Studio/puzzall",
+      "repositoryId": 1504612837,
+      "sourceSha": "07ec14bdbe9f96044b03272fe4a4035aa658f9fc",
+      "runId": 52816824211,
+      "attempt": 1
+    },
+    "candidateSha256": "625eca35eedf369211b9706aa4b88853576fb2d8a751650ed8e645c0ec9513ef",
+    "projects": [
+      "chromium",
+      "webkit"
+    ],
+    "passed": true
+  }
+}
