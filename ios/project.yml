@@ -225,6 +225,8 @@ targets:
     info:
       path: PentaStellarMessages/Info.plist
       properties:
+        # XcodeGen adds this to a plain app extension, not to a Messages one.
+        CFBundlePackageType: "XPC!"
         CFBundleDisplayName: PentaStellar
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)

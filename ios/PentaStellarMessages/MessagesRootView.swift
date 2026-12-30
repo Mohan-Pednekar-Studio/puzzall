@@ -38,6 +38,15 @@ struct MessagesRootView: View {
 
     @ViewBuilder
     private var content: some View {
+        if model.loading {
+            ProgressView()
+        } else {
+            screen
+        }
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         switch model.screen {
         case .compose: compose
         case .match(let match): game(match)
@@ -143,7 +152,8 @@ struct MessagesRootView: View {
     private func headline(_ match: FriendMatch) -> String {
         guard match.isFinished else { return "Waiting for your friend" }
         guard let winner = match.winner else {
-            return match.creatorResult == nil ? "They've played it" : "No winner"
+            guard match.creatorResult == nil else { return "No winner" }
+            return match.responder.map(model.isMe) == true ? "You've played it" : "They've played it"
         }
         return model.isMe(winner) ? "You won" : "They won"
     }

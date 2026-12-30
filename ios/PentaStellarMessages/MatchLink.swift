@@ -12,11 +12,32 @@ enum MatchLink {
         return parts.url
     }
 
-    /// Nil for anything that isn't a well-formed match.
+    /// Nil for anything that isn't a well-formed match. It builds the puzzle to check it, so
+    /// call it off the main thread.
     static func match(from url: URL) -> FriendMatch? {
-        guard let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-            .queryItems?.first(where: { $0.name == "g" })?.value else { return nil }
-        return try? FriendMatch.decode(urlValue: value)
+        value(in: url).flatMap { try? FriendMatch.decode(urlValue: $0) }
+    }
+
+    /// Which match a bubble carries and who has answered it, read without building the puzzle.
+    /// Only for comparing bubbles: nothing in it is checked.
+    static func peek(_ url: URL) -> UUID? { fields(url)?.id }
+
+    static func responder(_ url: URL) -> String? { fields(url)?.responder }
+
+    private struct Fields: Decodable {
+        let id: UUID
+        let responder: String?
+    }
+
+    private static func value(in url: URL) -> String? {
+        URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "g" }?.value
+    }
+
+    private static func fields(_ url: URL) -> Fields? {
+        guard var base64 = value(in: url)?.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/"),
+              base64.utf8.count <= 8192 else { return nil }
+        base64 += String(repeating: "=", count: (4 - base64.count % 4) % 4)
+        return Data(base64Encoded: base64).flatMap { try? JSONDecoder().decode(Fields.self, from: $0) }
     }
 
     static func caption(for match: FriendMatch) -> String {

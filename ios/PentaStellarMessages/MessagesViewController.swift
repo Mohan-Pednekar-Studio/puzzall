@@ -36,11 +36,19 @@ final class MessagesViewController: MSMessagesAppViewController {
         model.isExpanded = presentationStyle == .expanded
     }
 
+    override func didStartSending(_ message: MSMessage, conversation: MSConversation) {
+        super.didStartSending(message, conversation: conversation)
+        if let url = message.url { model.sent(url) }
+    }
+
     private func insert(_ match: FriendMatch, image: UIImage?) async -> Bool {
         guard let conversation = activeConversation, let url = MatchLink.url(for: match) else { return false }
-        // Answering in the same session replaces that bubble; a new puzzle gets its own.
+        // Answering in the same session replaces that bubble; a new puzzle gets its own, and so
+        // does a second answer in a group, so it doesn't write over the first.
         let selected = conversation.selectedMessage
-        let answers = selected?.url.flatMap { MatchLink.match(from: $0) }?.id == match.id
+        let answers = selected?.url.map { url in
+            MatchLink.peek(url) == match.id && MatchLink.responder(url).map { $0 == match.responder } ?? true
+        } ?? false
         let message = MSMessage(session: (answers ? selected?.session : nil) ?? MSSession())
         let layout = MSMessageTemplateLayout()
         layout.image = image

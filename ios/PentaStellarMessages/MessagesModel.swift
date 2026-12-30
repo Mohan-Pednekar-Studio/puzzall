@@ -25,6 +25,7 @@ final class MessagesModel {
     private(set) var session: GameSession?
     private(set) var result: FriendMatch.Result?
     private(set) var building = false
+    private(set) var loading = false
     private(set) var failed = false
     var input = BoardInput()
     var isExpanded = false
@@ -35,6 +36,8 @@ final class MessagesModel {
     @ObservationIgnored var insert: (FriendMatch, UIImage?) async -> Bool = { _, _ in false }
     @ObservationIgnored private var me = ""
     @ObservationIgnored private var started: Date?
+    /// Counts bubbles opened, so a slow check of an earlier one is dropped.
+    @ObservationIgnored private var opened = 0
     @ObservationIgnored private let defaults = UserDefaults.standard
 
     private static func key(_ id: UUID) -> String { "pentastellar.messages.run.\(id.uuidString)" }
@@ -65,7 +68,9 @@ final class MessagesModel {
     func open(_ url: URL?, me: String) {
         self.me = me
         failed = false
+        opened += 1
         guard let url else {
+            loading = false
             // Keep a game in progress; otherwise bring back an unsent run or offer a new one.
             guard session == nil else { return }
             screen = .compose
@@ -75,16 +80,25 @@ final class MessagesModel {
             }
             return
         }
-        guard let match = MatchLink.match(from: url), match.mode == .race else {
-            clear()
-            screen = .unsupported
-            return
+        // Checking a bubble builds its puzzle.
+        let ticket = opened
+        loading = true
+        Task {
+            let match = await Task.detached { MatchLink.match(from: url) }.value
+            guard ticket == opened else { return }
+            loading = false
+            guard let match, match.mode == .race else {
+                clear()
+                screen = .unsupported
+                return
+            }
+            show(match)
         }
-        show(match)
     }
 
     func newPuzzle() {
-        defaults.removeObject(forKey: Self.draftKey)
+        // Only giving up one's own run forgets it; leaving a friend's bubble doesn't.
+        if let match { forgetDraft(match.id) }
         clear()
         screen = .compose
     }
@@ -124,7 +138,7 @@ final class MessagesModel {
 
     func tick() {
         guard let started, var next = session, !next.completed, result == nil else { return }
-        next.elapsed = Date.now.timeIntervalSince(started)
+        next.elapsed = max(0, Date.now.timeIntervalSince(started))
         session = next
     }
 
@@ -154,12 +168,25 @@ final class MessagesModel {
         failed = false
         Task {
             if await insert(match, image ?? BubbleArt.image(for: match.puzzle.kind)) {
-                defaults.removeObject(forKey: Self.draftKey)
+                Haptics.shared.play(.confirm)
                 if result == nil { screen = .compose }
             } else {
                 failed = true
             }
         }
+    }
+
+    /// The bubble left the input field. Only now is an unsent run safe to let go.
+    func sent(_ url: URL) {
+        guard let sent = MatchLink.peek(url) else { return }
+        forgetDraft(sent)
+        guard match?.id == sent, result != nil else { return }
+        clear()
+        screen = .compose
+    }
+
+    private func forgetDraft(_ id: UUID) {
+        if defaults.string(forKey: Self.draftKey) == id.uuidString { defaults.removeObject(forKey: Self.draftKey) }
     }
 
     private func saved(_ id: UUID) -> Run? {
@@ -181,7 +208,7 @@ final class MessagesModel {
 
     private func end(solved: Bool) {
         guard let session, result == nil else { return }
-        let seconds = min(Int(session.effectiveElapsed.rounded()), FriendMatch.seconds.upperBound)
+        let seconds = min(max(0, Int(session.effectiveElapsed.rounded())), FriendMatch.seconds.upperBound)
         result = FriendMatch.Result(seconds: seconds, solved: solved)
         keep()
     }
