@@ -21,6 +21,8 @@ test('isolated bridge uses real shared released catalogue, calibrated admission 
  const app=read('solo-web/app.js');assert.match(app,/api\.soloNamespace\(\)!==saveKey/);assert.match(app,/puzzall\.web\.solo\.v1/);assert.match(app,/api\.soloRestore\(saved\)/)
  assert.doesNotMatch(app,/\b(?:fetch\(|XMLHttpRequest|WebSocket|serviceWorker|h5-test|rewarded\.js)\b/)
  assert.match(app,/localStorage\.setItem\(saveKey,result\.save\)/);assert.match(app,/localStorage\.getItem\(saveKey\)!==\(saved\|\|null\)/)
+ assert.match(app,/stroke\.points\.length<999/);assert.match(app,/x\.points\.length<1000/);assert.match(app,/mazeDirection\(name,e\.altKey\?'remove':'draw'\)/);assert.match(app,/locale\.region\?\?locale\.maximize\(\)\.region/)
+ const html=read('solo-web/index.html');assert.match(html,/role="status" aria-label="Game status"/);assert.match(html,/<main inert>/);assert.match(html,/This web version is for exploration and testing only\. It may be discontinued after the official App Store and Google Play launch\./);assert.match(html,/Your progress may not transfer to the official apps\./);assert.match(app,/launchNotice\.showModal\(\)/);assert.match(app,/launchNotice\.addEventListener\('close',.*inert=false/);assert.doesNotMatch(read('solo-web/solo.spec.mjs'),/getByRole\('status'\)/)
 })
 test('proof is Linux-only artifact with no write, deploy or existing preview mutation',()=>{
  const wf=read('.github/workflows/solo-web-proof.yml'),build=read('solo-web/build.sh'),stage=read('solo-web/stage.mjs')

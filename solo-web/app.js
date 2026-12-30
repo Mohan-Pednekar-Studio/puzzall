@@ -5,12 +5,17 @@ const $=id=>document.getElementById(id), saveKey='puzzall.web.solo.v1'
 const levels={beginner:'Lunar',easy:'Solar',medium:'Stellar',hard:'Galactic',expert:'Cosmic'}
 let api,catalog=[],model=null,saved='',selected=null,pencil=false,brush=1,pieceTransforms={},stale=false
 const status=text=>{$('status').textContent=text}
+// A document-scoped notice: no persistent acknowledgement, and no SPA route hook.
+const launchNotice=$('launchNotice')
+launchNotice.addEventListener('close',()=>{document.querySelector('main').inert=false},{once:true})
+$('noticeContinue').onclick=()=>launchNotice.close()
+launchNotice.showModal()
 const list=(id,values)=>$(id).replaceChildren(...values.map(text=>{const el=document.createElement('li');el.textContent=text;return el}))
 function options(select,items){select.replaceChildren(...items.map(([value,label])=>new Option(label,value)))}
 function current(){return catalog.find(k=>k.id===$('kind').value)}
 function showLevels(){const k=current();options($('difficulty'),k.levels.map(v=>[v,levels[v]]));list('pickRules',k.rules);$('pickCredit').textContent=k.credit??''}
 function chooseScreen(){ $('game').hidden=true;$('pick').hidden=false;$('return').hidden=!model?.board;status('') }
-function fail(message){stale=true;status(message);for(const el of document.querySelectorAll('button,select'))el.disabled=true}
+function fail(message){stale=true;status(message);for(const el of document.querySelectorAll('main button,main select'))el.disabled=true}
 function apply(raw){
   const previous=saved,result=JSON.parse(raw)
   if(typeof result.save!=='string'||!result.save||!Number.isInteger(result.solved)||result.solved<0)throw Error('Invalid local save or game engine.')
@@ -45,12 +50,24 @@ function render(){
  $('info').textContent=[b.movesLeft!=null?`Moves left ${b.movesLeft}`:'',b.magicConstant!=null?`Target sum ${b.magicConstant}`:''].filter(Boolean).join(' · ')
  $('mazeControls').replaceChildren()
  if(b.kind==='maze'&&selected!=null&&!blocked){
-   for(const [name,delta,bit] of [['north',-b.size,1],['east',1,2],['south',b.size,4],['west',-1,8]]){
-     const to=selected+delta;if(!(b.layout[selected]&bit)||to<0||to>=b.size*b.size||(bit===2&&selected%b.size===b.size-1)||(bit===8&&selected%b.size===0))continue
-     const edge={from:Math.min(selected,to),to:Math.max(selected,to)},drawn=b.mazeEdges.some(e=>e.from===edge.from&&e.to===edge.to)
-     const control=document.createElement('button');control.textContent=(drawn?'Remove ':'Draw ')+name;control.onclick=()=>{if(command(drawn?'mazeRemove':'mazeDraw',drawn?{edge}:{cells:[selected,to]},false)){selected=to;render();focusCell()}};$('mazeControls').append(control)
+   for(const name of ['north','east','south','west']){
+     const next=mazeTarget(name);if(!next)continue
+     const control=document.createElement('button');control.textContent=(next.drawn?'Remove ':'Draw ')+name;control.onclick=()=>mazeDirection(name,next.drawn?'remove':'draw');$('mazeControls').append(control)
    }
  }
+
+}
+function mazeTarget(name){
+ const b=model?.board;if(!b||b.kind!=='maze'||selected==null||b.completed||stale)return null
+ const direction={north:[-b.size,1],east:[1,2],south:[b.size,4],west:[-1,8]}[name];if(!direction)return null
+ const [delta,bit]=direction,to=selected+delta;if(!(b.layout[selected]&bit)||to<0||to>=b.size*b.size||(bit===2&&selected%b.size===b.size-1)||(bit===8&&selected%b.size===0))return null
+ const edge={from:Math.min(selected,to),to:Math.max(selected,to)},drawn=b.mazeEdges.some(e=>e.from===edge.from&&e.to===edge.to)
+ return {to,edge,drawn}
+}
+function mazeDirection(name,action){
+ const next=mazeTarget(name);if(!next||next.drawn!==(action==='remove'))return false
+ if(!command(next.drawn?'mazeRemove':'mazeDraw',next.drawn?{edge:next.edge}:{cells:[selected,next.to]},false))return false
+ selected=next.to;render();focusCell();return true
 }
 function focusCell(){if(selected!=null)$('board').querySelector(`[data-cell="${selected}"]`)?.focus()}
 function choose(i){const b=model.board;if(stale||b.completed)return
@@ -68,11 +85,11 @@ function mazePoint(e){const r=board.getBoundingClientRect(),n=model.board.size;r
 board.addEventListener('pointerdown',e=>{const b=model?.board;if(!b||stale||b.completed||e.button!==0||!['maze','nonogram','shapeFit'].includes(b.kind))return;const cell=cellAt(e);if(cell==null)return
  stroke={pointer:e.pointerId,x:e.clientX,y:e.clientY,cells:new Set([cell]),points:[mazePoint(e)],maze:b.kind==='maze',value:b.entries[cell]===brush?null:brush,moved:false};board.setPointerCapture(e.pointerId)})
 board.addEventListener('pointermove',e=>{if(stroke?.pointer!==e.pointerId)return;if(Math.hypot(e.clientX-stroke.x,e.clientY-stroke.y)>5)stroke.moved=true
- if(stroke.maze){if(stroke.points.length<4096)stroke.points.push(mazePoint(e))}else{const i=cellAt(e);if(i!=null){stroke.cells.add(i);board.querySelector(`[data-cell="${i}"]`)?.classList.add('stroke-preview')}}})
+ if(stroke.maze){if(stroke.points.length<999)stroke.points.push(mazePoint(e))}else{const i=cellAt(e);if(i!=null){stroke.cells.add(i);board.querySelector(`[data-cell="${i}"]`)?.classList.add('stroke-preview')}}})
 board.addEventListener('pointerup',e=>{if(stroke?.pointer!==e.pointerId)return;const x=stroke;stroke=null;if(board.hasPointerCapture(e.pointerId))board.releasePointerCapture(e.pointerId)
  suppress=true;setTimeout(()=>{suppress=false},0)
  if(!x.moved){choose([...x.cells][0]);return}
- if(x.maze){x.points.push(mazePoint(e));command('mazeStroke',{points:x.points})}else{const i=cellAt(e);if(i!=null)x.cells.add(i);command('paint',{cells:[...x.cells],value:x.value})}render()})
+ if(x.maze){if(x.points.length<1000)x.points.push(mazePoint(e));command('mazeStroke',{points:x.points})}else{const i=cellAt(e);if(i!=null)x.cells.add(i);command('paint',{cells:[...x.cells],value:x.value})}render()})
 board.addEventListener('pointercancel',()=>{stroke=null;render()})
 board.addEventListener('lostpointercapture',()=>{if(stroke){stroke=null;render()}})
 board.addEventListener('click',e=>{if(suppress&&e.detail>0){e.preventDefault();e.stopImmediatePropagation()}},true)
@@ -83,12 +100,12 @@ $('restart').onclick=()=>{if(confirm('Restart this puzzle and discard its curren
 $('undo').onclick=()=>command('undo');$('erase').onclick=()=>move(null);$('notes').onclick=()=>{pencil=!pencil;render()}
 $('rotate').onclick=()=>{const x=pieceTransforms[brush]??{turn:0,flip:false};pieceTransforms[brush]={...x,turn:(x.turn+1)%4};render()}
 $('flip').onclick=()=>{const x=pieceTransforms[brush]??{turn:0,flip:false};pieceTransforms[brush]={...x,flip:!x.flip};render()}
-document.addEventListener('keydown',e=>{if(stale||$('game').hidden||e.target instanceof HTMLSelectElement||!model?.board?.usesNumberPad)return;const v=Number(e.key);if(model.board.symbols.includes(v)&&e.key!==' '){e.preventDefault();move(v)}else if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();move(null)}})
+document.addEventListener('keydown',e=>{if(stale||$('game').hidden||e.target instanceof HTMLSelectElement||e.target instanceof HTMLInputElement||e.defaultPrevented)return;const b=model?.board;if(!b)return;if(b.kind==='maze'&&board.contains(e.target)&&(e.shiftKey!==e.altKey)){const name={ArrowUp:'north',ArrowRight:'east',ArrowDown:'south',ArrowLeft:'west'}[e.key];if(name){e.preventDefault();mazeDirection(name,e.altKey?'remove':'draw')}return}if(!b.usesNumberPad)return;const v=Number(e.key);if(model.board.symbols.includes(v)&&e.key!==' '){e.preventDefault();move(v)}else if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();move(null)}})
 window.addEventListener('storage',e=>{if(e.key===saveKey||e.key===null)fail('Progress changed in another tab. Reload to continue.')})
 try{
  api=(await init({module:loadWasm(),getImports:()=>({})})).exports
  if(typeof api.soloNamespace!=='function'||api.soloNamespace()!==saveKey)throw Error('Wrong game engine version. Reconnect and reload.')
- let region='';try{region=new Intl.Locale(navigator.language).region??''}catch{}
+ let region='';try{const locale=new Intl.Locale(navigator.language);region=locale.region??locale.maximize().region??''}catch{}
  catalog=JSON.parse(api.soloCatalogue(region));if(!Array.isArray(catalog)||catalog.length!==23||catalog.some(k=>!k.levels.length))throw Error('Incomplete released puzzle catalogue.')
  saved=localStorage.getItem(saveKey)??'';const raw=api.soloRestore(saved)
  if(!apply(raw))throw Error('The local save is unavailable. No progress was overwritten.')
