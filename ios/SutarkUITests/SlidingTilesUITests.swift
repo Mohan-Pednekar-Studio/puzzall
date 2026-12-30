@@ -7,6 +7,7 @@ final class SlidingTilesUITests: XCTestCase {
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-dev-mode", "-test-store", "-reset-test-store", "-sample-dailies", "0"]
         app.launch()
+        app.waitForGameLanding()
         // Dev save selection is intentionally persistent. Establish the
         // actual normal-save baseline through the visible dock, not AX value
         // assumptions or a reset of player progress.

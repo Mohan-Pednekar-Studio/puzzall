@@ -13,6 +13,7 @@ final class NavigationTourTests: XCTestCase {
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-dev-mode", "-sample-dailies", "0", "-test-store", "-reset-test-store"]
         app.launch()
+        app.waitForGameLanding()
         let launcher = app.buttons["dev-mode-button"]
         XCTAssertTrue(launcher.waitForExistence(timeout: 10) && launcher.isHittable)
         let initialTab = app.tabButton("Today")
@@ -132,6 +133,7 @@ final class NavigationTourTests: XCTestCase {
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-dev-mode", "-sample-dailies", "0", "-test-store", "-reset-test-store"]
         app.launch()
+        app.waitForGameLanding()
         let launcher = app.buttons["dev-mode-button"]
         XCTAssertTrue(launcher.waitForExistence(timeout: 10) && launcher.isHittable)
         launcher.tap()
@@ -380,6 +382,7 @@ final class NavigationTourTests: XCTestCase {
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-sample-dailies", "0", "-test-store", "-reset-test-store"]
         app.launch()
+        app.waitForGameLanding()
         let bank = app.descendants(matching: .any)["token-bank"]
         XCTAssertTrue(bank.waitForExistence(timeout: 10))
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "10 of 10"), object: bank)], timeout: 10)
@@ -433,6 +436,7 @@ final class NavigationTourTests: XCTestCase {
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-sample-dailies", "0", "-test-store", "-reset-test-store"]
         app.launch()
+        app.waitForGameLanding()
         let sudoku = app.buttons["daily-sudoku"]
         XCTAssertTrue(sudoku.waitForExistence(timeout: 10))
         sudoku.tap()
@@ -512,6 +516,7 @@ final class NavigationTourTests: XCTestCase {
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-sample-dailies", "0", "-test-store", "-reset-test-store"]
         app.launch()
+        app.waitForGameLanding()
         let lunar = app.buttons["daily-level-beginner"]
         let solar = app.buttons["daily-level-easy"]
         let sudoku = app.buttons["daily-sudoku"]
@@ -732,7 +737,8 @@ final class NavigationTourTests: XCTestCase {
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-sample-dailies", "0", "-sample-photon-half-refill", "-sample-photon-packs-unavailable", "-test-store", "-reset-test-store"]
         app.launch()
-        let hud = app.descendants(matching: .any)["token-bank"]
+        app.waitForGameLanding()
+        let hud = app.photonBalance()
         XCTAssertTrue(hud.waitForExistence(timeout: 10))
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "5 of 10"), object: hud)], timeout: 5)
         app.assertOnScreen(hud, "The halfway refill countdown shares the visible compact balance")
@@ -776,6 +782,7 @@ final class NavigationTourTests: XCTestCase {
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-sample-dailies", "0", "-sample-photon-reserve", "-test-store", "-reset-test-store"]
         app.launch()
+        app.waitForGameLanding()
         XCTAssertTrue(app.buttons["daily-sudoku"].waitForExistence(timeout: 10))
         let status = app.descendants(matching: .any)["token-bank"]
         XCTAssertTrue(status.waitForExistence(timeout: 10))
@@ -798,6 +805,7 @@ final class NavigationTourTests: XCTestCase {
         app.terminate()
         app.launchArguments = app.launchArguments.filter { $0 != "-sample-photon-reserve" } + ["-sample-photon-empty"]
         app.launch()
+        app.waitForGameLanding()
         XCTAssertTrue(app.buttons["daily-sudoku"].waitForExistence(timeout: 10))
         XCTAssertTrue(status.waitForExistence(timeout: 10))
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "0 of 10"), object: status)], timeout: 5)
@@ -812,7 +820,8 @@ final class NavigationTourTests: XCTestCase {
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-sample-dailies", "0", "-sample-photon-one", "-test-store", "-reset-test-store"]
         app.launch()
-        let core = app.descendants(matching: .any)["token-bank"]
+        app.waitForGameLanding()
+        var core = app.photonBalance()
         XCTAssertTrue(core.waitForExistence(timeout: 10))
         // Wait for purchase readiness, then require the precise fixture balance.
         // A wrong balance does not pass merely because the HUD has loaded.
@@ -825,6 +834,7 @@ final class NavigationTourTests: XCTestCase {
         daily.tap()
         XCTAssertTrue(app.descendants(matching: .any)["number-grid-cell-0"].waitForExistence(timeout: 30))
         app.dismissFirstRules()
+        core = app.photonBalance()
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "0 of 10"), object: core)], timeout: 5)
         let hint = app.buttons["game-tool-hint"]
         XCTAssertTrue(hint.isHittable)
@@ -869,6 +879,7 @@ final class NavigationTourTests: XCTestCase {
             let app = XCUIApplication.onTestDay()
             app.launchArguments += ["-sample-dailies", "0", fixture, "-test-store", "-reset-test-store"]
             app.launch()
+            app.waitForGameLanding()
             let level = app.buttons["daily-level-\(expected)"]
             wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: level)], timeout: 15)
             let stardust = app.descendants(matching: .any)["daily-stardust"]
@@ -893,6 +904,7 @@ final class NavigationTourTests: XCTestCase {
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-sample-dailies", "0", "-sample-infinity", "-test-store", "-reset-test-store"]
         app.launch()
+        app.waitForGameLanding()
         let stellar = app.buttons["daily-level-medium"]
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: stellar)], timeout: 15)
         app.openTab("Profile")
@@ -922,6 +934,7 @@ final class NavigationTourTests: XCTestCase {
         app.launchArguments += ["-today", "2026-12-23", "-player-seed", "1",
                                 "-sample-dailies", "10", "-test-store", "-reset-test-store"]
         app.launch()
+        app.waitForGameLanding()
         app.openTab("Today")
         let medium = app.buttons["daily-level-medium"]
         XCTAssertTrue(medium.waitForExistence(timeout: 10) && medium.isHittable)
@@ -1003,6 +1016,7 @@ final class NavigationTourTests: XCTestCase {
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-sample-dailies", "0", "-test-store", "-reset-test-store"]
         app.launch()
+        app.waitForGameLanding()
         let status = app.descendants(matching: .any)["token-bank"]
         XCTAssertTrue(status.waitForExistence(timeout: 10))
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "10 of 10"), object: status)], timeout: 5)
@@ -1076,7 +1090,9 @@ final class NavigationTourTests: XCTestCase {
     func testEveryTabFitsOneScreen() throws {
         continueAfterFailure = true
         let app = XCUIApplication.onTestDay()
+        app.launchArguments += ["-isolated-ui-test-profile", UUID().uuidString]
         app.launch()
+        app.waitForGameLanding()
 
         // Today: the day's five Lunar dailies, and only those, all on screen at once; Solar waits.
         XCTAssertTrue(app.buttons["daily-sudoku"].waitForExistence(timeout: 10))
@@ -1188,13 +1204,23 @@ final class NavigationTourTests: XCTestCase {
         app.assertOnScreen(app.buttons["expedition-land"], "landing on the selected planet")
         attachScreenshot(app, "15-expedition")
 
-        // League: today's league puzzle opens with no Hint and no Check.
+        // Ordinary players now use the five weekly practice slots. Play the
+        // actual Monday card instead of the retired one-puzzle legacy button.
         app.openTab("League")
-        app.assertReachable(app.buttons["league-play"], "league play")
-        app.scrollToTop()
+        let practice = app.descendants(matching: .any)["league-practice-notice"]
+        XCTAssertTrue(practice.waitForExistence(timeout: 15))
+        XCTAssertTrue(practice.label.contains("no live rank or rewards"))
+        let firstSlot = app.buttons["league-slot-1"]
+        guard firstSlot.waitForExistence(timeout: 10) else { return XCTFail("first weekly challenge exists") }
+        app.assertReachable(firstSlot, "first weekly challenge")
+        firstSlot.tap()
+        let leagueOpen = app.buttons["league-score-open-1"]
+        guard leagueOpen.waitForExistence(timeout: 10) else { return XCTFail("weekly challenge Open exists") }
+        app.assertReachable(leagueOpen, "weekly practice Open")
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true AND hittable == true"), object: leagueOpen)
+        guard XCTWaiter.wait(for: [ready], timeout: 30) == .completed else { return XCTFail("weekly practice is ready") }
         attachScreenshot(app, "12-league")
-        app.assertReachable(app.buttons["league-play"], "league play")
-        app.buttons["league-play"].tap()
+        leagueOpen.tap()
         XCTAssertTrue(app.descendants(matching: .any)["league-game-label"].waitForExistence(timeout: 30))
         app.dismissFirstRules()
         XCTAssertFalse(app.buttons["game-tool-hint"].exists, "league games have no Hint")
@@ -1208,7 +1234,8 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(start.waitForNonExistence(timeout: 5), "Start shows the board")
         attachScreenshot(app, "14-league-game")
         app.goBack()
-        app.assertReachable(app.buttons["league-continue"], "continue the league try")
+        app.assertReachable(app.buttons["Resume"], "continue the weekly practice try")
+        XCTAssertTrue(firstSlot.label.contains("Open attempt"))
         XCTAssertTrue(app.descendants(matching: .any)["league-clock"].waitForExistence(timeout: 5), "the try's clock runs on League")
         attachScreenshot(app, "14-league-clock")
 
@@ -1246,6 +1273,7 @@ final class NavigationTourTests: XCTestCase {
             let app = XCUIApplication.onTestDay()
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
             app.launch()
+            app.waitForGameLanding()
             XCTAssertTrue(app.tabButton("Today").waitForExistence(timeout: 10))
             XCTAssertTrue(app.tabButton("Today").isSelected, "the app opens on Today")
             chooseNavigationStyle("settings-nav-classic", in: app)
@@ -1302,6 +1330,7 @@ final class NavigationTourTests: XCTestCase {
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-sample-dailies", "0", "-test-store", "-reset-test-store"]
         app.launch()
+        app.waitForGameLanding()
         XCTAssertTrue(app.tabButton("Today").waitForExistence(timeout: 10))
         guard #available(iOS 26.1, *), !app.hasVerticalTabRail else {
             throw XCTSkip("Native bottom accessory is available in compact layouts on iOS 26.1+")
@@ -1403,6 +1432,7 @@ final class NavigationTourTests: XCTestCase {
         app.launchArguments += ["-discovery-preview", "-sample-world-mastery", "-isolated-ui-test-profile",
                                 UUID().uuidString, "-test-store", "-reset-test-store"]
         app.launch()
+        app.waitForGameLanding()
         guard #available(iOS 26.1, *), !app.hasVerticalTabRail else {
             throw XCTSkip("Both compact navigation presentations are tested on iOS 26.1+")
         }
@@ -1441,10 +1471,12 @@ final class NavigationTourTests: XCTestCase {
         guard #available(iOS 26.0, *) else { throw XCTSkip("Liquid Glass requires iOS 26") }
         let app = XCUIApplication.onTestDay()
         app.launch()
+        app.waitForGameLanding()
         XCTAssertTrue(app.tabButton("Today").waitForExistence(timeout: 10))
         chooseNavigationStyle("settings-nav-liquid-glass", in: app)
         app.terminate()
         app.launch()
+        app.waitForGameLanding()
         XCTAssertTrue(app.tabButton("Today").waitForExistence(timeout: 10))
         app.openTab("Profile")
         app.buttons["profile-settings"].tap()
@@ -1648,8 +1680,16 @@ final class NavigationTourTests: XCTestCase {
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-sample-dailies", "\(solved)", "-test-store", "-reset-test-store"] + extra
         app.launch()
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'daily-level'")).firstMatch
-            .waitForExistence(timeout: 10))
+        if extra.contains("-flight-at") {
+            // A pinned flight owns the screen instead of the underlying tab.
+            app.waitForPlayable(app.descendants(matching: .any)["space-flight"])
+        } else if !extra.contains("-replay-clear") {
+            app.waitForGameLanding()
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'daily-level'")).firstMatch
+                .waitForExistence(timeout: 10))
+        }
+        // The unpinned replay is asserted at its true landing by its caller;
+        // the frozen modal has no need to expose underlying controls.
         return app
     }
 
@@ -1780,6 +1820,7 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(flight.waitForExistence(timeout: 8))
         Thread.sleep(forTimeInterval: FlightPathTiming.journey + 1)
         XCTAssertTrue(flight.exists, "the arrival stays on screen until tapped")
+        app.waitForPlayable(flight)
         flight.tap()
         XCTAssertTrue(flight.waitForNonExistence(timeout: 10), "a tap lands it")
         settle()
@@ -1796,10 +1837,14 @@ final class NavigationTourTests: XCTestCase {
                                                "space-flight", "Promoted to Comet")).firstMatch
         XCTAssertTrue(replay.waitForExistence(timeout: 8))
         // One tap skips to the arrival, the next lands it.
+        app.waitForPlayable(replay)
         replay.tap()
+        app.waitForPlayable(replay)
         replay.tap()
         XCTAssertTrue(actual.waitForExistence(timeout: 8), "the pending real promotion follows the replay")
+        app.waitForPlayable(actual)
         actual.tap()
+        app.waitForPlayable(actual)
         actual.tap()
         XCTAssertTrue(actual.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Up to Comet!"].exists)
@@ -1808,7 +1853,7 @@ final class NavigationTourTests: XCTestCase {
     /// The actual player save (not the separate Dev/sample save) takes the weekly practice path.
     @MainActor
     func testOrdinaryLeagueShowsWeeklyPracticeNotLegacySimulation() {
-        let app = launchLeague([])
+        let app = launchLeague(["-isolated-ui-test-profile", UUID().uuidString])
         let first = app.buttons["league-slot-1"]
         XCTAssertTrue(first.waitForExistence(timeout: 15))
         let notice = app.descendants(matching: .any)["league-practice-notice"]
@@ -1878,7 +1923,8 @@ final class NavigationTourTests: XCTestCase {
         let app = XCUIApplication.onTestDay()
         app.launchArguments += extra
         app.launch()
-        app.openTab("League")
+        app.waitForGameLanding()
+        app.openTab("League", promotionMayCoverTab: extra.contains("-replay-promotion"))
         return app
     }
 
