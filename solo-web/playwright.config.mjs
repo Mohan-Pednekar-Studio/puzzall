@@ -1,0 +1,2 @@
+import {defineConfig} from '@playwright/test'
+export default defineConfig({testMatch:'solo.spec.mjs',reporter:'list',timeout:120000,use:{baseURL:'http://127.0.0.1:4183',viewport:{width:390,height:844},locale:'en-US',serviceWorkers:'block'},projects:[{name:'chromium',use:{browserName:'chromium'}},{name:'webkit',use:{browserName:'webkit'}}],webServer:{command:'python3 test-server.py',port:4183,reuseExistingServer:false}})
