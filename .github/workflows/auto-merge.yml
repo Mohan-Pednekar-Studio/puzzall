@@ -23,6 +23,7 @@ jobs:
     uses: mohanpednekar/.github/.github/workflows/auto-merge.yml@main
     with:
       ci-workflows: CI
+      authors: mohanpednekar # Preserve the exact existing maintainer after organization transfer.
       merge-method: squash
     secrets:
       AUTO_MERGE_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}

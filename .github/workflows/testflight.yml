@@ -42,7 +42,7 @@ jobs:
           test "$DEV_GROUP" = 'Puzzall Dev'
           test "$NIGHTLY_GROUP" = 'Puzzall Nightly'
       - id: admit
-        uses: mohanpednekar/.github/actions/mac-admission@28c429df3bd368def86c594193d63f931a72eedf
+        uses: mohanpednekar/.github/actions/mac-admission@9b568cce8d3dbc5af970f83313abdb6c00933f05
         with:
           queue-id: ${{ inputs.queue_id }}
           expected-sha: ${{ inputs.expected_sha }}
@@ -108,7 +108,7 @@ jobs:
   testflight:
     needs: [admission, preflight, native-tests, swift-codeql]
     if: ${{ !cancelled() && needs.admission.outputs.attempt == format('{0}', github.run_attempt) && needs.preflight.outputs.ship == 'true' && (inputs.internal_only || (needs.native-tests.result == 'success' && needs.swift-codeql.result == 'success')) }}
-    uses: mohanpednekar/.github/.github/workflows/ios-testflight.yml@b657953f098237c8081a097c86970444773e5367
+    uses: mohanpednekar/.github/.github/workflows/ios-testflight.yml@1ca5a3881ab2787ceb4d954626dc0db14b726741
     with:
       project: ios/Puzzall.xcodeproj
       scheme: Puzzall
