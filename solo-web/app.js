@@ -7,7 +7,7 @@ let api,catalog=[],model=null,saved='',selected=null,pencil=false,brush=1,pieceT
 const status=text=>{$('status').textContent=text}
 // A document-scoped notice: no persistent acknowledgement, and no SPA route hook.
 const launchNotice=$('launchNotice')
-launchNotice.addEventListener('close',()=>{document.querySelector('main').inert=false},{once:true})
+launchNotice.addEventListener('close',()=>{const main=document.querySelector('main');main.inert=false;main.hidden=false},{once:true})
 $('noticeContinue').onclick=()=>launchNotice.close()
 launchNotice.showModal()
 const list=(id,values)=>$(id).replaceChildren(...values.map(text=>{const el=document.createElement('li');el.textContent=text;return el}))
@@ -25,7 +25,7 @@ function apply(raw){
   saved=result.save;model=result;$('solved').textContent=`${result.solved} solved`;status(result.board?.completed?'Puzzle solved!':'');return true
 }
 function command(type,extra={},paint=true){
-  if(stale)return false
+  if(stale||launchNotice.open)return false
   try{
     if(localStorage.getItem(saveKey)!==(saved||null))throw Error('Progress changed in another tab. Reload to continue.')
     const ok=apply(api.soloCommand(JSON.stringify({type,...extra})))
