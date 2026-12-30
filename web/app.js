@@ -7,7 +7,7 @@ import { loadPrivateH5Test } from './h5-test.js'
 import { createTutorialFlow } from './tutorial.js'
 
 const $ = id => document.getElementById(id)
-let saveKey = 'pentastellar.web.v1'
+let saveKey = 'puzzall.web.v1'
 const difficultyCosts = { beginner: 1, easy: 1, medium: 1, hard: 2, expert: 3 }
 let api, saved = '', model, selected = null, pencil = false, running = false, elapsed = 0, startClock = 0, busy = false
 let stale = false, placementLocked = false, adID = null
@@ -371,7 +371,7 @@ function render() {
   document.querySelector('.cosmic-nav').hidden=active
   $('streakButton').hidden=false
   $('leagueDeadline').hidden=true
-  if(model.mode==='today'&&!active)$('title').textContent='PentaStellar'
+  if(model.mode==='today'&&!active)$('title').textContent='Puzzall'
   $('record').hidden=active||!has||!model.completed;$('webAbout').hidden=active||model.mode!=='profile'
   const dailyOpen=model.mode==='today'&&!active
   const exploreMode=['explore','worlds'].includes(model.mode),worldOpen=exploreMode&&!active,journeyOpen=model.mode==='journey'&&!active,practiceOpen=model.mode==='practice'&&!active
@@ -1036,7 +1036,7 @@ $('flipPiece').onclick=()=>{const state=pieceTransforms[brush]??{turn:0,flip:fal
 $('hint').onclick=()=>command('hint')
 // How to play: the shared rules, opened by the player or by itself on a first puzzle. Opening it
 // pauses the clock, and the game stays paused until the player taps Resume (CLAUDE.md).
-const rulesSeenKey=()=>`pentastellar.web.rules-seen.${model.kind}`
+const rulesSeenKey=()=>`puzzall.web.rules-seen.${model.kind}`
 function showRules(){
   if(!model)return
   persistPaused();render()

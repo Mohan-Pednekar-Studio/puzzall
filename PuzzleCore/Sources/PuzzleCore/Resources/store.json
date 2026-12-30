@@ -31,9 +31,9 @@
     "keyEveryDays": 7
   },
   "products": {
-    "plusMonthly": "com.mohanpednekar.pentastellar.plus.monthly",
-    "plusYearly": "com.mohanpednekar.pentastellar.plus.yearly",
-    "packPrefix": "com.mohanpednekar.pentastellar.pack.",
-    "odyssey": "com.mohanpednekar.pentastellar.odyssey"
+    "plusMonthly": "com.mohanpednekar.puzzall.plus.monthly",
+    "plusYearly": "com.mohanpednekar.puzzall.plus.yearly",
+    "packPrefix": "com.mohanpednekar.puzzall.pack.",
+    "odyssey": "com.mohanpednekar.puzzall.odyssey"
   }
 }

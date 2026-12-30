@@ -4,16 +4,16 @@ import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 const root=new URL('../',import.meta.url)
 const read=path=>readFileSync(new URL(path,root))
-const vectors='ios/PentaStellar/Resources/Brand/'
-const xc='ios/PentaStellar/Resources/Assets.xcassets/'
+const vectors='ios/Puzzall/Resources/Brand/'
+const xc='ios/Puzzall/Resources/Assets.xcassets/'
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
 const paths=svg=>[...svg.matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map(m=>m[1])
-test('all PentaStellar outlined variants use clean equal outlines, not raster or fonts',()=>{
+test('all Puzzall outlined variants use clean equal outlines, not raster or fonts',()=>{
   for(const kind of ['wordmark','logo']){
     let geometry
     for(const palette of ['dark','light','tinted']){
       const svg=read(vectors+kind+'-'+palette+'.svg').toString()
-      assert.match(svg, /aria-label="PentaStellar — Logic Puzzles/)
+      assert.match(svg, /aria-label="Puzzall — Logic Puzzles/)
       assert.doesNotMatch(svg,/<(?:image|text|script|foreignObject)\b|data:image/i)
       const outlines=paths(svg)
       assert.ok(outlines.length>=25)
@@ -29,7 +29,7 @@ test('all PentaStellar outlined variants use clean equal outlines, not raster or
   const inline=html.match(/<svg id="startupWord"[\s\S]*?<\/svg>/)?.[0]
   assert.ok(inline)
   assert.deepEqual(paths(inline),paths(read(vectors+'wordmark-dark.svg').toString()))
-  assert.match(html,/aria-label="PentaStellar loading"/)
+  assert.match(html,/aria-label="Puzzall loading"/)
 })
 test('new native transparent wordmark keeps the original approved constellation and icon bytes',()=>{
   const png=read(xc+'BrandWordmark.imageset/Wordmark.png')
@@ -49,7 +49,7 @@ test('new native transparent wordmark keeps the original approved constellation 
     light:'df7c198a3d02a3d875e9ee8d03d5693661ee71ba38e26d61f2d975ddaac1d83a',
     tinted:'38a5795ed6ad670e9e3ca24df93eac64802f45d0ca4b89d1be7134b1ab181337'}))
     assert.equal(digest(read(vectors+'mark-'+palette+'.svg')),sha)
-  assert.match(read('ios/PentaStellar/App/BrandLoadingView.swift').toString(),/accessibilityLabel\("PentaStellar — Logic Puzzles"\)/)
+  assert.match(read('ios/Puzzall/App/BrandLoadingView.swift').toString(),/accessibilityLabel\("Puzzall — Logic Puzzles"\)/)
 })
 
 test('cinematic native layers preserve the exact approved wordmark canvas and stroke order',()=>{
@@ -65,7 +65,7 @@ test('cinematic native layers preserve the exact approved wordmark canvas and st
     assert.equal(png[25],6)
   }
   assert.deepEqual(parts,paths(read(vectors+'wordmark-dark.svg').toString()))
-  const native=read('ios/PentaStellar/App/BrandLoadingView.swift').toString()
+  const native=read('ios/Puzzall/App/BrandLoadingView.swift').toString()
   assert.match(native,/static let nominalDuration = 2\.60/)
   assert.doesNotMatch(native,/acceleratedDuration|accelerate\(at:/)
   assert.match(native,/motion\?\.pause\(at: now\)/)
@@ -85,13 +85,13 @@ test('animated constellation has a paintable gradient for every straight segment
   assert.match(mark,/d="M 566 282 Q 678 158 796 191"[^>]*stroke="url\(#startup-comet-line\)"/)
   const css=read('web/style.css').toString()
   assert.match(css,/#startupWord\{position:relative;left:0/)
-  const native=read('ios/PentaStellar/App/BrandLoadingView.swift').toString()
+  const native=read('ios/Puzzall/App/BrandLoadingView.swift').toString()
   assert.match(native,/lettering\.padding\(\.top, -wordmarkWidth \* 0\.10\)/)
 })
 
 test('custom Roman wordmark fits its authored compact crop and five-star sweep',()=>{
-  const native=read('ios/PentaStellar/App/BrandLaunchSweep.swift').toString()
-  assert.match(native,/CGRect\(x: 58, y: 193, width: 1084, height: 225\)/)
+  const native=read('ios/Puzzall/App/BrandLaunchSweep.swift').toString()
+  assert.match(native,/CGRect\(x: 197, y: 143, width: 806, height: 287\)/)
   const roman=read(vectors+'wordmark-layer-roman.svg').toString()
   const accents=read(vectors+'wordmark-layer-accents.svg').toString()
   // Five detached stars plus the independent upper orbital flourish.
@@ -101,6 +101,6 @@ test('custom Roman wordmark fits its authored compact crop and five-star sweep',
   assert.ok(group)
   assert.equal([...group.matchAll(/data-brand-accent="star"/g)].length,5)
   assert.equal([...group.matchAll(/data-brand-accent="orbit"/g)].length,1)
-  assert.ok(paths(roman).length>=10)
+  assert.equal(paths(roman).length,8)
   assert.match(read(vectors+'wordmark-layer-descriptor.svg').toString(),/translate\(0 30\)/)
 })

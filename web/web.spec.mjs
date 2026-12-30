@@ -48,7 +48,7 @@ test('shared WASM engine and resources', async ({ page })=>{
   })
   expect(result.valid).toBe('true')
   expect(result.size).toBe('9')
-  expect(result.kindCount).toBe(process.env.PENTASTELLAR_INTERNAL_PUZZLES==='true'?'24':'23')
+  expect(result.kindCount).toBe(process.env.PUZZALL_INTERNAL_PUZZLES==='true'?'24':'23')
   expect(Number(result.packCount)).toBeGreaterThan(0)
   expect(result.id).toBe('sudoku-beginner-42')
 })
@@ -101,7 +101,7 @@ test('explicit test ad dismissal and completion, actual local balance, paused bo
   await page.clock.install()
   await page.route('**/?seed=43',async route=>{
     const response=await route.fetch()
-    const body=(await response.text()).replace('<head>','<head><meta name="pentastellar-h5-test-publisher" content="ca-pub-0000000000000000">')
+    const body=(await response.text()).replace('<head>','<head><meta name="puzzall-h5-test-publisher" content="ca-pub-0000000000000000">')
     await route.fulfill({response,body})
   })
   await page.route('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?*',route=>route.fulfill({contentType:'application/javascript',body:`
@@ -474,7 +474,7 @@ test('a selected peg can be deselected and another source selected before a lega
   await expect(page.getByRole('button',{name:'Undo',exact:true})).toBeEnabled()
 })
 
-test('fresh PentaStellar save and tutorial identity do not migrate either former product save or preferences',async({page})=>{
+test('fresh Puzzall save and tutorial identity do not migrate either former product save or preferences',async({page})=>{
   const fixture=JSON.parse(readFileSync(new URL('./fixtures/web-save-v1.json',import.meta.url),'utf8'))
   await page.clock.install({time:new Date(1798171200000)})
   // Both former product namespaces stay untouched, including the actual
@@ -487,12 +487,12 @@ test('fresh PentaStellar save and tutorial identity do not migrate either former
   },fixture.save)
   await page.goto('/')
   await readyAtlas(page)
-  await expect(page).toHaveTitle('PentaStellar: Logic Puzzles · Web preview')
+  await expect(page).toHaveTitle('Puzzall: Logic Puzzles · Web preview')
   await expect(page.getByLabel('Photon Core')).toHaveText('10/10')
   await expect(page.getByRole('button',{name:'Resume',exact:true})).toHaveCount(0)
   const state=await page.evaluate(()=>({
     old:localStorage.getItem('logiverse.web.v1'),
-    fresh:JSON.parse(localStorage.getItem('pentastellar.web.v1')),
+    fresh:JSON.parse(localStorage.getItem('puzzall.web.v1')),
     oldTutorial:localStorage.getItem('logiverse.web.rules-seen.sudoku'),
     prior:localStorage.getItem('logicosm.web.v1'),
     priorTutorial:localStorage.getItem('logicosm.web.rules-seen.sudoku')
@@ -501,7 +501,7 @@ test('fresh PentaStellar save and tutorial identity do not migrate either former
   expect(state.oldTutorial).toBe('1')
   expect(JSON.parse(state.prior)).toEqual({...JSON.parse(fixture.save),brand:'logicosm'})
   expect(state.priorTutorial).toBe('1')
-  expect(state.fresh.brand).toBe('pentastellar')
+  expect(state.fresh.brand).toBe('puzzall')
   expect(state.fresh.schema).toBe(1)
   expect(state.fresh.daily.player).toBeTruthy()
   await startFree(page,'sudoku')
@@ -514,12 +514,12 @@ test('fresh PentaStellar save and tutorial identity do not migrate either former
 
 test('foreign saved bytes under the new key fail closed without rewriting them',async({page})=>{
   const fixture=JSON.parse(readFileSync(new URL('./fixtures/web-save-v1.json',import.meta.url),'utf8'))
-  await page.addInitScript(save=>localStorage.setItem('pentastellar.web.v1',save),fixture.save)
+  await page.addInitScript(save=>localStorage.setItem('puzzall.web.v1',save),fixture.save)
   await page.goto('/')
   await expect(page.locator('#status')).toContainText('Web preview unavailable',{timeout:60000})
   await expect(page.getByRole('button',{name:'Atlas',exact:true})).toBeDisabled()
   await expect(page.locator('#startupSplash')).toBeHidden()
-  expect(await page.evaluate(()=>localStorage.getItem('pentastellar.web.v1'))).toBe(fixture.save)
+  expect(await page.evaluate(()=>localStorage.getItem('puzzall.web.v1'))).toBe(fixture.save)
 })
 
 test.describe('Versioned offline fallback',()=>{
@@ -539,7 +539,7 @@ test.describe('Versioned offline fallback',()=>{
     const evicted=await page.evaluate(async()=>{
       const url=new URL('./app.js',location.href).href
       for(const name of await caches.keys()){
-        if(!name.startsWith('pentastellar-preview-'))continue
+        if(!name.startsWith('puzzall-preview-'))continue
         const cache=await caches.open(name)
         if(await cache.match(url))return cache.delete(url)
       }
@@ -1311,7 +1311,7 @@ test('internal Sliding Tiles is a real visible solo puzzle',async({page})=>{
   await readyAtlas(page)
   const catalogue=await openCatalogue(page)
   const tiles=catalogue.getByRole('button',{name:'Sliding Tiles planet',exact:true})
-  if(process.env.PENTASTELLAR_INTERNAL_PUZZLES!=='true'){
+  if(process.env.PUZZALL_INTERNAL_PUZZLES!=='true'){
     await expect(tiles).toHaveCount(0)
     return
   }
@@ -1659,7 +1659,7 @@ for(const reducedMotion of ['no-preference','reduce']){
       const splash=page.locator('#startupSplash'),main=page.locator('main')
       await expect.poll(()=>arrived,{timeout:60000}).toBe(true)
       await expect(splash).toBeVisible()
-      await expect(splash).toHaveAccessibleName('PentaStellar loading')
+      await expect(splash).toHaveAccessibleName('Puzzall loading')
       await expect(main).toHaveAttribute('inert','')
       await expect(splash).toHaveAttribute('data-stage','fetch')
       await expect(page.locator('#startupStatus')).toHaveText('Loading game engine')
@@ -1748,14 +1748,14 @@ for(const reducedMotion of ['no-preference','reduce']){
           await page.emulateMedia({reducedMotion,colorScheme})
           await page.setViewportSize({width,height})
           await visibleLockup()
-          await page.screenshot({path:testInfo.outputPath('pentastellar-startup-'+width+'-'+colorScheme+'.png')})
+          await page.screenshot({path:testInfo.outputPath('puzzall-startup-'+width+'-'+colorScheme+'.png')})
         }
         // Actual held game at a simulated doubled browser default text size.
         // Only the root font size is changed; no controls/state are bypassed.
         await page.setViewportSize({width:320,height:568})
         await page.evaluate(()=>document.documentElement.style.fontSize='200%')
         await visibleLockup(true)
-        await page.screenshot({path:testInfo.outputPath('pentastellar-startup-320-large-text.png')})
+        await page.screenshot({path:testInfo.outputPath('puzzall-startup-320-large-text.png')})
         await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'))
         await page.setViewportSize(original)
         await page.emulateMedia({reducedMotion,colorScheme:null})
@@ -1777,20 +1777,20 @@ for(const reducedMotion of ['no-preference','reduce']){
         await expect(main).toHaveAttribute('inert','')
         await expect(page.locator('#startupStatus')).toHaveText('Loading game engine')
       }
-      await page.screenshot({path:testInfo.outputPath('pentastellar-startup-'+reducedMotion+'.png')})
+      await page.screenshot({path:testInfo.outputPath('puzzall-startup-'+reducedMotion+'.png')})
     }finally{release()}
     await expect(page.locator('#startupSplash')).toBeHidden({timeout:60000})
     await expect(page.locator('main')).not.toHaveAttribute('inert','')
     await expect(page.getByRole('button',{name:'Today',exact:true})).toBeEnabled()
     await expect(page.getByLabel('Photon Core')).toHaveText('10/10')
-    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('pentastellar.web.v1')).brand)).toBe('pentastellar')
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('puzzall.web.v1')).brand)).toBe('puzzall')
     await readyAtlas(page)
-    await page.screenshot({path:testInfo.outputPath('pentastellar-ready-'+reducedMotion+'.png')})
+    await page.screenshot({path:testInfo.outputPath('puzzall-ready-'+reducedMotion+'.png')})
   })
 }
 
 test('guided First steps uses only practice Photons and refills the real Core once',async({page})=>{
-  test.skip(process.env.PENTASTELLAR_INTERNAL_PUZZLES!=='true','Tutorial release flag is disabled for the public artifact')
+  test.skip(process.env.PUZZALL_INTERNAL_PUZZLES!=='true','Tutorial release flag is disabled for the public artifact')
   await page.goto('/?seed=42')
   await readyAtlas(page)
   // Spend a real solo entry, then leave normally. No injected storage or hidden solution.
@@ -1857,7 +1857,7 @@ test('guided First steps uses only practice Photons and refills the real Core on
 
 
 test('public feature gate keeps unapproved tutorials off',async({page})=>{
-  test.skip(process.env.PENTASTELLAR_INTERNAL_PUZZLES==='true','Isolated preview intentionally enables tutorials')
+  test.skip(process.env.PUZZALL_INTERNAL_PUZZLES==='true','Isolated preview intentionally enables tutorials')
   await page.goto('/')
   await readyAtlas(page)
   const quick=await openFree(page,'latinSquare')

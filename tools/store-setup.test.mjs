@@ -76,7 +76,7 @@ test('applying creates every product once', async () => {
 test('the catalog is what the app sells', () => {
   const ids = [...catalog.subscriptions, ...catalog.purchases].map((p) => p.productId).sort();
   const { products } = JSON.parse(read('../PuzzleCore/Sources/PuzzleCore/Resources/store.json'));
-  const photons = ['glimmer', 'beam', 'flare'].map((p) => `com.mohanpednekar.pentastellar.photons.${p}`);
+  const photons = ['glimmer', 'beam', 'flare'].map((p) => `com.mohanpednekar.puzzall.photons.${p}`);
   assert.deepEqual(ids, [products.plusMonthly, products.plusYearly, products.odyssey, ...photons].sort());
   for (const product of [...catalog.subscriptions, ...catalog.purchases]) {
     assert.ok(product.name.length <= 30, product.name);
@@ -85,7 +85,7 @@ test('the catalog is what the app sells', () => {
 });
 
 test('membership naming is presentation-only, with stable subscription group and commerce terms', () => {
-  assert.deepEqual(catalog.subscriptionGroup, { referenceName: 'PentaStellar Infinity', name: 'Infinity' });
+  assert.deepEqual(catalog.subscriptionGroup, { referenceName: 'Puzzall Infinity', name: 'Infinity' });
   assert.deepEqual(catalog.subscriptions.map(({ name, period, price }) => [name, period, price]), [
     ['Infinity Monthly', 'ONE_MONTH', '2.99'],
     ['Infinity Annual', 'ONE_YEAR', '24.99'],

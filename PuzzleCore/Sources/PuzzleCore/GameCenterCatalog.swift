@@ -49,22 +49,22 @@ public struct GameCenterCatalog: Codable, Hashable, Sendable {
 
     // MARK: Ids
 
-    public static let bestStreakLeaderboardID = "pentastellar.streak.best"
-    public static let todayActivityID = "pentastellar.activity.today"
-    public static let leagueActivityID = "pentastellar.activity.league"
+    public static let bestStreakLeaderboardID = "puzzall.streak.best"
+    public static let todayActivityID = "puzzall.activity.today"
+    public static let leagueActivityID = "puzzall.activity.league"
 
     /// The daily board of a ladder level, for the levels that are free to everyone.
     public static func dailyLeaderboardID(_ tier: Difficulty) -> String? {
         switch tier {
-        case .beginner: "pentastellar.daily.lunar"
-        case .easy: "pentastellar.daily.solar"
-        case .medium: "pentastellar.daily.stellar"
+        case .beginner: "puzzall.daily.lunar"
+        case .easy: "puzzall.daily.solar"
+        case .medium: "puzzall.daily.stellar"
         case .hard, .expert: nil
         }
     }
 
     /// Each league has its own weekly board, since leagues play different difficulties.
     public static func leagueLeaderboardID(_ league: League) -> String {
-        "pentastellar.league.weekly.\(String(describing: league))"
+        "puzzall.league.weekly.\(String(describing: league))"
     }
 }

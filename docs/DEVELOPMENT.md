@@ -1,4 +1,4 @@
-# PentaStellar development
+# Puzzall development
 
 ## Engine and architecture
 
@@ -24,19 +24,19 @@ node --test tools/*.test.mjs
 cd ios && xcodegen generate
 ```
 
-Open `ios/PentaStellar.xcodeproj` from the repository root. Run the native app and the bundled `PuzzleCore` tests in Xcode. iOS minimum 17.0; watchOS minimum 10.0. Do not commit the generated Xcode project.
+Open `ios/Puzzall.xcodeproj` from the repository root. Run the native app and the bundled `PuzzleCore` tests in Xcode. iOS minimum 17.0; watchOS minimum 10.0. Do not commit the generated Xcode project.
 
 ## TestFlight and release
 
-PentaStellar follows the shared [GitHub workflows](https://github.com/mohanpednekar/.github), including the global serial macOS queue:
+Puzzall follows the shared [GitHub workflows](https://github.com/mohanpednekar/.github), including the global serial macOS queue:
 
 - PRs open as drafts. Linux engine/script, security and web checks plus exact-head adversarial review must pass before normal protected merging. PRs never allocate macOS runners.
 - **Dev:** exact-commit checks pass, then the shared queue archives, verifies the embedded Watch app, uploads and confirms internal distribution.
 - **Nightly:** daily native validation pins an already-distributed Dev receipt and promotes that exact build only if validation succeeds. It does not rebuild an identical candidate.
-- **PentaStellar RC / PentaStellar Public (external):** candidates require native validation before archive; RC and Public are separate external groups, with no automatic access or public-link activation. Production submission and external distribution remain separately controlled. TestFlight Internal Only builds are never promoted to RC or Public. Legacy internal release-candidate groups are retained only for historical access and must not receive new deliveries.
+- **Puzzall RC / Puzzall Public (external):** candidates require native validation before archive; RC and Public are separate external groups, with no automatic access or public-link activation. Production submission and external distribution remain separately controlled. TestFlight Internal Only builds are never promoted to RC or Public. Legacy internal release-candidate groups are retained only for historical access and must not receive new deliveries.
 - Weekly Swift CodeQL and on-demand screenshots use the shared queue, not arbitrary reruns. No overlapping macOS jobs across projects.
 
-The iOS bundle ID is `com.mohanpednekar.pentastellar`; the Watch companion is `com.mohanpednekar.pentastellar.watchkitapp`, the widget extension `com.mohanpednekar.pentastellar.widgets` and the Messages app `com.mohanpednekar.pentastellar.messages`. All must be registered in the same Apple Developer team (automatic signing registers them). The app and its widgets share one keychain access group, not an App Group, which signing with an App Store Connect key cannot set up. Automated upload uses App Store Connect team API credentials and automatic cloud-managed signing. Only the Actions secret names `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` and `APPLE_TEAM_ID` belong in configuration; never commit their values. The workflow run number supplies the build number.
+The iOS bundle ID is `com.mohanpednekar.puzzall`; the Watch companion is `com.mohanpednekar.puzzall.watchkitapp`, the widget extension `com.mohanpednekar.puzzall.widgets` and the Messages app `com.mohanpednekar.puzzall.messages`. All must be registered in the same Apple Developer team (automatic signing registers them). The app and its widgets share one keychain access group, not an App Group, which signing with an App Store Connect key cannot set up. Automated upload uses App Store Connect team API credentials and automatic cloud-managed signing. Only the Actions secret names `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` and `APPLE_TEAM_ID` belong in configuration; never commit their values. The workflow run number supplies the build number.
 
 ## Internal-only development
 

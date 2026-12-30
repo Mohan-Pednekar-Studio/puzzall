@@ -5,38 +5,38 @@ import { execFileSync } from 'node:child_process';
 const repo = new URL('../', import.meta.url);
 const read = name => fs.readFileSync(new URL(name, repo), 'utf8');
 const project = read('ios/project.yml');
-const phone = project.split('  PentaStellar:\n')[1].split('  PentaStellarWatch:\n')[0];
-const watch = project.split('  PentaStellarWatch:\n')[1].split('  PentaStellarWatchUITests:\n')[0];
-const cloud = read('ios/PentaStellar/Store/CanonicalCloudStorage.swift');
+const phone = project.split('  Puzzall:\n')[1].split('  PuzzallWatch:\n')[0];
+const watch = project.split('  PuzzallWatch:\n')[1].split('  PuzzallWatchUITests:\n')[0];
+const cloud = read('ios/Puzzall/Store/CanonicalCloudStorage.swift');
 const schema = JSON.parse(read('docs/canonical-internal-schema.json'));
-const container = 'iCloud.com.mohanpednekar.pentastellar.canonical-internal';
+const container = 'iCloud.com.mohanpednekar.puzzall.canonical-internal';
 const setting = (text, key) => {
   const line = text.split('\n').find(line => line.trimStart().startsWith(key + ': '));
   assert.ok(line, 'missing ' + key);
   return line.trim().slice(key.length + 2).replace(/^"|"$/g, '');
 };
 test('canonical signing and map are selected by both explicit internal flags; public and default archives unchanged', () => {
-  assert.equal(setting(project, 'PENTASTELLAR_DEV_MODE'), 'NO');
-  assert.equal(setting(project, 'PENTASTELLAR_CANONICAL_SIGNING'), 'NO');
-  assert.equal(setting(phone, 'CODE_SIGN_ENTITLEMENTS'), '$(PENTASTELLAR_CANONICAL_ENTITLEMENTS_$(PENTASTELLAR_DEV_MODE)_$(PENTASTELLAR_CANONICAL_SIGNING))');
-  assert.equal(setting(phone, 'PENTASTELLAR_CANONICAL_CONTAINER_EFFECTIVE'), '$(PENTASTELLAR_CANONICAL_CONTAINER_$(PENTASTELLAR_DEV_MODE)_$(PENTASTELLAR_CANONICAL_SIGNING))');
+  assert.equal(setting(project, 'PUZZALL_DEV_MODE'), 'NO');
+  assert.equal(setting(project, 'PUZZALL_CANONICAL_SIGNING'), 'NO');
+  assert.equal(setting(phone, 'CODE_SIGN_ENTITLEMENTS'), '$(PUZZALL_CANONICAL_ENTITLEMENTS_$(PUZZALL_DEV_MODE)_$(PUZZALL_CANONICAL_SIGNING))');
+  assert.equal(setting(phone, 'PUZZALL_CANONICAL_CONTAINER_EFFECTIVE'), '$(PUZZALL_CANONICAL_CONTAINER_$(PUZZALL_DEV_MODE)_$(PUZZALL_CANONICAL_SIGNING))');
   for (const dev of ['NO', 'YES']) for (const sign of ['NO', 'YES']) {
     const enabled = dev === 'YES' && sign === 'YES';
-    assert.equal(setting(phone, 'PENTASTELLAR_CANONICAL_ENTITLEMENTS_' + dev + '_' + sign), enabled ? 'CanonicalInternal.entitlements' : 'PentaStellar.entitlements');
-    assert.equal(setting(phone, 'PENTASTELLAR_CANONICAL_CONTAINER_' + dev + '_' + sign), enabled ? container : '');
-    assert.equal(setting(phone, 'PENTASTELLAR_CANONICAL_INTERNAL_CONDITION_' + dev + '_' + sign), enabled ? 'PENTASTELLAR_CANONICAL_INTERNAL' : '');
+    assert.equal(setting(phone, 'PUZZALL_CANONICAL_ENTITLEMENTS_' + dev + '_' + sign), enabled ? 'CanonicalInternal.entitlements' : 'Puzzall.entitlements');
+    assert.equal(setting(phone, 'PUZZALL_CANONICAL_CONTAINER_' + dev + '_' + sign), enabled ? container : '');
+    assert.equal(setting(phone, 'PUZZALL_CANONICAL_INTERNAL_CONDITION_' + dev + '_' + sign), enabled ? 'PUZZALL_CANONICAL_INTERNAL' : '');
   }
-  assert.equal(setting(phone, 'PentaStellarCanonicalContainer'), '$(PENTASTELLAR_CANONICAL_CONTAINER_EFFECTIVE)');
-  assert.match(setting(phone, 'SWIFT_ACTIVE_COMPILATION_CONDITIONS'), /\$\(PENTASTELLAR_CANONICAL_INTERNAL_CONDITION_\$\(PENTASTELLAR_DEV_MODE\)_\$\(PENTASTELLAR_CANONICAL_SIGNING\)\)/);
-  assert.doesNotMatch(project, /PentaStellarCanonicalLeagueLeaderboards|PentaStellarCanonicalLeagueAscendingBestVerified/);
+  assert.equal(setting(phone, 'PuzzallCanonicalContainer'), '$(PUZZALL_CANONICAL_CONTAINER_EFFECTIVE)');
+  assert.match(setting(phone, 'SWIFT_ACTIVE_COMPILATION_CONDITIONS'), /\$\(PUZZALL_CANONICAL_INTERNAL_CONDITION_\$\(PUZZALL_DEV_MODE\)_\$\(PUZZALL_CANONICAL_SIGNING\)\)/);
+  assert.doesNotMatch(project, /PuzzallCanonicalLeagueLeaderboards|PuzzallCanonicalLeagueAscendingBestVerified/);
   assert.match(read('PuzzleCore/Sources/PuzzleCore/CanonicalOnlineRollout.swift'), /public static let isEnabled = false/);
   for (const name of fs.readdirSync(new URL('.github/workflows/', repo))) {
     if (name === 'testflight.yml') continue;
-    assert.doesNotMatch(read('.github/workflows/' + name), /PENTASTELLAR_CANONICAL_SIGNING|verify-internal-cloudkit-container/);
+    assert.doesNotMatch(read('.github/workflows/' + name), /PUZZALL_CANONICAL_SIGNING|verify-internal-cloudkit-container/);
   }
   const workflow = read('.github/workflows/testflight.yml');
   assert.match(workflow, /internal-only: \$\{\{ inputs\.internal_only \}\}/);
-  assert.match(workflow, /internal-build-settings: \|-\n        PENTASTELLAR_DEV_MODE=YES\n        PENTASTELLAR_CANONICAL_SIGNING=YES\n/);
+  assert.match(workflow, /internal-build-settings: \|-\n        PUZZALL_DEV_MODE=YES\n        PUZZALL_CANONICAL_SIGNING=YES\n/);
   assert.equal(setting(workflow, 'verify-internal-cloudkit-container'), container);
 });
 test('phone template grants only approved private CloudKit container and Game Center; Watch has no entitlement', () => {
@@ -48,21 +48,21 @@ test('phone template grants only approved private CloudKit container and Game Ce
     'com.apple.developer.icloud-services': ['CloudKit'],
     'com.apple.developer.icloud-container-environment': 'Production',
     'com.apple.developer.group-session': true,
-    'keychain-access-groups': ['$(DEVELOPMENT_TEAM).com.mohanpednekar.pentastellar.shared']
+    'keychain-access-groups': ['$(DEVELOPMENT_TEAM).com.mohanpednekar.puzzall.shared']
   });
   // Without the internal flags the phone carries only SharePlay and the group it shares with its
   // widgets; the widgets carry the group alone.
-  for (const [name, extra] of [['ios/PentaStellar.entitlements', {'com.apple.developer.group-session': true}],
-    ['ios/PentaStellarWidgets/PentaStellarWidgets.entitlements', {}]]) {
+  for (const [name, extra] of [['ios/Puzzall.entitlements', {'com.apple.developer.group-session': true}],
+    ['ios/PuzzallWidgets/PuzzallWidgets.entitlements', {}]]) {
     const file = new URL(name, repo).pathname;
     assert.deepEqual(JSON.parse(execFileSync('python3', ['-c', 'import plistlib,json,sys; print(json.dumps(plistlib.load(open(sys.argv[1],"rb"))))', file], {encoding:'utf8'})),
-      {...extra, 'keychain-access-groups': ['$(DEVELOPMENT_TEAM).com.mohanpednekar.pentastellar.shared']});
+      {...extra, 'keychain-access-groups': ['$(DEVELOPMENT_TEAM).com.mohanpednekar.puzzall.shared']});
   }
-  assert.doesNotMatch(watch, /CODE_SIGN_ENTITLEMENTS|PentaStellarCanonicalContainer|PENTASTELLAR_CANONICAL/);
-  assert.equal(setting(watch, 'PENTASTELLAR_DEV_MODE_CONDITION_NO'), '');
-  assert.equal(setting(watch, 'PENTASTELLAR_DEV_MODE_CONDITION_YES'), 'PENTASTELLAR_DEV_MODE');
+  assert.doesNotMatch(watch, /CODE_SIGN_ENTITLEMENTS|PuzzallCanonicalContainer|PUZZALL_CANONICAL/);
+  assert.equal(setting(watch, 'PUZZALL_DEV_MODE_CONDITION_NO'), '');
+  assert.equal(setting(watch, 'PUZZALL_DEV_MODE_CONDITION_YES'), 'PUZZALL_DEV_MODE');
   assert.ok(cloud.includes('internalContainerIdentifier = "' + container + '"'));
-  assert.match(read('ios/PentaStellar/Views/Root/CanonicalOnlineHost.swift'), /identifier == CanonicalCloudRollout.internalContainerIdentifier/);
+  assert.match(read('ios/Puzzall/Views/Root/CanonicalOnlineHost.swift'), /identifier == CanonicalCloudRollout.internalContainerIdentifier/);
   assert.doesNotMatch(cloud, /CKContainer\.default\(\)|publicCloudDatabase|sharedCloudDatabase/);
   assert.match(cloud, /container.privateCloudDatabase/);
 });
@@ -75,54 +75,54 @@ test('private zone schema specification matches all authority records and fields
   for (const {fields} of Object.values(schema.recordTypes)) {
     for (const field of Object.keys(fields)) assert.ok(cloud.includes('record["' + field + '"]'));
   }
-  assert.deepEqual(schema.recordTypes.PentaStellarCanonicalStateV1.fields, {schema:'Int64',payload:'Asset'});
-  assert.deepEqual(schema.recordTypes.PentaStellarCanonicalClockV1.fields, {nonce:'String'});
-  assert.deepEqual(schema.recordTypes.PentaStellarLegacyClaimV1.fields, {ownerScope:'Bytes'});
+  assert.deepEqual(schema.recordTypes.PuzzallCanonicalStateV1.fields, {schema:'Int64',payload:'Asset'});
+  assert.deepEqual(schema.recordTypes.PuzzallCanonicalClockV1.fields, {nonce:'String'});
+  assert.deepEqual(schema.recordTypes.PuzzallLegacyClaimV1.fields, {ownerScope:'Bytes'});
 });
 
 test('provider has exactly the approved saved-identity board mapping, only compiled for signed internal phone', () => {
-  const publisher = read('ios/PentaStellar/Store/CanonicalGameCenterPublisher.swift');
+  const publisher = read('ios/Puzzall/Store/CanonicalGameCenterPublisher.swift');
   const configured = publisher.split('static func configured()')[1].split('func publish(')[0];
-  const internal = configured.split('#if PENTASTELLAR_DEV_MODE && PENTASTELLAR_CANONICAL_INTERNAL')[1];
+  const internal = configured.split('#if PUZZALL_DEV_MODE && PUZZALL_CANONICAL_INTERNAL')[1];
   assert.ok(internal);
   const [arm, fallback] = internal.split('#else');
   assert.match(fallback, /return nil\s+#endif/);
   const approved = {
-    '1:1': 'pentastellar.internal.league.v1.asteroid',
-    '1:2': 'pentastellar.internal.league.v1.comet',
-    '1:3': 'pentastellar.internal.league.v1.moon',
-    '1:4': 'pentastellar.internal.league.v1.planet',
-    '1:5': 'pentastellar.internal.league.v1.magnetar',
-    '1:6': 'pentastellar.internal.league.v1.pulsar',
-    '1:7': 'pentastellar.internal.league.v1.quasar',
-    '1:8': 'pentastellar.internal.league.v1.singularity',
-    '2:1': 'pentastellar.internal.league.v2.asteroid',
-    '2:2': 'pentastellar.internal.league.v2.comet',
-    '2:3': 'pentastellar.internal.league.v2.moon',
-    '2:4': 'pentastellar.internal.league.v2.planet',
-    '2:5': 'pentastellar.internal.league.v2.magnetar',
-    '2:6': 'pentastellar.internal.league.v2.pulsar',
-    '2:7': 'pentastellar.internal.league.v2.quasar',
-    '2:8': 'pentastellar.internal.league.v2.singularity',
-    '2:9': 'pentastellar.internal.league.v2.protostar',
-    '2:10': 'pentastellar.internal.league.v2.hypergiant',
+    '1:1': 'puzzall.internal.league.v1.asteroid',
+    '1:2': 'puzzall.internal.league.v1.comet',
+    '1:3': 'puzzall.internal.league.v1.moon',
+    '1:4': 'puzzall.internal.league.v1.planet',
+    '1:5': 'puzzall.internal.league.v1.magnetar',
+    '1:6': 'puzzall.internal.league.v1.pulsar',
+    '1:7': 'puzzall.internal.league.v1.quasar',
+    '1:8': 'puzzall.internal.league.v1.singularity',
+    '2:1': 'puzzall.internal.league.v2.asteroid',
+    '2:2': 'puzzall.internal.league.v2.comet',
+    '2:3': 'puzzall.internal.league.v2.moon',
+    '2:4': 'puzzall.internal.league.v2.planet',
+    '2:5': 'puzzall.internal.league.v2.magnetar',
+    '2:6': 'puzzall.internal.league.v2.pulsar',
+    '2:7': 'puzzall.internal.league.v2.quasar',
+    '2:8': 'puzzall.internal.league.v2.singularity',
+    '2:9': 'puzzall.internal.league.v2.protostar',
+    '2:10': 'puzzall.internal.league.v2.hypergiant',
   };
-  const mapped = Object.fromEntries([...arm.matchAll(/"(\d+:\d+)": "(pentastellar\.internal\.league\.v\d+\.[a-z]+)"/g)].map(match => [match[1], match[2]]));
+  const mapped = Object.fromEntries([...arm.matchAll(/"(\d+:\d+)": "(puzzall\.internal\.league\.v\d+\.[a-z]+)"/g)].map(match => [match[1], match[2]]));
   assert.deepEqual(mapped, approved);
   assert.equal(new Set(Object.values(mapped)).size, 18);
-  assert.equal([...publisher.matchAll(/"pentastellar\.internal\.league\./g)].length, 18);
-  assert.match(arm, /CanonicalCloudRollout\.isEnabled, DevMode\.isCompiledIn,\s+pentastellarBoardConfigurationVerified/);
-  assert.match(publisher,/private static let pentastellarBoardConfigurationVerified = false/);
+  assert.equal([...publisher.matchAll(/"puzzall\.internal\.league\./g)].length, 18);
+  assert.match(arm, /CanonicalCloudRollout\.isEnabled, DevMode\.isCompiledIn,\s+puzzallBoardConfigurationVerified/);
+  assert.match(publisher,/private static let puzzallBoardConfigurationVerified = false/);
   assert.match(arm, /lastPathComponent == "sandboxReceipt"/);
-  assert.match(arm, /PentaStellarCanonicalContainer/);
+  assert.match(arm, /PuzzallCanonicalContainer/);
   assert.match(arm, /CanonicalCloudRollout\.internalContainerIdentifier/);
   assert.match(arm, /boards\.count == 18, Set\(boards\.keys\) == expected/);
   assert.match(arm, /!boards\.values\.contains\(LeagueGameCenter\.weeklyLeaderboardID\)/);
-  assert.doesNotMatch(publisher, /PentaStellarCanonicalLeagueLeaderboards|PentaStellarCanonicalLeagueAscendingBestVerified/);
+  assert.doesNotMatch(publisher, /PuzzallCanonicalLeagueLeaderboards|PuzzallCanonicalLeagueAscendingBestVerified/);
 });
 
 test('canonical startup completion cannot open a stale account generation',()=>{
-  const host=read('ios/PentaStellar/Views/Root/CanonicalOnlineHost.swift');
+  const host=read('ios/Puzzall/Views/Root/CanonicalOnlineHost.swift');
   assert.match(host,/let expectedGeneration = generation[\s\S]*BrandLoadingView[\s\S]*guard generation == expectedGeneration, authority\?\.confirmed != nil else \{ return \}[\s\S]*launchFinished = true[\s\S]*\.id\(expectedGeneration\)/);
   assert.match(host,/private func accountChanged[\s\S]*generation \+= 1[\s\S]*launchFinished = false/);
 });

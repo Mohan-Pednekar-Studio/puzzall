@@ -19,13 +19,13 @@ jobs:
     outputs:
       attempt: ${{ steps.admit.outputs.attempt }}
     steps:
-      - name: Require exact PentaStellar repository identity
+      - name: Require exact Puzzall repository identity
         run: |
           set -eu
-          case "$GITHUB_REPOSITORY" in mohanpednekar/pentastellar|Mohan-Pednekar-Studio/pentastellar) ;; *) exit 1 ;; esac
+          case "$GITHUB_REPOSITORY" in mohanpednekar/puzzall|Mohan-Pednekar-Studio/puzzall) ;; *) exit 1 ;; esac
           test "$GITHUB_REPOSITORY_ID" = '1504612837'
       - id: admit
-        uses: mohanpednekar/.github/actions/mac-admission@9181459f7a64eedcdef1e5236ccee9e332a63e35
+        uses: mohanpednekar/.github/actions/mac-admission@28c429df3bd368def86c594193d63f931a72eedf
         with:
           queue-id: ${{ inputs.queue_id }}
           expected-sha: ${{ inputs.expected_sha }}
@@ -44,7 +44,7 @@ jobs:
       - name: Build for testing
         run: |
           set -o pipefail
-          xcodebuild -project ios/PentaStellar.xcodeproj -scheme PentaStellar \
+          xcodebuild -project ios/Puzzall.xcodeproj -scheme Puzzall \
             -destination 'generic/platform=iOS Simulator' -configuration Debug \
             -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build-for-testing > "$RUNNER_TEMP/build.log" 2>&1 \
             || { grep -E 'error: ' "$RUNNER_TEMP/build.log" | sort -u | cut -c1-400 | head -n 40; tail -n 20 "$RUNNER_TEMP/build.log"; exit 1; }
@@ -58,9 +58,9 @@ jobs:
             echo "::group::$label ($name)"
             xcrun simctl boot "$udid" < /dev/null || true
             xcrun simctl bootstatus "$udid" -b < /dev/null
-            xcodebuild -derivedDataPath "$RUNNER_TEMP/dd" -project ios/PentaStellar.xcodeproj -scheme PentaStellar \
+            xcodebuild -derivedDataPath "$RUNNER_TEMP/dd" -project ios/Puzzall.xcodeproj -scheme Puzzall \
               -destination "platform=iOS Simulator,id=$udid" \
-              -only-testing:PentaStellarUITests/NavigationTourTests \
+              -only-testing:PuzzallUITests/NavigationTourTests \
               -resultBundlePath "$RUNNER_TEMP/tour-$label.xcresult" \
               CODE_SIGNING_ALLOWED=NO test-without-building < /dev/null > "$RUNNER_TEMP/tour-$label.log" 2>&1 || {
                 status=1

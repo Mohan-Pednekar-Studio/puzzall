@@ -1,6 +1,6 @@
 import Foundation
 
-// What's free and what's paid in PentaStellar. Pure rules, no store code: the app asks these
+// What's free and what's paid in Puzzall. Pure rules, no store code: the app asks these
 // types what a player may open, and its purchase layer only reports what they own.
 //
 // Paid access changes solo convenience and puzzle eligibility; competitive play stays equal.
@@ -39,7 +39,7 @@ public struct StoreRules: Codable, Hashable, Sendable {
     /// Whether the by-difficulty stats are in Plus. Missing means yes.
     public var plusStats: Bool?
     /// Expedition star systems that are free, by id. Every other system, new ones included, is in
-    /// PentaStellar Eternity. Missing means the standard one.
+    /// Puzzall Eternity. Missing means the standard one.
     public var freeSystems: [String]?
     public var streak: StreakRules
     public var products: ProductIDs
@@ -55,10 +55,10 @@ public struct StoreRules: Codable, Hashable, Sendable {
 
     public var plusProductIDs: [String] { [products.plusYearly, products.plusMonthly] }
 
-    /// The product id of PentaStellar Eternity: every Expedition system, bought once.
+    /// The product id of Puzzall Eternity: every Expedition system, bought once.
     public var odysseyProductID: String { products.odyssey ?? Self.standardOdysseyProductID }
 
-    /// Whether an Expedition system is sold in PentaStellar Eternity rather than free.
+    /// Whether an Expedition system is sold in Puzzall Eternity rather than free.
     public func needsOdyssey(_ system: Expedition.StarSystem) -> Bool {
         !(freeSystems ?? Self.standardFreeSystems).contains(system.id)
     }
@@ -80,7 +80,7 @@ public struct StoreRules: Codable, Hashable, Sendable {
 
     public static let standardPlusSkies = ["deep-ocean", "ember", "eclipse"]
     public static let standardFreeSystems = ["lumen"]
-    public static let standardOdysseyProductID = "com.mohanpednekar.pentastellar.odyssey"
+    public static let standardOdysseyProductID = "com.mohanpednekar.puzzall.odyssey"
 
     public func needsPlus(_ feature: PlusFeature) -> Bool {
         switch feature {
@@ -118,19 +118,19 @@ public struct StoreRules: Codable, Hashable, Sendable {
         plusStats: true,
         freeSystems: standardFreeSystems,
         streak: .standard,
-        products: ProductIDs(plusMonthly: "com.mohanpednekar.pentastellar.plus.monthly",
-                             plusYearly: "com.mohanpednekar.pentastellar.plus.yearly",
-                             packPrefix: "com.mohanpednekar.pentastellar.pack.",
+        products: ProductIDs(plusMonthly: "com.mohanpednekar.puzzall.plus.monthly",
+                             plusYearly: "com.mohanpednekar.puzzall.plus.yearly",
+                             packPrefix: "com.mohanpednekar.puzzall.pack.",
                              odyssey: standardOdysseyProductID)
     )
 }
 
 /// What a player owns, as the purchase layer reports it.
 public struct Entitlements: Hashable, Sendable {
-    /// Has PentaStellar Infinity, the subscription. Code, `store.json` keys and product ids keep its
+    /// Has Puzzall Infinity, the subscription. Code, `store.json` keys and product ids keep its
     /// older name, Plus; players never see that name.
     public var hasPlus: Bool
-    /// Bought PentaStellar Eternity, the one-time purchase that opens every Expedition system.
+    /// Bought Puzzall Eternity, the one-time purchase that opens every Expedition system.
     public var ownsOdyssey: Bool
     public var ownedPacks: Set<String>
     /// Single pack levels opened with streak keys.
@@ -179,7 +179,7 @@ public enum Lock: Hashable, Sendable {
     case prerequisite(Difficulty)
     /// A look or an extra in Plus.
     case feature(PlusFeature)
-    /// An Expedition system in PentaStellar Eternity: buy Odyssey, or have Infinity.
+    /// An Expedition system in Puzzall Eternity: buy Odyssey, or have Infinity.
     case odyssey
     /// A puzzle family not yet discovered: solve it once in Odyssey. Nothing sold opens it.
     case undiscovered(PuzzleKind)
@@ -249,7 +249,7 @@ public struct AccessPolicy: Sendable {
         return TokenBank.cost(for: difficulty) ?? 1
     }
 
-    /// Expedition systems: the first is free; the rest are in PentaStellar Eternity, which Infinity
+    /// Expedition systems: the first is free; the rest are in Puzzall Eternity, which Infinity
     /// includes. This is only whether the player may enter a system. The route
     /// (`Expedition.openSystems`) still has to reach it, and each site keeps its own difficulty gate.
     public func access(to system: Expedition.StarSystem) -> Access {

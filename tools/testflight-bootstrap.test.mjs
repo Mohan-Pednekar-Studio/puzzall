@@ -2,8 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {bootstrap,APP_ID as configuredAppId,BUNDLE} from './testflight-bootstrap.mjs'
 const APP_ID='1234567890' // injected fixture; never used by the CLI or real network
-const oldId='6850096178', oldBundle='com.mohanpednekar.'+['logi','verse'].join('')
-const oldGroup={type:'betaGroups',id:'old-dev',attributes:{name:['Logi','verse Dev'].join(''),isInternalGroup:true}}
+const oldId='6853781340', oldBundle='com.mohanpednekar.'+['penta','stellar'].join('')
+const oldGroup={type:'betaGroups',id:'old-dev',attributes:{name:['Penta','Stellar Dev'].join(''),isInternalGroup:true}}
 const owner={type:'betaTesters',id:'authorized-owner'}
 function setup({badIdentity=false, oldTesters=[owner], initial=[]}={}){
   const current=[...initial],members=new Map([[oldGroup.id,oldTesters]]),writes=[],calls=[]
@@ -49,10 +49,10 @@ test('apply creates exactly four groups, adds only verified owner to internal, a
   assert.deepEqual(await bootstrap({request:f.request,appId:APP_ID,apply:true,copyOwner:true,log:silent}),{created:4,added:2})
   assert.equal(f.writes.length,6)
   assert.deepEqual(f.current.map(g=>g.attributes),[
-    {name:'PentaStellar Dev',isInternalGroup:true,hasAccessToAllBuilds:false},
-    {name:'PentaStellar Nightly',isInternalGroup:true,hasAccessToAllBuilds:false},
-    {name:'PentaStellar RC',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:false},
-    {name:'PentaStellar Public',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:false}
+    {name:'Puzzall Dev',isInternalGroup:true,hasAccessToAllBuilds:false},
+    {name:'Puzzall Nightly',isInternalGroup:true,hasAccessToAllBuilds:false},
+    {name:'Puzzall RC',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:false},
+    {name:'Puzzall Public',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:false}
   ])
   assert.deepEqual(await bootstrap({request:f.request,appId:APP_ID,apply:true,copyOwner:true,log:silent}),{created:0,added:0})
   assert.equal(f.writes.length,6)
@@ -60,13 +60,13 @@ test('apply creates exactly four groups, adds only verified owner to internal, a
   assert.equal(f.members.has('new-3'),false)
 })
 test('legacy internal RC stays untouched; external RC stays invite-only',async()=>{
-  const legacy={type:'betaGroups',id:'legacy-rc',attributes:{name:'PentaStellar Release Candidate',isInternalGroup:true,hasAccessToAllBuilds:false}}
+  const legacy={type:'betaGroups',id:'legacy-rc',attributes:{name:'Puzzall Release Candidate',isInternalGroup:true,hasAccessToAllBuilds:false}}
   const f=setup({initial:[legacy]})
   assert.deepEqual(await bootstrap({request:f.request,appId:APP_ID,apply:true,copyOwner:true,log:silent}),{created:4,added:2})
   assert.equal(f.current[0],legacy)
   assert.equal(f.writes.some(w=>w.p.includes(legacy.id)),false)
   assert.equal(f.calls.some(c=>c.p.includes(legacy.id)),false)
-  const external=f.current.find(g=>g.attributes.name==='PentaStellar RC')
+  const external=f.current.find(g=>g.attributes.name==='Puzzall RC')
   assert.equal(external.attributes.isInternalGroup,false)
   assert.equal(external.attributes.publicLinkEnabled,false)
   assert.equal(f.members.has(external.id),false)
@@ -78,7 +78,7 @@ test('without copy-owner option never reads old account or creates memberships',
   assert.equal(f.calls.some(c=>c.p.includes(oldId)),false)
 })
 test('wrong bundle, ambiguous tester, duplicate or incompatible group fails before all writes',async()=>{
-  const sample={type:'betaGroups',id:'existing',attributes:{name:'PentaStellar Public',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:true}}
+  const sample={type:'betaGroups',id:'existing',attributes:{name:'Puzzall Public',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:true}}
   for(const [options,regex] of [
     [{badIdentity:true},/App identity mismatch/],
     [{oldTesters:[owner,{...owner,id:'unexpected'}]},/exactly one tester/],
@@ -97,4 +97,6 @@ test('an unverified app ID refuses all requests even when apply was requested',a
   assert.equal(f.calls.length,0)
 })
 
-test('production CLI targets only the verified fresh PentaStellar Apple ID',()=>{assert.equal(configuredAppId,'6853781340')})
+test('production CLI targets only the verified fresh Puzzall Apple ID',()=>{assert.ok(configuredAppId==='' || /^\d+$/.test(configuredAppId) && !['6853781340','6853097681','6850096178'].includes(configuredAppId))})
+
+test('historical identities cannot be bootstrap destinations',async()=>{for(const id of ['6853781340','6853097681','6850096178']){const f=setup(); await assert.rejects(bootstrap({request:f.request,appId:id,apply:true,log:silent}),/Fresh Apple app ID not verified/); assert.equal(f.calls.length,0)}})

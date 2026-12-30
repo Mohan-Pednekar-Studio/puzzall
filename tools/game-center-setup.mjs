@@ -1,3 +1,4 @@
+import {requireFreshAppId} from './app-identity.mjs'
 // Creates the Game Center items in PuzzleCore's gamecenter.json in App Store Connect: leaderboards,
 // achievements, activities and challenges. Safe to run again: it only adds what is missing and never
 // changes or deletes what exists. Nothing is submitted for App Store review.
@@ -29,7 +30,7 @@ export function recurrenceStart(recurrence, now = new Date()) {
 
 const one = (type, id) => ({ data: { type, id } });
 
-export async function setUp({ catalog, bundleId, request, apply, log = console.log, now = new Date() }) {
+export async function setUp({ catalog, bundleId, request, apply, expectedAppId, log = console.log, now = new Date() }) {
   const failures = [];
   let created = 0;
 
@@ -52,6 +53,7 @@ export async function setUp({ catalog, bundleId, request, apply, log = console.l
   }
 
   const [app] = await list(`/v1/apps?filter[bundleId]=${encodeURIComponent(bundleId)}`);
+  if (expectedAppId && app?.id !== expectedAppId) throw new Error("Apple app ID does not match verified Puzzall record");
   if (!app) throw new Error(`No app with bundle id ${bundleId}`);
   let detail = (await request('GET', `/v1/apps/${app.id}/gameCenterDetail`, undefined, { allowMissing: true }))?.data;
   if (!detail) detail = await create('gameCenterDetails', {}, { app: one('apps', app.id) }, 'Game Center for the app');
@@ -176,12 +178,13 @@ export function client(credentials, fetcher = fetch) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const { ASC_KEY_ID: keyId, ASC_ISSUER_ID: issuerId, ASC_KEY_P8: key } = process.env;
-  if (process.env.BUNDLE_ID && process.env.BUNDLE_ID !== 'com.mohanpednekar.pentastellar') throw new Error('Refusing a different app identity');
+  if (process.env.BUNDLE_ID && process.env.BUNDLE_ID !== 'com.mohanpednekar.puzzall') throw new Error('Refusing a different app identity');
+  const expectedAppId = requireFreshAppId();
   if (!keyId || !issuerId || !key) throw new Error('Set ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8');
   const catalog = JSON.parse(readFileSync(new URL('../PuzzleCore/Sources/PuzzleCore/Resources/gamecenter.json', import.meta.url), 'utf8'));
   const { failures } = await setUp({
-    catalog,
-    bundleId: process.env.BUNDLE_ID || 'com.mohanpednekar.pentastellar',
+    catalog, expectedAppId,
+    bundleId: process.env.BUNDLE_ID || 'com.mohanpednekar.puzzall',
     request: client({ keyId, issuerId, key: key.includes('BEGIN') ? key : Buffer.from(key, 'base64').toString() }),
     apply: process.argv.includes('--apply'),
   });
