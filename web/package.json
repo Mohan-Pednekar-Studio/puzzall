@@ -1,1 +1,1 @@
-{"name":"pentastellar-web-preview","private":true,"type":"module","scripts":{"test":"node --test rewarded.test.mjs wasm-payload.test.mjs splash.test.mjs","test:browser":"playwright test"},"devDependencies":{"@playwright/test":"1.65.2"}}
+{"name":"puzzall-web-preview","private":true,"type":"module","scripts":{"test":"node --test rewarded.test.mjs wasm-payload.test.mjs splash.test.mjs","test:browser":"playwright test"},"devDependencies":{"@playwright/test":"1.65.2"}}

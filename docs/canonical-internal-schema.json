@@ -1,19 +1,19 @@
 {
   "purpose": "Verified internal TestFlight private-only CloudKit schema deployed to isolated Production container; signed-device access pending",
-  "containerIdentifier": "iCloud.com.mohanpednekar.pentastellar.canonical-internal",
+  "containerIdentifier": "iCloud.com.mohanpednekar.puzzall.canonical-internal",
   "database": "private",
   "environment": "Production",
-  "customZone": "PentaStellarCanonicalV1",
+  "customZone": "PuzzallCanonicalV1",
   "recordTypes": {
-    "PentaStellarCanonicalStateV1": {
+    "PuzzallCanonicalStateV1": {
       "fields": {"schema": "Int64", "payload": "Asset"},
       "recordName": "state-<hex SHA256 of sorted encoded CanonicalScope>"
     },
-    "PentaStellarCanonicalClockV1": {
+    "PuzzallCanonicalClockV1": {
       "fields": {"nonce": "String"},
       "recordName": "state-<scope hash>-clock-<device UUID>"
     },
-    "PentaStellarLegacyClaimV1": {
+    "PuzzallLegacyClaimV1": {
       "fields": {"ownerScope": "Bytes"},
       "recordName": "legacy-<hex SHA256 of legacy source bytes>"
     }

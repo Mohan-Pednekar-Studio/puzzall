@@ -1,6 +1,6 @@
 # Puzzle difficulty support matrix
 
-**Catalogue:** proof-calibrated V2. This is the qualified recipe used for PentaStellar’s internal native rollout; public/authoritative competition remains on its existing recipe until separately enabled. The table describes actual reasoning bands, not board size or solve duration.
+**Catalogue:** proof-calibrated V2. This is the qualified recipe used for Puzzall’s internal native rollout; public/authoritative competition remains on its existing recipe until separately enabled. The table describes actual reasoning bands, not board size or solve duration.
 
 ✓ = supported and independently qualified; — = not offered at that difficulty. Singular is an exclusive sixth League challenge, not ordinary Cosmic or a selectable solo difficulty.
 

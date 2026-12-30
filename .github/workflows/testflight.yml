@@ -24,18 +24,23 @@ jobs:
     outputs:
       attempt: ${{ steps.admit.outputs.attempt }}
     steps:
-      - name: Verify fresh PentaStellar release identity before Mac admission
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify fresh Puzzall release identity before Mac admission
         env:
-          APP_BUNDLE: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.pentastellar' }}
-          DEV_GROUP: ${{ vars.TESTFLIGHT_DEV_GROUP || 'PentaStellar Dev' }}
-          NIGHTLY_GROUP: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'PentaStellar Nightly' }}
+          APP_BUNDLE: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.puzzall' }}
+          DEV_GROUP: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Puzzall Dev' }}
+          NIGHTLY_GROUP: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'Puzzall Nightly' }}
         run: |
           set -eu
-          case "$GITHUB_REPOSITORY" in mohanpednekar/pentastellar|Mohan-Pednekar-Studio/pentastellar) ;; *) exit 1 ;; esac
+          jq -e '(.bundleId == "com.mohanpednekar.puzzall") and (.displayName == "Puzzall") and (.appStoreConnectId == "6854122195")' tools/app-identity.json > /dev/null
+          case "$GITHUB_REPOSITORY" in mohanpednekar/puzzall|Mohan-Pednekar-Studio/puzzall) ;; *) exit 1 ;; esac
           test "$GITHUB_REPOSITORY_ID" = '1504612837'
-          test "$APP_BUNDLE" = com.mohanpednekar.pentastellar
-          test "$DEV_GROUP" = 'PentaStellar Dev'
-          test "$NIGHTLY_GROUP" = 'PentaStellar Nightly'
+          test "$APP_BUNDLE" = com.mohanpednekar.puzzall
+          test "$DEV_GROUP" = 'Puzzall Dev'
+          test "$NIGHTLY_GROUP" = 'Puzzall Nightly'
       - id: admit
         uses: mohanpednekar/.github/actions/mac-admission@9181459f7a64eedcdef1e5236ccee9e332a63e35
         with:
@@ -105,16 +110,16 @@ jobs:
     if: ${{ !cancelled() && needs.admission.outputs.attempt == format('{0}', github.run_attempt) && needs.preflight.outputs.ship == 'true' && (inputs.internal_only || (needs.native-tests.result == 'success' && needs.swift-codeql.result == 'success')) }}
     uses: mohanpednekar/.github/.github/workflows/ios-testflight.yml@3c8756c124f49890d82b55a1237e2741083c079f
     with:
-      project: ios/PentaStellar.xcodeproj
-      scheme: PentaStellar
+      project: ios/Puzzall.xcodeproj
+      scheme: Puzzall
       xcodegen-dir: ios
       version-file: ios/project.yml
-      bundle-id: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.pentastellar' }}
+      bundle-id: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.puzzall' }}
       # Keep the distinct Watch identifier; do not override every target with the phone ID.
       override-bundle-id: false
       ad-hoc-archive: true
       verify-watch-companion: true
-      dev-group: ${{ vars.TESTFLIGHT_DEV_GROUP || 'PentaStellar Dev' }}
+      dev-group: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Puzzall Dev' }}
       runner: ${{ vars.MAC_RUNNER || 'macos-26' }}
       branch: main
       pinned-sha: ${{ inputs.expected_sha }}
@@ -125,10 +130,10 @@ jobs:
       admitted-attempt: ${{ needs.admission.outputs.attempt }}
       internal-only: ${{ inputs.internal_only }}
       # Dev requires exact Linux success. Candidates also require native + Swift validation.
-      # Dev mode is compiled into internal-only builds alone (see ios/PentaStellar/DevMode).
+      # Dev mode is compiled into internal-only builds alone (see ios/Puzzall/DevMode).
       internal-build-settings: |-
-        PENTASTELLAR_DEV_MODE=YES
-        PENTASTELLAR_CANONICAL_SIGNING=YES
-      verify-internal-cloudkit-container: iCloud.com.mohanpednekar.pentastellar.canonical-internal
+        PUZZALL_DEV_MODE=YES
+        PUZZALL_CANONICAL_SIGNING=YES
+      verify-internal-cloudkit-container: iCloud.com.mohanpednekar.puzzall.canonical-internal
     secrets: inherit
 

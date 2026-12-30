@@ -1,18 +1,19 @@
-// Fresh PentaStellar TestFlight groups only. No build assignment, public link, metadata or review submission.
+// Fresh Puzzall TestFlight groups only. No build assignment, public link, metadata or review submission.
 // Apple API:
 // https://developer.apple.com/documentation/appstoreconnectapi/beta-groups
 // https://developer.apple.com/documentation/appstoreconnectapi/post-v1-betagroups-_id_-relationships-betatesters
 import { token } from './game-center-setup.mjs'
 import { pathToFileURL } from 'node:url'
 const api='https://api.appstoreconnect.apple.com'
-export const APP_ID='6853781340', BUNDLE='com.mohanpednekar.pentastellar'
+import {APP_ID,BUNDLE,requireFreshAppId} from './app-identity.mjs'
+export { APP_ID,BUNDLE }
 // Existing historical internal Release Candidate is deliberately ignored. This
 // bootstrap never modifies or deletes legacy groups or distributes builds.
 const groups=[
-  {name:'PentaStellar Dev',isInternalGroup:true,hasAccessToAllBuilds:false},
-  {name:'PentaStellar Nightly',isInternalGroup:true,hasAccessToAllBuilds:false},
-  {name:'PentaStellar RC',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:false},
-  {name:'PentaStellar Public',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:false}
+  {name:'Puzzall Dev',isInternalGroup:true,hasAccessToAllBuilds:false},
+  {name:'Puzzall Nightly',isInternalGroup:true,hasAccessToAllBuilds:false},
+  {name:'Puzzall RC',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:false},
+  {name:'Puzzall Public',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:false}
 ]
 const collection=async(request,path)=>{
   const result=[],seen=new Set()
@@ -43,15 +44,15 @@ async function app(request,id,bundle){
 const listGroups=(request,id)=>collection(request,'/v1/apps/'+id+'/betaGroups?limit=200')
 const listTesters=(request,id)=>collection(request,'/v1/betaGroups/'+encodeURIComponent(id)+'/betaTesters?limit=200')
 export async function bootstrap({request,apply=false,copyOwner=false,log=console.log,appId=APP_ID}){
-  if(!/^\d+$/.test(appId))throw Error('Fresh Apple app ID not verified')
+  requireFreshAppId(appId)
   await app(request,appId,BUNDLE)
   const current=await listGroups(request,appId)
   let owner
   if(copyOwner){
     // Read-only historical lookup: owner is the sole existing old Dev tester.
-    const old='6850096178'
-    await app(request,old,'com.mohanpednekar.'+['logi','verse'].join(''))
-    const previous=unique(await listGroups(request,old),['Logi','verse Dev'].join(''))
+    const old='6853781340'
+    await app(request,old,'com.mohanpednekar.'+['penta','stellar'].join(''))
+    const previous=unique(await listGroups(request,old),['Penta','Stellar Dev'].join(''))
     if(!previous||previous.attributes?.isInternalGroup!==true)throw Error('Previous internal Dev group not verified')
     const testers=await listTesters(request,previous.id)
     if(testers.length!==1||testers[0].type!=='betaTesters'||!testers[0].id)throw Error('Previous Dev group does not contain exactly one tester')
@@ -110,6 +111,7 @@ function client(credentials){
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){
   const {ASC_KEY_ID:keyId,ASC_ISSUER_ID:issuerId,ASC_KEY_P8:key,BUNDLE_ID}=process.env
   if(BUNDLE_ID!==BUNDLE)throw Error('Require exact configured fresh app bundle ID')
+  requireFreshAppId()
   if(!keyId||!issuerId||!key)throw Error('ASC credentials missing')
   await bootstrap({request:client({keyId,issuerId,key:key.includes('BEGIN')?key:Buffer.from(key,'base64').toString()}),apply:process.argv.includes('--apply'),copyOwner:process.argv.includes('--copy-owner')})
 }

@@ -26,18 +26,23 @@ jobs:
     outputs:
       attempt: ${{ steps.admit.outputs.attempt }}
     steps:
-      - name: Verify fresh PentaStellar release identity before Mac admission
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify fresh Puzzall release identity before Mac admission
         env:
-          APP_BUNDLE: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.pentastellar' }}
-          DEV_GROUP: ${{ vars.TESTFLIGHT_DEV_GROUP || 'PentaStellar Dev' }}
-          NIGHTLY_GROUP: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'PentaStellar Nightly' }}
+          APP_BUNDLE: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.puzzall' }}
+          DEV_GROUP: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Puzzall Dev' }}
+          NIGHTLY_GROUP: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'Puzzall Nightly' }}
         run: |
           set -eu
-          case "$GITHUB_REPOSITORY" in mohanpednekar/pentastellar|Mohan-Pednekar-Studio/pentastellar) ;; *) exit 1 ;; esac
+          jq -e '(.bundleId == "com.mohanpednekar.puzzall") and (.displayName == "Puzzall") and (.appStoreConnectId == "6854122195")' tools/app-identity.json > /dev/null
+          case "$GITHUB_REPOSITORY" in mohanpednekar/puzzall|Mohan-Pednekar-Studio/puzzall) ;; *) exit 1 ;; esac
           test "$GITHUB_REPOSITORY_ID" = '1504612837'
-          test "$APP_BUNDLE" = com.mohanpednekar.pentastellar
-          test "$DEV_GROUP" = 'PentaStellar Dev'
-          test "$NIGHTLY_GROUP" = 'PentaStellar Nightly'
+          test "$APP_BUNDLE" = com.mohanpednekar.puzzall
+          test "$DEV_GROUP" = 'Puzzall Dev'
+          test "$NIGHTLY_GROUP" = 'Puzzall Nightly'
       - id: admit
         uses: mohanpednekar/.github/actions/mac-admission@9181459f7a64eedcdef1e5236ccee9e332a63e35
         with:
@@ -77,6 +82,17 @@ jobs:
         env:
           SHA: ${{ inputs.expected_sha }}
         run: echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+      - name: Check pinned source is a fresh identity, not a predecessor receipt
+        if: ${{ (steps.pin.outputs.sha || steps.watch_pin.outputs.sha || steps.capture.outputs.sha) != '' }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pin.outputs.sha || steps.watch_pin.outputs.sha || steps.capture.outputs.sha }}
+          persist-credentials: false
+      - name: Reject predecessor signed receipt
+        if: ${{ (steps.pin.outputs.sha || steps.watch_pin.outputs.sha || steps.capture.outputs.sha) != '' }}
+        run: |
+          grep -Fxq "    PUZZALL_BUNDLE_ID: com.mohanpednekar.puzzall" ios/project.yml
+          jq -e '(.bundleId == "com.mohanpednekar.puzzall") and (.displayName == "Puzzall") and (.appStoreConnectId == "6854122195")' tools/app-identity.json > /dev/null
   native-tests:
     needs: [admission, pin]
     if: needs.admission.outputs.attempt == format('{0}', github.run_attempt) && needs.pin.outputs.sha != ''
@@ -100,9 +116,9 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         with:
           command: promote-exact
-          bundle-id: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.pentastellar' }}
-          dev-group: ${{ vars.TESTFLIGHT_DEV_GROUP || 'PentaStellar Dev' }}
-          nightly-group: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'PentaStellar Nightly' }}
+          bundle-id: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.puzzall' }}
+          dev-group: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Puzzall Dev' }}
+          nightly-group: ${{ vars.TESTFLIGHT_NIGHTLY_GROUP || 'Puzzall Nightly' }}
           version: ${{ needs.pin.outputs.version }}
           build: ${{ needs.pin.outputs.build }}
       - name: Record exact successful native validation and Nightly assignment

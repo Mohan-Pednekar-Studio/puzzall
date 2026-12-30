@@ -32,10 +32,10 @@ final class MonetisationTests: XCTestCase {
 
     func testCatalogUsesTheNewAppProductNamespace() {
         for rules in [StoreRules.standard, StoreRules.bundled] {
-            XCTAssertEqual(rules.products.plusMonthly, "com.mohanpednekar.pentastellar.plus.monthly")
-            XCTAssertEqual(rules.products.plusYearly, "com.mohanpednekar.pentastellar.plus.yearly")
-            XCTAssertEqual(rules.products.packPrefix, "com.mohanpednekar.pentastellar.pack.")
-            XCTAssertEqual(rules.odysseyProductID, "com.mohanpednekar.pentastellar.odyssey")
+            XCTAssertEqual(rules.products.plusMonthly, "com.mohanpednekar.puzzall.plus.monthly")
+            XCTAssertEqual(rules.products.plusYearly, "com.mohanpednekar.puzzall.plus.yearly")
+            XCTAssertEqual(rules.products.packPrefix, "com.mohanpednekar.puzzall.pack.")
+            XCTAssertEqual(rules.odysseyProductID, "com.mohanpednekar.puzzall.odyssey")
         }
     }
 

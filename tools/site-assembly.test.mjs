@@ -19,7 +19,7 @@ const headers=`/web/*
   Cache-Control: no-cache, no-transform
 `
 async function fixture(t){
-  const root=await mkdtemp(join(tmpdir(),'pentastellar-assembly-'))
+  const root=await mkdtemp(join(tmpdir(),'puzzall-assembly-'))
   t.after(()=>rm(root,{recursive:true,force:true}))
   const web=join(root,'web'),out=join(root,'assembled')
   await mkdir(join(web,'engine'),{recursive:true})
@@ -78,7 +78,7 @@ test('stages the exact runtime and worker, root header detaches and live copy on
   assert.equal(sha(await readFile(join(f.out,'web/service-worker.js'))),f.options.workerSha256)
   await absent(join(f.out,'web/_headers'))
   await absent(join(f.out,'web/engine/package.json'))
-  await absent(join(f.out,'web/engine/PentaStellarWeb.wasm'))
+  await absent(join(f.out,'web/engine/PuzzallWeb.wasm'))
   assert.equal(await readFile(join(site,'index.html'),'utf8'),originalLanding)
   assert.equal(await readFile(join(site,'_headers'),'utf8'),originalHeaders)
   assert.match(originalLanding,/Web &amp; PWA · Coming soon/)
@@ -146,7 +146,7 @@ test('valid worker hashes cannot hide a disallowed path or falsified native WASM
   await absent(f.out)
 })
 test('raw WASM, symlinks and oversized artifacts are rejected even outside runtime inventory',async t=>{
-  const f=await fixture(t),raw=join(f.web,'engine/PentaStellarWeb.wasm')
+  const f=await fixture(t),raw=join(f.web,'engine/PuzzallWeb.wasm')
   await writeFile(raw,'raw')
   await assert.rejects(assembleSite(f.options),/Raw WASM/)
   await unlink(raw)

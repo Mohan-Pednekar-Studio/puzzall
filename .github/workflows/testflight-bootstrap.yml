@@ -1,4 +1,4 @@
-name: Bootstrap PentaStellar TestFlight
+name: Bootstrap Puzzall TestFlight
 # Explicitly requested, Linux-only. No build, review submission, or public invitation.
 on:
   workflow_dispatch:
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: pentastellar-testflight-bootstrap
+  group: puzzall-testflight-bootstrap
   cancel-in-progress: false
 jobs:
   setup:
-    if: (github.repository == 'mohanpednekar/pentastellar' || github.repository == 'Mohan-Pednekar-Studio/pentastellar') && github.repository_id == '1504612837' && github.ref == 'refs/heads/main'
+    if: (github.repository == 'mohanpednekar/puzzall' || github.repository == 'Mohan-Pednekar-Studio/puzzall') && github.repository_id == '1504612837' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

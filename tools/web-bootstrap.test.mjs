@@ -4,8 +4,8 @@ import {readFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 
-test('the historical bootstrap cannot publish any old app artifact as PentaStellar',()=>{
-  const workflow=readFileSync(new URL('../.github/workflows/bootstrap-pentastellar-web.yml',import.meta.url),'utf8')
+test('the historical bootstrap cannot publish any old app artifact as Puzzall',()=>{
+  const workflow=readFileSync(new URL('../.github/workflows/bootstrap-puzzall-web.yml',import.meta.url),'utf8')
   assert.match(workflow,/on:\s*workflow_dispatch:/)
   assert.doesNotMatch(workflow,/^  (?:push|schedule|pull_request):/m)
   assert.match(workflow,/contents: read/)

@@ -31,8 +31,8 @@ test('exact nested /web/ runtime respects production CSP, installs and preserves
   expect(manifestResponse.ok()).toBe(true)
   const manifest=await manifestResponse.json()
   expect(manifest.display).toBe('standalone')
-  expect(manifest.name).toBe('PentaStellar: Logic Puzzles')
-  expect(manifest.short_name).toBe('PentaStellar')
+  expect(manifest.name).toBe('Puzzall: Logic Puzzles')
+  expect(manifest.short_name).toBe('Puzzall')
   for(const size of [192,512,1024]){
     const icon=manifest.icons.find(i=>i.sizes===size+'x'+size)
     expect(icon).toBeTruthy()
@@ -57,7 +57,7 @@ test('exact nested /web/ runtime respects production CSP, installs and preserves
   // but fetch it without a redirected response or mismatched URL metadata.
   const cachedIndex=await page.evaluate(async()=>{
     const registration=await navigator.serviceWorker.getRegistration()
-    const prefix='pentastellar-preview-'+registration.scope+'-'
+    const prefix='puzzall-preview-'+registration.scope+'-'
     const keys=(await caches.keys()).filter(key=>key.startsWith(prefix))
     if(keys.length!==1)return null
     const response=await (await caches.open(keys[0])).match(new URL('index.html',registration.scope).href)
@@ -83,7 +83,7 @@ test('exact nested /web/ runtime respects production CSP, installs and preserves
   expect(raw.length).toBe(payload.sourceBytes)
   expect(createHash('sha256').update(raw).digest('hex')).toBe(payload.sourceSha256)
   expect(raw.subarray(0,4).toString('hex')).toBe('0061736d')
-  const rawResponse=await page.request.get('/web/engine/PentaStellarWeb.wasm')
+  const rawResponse=await page.request.get('/web/engine/PuzzallWeb.wasm')
   expect(rawResponse.status()).toBe(404)
   const worker=await page.request.get('/web/service-worker.js')
   expect(worker.ok()).toBe(true)
@@ -91,7 +91,7 @@ test('exact nested /web/ runtime respects production CSP, installs and preserves
   for(const path of ['./engine/index.js','./engine/wasm-payload.json','./wasm-payload.js','./splash.js','./brand-license.txt','./icon-32.png','./engine/vendor/browser_wasi_shim/dist/index.js','./icon-192.png','./icon-512.png',...leagueArtPaths.map(path=>'./'+path),...payload.parts.map(p=>'./engine/'+p.file)])expect(workerSource).toContain(path)
   expect(workerSource).not.toContain('/test/adapters/')
   expect(workerSource).not.toContain('package.json')
-  expect(workerSource).not.toContain('PentaStellarWeb.wasm')
+  expect(workerSource).not.toContain('PuzzallWeb.wasm')
   await page.getByRole('button',{name:'Sudoku planet',exact:true}).click()
   await page.getByRole('dialog',{name:'Sudoku',exact:true}).getByRole('button',{name:'Lunar',exact:true}).click()
   await page.getByRole('button',{name:'Got it',exact:true}).click()
@@ -164,7 +164,7 @@ test('corrupted same-size compressed engine bytes fail closed through the actual
 
 test('an injected analytics beacon blocks the upgrade; clean HTML recovers the installed legacy redirected shell and real save',async({page,context})=>{
   test.setTimeout(240000)
-  const testCookie={name:'pentastellar-test-worker',value:'legacy',url:'http://127.0.0.1:4173'}
+  const testCookie={name:'puzzall-test-worker',value:'legacy',url:'http://127.0.0.1:4173'}
   await context.addCookies([testCookie])
   await page.goto('/web/?seed=42')
   await expect(page.getByRole('button',{name:'Atlas',exact:true})).toBeEnabled({timeout:60000})
@@ -173,7 +173,7 @@ test('an injected analytics beacon blocks the upgrade; clean HTML recovers the i
   // Response, not a simulated error or a manually edited game save.
   const oldKey=await page.evaluate(async()=>{
     const registration=await navigator.serviceWorker.getRegistration()
-    const prefix='pentastellar-preview-'+registration.scope+'-'
+    const prefix='puzzall-preview-'+registration.scope+'-'
     const keys=(await caches.keys()).filter(key=>key.startsWith(prefix))
     if(keys.length!==1)return null
     const cached=await (await caches.open(keys[0])).match(new URL('index.html',registration.scope).href)
@@ -197,7 +197,7 @@ test('an injected analytics beacon blocks the upgrade; clean HTML recovers the i
   const clean=await page.request.get('/web/')
   expect(clean.ok()).toBe(true)
   const cleanHash=createHash('sha256').update(await clean.body()).digest('hex')
-  const transformCookie={name:'pentastellar-test-transform',value:'beacon',url:'http://127.0.0.1:4173'}
+  const transformCookie={name:'puzzall-test-transform',value:'beacon',url:'http://127.0.0.1:4173'}
   await context.addCookies([{...testCookie,value:'current'},transformCookie])
   const transformed=await page.request.get('/web/')
   expect(transformed.ok()).toBe(true)
@@ -227,7 +227,7 @@ test('an injected analytics beacon blocks the upgrade; clean HTML recovers the i
   expect(installationOutcome).toBe('redundant')
   await expect.poll(()=>probe.evaluate(async old=>{
     const reg=await navigator.serviceWorker.getRegistration('/web/')
-    const keys=(await caches.keys()).filter(key=>key.startsWith('pentastellar-preview-'+reg.scope+'-'))
+    const keys=(await caches.keys()).filter(key=>key.startsWith('puzzall-preview-'+reg.scope+'-'))
     return !reg.installing&&!reg.waiting&&keys.length===1&&keys[0]===old
   },oldKey),{timeout:60000}).toBe(true)
   await expect(page.getByLabel('Photon Core')).toHaveText('9/10')
@@ -244,7 +244,7 @@ test('an injected analytics beacon blocks the upgrade; clean HTML recovers the i
   await expect.poll(()=>probe.evaluate(async old=>{
     const registration=await navigator.serviceWorker.getRegistration('/web/')
     if(!registration||registration.waiting||registration.active?.state!=='activated')return false
-    const keys=(await caches.keys()).filter(key=>key.startsWith('pentastellar-preview-'+registration.scope+'-'))
+    const keys=(await caches.keys()).filter(key=>key.startsWith('puzzall-preview-'+registration.scope+'-'))
     if(keys.length!==1||keys[0]===old)return false
     const cached=await (await caches.open(keys[0])).match(new URL('index.html',registration.scope).href)
     return cached?.redirected===false

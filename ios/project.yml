@@ -1,4 +1,4 @@
-name: PentaStellar
+name: Puzzall
 options:
   bundleIdPrefix: com.mohanpednekar
   deploymentTarget:
@@ -19,41 +19,41 @@ settings:
     MARKETING_VERSION: 0.1.0
     CURRENT_PROJECT_VERSION: 1
     SWIFT_VERSION: "5.0"
-    PENTASTELLAR_BUNDLE_ID: com.mohanpednekar.pentastellar
-    # Dev mode (see ios/PentaStellar/DevMode/DevMode.swift). The TestFlight workflow passes
-    # PENTASTELLAR_DEV_MODE=YES to internal-only archives alone; every other build leaves it NO.
-    PENTASTELLAR_DEV_MODE: "NO"
+    PUZZALL_BUNDLE_ID: com.mohanpednekar.puzzall
+    # Dev mode (see ios/Puzzall/DevMode/DevMode.swift). The TestFlight workflow passes
+    # PUZZALL_DEV_MODE=YES to internal-only archives alone; every other build leaves it NO.
+    PUZZALL_DEV_MODE: "NO"
     # Separate signing opt-in, passed only by the guarded internal upload caller.
     # Defaults remain off; the runtime rollout is a separate source gate.
-    PENTASTELLAR_CANONICAL_SIGNING: "NO"
+    PUZZALL_CANONICAL_SIGNING: "NO"
     # AdMob. These are Google's public sample IDs, which only ever serve test ads.
-    PENTASTELLAR_ADMOB_APP_ID: ca-app-pub-3940256099942544~1458002511
-    PENTASTELLAR_ADMOB_REWARDED_UNIT: ca-app-pub-3940256099942544/1712485313
+    PUZZALL_ADMOB_APP_ID: ca-app-pub-3940256099942544~1458002511
+    PUZZALL_ADMOB_REWARDED_UNIT: ca-app-pub-3940256099942544/1712485313
     CODE_SIGN_STYLE: Automatic
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 
 targets:
-  PentaStellar:
+  Puzzall:
     type: application
     platform: iOS
     sources:
-      - path: PentaStellar
+      - path: Puzzall
       - path: Shared
     dependencies:
       - package: PuzzleCore
       - package: GoogleMobileAds
       # Google's OMID JS executor references JSContext in simulator builds.
       - sdk: JavaScriptCore.framework
-      - target: PentaStellarWatch
+      - target: PuzzallWatch
         embed: true
-      - target: PentaStellarWidgets
+      - target: PuzzallWidgets
         embed: true
-      - target: PentaStellarMessages
+      - target: PuzzallMessages
         embed: true
     info:
-      path: PentaStellar/Info.plist
+      path: Puzzall/Info.plist
       properties:
-        CFBundleDisplayName: PentaStellar
+        CFBundleDisplayName: Puzzall
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.puzzle-games
@@ -62,20 +62,20 @@ targets:
         LSSupportsGameMode: true
         ITSAppUsesNonExemptEncryption: false
         # Asked for only when the player taps to see friends (Friends, from Profile).
-        NSGKFriendListUsageDescription: PentaStellar shows your Game Center friends so you can play puzzles with them and compare times.
-        GADApplicationIdentifier: $(PENTASTELLAR_ADMOB_APP_ID)
-        PentaStellarRewardedAdUnit: $(PENTASTELLAR_ADMOB_REWARDED_UNIT)
+        NSGKFriendListUsageDescription: Puzzall shows your Game Center friends so you can play puzzles with them and compare times.
+        GADApplicationIdentifier: $(PUZZALL_ADMOB_APP_ID)
+        PuzzallRewardedAdUnit: $(PUZZALL_ADMOB_REWARDED_UNIT)
         SKAdNetworkItems:
           - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
         # Empty unless both internal flags are passed. Never use a default container.
-        PentaStellarCanonicalContainer: $(PENTASTELLAR_CANONICAL_CONTAINER_EFFECTIVE)
+        PuzzallCanonicalContainer: $(PUZZALL_CANONICAL_CONTAINER_EFFECTIVE)
         UILaunchScreen:
           UIColorName: LaunchBackground
         UIApplicationSupportsIndirectInputEvents: true
         NSSupportsLiveActivities: true
         CFBundleURLTypes:
-          - CFBundleURLName: com.mohanpednekar.pentastellar
-            CFBundleURLSchemes: [pentastellar]
+          - CFBundleURLName: com.mohanpednekar.puzzall
+            CFBundleURLSchemes: [puzzall]
         UIRequiresFullScreen: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -86,29 +86,29 @@ targets:
           - UIInterfaceOrientationLandscapeRight
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(PENTASTELLAR_BUNDLE_ID)
-        PRODUCT_NAME: PentaStellar
-        # Compiles in dev mode when PENTASTELLAR_DEV_MODE is YES (internal TestFlight builds only).
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(PENTASTELLAR_DEV_MODE_CONDITION_$(PENTASTELLAR_DEV_MODE)) $(PENTASTELLAR_CANONICAL_INTERNAL_CONDITION_$(PENTASTELLAR_DEV_MODE)_$(PENTASTELLAR_CANONICAL_SIGNING))
-        PENTASTELLAR_CANONICAL_INTERNAL_CONDITION_NO_NO: ""
-        PENTASTELLAR_CANONICAL_INTERNAL_CONDITION_NO_YES: ""
-        PENTASTELLAR_CANONICAL_INTERNAL_CONDITION_YES_NO: ""
-        PENTASTELLAR_CANONICAL_INTERNAL_CONDITION_YES_YES: PENTASTELLAR_CANONICAL_INTERNAL
-        PENTASTELLAR_DEV_MODE_CONDITION_YES: PENTASTELLAR_DEV_MODE
-        PENTASTELLAR_DEV_MODE_CONDITION_NO: ""
+        PRODUCT_BUNDLE_IDENTIFIER: $(PUZZALL_BUNDLE_ID)
+        PRODUCT_NAME: Puzzall
+        # Compiles in dev mode when PUZZALL_DEV_MODE is YES (internal TestFlight builds only).
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(PUZZALL_DEV_MODE_CONDITION_$(PUZZALL_DEV_MODE)) $(PUZZALL_CANONICAL_INTERNAL_CONDITION_$(PUZZALL_DEV_MODE)_$(PUZZALL_CANONICAL_SIGNING))
+        PUZZALL_CANONICAL_INTERNAL_CONDITION_NO_NO: ""
+        PUZZALL_CANONICAL_INTERNAL_CONDITION_NO_YES: ""
+        PUZZALL_CANONICAL_INTERNAL_CONDITION_YES_NO: ""
+        PUZZALL_CANONICAL_INTERNAL_CONDITION_YES_YES: PUZZALL_CANONICAL_INTERNAL
+        PUZZALL_DEV_MODE_CONDITION_YES: PUZZALL_DEV_MODE
+        PUZZALL_DEV_MODE_CONDITION_NO: ""
         # Every build shares a keychain group with the widgets. Only the phone target can carry
         # the isolated CloudKit/Game Center entitlement template, and only when both explicit
         # internal archive settings are YES.
-        CODE_SIGN_ENTITLEMENTS: $(PENTASTELLAR_CANONICAL_ENTITLEMENTS_$(PENTASTELLAR_DEV_MODE)_$(PENTASTELLAR_CANONICAL_SIGNING))
-        PENTASTELLAR_CANONICAL_ENTITLEMENTS_NO_NO: PentaStellar.entitlements
-        PENTASTELLAR_CANONICAL_ENTITLEMENTS_NO_YES: PentaStellar.entitlements
-        PENTASTELLAR_CANONICAL_ENTITLEMENTS_YES_NO: PentaStellar.entitlements
-        PENTASTELLAR_CANONICAL_ENTITLEMENTS_YES_YES: CanonicalInternal.entitlements
-        PENTASTELLAR_CANONICAL_CONTAINER_EFFECTIVE: $(PENTASTELLAR_CANONICAL_CONTAINER_$(PENTASTELLAR_DEV_MODE)_$(PENTASTELLAR_CANONICAL_SIGNING))
-        PENTASTELLAR_CANONICAL_CONTAINER_NO_NO: ""
-        PENTASTELLAR_CANONICAL_CONTAINER_NO_YES: ""
-        PENTASTELLAR_CANONICAL_CONTAINER_YES_NO: ""
-        PENTASTELLAR_CANONICAL_CONTAINER_YES_YES: iCloud.com.mohanpednekar.pentastellar.canonical-internal
+        CODE_SIGN_ENTITLEMENTS: $(PUZZALL_CANONICAL_ENTITLEMENTS_$(PUZZALL_DEV_MODE)_$(PUZZALL_CANONICAL_SIGNING))
+        PUZZALL_CANONICAL_ENTITLEMENTS_NO_NO: Puzzall.entitlements
+        PUZZALL_CANONICAL_ENTITLEMENTS_NO_YES: Puzzall.entitlements
+        PUZZALL_CANONICAL_ENTITLEMENTS_YES_NO: Puzzall.entitlements
+        PUZZALL_CANONICAL_ENTITLEMENTS_YES_YES: CanonicalInternal.entitlements
+        PUZZALL_CANONICAL_CONTAINER_EFFECTIVE: $(PUZZALL_CANONICAL_CONTAINER_$(PUZZALL_DEV_MODE)_$(PUZZALL_CANONICAL_SIGNING))
+        PUZZALL_CANONICAL_CONTAINER_NO_NO: ""
+        PUZZALL_CANONICAL_CONTAINER_NO_YES: ""
+        PUZZALL_CANONICAL_CONTAINER_YES_NO: ""
+        PUZZALL_CANONICAL_CONTAINER_YES_YES: iCloud.com.mohanpednekar.puzzall.canonical-internal
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -116,118 +116,118 @@ targets:
         # The ad SDK needs its Objective-C categories linked.
         OTHER_LDFLAGS: $(inherited) -ObjC
         SUPPORTS_MACCATALYST: NO
-  PentaStellarWatch:
+  PuzzallWatch:
     type: application
     platform: watchOS
     sources:
-      - path: PentaStellarWatch
+      - path: PuzzallWatch
       - path: Shared/PuzzleProgressGlyph.swift
     dependencies:
       - package: PuzzleCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(PENTASTELLAR_BUNDLE_ID).watchkitapp
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(PENTASTELLAR_DEV_MODE_CONDITION_$(PENTASTELLAR_DEV_MODE))
-        PENTASTELLAR_DEV_MODE_CONDITION_YES: PENTASTELLAR_DEV_MODE
-        PENTASTELLAR_DEV_MODE_CONDITION_NO: ""
+        PRODUCT_BUNDLE_IDENTIFIER: $(PUZZALL_BUNDLE_ID).watchkitapp
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(PUZZALL_DEV_MODE_CONDITION_$(PUZZALL_DEV_MODE))
+        PUZZALL_DEV_MODE_CONDITION_YES: PUZZALL_DEV_MODE
+        PUZZALL_DEV_MODE_CONDITION_NO: ""
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: PentaStellar
+        INFOPLIST_KEY_CFBundleDisplayName: Puzzall
         INFOPLIST_KEY_WKApplication: YES
-        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: $(PENTASTELLAR_BUNDLE_ID)
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: $(PUZZALL_BUNDLE_ID)
         INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "4"
         SKIP_INSTALL: YES
-  PentaStellarWatchUITests:
+  PuzzallWatchUITests:
     type: bundle.ui-testing
     platform: watchOS
     sources:
-      - path: PentaStellarWatchUITests
+      - path: PuzzallWatchUITests
     dependencies:
-      - target: PentaStellarWatch
+      - target: PuzzallWatch
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(PENTASTELLAR_BUNDLE_ID).watchkitapp.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: $(PUZZALL_BUNDLE_ID).watchkitapp.uitests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: PentaStellarWatch
-  PentaStellarTests:
+        TEST_TARGET_NAME: PuzzallWatch
+  PuzzallTests:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - path: PentaStellarTests
+      - path: PuzzallTests
     dependencies:
-      - target: PentaStellar
+      - target: Puzzall
       - package: PuzzleCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.mohanpednekar.pentastellar.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.mohanpednekar.puzzall.tests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_HOST: $(BUILT_PRODUCTS_DIR)/PentaStellar.app/PentaStellar
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Puzzall.app/Puzzall
         BUNDLE_LOADER: $(TEST_HOST)
 
-  PentaStellarUITests:
+  PuzzallUITests:
     type: bundle.ui-testing
     platform: iOS
     sources:
-      - path: PentaStellarUITests
+      - path: PuzzallUITests
     dependencies:
-      - target: PentaStellar
+      - target: Puzzall
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.mohanpednekar.pentastellar.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.mohanpednekar.puzzall.uitests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: PentaStellar
+        TEST_TARGET_NAME: Puzzall
 
   # Home and Lock Screen widgets and the Live Activity.
-  PentaStellarWidgets:
+  PuzzallWidgets:
     type: app-extension
     platform: iOS
     sources:
-      - path: PentaStellarWidgets
+      - path: PuzzallWidgets
       - path: Shared
-      - path: PentaStellar/Theme/LevelBody.swift
-      - path: PentaStellar/Theme/LeagueBody.swift
+      - path: Puzzall/Theme/LevelBody.swift
+      - path: Puzzall/Theme/LeagueBody.swift
     dependencies:
       - package: PuzzleCore
     info:
-      path: PentaStellarWidgets/Info.plist
+      path: PuzzallWidgets/Info.plist
       properties:
-        CFBundleDisplayName: PentaStellar
+        CFBundleDisplayName: Puzzall
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(PENTASTELLAR_BUNDLE_ID).widgets
+        PRODUCT_BUNDLE_IDENTIFIER: $(PUZZALL_BUNDLE_ID).widgets
         TARGETED_DEVICE_FAMILY: "1,2"
-        CODE_SIGN_ENTITLEMENTS: PentaStellarWidgets/PentaStellarWidgets.entitlements
+        CODE_SIGN_ENTITLEMENTS: PuzzallWidgets/PuzzallWidgets.entitlements
         SKIP_INSTALL: YES
 
   # Send a friend a puzzle and play it inside Messages. It compiles the app's own boards, so a
   # board change reaches both.
-  PentaStellarMessages:
+  PuzzallMessages:
     type: app-extension.messages
     platform: iOS
     sources:
-      - path: PentaStellarMessages
-      - path: PentaStellar/Views/Boards
-      - path: PentaStellar/Views/Friends/FriendBoard.swift
-      - path: PentaStellar/Views/Game/NumberPad.swift
-      - path: PentaStellar/Views/Shared/BoardControls.swift
-      - path: PentaStellar/Theme/Theme.swift
-      - path: PentaStellar/Theme/Skies.swift
-      - path: PentaStellar/Haptics/SystemHapticPlayer.swift
+      - path: PuzzallMessages
+      - path: Puzzall/Views/Boards
+      - path: Puzzall/Views/Friends/FriendBoard.swift
+      - path: Puzzall/Views/Game/NumberPad.swift
+      - path: Puzzall/Views/Shared/BoardControls.swift
+      - path: Puzzall/Theme/Theme.swift
+      - path: Puzzall/Theme/Skies.swift
+      - path: Puzzall/Haptics/SystemHapticPlayer.swift
       - path: Shared/PuzzleProgressGlyph.swift
     dependencies:
       - package: PuzzleCore
     info:
-      path: PentaStellarMessages/Info.plist
+      path: PuzzallMessages/Info.plist
       properties:
         # XcodeGen adds this to a plain app extension, not to a Messages one.
         CFBundlePackageType: "XPC!"
-        CFBundleDisplayName: PentaStellar
+        CFBundleDisplayName: Puzzall
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
@@ -235,28 +235,28 @@ targets:
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).MessagesViewController
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(PENTASTELLAR_BUNDLE_ID).messages
+        PRODUCT_BUNDLE_IDENTIFIER: $(PUZZALL_BUNDLE_ID).messages
         ASSETCATALOG_COMPILER_APPICON_NAME: iMessage App Icon
         TARGETED_DEVICE_FAMILY: "1,2"
         SKIP_INSTALL: YES
 
 schemes:
-  PentaStellarWatch:
+  PuzzallWatch:
     build:
       targets:
-        PentaStellarWatch: all
+        PuzzallWatch: all
     test:
       targets:
-        - PentaStellarWatchUITests
-  PentaStellar:
+        - PuzzallWatchUITests
+  Puzzall:
     build:
       targets:
-        PentaStellar: all
+        Puzzall: all
     run:
       # Local App Store products for running from Xcode. Nothing here exists in App Store
       # Connect yet; TestFlight builds use the in-app test store instead (see Purchases.live()).
-      storeKitConfiguration: PentaStellar.storekit
+      storeKitConfiguration: Puzzall.storekit
     test:
       targets:
-        - PentaStellarTests
-        - PentaStellarUITests
+        - PuzzallTests
+        - PuzzallUITests
