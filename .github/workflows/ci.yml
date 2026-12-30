@@ -27,6 +27,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test PuzzleCore
         run: swift test --package-path PuzzleCore -c release --enable-code-coverage
+      - name: Typecheck public solo profile and store (Foundation, not Apple SDK)
+        run: swiftc -typecheck -I PuzzleCore/.build/release/Modules ios/PuzzallPublic/PublicReleaseProfile.swift ios/PuzzallPublic/PublicSoloStore.swift
       - name: Report engine coverage
         # Reporting only: the number shows in the run summary and as an lcov artifact.
         run: |
