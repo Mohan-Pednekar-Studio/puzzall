@@ -80,7 +80,7 @@ enum BrandTitleScript: CaseIterable, Hashable {
     case roman
 
     var asset: String { "BrandWordmarkRoman" }
-    var crop: CGRect { CGRect(x: 58, y: 223, width: 1084, height: 134) }
+    var crop: CGRect { CGRect(x: 58, y: 193, width: 1084, height: 225) }
     var target: BrandLaunchPart { .title }
     var aspect: CGFloat { crop.width / crop.height }
 
