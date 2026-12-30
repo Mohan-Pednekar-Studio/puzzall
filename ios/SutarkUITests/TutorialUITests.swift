@@ -6,7 +6,8 @@ final class TutorialUITests: XCTestCase {
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-sample-dailies", "0", "-sample-photon-one", "-test-store", "-reset-test-store"]
         app.launch()
-        let wallet = app.descendants(matching: .any)["token-bank"]
+        app.waitForGameLanding()
+        let wallet = app.photonBalance()
         XCTAssertTrue(wallet.waitForExistence(timeout: 20))
         XCTAssertTrue(wallet.label.contains("1 of 10"))
         let open = app.buttons["today-guided-tutorial"]

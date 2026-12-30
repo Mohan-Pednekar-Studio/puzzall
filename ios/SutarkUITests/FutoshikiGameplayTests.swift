@@ -6,6 +6,7 @@ final class FutoshikiGameplayTests: XCTestCase {
         // On the test day, whose daily set includes Futoshiki.
         let app = XCUIApplication.onTestDay()
         app.launch()
+        app.waitForGameLanding()
 
         // Navigate exactly as a player does; no save injection or hidden controls.
         let daily = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Daily Futoshiki")).firstMatch

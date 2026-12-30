@@ -32,13 +32,13 @@ extension XCUIApplication {
         // element while the real title button was separately exposed.
         for index in 0..<matches.count {
             let candidate = matches.element(boundBy: index)
-            if candidate.isHittable { return candidate }
+            if candidate.isEnabled && candidate.isHittable { return candidate }
         }
         let titles = name == "Expedition" ? ["Inception", "Probe", "Expedition", "Traverse", "Voyage", "Odyssey"] : [name]
         let native = tabBars.buttons.matching(NSPredicate(format: "label IN %@", titles))
         for index in 0..<native.count {
             let candidate = native.element(boundBy: index)
-            if candidate.isHittable { return candidate }
+            if candidate.isEnabled && candidate.isHittable { return candidate }
         }
         // Existence-only assertions can still inspect the hidden identifier.
         // openTab below never taps it.
@@ -90,7 +90,7 @@ extension XCUIApplication {
     }
 
     @MainActor
-    func openTab(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+    func openTab(_ name: String, promotionMayCoverTab: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             let candidate = self.tabButton(name)
             return candidate.exists && candidate.isEnabled && candidate.isHittable
@@ -106,7 +106,14 @@ extension XCUIApplication {
         }
         tab.tap()
         let selected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            self.tabButton(name).isSelected
+            if promotionMayCoverTab {
+                // Switching to League can immediately present the real promotion.
+                let flight = self.descendants(matching: .any)["space-flight"]
+                if flight.exists && flight.isEnabled && flight.isHittable &&
+                    flight.label.hasPrefix("Promoted to ") { return true }
+            }
+            let candidate = self.tabButton(name)
+            return candidate.exists && candidate.isSelected
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 10), .completed,
                        "visible tab \(name) is selected", file: file, line: line)
@@ -124,6 +131,18 @@ extension XCUIApplication {
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed,
                        "real Today navigation is playable after launch", file: file, line: line)
+    }
+
+    /// Wait for the actual visible control, not merely early AX existence under
+    /// the startup artwork. In a pinned flight this is the real modal button.
+    @MainActor
+    func waitForPlayable(_ element: XCUIElement, timeout: TimeInterval = 15,
+                         file: StaticString = #filePath, line: UInt = #line) {
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            element.exists && element.isEnabled && element.isHittable
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: timeout), .completed,
+                       "actual visible control is playable: \(element)", file: file, line: line)
     }
 
     /// The notch Button and its accessible label can share one identifier in
