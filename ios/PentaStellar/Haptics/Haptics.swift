@@ -1,17 +1,6 @@
 import PuzzleCore
 import UIKit
 
-/// Plays a vibration. The app has exactly one real implementation (`SystemHapticPlayer`);
-/// tests swap in a recorder.
-@MainActor
-protocol HapticPlaying: AnyObject {
-    /// Warms up the hardware so the first tap of a game isn't late.
-    func prepare()
-    func play(_ event: HapticEvent, pattern: HapticPattern)
-    /// Cuts short the custom pattern still playing, if any.
-    func stop()
-}
-
 /// The one door to haptics in the app. Call `play(_:)` with a semantic event from the
 /// vocabulary in PuzzleCore (`HapticEvent`, documented in HAPTICS.md); never call UIKit or
 /// Core Haptics directly. This service applies the player's setting, Reduce Motion, and the

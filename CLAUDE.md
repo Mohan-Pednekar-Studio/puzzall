@@ -116,6 +116,10 @@ Internal TestFlight builds have Dev Tools (`ios/PentaStellar/DevMode/`), compile
 - **Read today's date from `store.now()`, never `Date()`/`.now`**, so dev mode's time skips reach it. Screens that hold a `today` refresh on `store.clockRevision`.
 - **Never gate player-facing behaviour on dev mode**, and never compile it into a build that can reach external testers or the App Store. Dev controls play no haptic of their own, except the *Feel every haptic* page, which lists new events by itself.
 
+### The Messages app shares the boards
+
+`PentaStellarMessages` (the iMessage app) compiles the app's board views, `FriendBoard`, the theme and the system haptic player from the list in `ios/project.yml`. A board that starts using another app file needs that file listed there too, and nothing in the list may use `UIApplication`, the save or the store: a PR's Linux checks won't notice, the archive will fail.
+
 ### Shipping
 
 Merging to `main` ships to internal TestFlight only. Nothing in this repository submits to the App Store; production releases are a manual decision by the owner.

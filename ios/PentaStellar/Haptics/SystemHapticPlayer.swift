@@ -2,6 +2,17 @@ import CoreHaptics
 import PuzzleCore
 import UIKit
 
+/// Plays a vibration. The app has exactly one real implementation (`SystemHapticPlayer`);
+/// tests swap in a recorder.
+@MainActor
+protocol HapticPlaying: AnyObject {
+    /// Warms up the hardware so the first tap of a game isn't late.
+    func prepare()
+    func play(_ event: HapticEvent, pattern: HapticPattern)
+    /// Cuts short the custom pattern still playing, if any.
+    func stop()
+}
+
 /// Turns `HapticPattern`s into real vibrations. The system primitives use UIKit's feedback
 /// generators, which feel native and follow the System Haptics setting. Custom patterns use
 /// Core Haptics and fall back to their primitive where the hardware can't play them (most

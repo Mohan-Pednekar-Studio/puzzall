@@ -1529,15 +1529,6 @@ func tileColumns(compact: Int, regular: Int, sizeClass: UserInterfaceSizeClass?,
     return Array(repeating: GridItem(.flexible(), spacing: spacing), count: count)
 }
 
-struct PressableStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(.white)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
-    }
-}
-
 /// The close button on sheets: a clear way out that doesn't rely on the swipe-down gesture.
 struct SheetCloseButton: View {
     @Environment(\.dismiss) private var dismiss
