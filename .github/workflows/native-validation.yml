@@ -26,7 +26,7 @@ jobs:
     outputs:
       attempt: ${{ steps.admit.outputs.attempt }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -84,7 +84,7 @@ jobs:
         run: echo "sha=$SHA" >> "$GITHUB_OUTPUT"
       - name: Check pinned source is a fresh identity, not a predecessor receipt
         if: ${{ (steps.pin.outputs.sha || steps.watch_pin.outputs.sha || steps.capture.outputs.sha) != '' }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.pin.outputs.sha || steps.watch_pin.outputs.sha || steps.capture.outputs.sha }}
           persist-credentials: false

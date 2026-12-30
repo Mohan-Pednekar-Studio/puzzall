@@ -15,7 +15,7 @@ jobs:
     if: (github.repository == 'mohanpednekar/puzzall' || github.repository == 'Mohan-Pednekar-Studio/puzzall') && github.repository_id == '1504612837' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
