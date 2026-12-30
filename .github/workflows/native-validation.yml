@@ -102,6 +102,7 @@ jobs:
       source_sha: ${{ needs.pin.outputs.sha }}
       capture_watch: ${{ inputs.capture_watch }}
       watch_only: ${{ inputs.watch_only }}
+      public_simulator_proof: ${{ !inputs.capture_watch && !inputs.watch_only }}
 
   promote:
     needs: [admission, pin, native-tests]
