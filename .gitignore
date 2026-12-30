@@ -8,6 +8,7 @@ xcuserdata/
 ios/PentaStellar.xcodeproj/
 ios/PentaStellar/Info.plist
 ios/PentaStellarWidgets/Info.plist
+ios/PentaStellarMessages/Info.plist
 
 # Generated from native resources by web/embed-resources.mjs
 /PuzzleCore/Sources/PuzzleCore/WasiBundledResources.generated.swift

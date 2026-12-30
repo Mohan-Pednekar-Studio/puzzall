@@ -48,6 +48,8 @@ targets:
         embed: true
       - target: PentaStellarWidgets
         embed: true
+      - target: PentaStellarMessages
+        embed: true
     info:
       path: PentaStellar/Info.plist
       properties:
@@ -201,6 +203,39 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(PENTASTELLAR_BUNDLE_ID).widgets
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_ENTITLEMENTS: PentaStellarWidgets/PentaStellarWidgets.entitlements
+        SKIP_INSTALL: YES
+
+  # Send a friend a puzzle and play it inside Messages. It compiles the app's own boards, so a
+  # board change reaches both.
+  PentaStellarMessages:
+    type: app-extension.messages
+    platform: iOS
+    sources:
+      - path: PentaStellarMessages
+      - path: PentaStellar/Views/Boards
+      - path: PentaStellar/Views/Friends/FriendBoard.swift
+      - path: PentaStellar/Views/Game/NumberPad.swift
+      - path: PentaStellar/Views/Shared/BoardControls.swift
+      - path: PentaStellar/Theme/Theme.swift
+      - path: PentaStellar/Theme/Skies.swift
+      - path: PentaStellar/Haptics/SystemHapticPlayer.swift
+      - path: Shared/PuzzleProgressGlyph.swift
+    dependencies:
+      - package: PuzzleCore
+    info:
+      path: PentaStellarMessages/Info.plist
+      properties:
+        CFBundleDisplayName: PentaStellar
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.message-payload-provider
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).MessagesViewController
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(PENTASTELLAR_BUNDLE_ID).messages
+        ASSETCATALOG_COMPILER_APPICON_NAME: iMessage App Icon
+        TARGETED_DEVICE_FAMILY: "1,2"
         SKIP_INSTALL: YES
 
 schemes:

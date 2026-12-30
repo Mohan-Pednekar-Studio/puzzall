@@ -1040,33 +1040,6 @@ struct HeaderTool: View {
     }
 }
 
-struct ToolButton: View {
-    let title: String
-    let symbol: String
-    var tint: Color
-    var isOn = false
-    var costSeconds = 0
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 4) {
-                Image(systemName: symbol).font(.title3)
-                Text(costSeconds > 0 ? "\(title) +\(costSeconds)s" : title)
-                    .font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
-            .background(isOn ? tint.opacity(0.35) : Theme.panel, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(isOn ? tint : Theme.panelStroke))
-        }
-        .buttonStyle(PressableStyle())
-        .accessibilityLabel(costSeconds > 0 ? "\(title), adds \(costSeconds) \(costSeconds == 1 ? "second" : "seconds")" : title)
-        .accessibilityIdentifier("game-tool-\(title.lowercased())")
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-}
-
 /// What Check found, and the choice to take it out or leave the board as it is.
 private struct CheckOfferAlert: ViewModifier {
     let model: GameModel
