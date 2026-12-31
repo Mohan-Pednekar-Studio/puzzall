@@ -111,6 +111,12 @@ final class CanonicalWatchClient: NSObject, WCSessionDelegate {
         }
     }
 
+    /// The complications' numbers arrive on this same session.
+    nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        let data = applicationContext[GlanceShare.contextKey] as? Data
+        Task { @MainActor in WatchGlanceStore.shared.receive(data) }
+    }
+
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
         Task { @MainActor in
             if session.isReachable { reconnect() }

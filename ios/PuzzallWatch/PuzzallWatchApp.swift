@@ -3,6 +3,8 @@ import PuzzleCore
 
 @main
 struct PuzzallWatchApp: App {
+    @WKApplicationDelegateAdaptor(WatchAppDelegate.self) private var delegate
+
     var body: some Scene {
         WindowGroup {
             if WatchPracticeAccess.isAllowed {
@@ -536,6 +538,7 @@ private struct TinyPuzzleView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(hapticsEnabled ? "Turn haptics off" : "Turn haptics on")
+                WatchGlanceSection()
             }
             .padding(.horizontal, 2)
         }

@@ -252,6 +252,7 @@ private struct AppTabs: View {
         }
         .modifier(WidgetSync(openToday: { openLanding(.today) }))
         .modifier(LeagueActivitySync())
+        .modifier(WatchSync())
         .onChange(of: leagueActivityToken, initial: true) { _, token in
             guard let token else { return }
             leagueActivityToken = nil
