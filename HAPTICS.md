@@ -114,7 +114,7 @@ Silence is a decision too. These play nothing:
 - **Dead taps:** a given cell, an empty pit, a move that isn't allowed, Undo with nothing to undo. The board not changing says it.
 - **System controls:** switches, pickers and sliders already play Apple's own feedback. The shared full-row preference buttons (audio and isolated Dev save) use no additional navigation or press haptic; turning *Haptic feedback* on still adds a `toggle`, turning it off is silent. Sound effects retain their existing enable preview and stop-on-disable behavior.
 - **Anything the player didn't touch:** ads, autosave, a freeze covering a missed day, tokens refilling, a week settling, an achievement for coming back after 30 days (its banner is enough). A flight is the exception: it fills the screen.
-- **Widgets, the Live Activity and Watch complications:** they only show; nothing on them is pressed or plays. The same goes for the iPhone's numbers under the Watch's puzzles.
+- **Widgets, the Live Activity and Watch complications:** they only show; nothing on them is pressed or plays. The same goes for the iPhone's numbers under the Watch's puzzles, and for turning the sky there with a drag or the Digital Crown (its detents are off).
 - **Dev controls**, except dev mode's list of haptics.
 
 ## Settings and accessibility

@@ -27,6 +27,22 @@ final class GlanceSnapshotTests: XCTestCase {
         XCTAssertEqual(decoded, first)
     }
 
+    func testTheSkyArrivesAsItLeft() throws {
+        let days = (0..<9).map { DayKey(year: 2026, month: 3, day: 1).offset(by: $0) }
+        let sky = PublicSky(stars: days, nebulae: [days[1]], supernovae: [days[2]])
+        let sent = GlanceSnapshot(today: today(), photons: TokenBank(since: now), standing: nil, sky: sky)
+        let data = try JSONEncoder().encode(sent)
+        XCTAssertEqual(try JSONDecoder().decode(GlanceSnapshot.self, from: data).sky?.sky, sky)
+        // A decade of every reward still fits the application context.
+        let long = (0..<3_660).map { DayKey(year: 2026, month: 1, day: 1).offset(by: $0) }
+        let decade = GlanceSnapshot.SkyDays(PublicSky(stars: long, nebulae: long, supernovae: long))
+        XCTAssertLessThan(try JSONEncoder().encode(decade).count, 40_000)
+        XCTAssertEqual(decade.sky.stars.last, long.last)
+        XCTAssertLessThanOrEqual(decade.sky.stars.count, GlanceSnapshot.SkyDays.limit)
+        XCTAssertEqual(DailyRewards.constellationGroups(stars: decade.sky.stars),
+                       Array(DailyRewards.constellationGroups(stars: long).suffix(decade.sky.stars.count / 7)))
+    }
+
     func testOnlyTheCoreGoesToTheWatch() {
         let bank = TokenBank(stored: 4, since: now, plan: .infinity, purchased: 50, earned: 5, leagueBonus: 2)
         let sent = GlanceSnapshot(today: today(), photons: bank, standing: nil).photons

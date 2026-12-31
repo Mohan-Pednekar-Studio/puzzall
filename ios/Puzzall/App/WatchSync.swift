@@ -62,6 +62,8 @@ struct WatchSync: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
     /// This week's rivals, building or built, so nothing builds them twice.
     @State private var rivals: (key: String, task: Task<[LeagueRival], Never>)?
+    /// The sky last built, kept while what it's made from is unchanged.
+    @State private var builtSky: (source: ProgressStore.SkySource, sky: PublicSky)?
 
     private struct Inputs: Equatable {
         /// Everything but the standing, which needs the rivals. Comparing the snapshot, not the
@@ -72,6 +74,8 @@ struct WatchSync: ViewModifier {
         let ends: Date
         /// An account's ranked league has no simulated place to send.
         let practice: Bool
+        /// Nil without a Watch, so the sky is never read for anyone else.
+        let sky: ProgressStore.SkySource?
         let hasWatch: Bool
     }
 
@@ -81,9 +85,10 @@ struct WatchSync: ViewModifier {
         league.join(today: day)
         let week = league.week ?? LeagueWeek(containing: day)
         let snapshot = GlanceSnapshot(today: WidgetSnapshot(store), photons: store.tokensNow, standing: nil)
+        let hasWatch = WatchGlanceSender.shared.hasWatch
         return Inputs(snapshot: snapshot, league: league, day: day,
                       ends: store.leagueBoundary(week.next.monday), practice: authority == nil,
-                      hasWatch: WatchGlanceSender.shared.hasWatch)
+                      sky: hasWatch ? store.skySource(today: day) : nil, hasWatch: hasWatch)
     }
 
     func body(content: Content) -> some View {
@@ -100,6 +105,16 @@ struct WatchSync: ViewModifier {
         let sender = WatchGlanceSender.shared
         guard inputs.hasWatch else { return }
         var snapshot = inputs.snapshot
+        if let source = inputs.sky {
+            let sky: PublicSky
+            if let builtSky, builtSky.source == source {
+                sky = builtSky.sky
+            } else {
+                sky = store.publicSky(today: source.today)
+                builtSky = (source, sky)
+            }
+            snapshot.sky = GlanceSnapshot.SkyDays(sky)
+        }
         let state = inputs.league
         guard inputs.practice, state.hasJoined, !state.rulesVersion.isScoreBased else {
             sender.send(snapshot)
