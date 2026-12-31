@@ -49,7 +49,7 @@ final class SlidingTilesTests: XCTestCase {
             givens: Array(repeating: nil, count: 9), solution: SlidingTiles.goal, layout: [2,1,3,4,5,6,7,8,0])
         XCTAssertFalse(PuzzleValidator.validate(malformed).isValid)
         XCTAssertEqual(PuzzleKind.releasedKindsV1.count, 23)
-        XCTAssertEqual(PuzzleKind.internalSoloKindsV1.count, 24)
+        XCTAssertEqual(PuzzleKind.internalSoloKindsV1.count, 25)
         XCTAssertFalse(DailyChallenge.poolHistory.last!.pool.contains(.slidingTiles))
         XCTAssertFalse(Expedition.kinds.contains(.slidingTiles))
         XCTAssertFalse(LeagueRound.pool.contains(.slidingTiles))
