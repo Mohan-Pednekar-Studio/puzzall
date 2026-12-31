@@ -53,9 +53,9 @@ final class NumericPracticeWire {
     }
     Board generate(String band,String rootSeed) throws Exception { return request(band,rootSeed,null); }
     Board evaluate(String band,String seed,Integer[] entries) throws Exception {
-        if(entries==null||!family.validCount(entries.length)) throw new IllegalArgumentException("Invalid entries count");
+        if(entries==null||!family.validCount(band,entries.length)) throw new IllegalArgumentException("Invalid entries count");
         entries=entries.clone();
-        for(Integer entry:entries) if(entry!=null&&(entry<1||entry>family.maxSymbol(entries.length)))
+        for(Integer entry:entries) if(entry!=null&&(entry<family.minSymbol()||entry>family.maxSymbol(entries.length)))
             throw new IllegalArgumentException("Invalid cell value");
         return request(band,seed,entries);
     }
@@ -91,13 +91,15 @@ final class NumericPracticeWire {
         String seed=string(r.get("seed"));requireSeed(seed);
         if(!generate&&!requestedSeed.equals(seed)) throw new IllegalStateException("Wrong accepted seed");
         JSONObject b=r.getJSONObject("numeric");
-        boolean sudoku=family==NumericPracticeFamily.SUDOKU,knight=family==NumericPracticeFamily.KNIGHT,latin=family==NumericPracticeFamily.LATIN;
+        boolean sudoku=family==NumericPracticeFamily.SUDOKU,knight=family==NumericPracticeFamily.KNIGHT,latin=family==NumericPracticeFamily.LATIN,binary=family==NumericPracticeFamily.BINARY;
         if(sudoku) keys(b,"size","symbols","regions","givens","conflicts","solved");
-        else if(knight||latin)keys(b,"size","symbols","givens","conflicts","solved");
+        else if(knight||latin||binary)keys(b,"size","symbols","givens","conflicts","solved");
         else keys(b,"size","symbols","target","givens","conflicts","solved");
-        int size=exactInt(b.get("size"),sudoku?9:knight||latin?5:3,sudoku?9:knight?6:latin?8:5),count=size*size;
+        int size=binary?exactInt(b.get("size"),6,12):exactInt(b.get("size"),sudoku?9:knight||latin?5:3,sudoku?9:knight?6:latin?8:5),count=size*size;
+        if(binary&&!family.validCount(band,count))throw new IllegalStateException("Wrong Binary Puzzle geometry");
         int max=family.maxSymbol(count);
-        int[] symbols=ints(b.getJSONArray("symbols"),max,max,1,max);
+        int[] symbols=binary?ints(b.getJSONArray("symbols"),2,2,0,1):ints(b.getJSONArray("symbols"),max,max,1,max);
+        if(binary&&(symbols[0]!=0||symbols[1]!=1))throw new IllegalStateException("Wrong Binary Puzzle palette");
         if(latin)for(int i=0;i<max;i++)if(symbols[i]!=i+1)
             throw new IllegalStateException("Wrong Latin Square palette");
         // Sudoku's classic boxes are explicit engine geometry, not inferred at display time.
@@ -115,13 +117,13 @@ final class NumericPracticeWire {
         if(values.length()!=count) throw new IllegalStateException("Wrong givens count");
         Integer[] givens=new Integer[count];
         for(int i=0;i<count;i++) if(!values.isNull(i)) {
-            int value=exactInt(values.get(i),1,max);
+            int value=exactInt(values.get(i),family.minSymbol(),max);
             if(!contains(symbols,value)) throw new IllegalStateException("Unknown given");givens[i]=value;
         }
         int[] conflicts=ints(b.getJSONArray("conflicts"),0,count,0,count-1);
         Object solved=b.get("solved");
         if(!(solved instanceof Boolean)||((Boolean)solved&&conflicts.length>0)) throw new IllegalStateException("Invalid solved state");
-        return new Board(family,band,seed,size,(sudoku||knight||latin)?null:exactInt(b.get("target"),1,1000),(Boolean)solved,symbols,givens,conflicts,regions);
+        return new Board(family,band,seed,size,(sudoku||knight||latin||binary)?null:exactInt(b.get("target"),1,1000),(Boolean)solved,symbols,givens,conflicts,regions);
     }
     private static void keys(JSONObject obj,String... names) {
         Set<String> expected=new HashSet<>(Arrays.asList(names));Iterator<String> i=obj.keys();
