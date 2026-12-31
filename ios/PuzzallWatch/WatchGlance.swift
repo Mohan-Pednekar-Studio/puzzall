@@ -72,6 +72,14 @@ struct WatchGlanceSection: View {
             TimelineView(.everyMinute) { timeline in
                 rows(snapshot, at: timeline.date)
             }
+            if let sky = snapshot.sky?.sky {
+                // Navigation: no haptic.
+                NavigationLink { WatchSkyView(sky: sky) } label: {
+                    Label("Your sky", systemImage: "sparkles").font(.caption2)
+                        .frame(maxWidth: .infinity, minHeight: 28)
+                }
+                .accessibilityIdentifier("tiny-sky")
+            }
         }
     }
 

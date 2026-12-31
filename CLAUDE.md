@@ -91,7 +91,7 @@ The owner's rule: "anything that is allowed in competition should be at the bott
 
 ### Watch complications
 
-The iPhone sends the Watch a `GlanceSnapshot` (PuzzleCore) through the application context (`WatchSync`); the Watch keeps it in the keychain group it shares with `PuzzallWatchWidgets` (`ios/Shared/GlanceShare.swift`). Display only: nothing on the Watch writes it back, offers a purchase or plays a haptic, and a simulated league is always labelled *Practice*. `WCSession` has one delegate per app: take it only when nobody has, and have any other delegate pass the application context on.
+The iPhone sends the Watch a `GlanceSnapshot` (PuzzleCore) through the application context (`WatchSync`); the Watch keeps it in the keychain group it shares with `PuzzallWatchWidgets` (`ios/Shared/GlanceShare.swift`). The snapshot also carries the reward sky's days, which the Watch draws with the same `SkyMap` (the Digital Crown turns it). Display only: nothing on the Watch writes it back, offers a purchase or plays a haptic, and a simulated league is always labelled *Practice*. `WCSession` has one delegate per app: take it only when nobody has, and have any other delegate pass the application context on.
 
 ### Adaptive display layout
 

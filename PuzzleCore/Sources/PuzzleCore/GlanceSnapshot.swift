@@ -51,12 +51,36 @@ public struct GlanceSnapshot: Codable, Hashable, Sendable {
         }
     }
 
+    /// The reward sky's days as plain day numbers, to stay well inside what the application
+    /// context holds.
+    public struct SkyDays: Codable, Hashable, Sendable {
+        /// The newest days kept of each reward: four years.
+        public static let limit = 1_461
+        private var stars: [Int]
+        private var nebulae: [Int]
+        private var supernovae: [Int]
+
+        public init(_ sky: PublicSky) {
+            func numbers(_ days: [DayKey]) -> [Int] { days.suffix(Self.limit).map(\.dayNumber) }
+            stars = numbers(sky.stars)
+            nebulae = numbers(sky.nebulae)
+            supernovae = numbers(sky.supernovae)
+        }
+
+        public var sky: PublicSky {
+            func days(_ numbers: [Int]) -> [DayKey] { numbers.map { DayKey(dayNumber: $0) } }
+            return PublicSky(stars: days(stars), nebulae: days(nebulae), supernovae: days(supernovae))
+        }
+    }
+
     public var today: WidgetSnapshot
     public var photons: TokenBank
     public var standing: Standing?
+    public var sky: SkyDays?
 
-    public init(today: WidgetSnapshot, photons: TokenBank, standing: Standing?) {
+    public init(today: WidgetSnapshot, photons: TokenBank, standing: Standing?, sky: PublicSky? = nil) {
         self.today = today
+        self.sky = sky.map(SkyDays.init)
         // Only the Core: the Watch shows no Vault. A full bank restarts its clock at every
         // reading, so pin it and equal banks compare equal.
         let full = photons.stored >= photons.capacity

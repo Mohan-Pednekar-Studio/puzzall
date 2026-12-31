@@ -80,7 +80,8 @@ struct WatchSync: ViewModifier {
         var league = store.league
         league.join(today: day)
         let week = league.week ?? LeagueWeek(containing: day)
-        let snapshot = GlanceSnapshot(today: WidgetSnapshot(store), photons: store.tokensNow, standing: nil)
+        let snapshot = GlanceSnapshot(today: WidgetSnapshot(store), photons: store.tokensNow, standing: nil,
+                                      sky: store.publicSky(today: day))
         return Inputs(snapshot: snapshot, league: league, day: day,
                       ends: store.leagueBoundary(week.next.monday), practice: authority == nil,
                       hasWatch: WatchGlanceSender.shared.hasWatch)
