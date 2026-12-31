@@ -2075,6 +2075,26 @@ final class ProgressStore {
         dailyDays.filter { dailyTiersCleared($0) == DailyChallenge.tiers.count }
     }
 
+    /// What `publicSky` is made from. Comparing it is cheap and building the sky isn't, so a
+    /// caller that follows the sky rebuilds it only when this changes, not on every move.
+    struct SkySource: Equatable {
+        let today: DayKey
+        let playerSeed: UInt64
+        let saveKey: String
+        let completed: [String: Set<PuzzleKind>]
+        let precleared: [String: Set<Difficulty>]?
+        let starOn: [String: DayKey]?
+        let solvedOn: [String: DayKey]?
+        let calibratedStart: DayKey?
+        let manifests: Int
+    }
+
+    func skySource(today: DayKey) -> SkySource {
+        SkySource(today: today, playerSeed: playerSeed, saveKey: saveKey, completed: data.dailyCompleted,
+                  precleared: data.dailyPrecleared, starOn: data.dailyStarOn, solvedOn: data.dailySolvedOn,
+                  calibratedStart: data.calibratedDailyStart, manifests: data.calibratedDailyManifests?.count ?? 0)
+    }
+
     /// The player's sky: every streak star, Nebula and Supernova they have earned.
     func publicSky(today: DayKey) -> PublicSky {
         if let days = Self.launchSampleSky() { return .sample(days: days, endingOn: today) }

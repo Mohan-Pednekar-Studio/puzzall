@@ -38,6 +38,9 @@ final class GlanceSnapshotTests: XCTestCase {
         let decade = GlanceSnapshot.SkyDays(PublicSky(stars: long, nebulae: long, supernovae: long))
         XCTAssertLessThan(try JSONEncoder().encode(decade).count, 40_000)
         XCTAssertEqual(decade.sky.stars.last, long.last)
+        XCTAssertLessThanOrEqual(decade.sky.stars.count, GlanceSnapshot.SkyDays.limit)
+        XCTAssertEqual(DailyRewards.constellationGroups(stars: decade.sky.stars),
+                       Array(DailyRewards.constellationGroups(stars: long).suffix(decade.sky.stars.count / 7)))
     }
 
     func testOnlyTheCoreGoesToTheWatch() {

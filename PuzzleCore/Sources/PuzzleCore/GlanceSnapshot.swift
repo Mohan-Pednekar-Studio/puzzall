@@ -61,7 +61,13 @@ public struct GlanceSnapshot: Codable, Hashable, Sendable {
         private var supernovae: [Int]
 
         public init(_ sky: PublicSky) {
-            func numbers(_ days: [DayKey]) -> [Int] { days.suffix(Self.limit).map(\.dayNumber) }
+            // Whole weeks of each run are dropped, so what's kept still groups as it did.
+            func numbers(_ days: [DayKey]) -> [Int] {
+                var weeks = DailyRewards.weeks(of: days)[...]
+                var count = weeks.reduce(0) { $0 + $1.count }
+                while count > Self.limit { count -= weeks.removeFirst().count }
+                return weeks.flatMap { $0 }.map(\.dayNumber)
+            }
             stars = numbers(sky.stars)
             nebulae = numbers(sky.nebulae)
             supernovae = numbers(sky.supernovae)
