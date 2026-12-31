@@ -7,6 +7,8 @@ struct PublicSoloRoot: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var choosing: Bool
     @State private var kind: PuzzleKind = .sudoku
+    @State private var query = ""
+    @FocusState private var searchFocused: Bool
     @State private var level: Difficulty = .beginner
     @State private var replacement = false
     @State private var restarting = false
@@ -46,6 +48,7 @@ struct PublicSoloRoot: View {
                 .frame(maxWidth: 1080)
                 .frame(maxWidth: .infinity)
             }
+            .scrollDismissesKeyboard(.interactively)
         }
         .background(LinearGradient(colors: [Theme.spaceTop, Theme.space], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
         .tint(Theme.difficultyTint)
@@ -57,22 +60,74 @@ struct PublicSoloRoot: View {
         }
     }
     private var picker: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let search = PuzzleCatalogueSearch(query)
+        let matches = PuzzleKind.releasedKindsV1.filter { search.matches([$0.displayName]) }
+        return VStack(alignment: .leading, spacing: 14) {
             Text("Choose a puzzle").font(.title3.weight(.semibold))
-            Picker("Puzzle", selection: $kind) {
-                ForEach(PuzzleKind.releasedKindsV1) { puzzle in Text(puzzle.displayName).tag(puzzle) }
-            }.pickerStyle(.menu).accessibilityIdentifier("public-solo-kind")
-            .onChange(of: kind) { _, _ in if !levels.contains(level) { level = levels.first ?? .beginner } }
-            Picker("Difficulty", selection: $level) {
-                ForEach(levels) { difficulty in Text(difficulty.displayName).tag(difficulty) }
-            }.pickerStyle(.menu).accessibilityIdentifier("public-solo-level")
-            Button("Play") { if let session = store.session, !session.completed { replacement = true } else { begin() } }
-                .buttonStyle(.borderedProminent).frame(maxWidth: .infinity).disabled(store.blocked || store.busy || !levels.contains(level))
-                .accessibilityIdentifier("public-solo-play")
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                TextField("Search puzzles", text: $query)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel("Search puzzles")
+                    .accessibilityIdentifier("public-solo-search")
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .focused($searchFocused)
+                    .onSubmit { searchFocused = false }
+                if !query.isEmpty {
+                    Button { query = ""; searchFocused = false } label: {
+                        Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear search")
+                    .accessibilityIdentifier("public-solo-search-clear")
+                }
+            }
+            .padding(.leading, 10).padding(.trailing, query.isEmpty ? 10 : 0)
+            .frame(minHeight: 44)
+            .background(Theme.space, in: RoundedRectangle(cornerRadius: 10))
+            .disabled(store.busy || store.blocked)
+            if search.isEmpty {
+                Picker("Puzzle", selection: $kind) {
+                    ForEach(PuzzleKind.releasedKindsV1) { puzzle in Text(puzzle.displayName).tag(puzzle) }
+                }.pickerStyle(.menu).accessibilityIdentifier("public-solo-kind")
+                Picker("Difficulty", selection: $level) {
+                    ForEach(levels) { difficulty in Text(difficulty.displayName).tag(difficulty) }
+                }.pickerStyle(.menu).accessibilityIdentifier("public-solo-level")
+                Button("Play") { if let session = store.session, !session.completed { replacement = true } else { begin() } }
+                    .buttonStyle(.borderedProminent).frame(maxWidth: .infinity).disabled(store.blocked || store.busy || !levels.contains(level))
+                    .accessibilityIdentifier("public-solo-play")
+            } else if matches.isEmpty {
+                Text("No matching puzzles").foregroundStyle(.secondary)
+                    .accessibilityIdentifier("public-solo-search-empty")
+            } else {
+                // The picker selection stays valid. Searching does not change
+                // the selected family or touch a game/save until a real tap.
+                ForEach(matches) { puzzle in
+                    Button {
+                        kind = puzzle
+                        query = ""
+                        searchFocused = false
+                    } label: {
+                        HStack {
+                            Text(puzzle.displayName)
+                            Spacer()
+                            Image(systemName: "chevron.right").accessibilityHidden(true)
+                        }.frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(store.busy || store.blocked)
+                    .accessibilityIdentifier("public-solo-search-kind-\(puzzle.rawValue)")
+                }
+            }
             if store.busy { ProgressView("Preparing puzzle…") }
-            if store.session != nil { Button("Return to puzzle") { choosing = false; clearTools() }.disabled(store.busy) }
-            rules(kind)
-        }.frame(maxWidth: 460).padding(14).background(Theme.panel, in: RoundedRectangle(cornerRadius: 18))
+            if store.session != nil { Button("Return to puzzle") { choosing = false; query = ""; clearTools() }.disabled(store.busy) }
+            if search.isEmpty { rules(kind) }
+        }
+        .onChange(of: kind) { _, _ in if !levels.contains(level) { level = levels.first ?? .beginner } }
+        .frame(maxWidth: 460).padding(14).background(Theme.panel, in: RoundedRectangle(cornerRadius: 18))
     }
     private func begin() {
         let requestedKind = kind, requestedLevel = level

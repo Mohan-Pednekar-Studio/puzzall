@@ -16,6 +16,7 @@ struct WorldsView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.shoulderHUD) private var shoulderHUD
     @Environment(\.adaptiveNavigation) private var navigation
+    @State private var query = ""
     @State private var openPack: PuzzlePack?
     @State private var selectedLevel: PackLevelRef?
 
@@ -30,6 +31,9 @@ struct WorldsView: View {
     /// Atlas with every family open, as public builds ship it.
     private var openAtlas: some View {
         let complete = catalog.packs.reduce(0) { $0 + (WorldCollectionID.parse(store.activeWorldCollection($1, catalog: catalog).id)?.cycle ?? 0) }
+        let search = PuzzleCatalogueSearch(query)
+        let hasFamilies = !FreePlayView.matchingKinds(internalPreview: store.allowsInternalPuzzlePreview, search: search).isEmpty
+        let hasCollections = catalog.regions.contains { !matchingPacks(in: $0, search: search).isEmpty }
         return TabScreen(reservesNativeResumeAccessory: true) {
             TabHeader(title: "Atlas") {
                 RootHeaderButton.explore(openExplore)
@@ -42,33 +46,22 @@ struct WorldsView: View {
                 }
             }
 
-            AdaptivePair {
-                FreePlayShelf()
-            } trailing: {
-                SectionTitle(text: "Worlds")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("explore-worlds-heading")
-                // Scrolling the list is navigation: no haptic (see HAPTICS.md).
-                LazyVGrid(columns: tileColumns(compact: 2, regular: 3, sizeClass: navigation.isSide ? .compact : sizeClass, typeSize: typeSize, spacing: 12),
-                          alignment: .leading, spacing: 12) {
-                    ForEach(catalog.regions) { region in
-                        let packs = catalog.packs(in: region)
-                        if !packs.isEmpty {
-                            Section {
-                                ForEach(packs) { pack in
-                                    let active = store.activeWorldCollection(pack, catalog: catalog)
-                                    PackCard(pack: active, solved: store.solvedLevels(in: active.id).count) { openPack = pack }
-                                }
-                            } header: {
-                                RegionHeader(region: region,
-                                             done:packs.filter { (WorldCollectionID.parse(store.activeWorldCollection($0,catalog:catalog).id)?.cycle ?? 0) > 0 }.count,
-                                             total: packs.count)
-                            }
-                        }
-                    }
+            PuzzleSearchField(query: $query)
+            if !hasFamilies && !hasCollections {
+                PuzzleSearchEmpty()
+            } else if !search.isEmpty && !hasFamilies {
+                collectionGrid(search)
+            } else if !search.isEmpty && !hasCollections {
+                FreePlayShelf(search: search)
+            } else {
+                AdaptivePair {
+                    FreePlayShelf(search: search)
+                } trailing: {
+                    collectionGrid(search)
                 }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .shoulderReadout(ShoulderReadout(text: "\(complete)", symbol: "rosette", label: "\(complete) collections complete"))
         .sheet(item: $openPack, onDismiss: {
             if let ref = selectedLevel {
@@ -85,6 +78,40 @@ struct WorldsView: View {
             .presentationBackground(.ultraThinMaterial)
         }
     }
+    private func matchingPacks(in region: PackRegion, search: PuzzleCatalogueSearch) -> [PuzzlePack] {
+        catalog.packs(in: region).filter { pack in
+            search.matches([store.activeWorldCollection(pack, catalog: catalog).name, region.name, "Worlds"])
+        }
+    }
+
+    private func collectionGrid(_ search: PuzzleCatalogueSearch) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle(text: "Worlds")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("explore-worlds-heading")
+            LazyVGrid(columns: tileColumns(compact: 2, regular: 3, sizeClass: navigation.isSide ? .compact : sizeClass,
+                                           typeSize: typeSize, spacing: 12), alignment: .leading, spacing: 12) {
+                ForEach(catalog.regions) { region in
+                    let packs = matchingPacks(in: region, search: search)
+                    if !packs.isEmpty {
+                        Section {
+                            ForEach(packs) { pack in
+                                let active = store.activeWorldCollection(pack, catalog: catalog)
+                                PackCard(pack: active, solved: store.solvedLevels(in: active.id).count) { openPack = pack }
+                            }
+                        } header: {
+                            // Collection progress is still the actual unfiltered region.
+                            let all = catalog.packs(in: region)
+                            RegionHeader(region: region,
+                                         done: all.filter { (WorldCollectionID.parse(store.activeWorldCollection($0, catalog: catalog).id)?.cycle ?? 0) > 0 }.count,
+                                         total: all.count)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
 }
 
 /// A region's name over its packs, with how many of them are complete.
