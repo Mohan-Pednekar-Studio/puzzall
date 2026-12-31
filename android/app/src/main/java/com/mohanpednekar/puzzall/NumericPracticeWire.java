@@ -91,10 +91,11 @@ final class NumericPracticeWire {
         String seed=string(r.get("seed"));requireSeed(seed);
         if(!generate&&!requestedSeed.equals(seed)) throw new IllegalStateException("Wrong accepted seed");
         JSONObject b=r.getJSONObject("numeric");
-        boolean sudoku=family==NumericPracticeFamily.SUDOKU;
+        boolean sudoku=family==NumericPracticeFamily.SUDOKU,knight=family==NumericPracticeFamily.KNIGHT;
         if(sudoku) keys(b,"size","symbols","regions","givens","conflicts","solved");
+        else if(knight)keys(b,"size","symbols","givens","conflicts","solved");
         else keys(b,"size","symbols","target","givens","conflicts","solved");
-        int size=exactInt(b.get("size"),sudoku?9:3,sudoku?9:5),count=size*size;
+        int size=exactInt(b.get("size"),sudoku?9:knight?5:3,sudoku?9:knight?6:5),count=size*size;
         int max=family.maxSymbol(count);
         int[] symbols=ints(b.getJSONArray("symbols"),max,max,1,max);
         // Sudoku's classic boxes are explicit engine geometry, not inferred at display time.
@@ -118,7 +119,7 @@ final class NumericPracticeWire {
         int[] conflicts=ints(b.getJSONArray("conflicts"),0,count,0,count-1);
         Object solved=b.get("solved");
         if(!(solved instanceof Boolean)||((Boolean)solved&&conflicts.length>0)) throw new IllegalStateException("Invalid solved state");
-        return new Board(family,band,seed,size,sudoku?null:exactInt(b.get("target"),1,1000),(Boolean)solved,symbols,givens,conflicts,regions);
+        return new Board(family,band,seed,size,(sudoku||knight)?null:exactInt(b.get("target"),1,1000),(Boolean)solved,symbols,givens,conflicts,regions);
     }
     private static void keys(JSONObject obj,String... names) {
         Set<String> expected=new HashSet<>(Arrays.asList(names));Iterator<String> i=obj.keys();

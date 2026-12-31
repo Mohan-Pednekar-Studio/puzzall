@@ -3,21 +3,24 @@
 This independent Android development subset is not the public Puzzall app
 or its 23-family catalogue. The visible family picker opens Magic Square
 (Lunar/Beginner and Solar/Easy) and classic 9×9 Sudoku (Lunar/Beginner,
-Solar/Easy and Stellar/Medium). All five family/band routes use actual
+Solar/Easy and Stellar/Medium) and Knight’s Tour (Lunar/Beginner,
+Solar/Easy, Stellar/Medium and Galactic/Hard). All nine family/band routes use actual
 calibrated neutral input-only V2 practice, not progression unlocks. Existing
 clearance applies, including Number Place on devices set to Japan. The current Puzzall native
 and web catalogue, identities, public release profile, and saves are
 unchanged. No accounts, syncing, advertising, commerce, rewards, timers,
 competitive actions or provider credentials exist here. No notes or full
-profile parity are claimed. No legacy answer-bearing API, jigsaw Sudoku, tiny Watch Sudoku or
+profile parity are claimed. No legacy answer-bearing API, Expert Knight’s Tour, jigsaw Sudoku, tiny Watch Sudoku or
 unqualified fourth/fifth Sudoku band is admitted.
 
 The app-owned namespace and application ID are `com.mohanpednekar.puzzall`,
 consistent with the current owner prefix; not a Play Store registration.
 Branding is English Puzzall and a dark native practice surface. The board
-uses actual engine geometry (3×3–5×5 Magic, 9×9 Sudoku), 52dp-wide/56dp-high touch cells on
+uses actual engine geometry (3×3–5×5 Magic, 9×9 Sudoku, 5×5–6×6 Knight), 52dp-wide/56dp-high touch cells on
 a horizontally scrollable surface with four-column Magic or three-column
-nine-digit Sudoku keypad. Actual Sudoku box boundaries have wider gaps and
+nine-digit Sudoku keypad. Knight’s Tour has the real 25/36-number keypad,
+marks already placed numbers as Used (visually and spoken), and uses the
+shared editable-square chooser and genuine rule conflicts. Actual Sudoku box boundaries have wider gaps and
 spoken box labels. Normal
 Select square offers named editable alternatives for accessibility.
 Visible Magic target, filled count, clue/selection/conflict markers, rule
@@ -33,10 +36,11 @@ No new vocabulary, native API call, permission or shared preference copy.
 
 The Android consumer independently pins public neutral PuzzleCore
 `2072da5f31b0ea169ba79ffafb8bb67831aa107c`. It calls only
-`PuzzleMechanicsNative.handlePracticeV2(byte[])` for numeric recipe 2 (Magic Square and Sudoku),
+`PuzzleMechanicsNative.handlePracticeV2(byte[])` for numeric recipe 2 (Magic Square, Sudoku and Knight’s Tour),
 using bounded typed canonical identity, accepted unsigned seed and actual
 entry vector. Sudoku includes only nine symbols and the actual 81-cell
-classic region map, with no target. Strict bounded JSON rejects duplicate/unknown/trailing fields,
+classic region map, with no target. Knight’s Tour carries the complete
+actual symbol set, no target or region metadata, and no solver output. Strict bounded JSON rejects duplicate/unknown/trailing fields,
 including answer-bearing fields. Matching replay and authoritative
 conflict/solved state are required before display. No Java puzzle solver
 or historic square reproduction is bundled. The test-only mathematical
@@ -91,7 +95,8 @@ Normal development signing remains local and separate.
 
 Independent private no-backup atomic files are `puzzall-magic-practice-v1`
 (256-byte bound, `PUZZALL-MAGIC/1`, unchanged original bytes) and
-`puzzall-sudoku-practice-v1` (320-byte bound, `PUZZALL-SUDOKU/1`). Each stores
+`puzzall-sudoku-practice-v1` (320-byte bound, `PUZZALL-SUDOKU/1`), and
+`puzzall-knight-practice-v1` (320-byte bound, `PUZZALL-KNIGHT/1`). Each stores
 its family, recipe, band, accepted unsigned decimal seed and exact numeric
 entry vector; family switching reopens only the selected file. SHA-256
 detects accidental corruption, not deliberate tampering. No iOS/web or
@@ -111,16 +116,31 @@ replacement. No solved board edits/undo; restart is explicit local
 replay, with no rewards to duplicate. Undo history is bounded to 128
 committed edits and session-local, not restored after departure/reload.
 
-Run the optional host test with real pinned PuzzleCore C and JNI host libraries
-(the SwiftPM C product can include the mechanics statically),
+For an independently rebuilt, exact-pinned Linux host proof, supply the
+already installed Swift/C/JDK tools, original API26 JSON sources, original
+checksummed OpenJDK JNI headers (`jni.h`, `jni_md.h`), and an existing empty
+scratch outside the source trees. No network or Android build is initiated.
+
+```sh
+bash android/tools/build-host-practice-proof.sh ENGINE JSON_SOURCE_DIR JNI_HEADER_DIR EMPTY_SCRATCH
+```
+
+It checks the app pin and clean engine checkout without refreshing Git's
+index, stages only the two verified JNI headers, and confines tool caches,
+configuration, build, compiler and JVM temporary files to the supplied
+scratch. It builds the actual native C product and JNI wrapper, verifies
+the exact loaded C library, then invokes
+the same real route tests. Alternatively, use existing freshly built pinned
+PuzzleCore C and JNI host libraries (the SwiftPM C product can include the
+mechanics statically),
 original six checksummed AOSP API26 org/json sources and an empty scratch:
 
 ```sh
 bash android/tools/host-magic-practice-smoke.sh ENGINE JSON_SOURCE_DIR HOST_JNI_LIB_DIR EMPTY_SCRATCH
 ```
 
-The host tests cover all five admitted family/band routes, actual conflict/edit/clear/undo/
-restart, 3×3 Magic and 9×9 Sudoku terminal solve, exact record/replay, stale CAS, uncertain
+The host tests cover all nine admitted family/band routes, actual conflict/edit/clear/undo/
+restart, 3×3 Magic, 9×9 Sudoku and Knight’s Tour terminal solve, exact record/replay, stale CAS, uncertain
 prior/post-rename and no-write failure, malformed/oversized data, changed
 locked clue, unavailable engine and strict response rejection. Host atomic
 rename is not Android AtomicFile runtime proof. Node source guards verify
@@ -129,7 +149,7 @@ API35 stub Java source compilation is not APK or device evidence.
 
 Before distributing an isolated Android development build, validate the
 complete actual unsigned APK then exercise the visible route on a supported
-signed development device: launch, both families and all five bands, compact/large text/landscape/
+signed development device: launch, all three families and all nine family/band routes, compact/large text/landscape/
 wide layout, scrolling and square selection, TalkBack, actual conflict and
 solved state, clear/undo/restart/explicit replacement, rotation/Force stop/
 relaunch, and recovery after a real write interruption using isolated
