@@ -210,7 +210,7 @@ private struct CanonicalDevGate: ViewModifier {
 }
 
 /// Keep one system TabView and the five stable route stacks for each presentation.
-/// Classic/rail use our original console; compact Liquid Glass exposes the native bar.
+/// The system owns navigation chrome on every supported OS.
 private enum RootNavigationCue {
     case resume(GameSession)
     case league(LeagueActivityPresentation)
@@ -236,15 +236,14 @@ private struct AppTabs: View {
     // glass adds its own surrounding clearance.
     @State private var nativeResumeHeight: CGFloat = 56
     @State private var expiredLeagueToken: String?
-    @AppStorage(GameNavigationStyle.storageKey) private var navigationStyle: GameNavigationStyle = .classic
+    @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private func navigation(in viewport: CGSize) -> AdaptiveNavigation {
         guard AdaptiveDisplayLayout.usesSideBySide(width: Double(viewport.width), height: Double(viewport.height),
                                                     accessibility: typeSize.isAccessibilitySize) else { return .bottom }
-        // This is a deliberate placement preference, not a device-width test:
-        // iPad puts its rail on the left; the inner iPhone display on the right.
-        return UIDevice.current.userInterfaceIdiom == .pad ? .leading : .trailing
+        // Content may pair on wide displays independently of system tab placement.
+        return .wide
     }
 
     var body: some View {
@@ -272,11 +271,8 @@ private struct AppTabs: View {
         let dailyWaiting = opportunities.daily?.isActionable(at: store.now()) == true
         let leagueWaiting = opportunities.league?.isActionable(at: store.now()) == true
         let musicRoute = games[tab]?.last
-        let nativeBar = navigationStyle.usesNativeBar(navigation: navigation,
-                                                       liquidGlassAvailable: GameNavigationStyle.liquidGlassAvailable)
-        let hasNativeAccessory = !isProfile && nativeBar && NativeResumeAccessory.supported(navigation: navigation, typeSize: typeSize)
-        let hasClassicAccessory = !isProfile && navigationStyle.usesClassicResume(navigation: navigation, typeSize: typeSize,
-                                                                    liquidGlassAvailable: GameNavigationStyle.liquidGlassAvailable)
+        let hasNativeAccessory = !isPlaying && !isProfile &&
+            NativeResumeAccessory.supported(compact: widthClass == .compact && !navigation.isSide, typeSize: typeSize)
         let leagueActivity = authority == nil ? LeagueActivityPresentation.read(store) : nil
         let activeLeague: LeagueActivityPresentation? = leagueActivity.flatMap { $0.token == expiredLeagueToken ? nil : $0 }
         let readyDiscoveries = tab == .worlds && store.discoveryEnabled ? store.chartedDestinations.count : 0
@@ -291,48 +287,17 @@ private struct AppTabs: View {
         case .none: nil
         }
         let showsNativeAccessory = hasNativeAccessory && cue != nil
-        // A UIKit-backed TabView with its system bar hidden does not reliably
-        // honor a bottom safeAreaInset: its page can extend underneath the
-        // Classic console while the console is laid out near mid-screen.
-        // Keep the SAME TabView as the first child for every presentation.
-        // The compact Classic footer is a separate, intrinsically sized
-        // sibling, so the page receives only the space above it.
-        return VStack(spacing: 0) {
-            withNativeAccessory(tabs(hidesBar: !nativeBar || isPlaying || isProfile, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting), cue: showsNativeAccessory ? cue : nil)
-                .environment(\.adaptiveNavigation, navigation)
-                .environment(\.usesRootResumeAccessory, hasNativeAccessory || hasClassicAccessory)
-                .environment(\.nativeResumeAccessoryClearance,
-                             showsNativeAccessory ? max(72, nativeResumeHeight + 20) : 0)
-                .safeAreaInset(edge: navigation.edge, spacing: 0) {
-                    if !isPlaying && !isProfile && navigation.isSide {
-                        CosmicTabBar(selection: tab, level: store.currentDailyTier(today),
-                                     leagueNews: store.league.unseenResult != nil, dailyWaiting: dailyWaiting,
-                                     leagueWaiting: leagueWaiting, vertical: true) { choose($0) }
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            if !isPlaying && !isProfile && !nativeBar && !navigation.isSide {
-                VStack(spacing: 0) {
-                    if hasClassicAccessory, let cue {
-                        navigationAccessory(cue, native: false)
-                            .padding(.horizontal, 20)
-                            .padding(.bottom, 8)
-                            .frame(maxWidth: 720)
-                    }
-                    // The 56pt console and 24pt Today dome occupy exactly
-                    // their real silhouette. Only the background extends
-                    // through the home indicator, not the buttons.
-                    CosmicTabBar(selection: tab, level: store.currentDailyTier(today),
-                                 leagueNews: store.league.unseenResult != nil, dailyWaiting: dailyWaiting,
-                                 leagueWaiting: leagueWaiting) { choose($0) }
-                        .padding(.top, CosmicTabBar.rise)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // The platform owns tab geometry. When the actual native accessory
+        // is unavailable, the active landing page gets the same contextual
+        // action in its own safe area, not a custom navigation footer.
+        return withNativeAccessory(tabs(hidesBar: isPlaying || isProfile,
+            dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting,
+            inlineCue: hasNativeAccessory ? nil : cue), cue: showsNativeAccessory ? cue : nil)
+            .environment(\.adaptiveNavigation, navigation)
+            .environment(\.usesRootResumeAccessory, true)
+            .environment(\.nativeResumeAccessoryClearance,
+                         showsNativeAccessory ? max(72, nativeResumeHeight + 20) : 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .top) {
             if let authority, !isPlaying {
                 if authority.phase == .saving || authority.phase == .synchronizing {
@@ -385,7 +350,7 @@ private struct AppTabs: View {
     private var selection: Binding<AppTab> {
         Binding(get: { tab }, set: { place in
             // Ignore repeated/programmatic writes of the selected value. The
-            // native tab owns reselection; only explicit Classic/rail taps reset visits.
+            // system tab owns reselection and the stable navigation stacks.
             guard place != tab, tab != .profile, AppTab.nativeOrder.contains(place), games[tab, default: []].isEmpty else { return }
             choose(place)
         })
@@ -399,12 +364,41 @@ private struct AppTabs: View {
         })
     }
 
-    private func tabPage(_ place: AppTab, hidesBar: Bool) -> some View {
+    private func tabPage(_ place: AppTab, hidesBar: Bool, inlineCue: RootNavigationCue?) -> some View {
         GameStack(path: path(in: place), accessoryResume: request(in: place),
-                  leagueActivityResume: place == .league ? $leagueActivityResume : .constant(nil)) { screen(place) }
+                  leagueActivityResume: place == .league ? $leagueActivityResume : .constant(nil)) {
+            screen(place)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if place == tab, !hidesBar, let inlineCue {
+                        navigationAccessory(inlineCue, native: false)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 8)
+                            .frame(maxWidth: 720)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+        }
             .id(visits[place, default: 0])
             .toolbar(hidesBar ? .hidden : .visible, for: .tabBar)
             .environment(\.shoulderTabActive, place == tab)
+    }
+
+    private func tabLabel(_ place: AppTab) -> some View {
+        Label {
+            Text(title(for: place))
+        } icon: {
+            if let asset = place.iconAsset(selected: tab == place) {
+                Image(asset).renderingMode(.template)
+            } else {
+                Image(systemName: place.primarySymbol)
+            }
+        }
+    }
+
+    private func tabBadge(_ place: AppTab, dailyWaiting: Bool, leagueWaiting: Bool) -> Int {
+        let result = news(for: place)
+        if result > 0 { return result }
+        return ((place == .today && dailyWaiting) || (place == .league && leagueWaiting)) ? 1 : 0
     }
 
     private func reminderValue(for place: AppTab, dailyWaiting: Bool, leagueWaiting: Bool) -> String {
@@ -422,38 +416,47 @@ private struct AppTabs: View {
         return nil
     }
 
-    @ViewBuilder private func tabs(hidesBar: Bool, dailyWaiting: Bool, leagueWaiting: Bool) -> some View {
+    @ViewBuilder private func tabs(hidesBar: Bool, dailyWaiting: Bool, leagueWaiting: Bool,
+                                  inlineCue: RootNavigationCue?) -> some View {
         if #available(iOS 26.0, *) {
             TabView(selection: selection) {
                 ForEach(AppTab.routeOrder, id: \.self) { place in
-                    Tab(value: place, role: nativeTabRole(place)) { tabPage(place, hidesBar: hidesBar) } label: {
-                        Label(title(for: place), systemImage: place.primarySymbol)
+                    Tab(value: place, role: nativeTabRole(place)) { tabPage(place, hidesBar: hidesBar, inlineCue: inlineCue) } label: {
+                        tabLabel(place)
                             .accessibilityValue(reminderValue(for: place, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting))
                     }
-                    .badge(news(for: place))
+                    .badge(tabBadge(place, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting))
                     .accessibilityIdentifier(place.primaryIdentifier)
-                    // Apple's TabContent.hidden retains the tab's associated
-                    // state, unlike conditionally removing its GameStack.
-                    // Selection and visibility derive from the same route.
                     .hidden(!AppTab.nativeVisibleRoutes(selected: tab).contains(place))
                 }
             }
             .tabViewStyle(.tabBarOnly)
         } else if #available(iOS 18.0, *) {
             TabView(selection: selection) {
+                // TabContent.hidden is available from iOS 18. Preserve all
+                // five associated route stacks, including hidden Profile.
                 ForEach(AppTab.routeOrder, id: \.self) { place in
-                    Tab(value: place) { tabPage(place, hidesBar: true) } label: {
-                        Label(title(for: place), systemImage: place.primarySymbol)
+                    Tab(value: place) { tabPage(place, hidesBar: hidesBar, inlineCue: inlineCue) } label: {
+                        tabLabel(place)
+                            .accessibilityValue(reminderValue(for: place, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting))
                     }
+                    .badge(tabBadge(place, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting))
                     .accessibilityIdentifier(place.primaryIdentifier)
+                    .hidden(!AppTab.nativeVisibleRoutes(selected: tab).contains(place))
                 }
             }
             .tabViewStyle(.tabBarOnly)
         } else {
             TabView(selection: selection) {
-                ForEach(AppTab.routeOrder, id: \.self) { place in
-                    tabPage(place, hidesBar: true)
-                        .tabItem { Label(title(for: place), systemImage: place.primarySymbol) }
+                // The legacy iOS 17 builder lacks TabContent.hidden. Keep
+                // every primary stack stable and insert Profile only on entry.
+                ForEach(AppTab.nativeVisibleRoutes(selected: tab), id: \.self) { place in
+                    tabPage(place, hidesBar: hidesBar, inlineCue: inlineCue)
+                        .tabItem {
+                            tabLabel(place)
+                                .accessibilityValue(reminderValue(for: place, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting))
+                        }
+                        .badge(tabBadge(place, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting))
                         .tag(place)
                 }
             }
@@ -548,7 +551,7 @@ private struct AppTabs: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
-    /// Same exact, generation-fenced resume transaction on both compact bars.
+    /// Same exact, generation-fenced resume transaction in native or page context.
     private func resumeAccessory(_ session: GameSession, native: Bool) -> some View {
         let generation = store.saveGeneration
         let page = tab
@@ -574,7 +577,7 @@ private struct AppTabs: View {
     @ViewBuilder
     private func screen(_ place: AppTab) -> some View {
         switch place {
-        case .worlds: WorldsView(openExplore: { choose(.expedition) }, openProfile: openProfile)
+        case .worlds: WorldsView(openProfile: openProfile)
         case .expedition: ExpeditionView(openAtlas: { choose(.worlds) }, openProfile: openProfile)
         case .today: TodayView(today: today, openProfile: openProfile)
         case .league: LeagueView(today: today, openProfile: openProfile)
@@ -1015,7 +1018,7 @@ struct TabScreen<Bar: View, Content: View>: View {
                 content
             }
             .padding(.horizontal, 20)
-            // The native bar owns its safe area; Classic and the wide rail are reserved at the root.
+            // The native bar owns its safe area on every supported OS.
             .padding(.bottom, bar == nil ? 12 : 8)
             .frame(maxWidth: navigation.isSide && title == nil ? .infinity : 720)
             .frame(maxWidth: .infinity)
@@ -1496,23 +1499,7 @@ struct RootHeaderButton: View {
         .init(symbol: "person.crop.circle.fill", title: "Profile", identifier: "root-profile", action: action)
     }
 
-    static func atlas(_ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label("Atlas", systemImage: "globe.asia.australia.fill")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white.opacity(0.9))
-                .padding(.horizontal, 10)
-                .frame(minHeight: 44)
-                .background(Theme.panel, in: Capsule())
-                .overlay(Capsule().strokeBorder(Theme.panelStroke))
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("explore-atlas")
-    }
 
-    static func explore(_ action: @escaping () -> Void) -> Self {
-        .init(symbol: "chevron.backward", title: "Back to Explore", identifier: "atlas-explore", action: action)
-    }
 }
 
 struct TabHeader<Trailing: View>: View {

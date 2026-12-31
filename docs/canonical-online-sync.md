@@ -203,7 +203,7 @@ Odyssey route UI, full account migration and Watch integration still require wor
 
 ## Dormant full native navigation and route progression
 
-The canonical host now mounts the original RootView/AppTabs/CosmicTabBar and its actual
+The canonical host now mounts the original RootView/AppTabs/native TabView and its actual
 five native pages (Worlds, Expedition, Today, League, Profile), including the existing
 Archive and puzzle details. It no longer substitutes a segmented placeholder. GameStack
 checks the same free AccessPolicy and original GameAdmission rules, then enters the real

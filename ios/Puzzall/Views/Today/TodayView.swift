@@ -204,8 +204,8 @@ struct ContinueBar: View {
             .accessibilityIdentifier("today-continue-hide")
         }
         .fixedSize(horizontal: false, vertical: true)
-        // The native accessory supplies its own glass. Classic and the
-        // Today fallback use the original game-owned card surface.
+        // The native accessory supplies its own glass; the page fallback
+        // uses the original game-owned card surface.
         .background {
             if !native {
                 shape.fill(.ultraThinMaterial)

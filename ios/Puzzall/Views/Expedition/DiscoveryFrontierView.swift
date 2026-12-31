@@ -20,7 +20,6 @@ struct DiscoveryFrontierView: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text("ODYSSEY").font(.caption.weight(.bold)).tracking(1.8).foregroundStyle(odysseyTint)
                 TabHeader(title: store.journeyChapter.title) {
-                    RootHeaderButton.atlas(openAtlas)
                     RootHeaderButton.profile(openProfile)
                 }
                 Text("Discover new puzzles as you explore.")
