@@ -25,7 +25,7 @@ test('League is not Search: guarded SDK27 prominent role and a separate Classic 
   assert.match(root, /Tab\(value: place, role: nativeTabRole\(place\)\)/);
   assert.doesNotMatch(root, /role: \.search/);
   assert.match(root, /\.tabViewBottomAccessory\(isEnabled: cue != nil\)/);
-  assert.match(bar, /HStack\(spacing: 8\) \{\s*ConsolePanel\(domeFraction:[\s\S]*?LeagueNavPill\(selected: selection == \.league\)/);
+  assert.match(bar, /HStack\(spacing: gap\) \{\s*ConsolePanel\(domeFraction:[\s\S]*?LeagueNavPill\(selected: selection == \.league\)/);
   assert.match(bar, /if tab == \.league && vertical/);
 });
 
