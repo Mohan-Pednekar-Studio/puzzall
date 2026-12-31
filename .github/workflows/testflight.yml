@@ -120,7 +120,8 @@ jobs:
       ad-hoc-archive: true
       verify-watch-companion: true
       dev-group: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Puzzall Dev' }}
-      runner: ${{ vars.MAC_RUNNER || 'macos-26' }}
+      runner: xcode-27
+      min-sdk: '27'
       branch: main
       pinned-sha: ${{ inputs.expected_sha }}
       # The reusable plan makes this the final Linux check before the archive.

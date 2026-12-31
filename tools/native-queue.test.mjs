@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {execFileSync} from 'node:child_process';
 const root=new URL('../.github/workflows/',import.meta.url);
 const workflow=name=>fs.readFileSync(new URL(name+'.yml',root),'utf8');
 const direct=['testflight','native-validation','swift-review','screenshots'];
@@ -26,7 +27,7 @@ test('all native dispatch entrypoints have an exact Linux admission prerequisite
     assert.match(workflow(file),new RegExp(job+':\\n(?:[^\\n]+\\n)?    needs: admission'));
   }
   const retired=workflow('testflight-conductor');
-  assert.doesNotMatch(retired,/^  (push|schedule|workflow_run):|gh api|rerun-failed-jobs|runs-on:.*macos/m);
+  assert.doesNotMatch(retired,/^  (push|schedule|workflow_run):|gh api|rerun-failed-jobs|runs-on:.*(?:macos|xcode)/m);
   assert.match(retired,/intentionally a no-op/);
 });
 test('fast Dev waits exact Linux checks only; candidate retains full native and Swift gates',()=>{
@@ -55,7 +56,7 @@ test('native suite is one reusable job, exact checkout, full iPhone and Watch te
   assert.match(n,/^  workflow_call:/m);
   assert.match(n,/if: inputs\.admitted_attempt == format\('\{0\}', github\.run_attempt\)/);
   assert.doesNotMatch(n,/^  (push|schedule|workflow_dispatch|pull_request):/m);
-  assert.equal((n.match(/runs-on:.*macos/g)||[]).length,1);
+  assert.equal((n.match(/runs-on:.*(?:macos|xcode)/g)||[]).length,1);
   assert.match(n,/git merge-base --is-ancestor/); assert.match(n,/git checkout --detach/);
   assert.match(n,/Test iOS session persistence and visible gameplay/);
   assert.match(n,/Test tiny puzzles on Apple Watch/);
@@ -103,4 +104,27 @@ test('cross-owner signing reusable call maps only its four explicitly declared A
   assert.doesNotMatch(signing,/^    secrets:\s*inherit\s*$/m);
   const map=signing.match(/^    secrets:\n((?:      [^\n]+\n)+)/m)?.[1];
   assert.equal(map,['ASC_KEY_ID','ASC_ISSUER_ID','ASC_KEY_P8','APPLE_TEAM_ID'].map(key=>`      ${key}: `+'${{ secrets.'+key+' }}\n').join(''));
+});
+
+
+test('native archive and simulator use standard Xcode 27; traced Swift CodeQL stays supported',()=>{
+  const tf=workflow('testflight'),native=workflow('native-tests'),screens=workflow('screenshots'),ql=workflow('codeql');
+  assert.match(tf,/runner: xcode-27\n      min-sdk: '27'/);
+  for(const n of [native,screens]){
+    assert.match(n,/runs-on: xcode-27\n/);
+    assert.doesNotMatch(n,/MAC_RUNNER|xcode-27-xlarge/);
+    assert.match(n,/name: Verify iOS 27 simulator SDK[\s\S]*xcrun --sdk iphonesimulator --show-sdk-version[\s\S]*10#\$\{sdk_version%%\.\*\} >= 27[\s\S]*name: Generate Xcode project/);
+  }
+  assert.doesNotMatch(tf,/MAC_RUNNER|xcode-27-xlarge/);
+  assert.match(native,/iOS-\(\[0-9\]\+.*[\s\S]*?\[0\]\)\s*>=27/);
+  assert.match(ql,/matrix\.language == 'swift' && 'macos-15' \|\| 'ubuntu-latest'/);
+  assert.match(ql,/inputs\.swift-only[\s\S]*build-mode.*manual/);
+});
+
+test('native simulator selection accepts actual iOS27 device and refuses older-only runtime',()=>{
+  const script=workflow('native-tests').match(/DEVICE_ID=\$\(xcrun simctl list devices available -j \| python3 -c '([^']+)'\)/)[1];
+  const phone=udid=>({name:'iPhone',isAvailable:true,udid});
+  const devices={'com.apple.CoreSimulator.SimRuntime.iOS-26-5':[phone('old')],'com.apple.CoreSimulator.SimRuntime.iOS-27-0':[phone('new')],'com.apple.CoreSimulator.SimRuntime.iOS-27-1':[{...phone('unavailable'),isAvailable:false}]};
+  assert.equal(execFileSync('python3',['-c',script],{input:JSON.stringify({devices}),encoding:'utf8'}).trim(),'new');
+  assert.throws(()=>execFileSync('python3',['-c',script],{input:JSON.stringify({devices:{'com.apple.CoreSimulator.SimRuntime.iOS-26-5':[phone('old')]}}),stdio:['pipe','pipe','pipe']}));
 });
