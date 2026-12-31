@@ -33,10 +33,17 @@ jobs:
     name: iOS screenshots on the smallest and largest iPhone
     needs: admission
     if: needs.admission.outputs.attempt == format('{0}', github.run_attempt)
-    runs-on: ${{ vars.MAC_RUNNER || 'macos-26' }}
+    runs-on: xcode-27
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
+      - name: Verify iOS 27 simulator SDK
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          sdk_version="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+          [[ "$sdk_version" =~ ^[0-9]+([.][0-9]+)*$ ]]
+          (( 10#${sdk_version%%.*} >= 27 ))
       - name: Generate Xcode project
         run: |
           brew install xcodegen

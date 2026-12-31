@@ -23,10 +23,9 @@ permissions:
 jobs:
   native-tests:
     name: iPhone and Apple Watch simulator tests
-    # macos-26 (Xcode 26) by default: GitHub stopped handing out xcode-27 Macs on 2026-12-22 and
-    # the app needs nothing from Xcode 27. Set the MAC_RUNNER variable to switch back.
+    # Standard Xcode 27 runner; no larger/paid runner override.
     if: inputs.admitted_attempt == format('{0}', github.run_attempt)
-    runs-on: ${{ vars.MAC_RUNNER || 'macos-26' }}
+    runs-on: xcode-27
     timeout-minutes: 150
     # Use one runner and generate the Xcode project once for both native suites.
     steps:
@@ -43,6 +42,13 @@ jobs:
           git merge-base --is-ancestor "$SOURCE_SHA" HEAD
           git checkout --detach "$SOURCE_SHA"
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Verify iOS 27 simulator SDK
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          sdk_version="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+          [[ "$sdk_version" =~ ^[0-9]+([.][0-9]+)*$ ]]
+          (( 10#${sdk_version%%.*} >= 27 ))
       - name: Generate Xcode project
         run: |
           brew install xcodegen
@@ -55,7 +61,7 @@ jobs:
         timeout-minutes: 90
         run: |
           set -o pipefail
-          DEVICE_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for key in sorted(d,reverse=True) for x in d[key] if x["name"].startswith("iPhone") and x["isAvailable"]))')
+          DEVICE_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,re,sys; d=json.load(sys.stdin)["devices"]; rows=[(tuple(map(int,m.group(1).split("-"))),x["udid"]) for key,devices in d.items() if (m:=re.search(r"\.iOS-([0-9]+(?:-[0-9]+)*)$",key)) and int(m.group(1).split("-")[0])>=27 for x in devices if x["name"].startswith("iPhone") and x["isAvailable"]]; print(max(rows,key=lambda row:row[0])[1])')
           # Boot the simulator before testing: a cold boot inside the first UI test
           # can exceed XCUIApplication's launch timeout on hosted runners.
           xcrun simctl boot "$DEVICE_ID" || true
