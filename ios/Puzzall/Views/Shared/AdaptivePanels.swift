@@ -2,11 +2,10 @@ import PuzzleCore
 import SwiftUI
 
 enum AdaptiveNavigation: Equatable {
-    case bottom, leading, trailing
+    case bottom, wide
 
-    var isSide: Bool { self != .bottom }
-    var railWidth: CGFloat { isSide ? CGFloat(AdaptiveDisplayLayout.railWidth) : 0 }
-    var edge: HorizontalEdge { self == .leading ? .leading : .trailing }
+    /// Content pairing, independent of the system's navigation placement.
+    var isSide: Bool { self == .wide }
 }
 
 private struct AdaptiveNavigationKey: EnvironmentKey {
@@ -49,8 +48,7 @@ struct PaneLayout: Layout {
     var daily: Bool = false
 
     private func widths(_ width: CGFloat) -> (CGFloat, CGFloat) {
-        let panes = AdaptiveDisplayLayout.paneWidths(width: Double(width), rail: Double(navigation.railWidth),
-                                                     railOnLeading: navigation == .leading)
+        let panes = AdaptiveDisplayLayout.paneWidths(width: Double(width))
         return (CGFloat(panes.leading), CGFloat(panes.trailing))
     }
 

@@ -8,7 +8,6 @@ import SwiftUI
 /// with no view changes.
 struct WorldsView: View {
     var catalog: PackCatalog = .bundled
-    var openExplore: () -> Void = {}
     var openProfile: () -> Void = {}
     @Environment(ProgressStore.self) private var store
     @Environment(\.playGame) private var play
@@ -22,7 +21,7 @@ struct WorldsView: View {
 
     var body: some View {
         if store.discoveryEnabled {
-            AtlasView(catalog: catalog, openExplore: openExplore, openProfile: openProfile)
+            AtlasView(catalog: catalog, openProfile: openProfile)
         } else {
             openAtlas
         }
@@ -36,7 +35,6 @@ struct WorldsView: View {
         let hasCollections = catalog.regions.contains { !matchingPacks(in: $0, search: search).isEmpty }
         return TabScreen(reservesNativeResumeAccessory: true) {
             TabHeader(title: "Atlas") {
-                RootHeaderButton.explore(openExplore)
                 RootHeaderButton.profile(openProfile)
                 if !shoulderHUD {
                     Label("\(complete)", systemImage: "rosette")

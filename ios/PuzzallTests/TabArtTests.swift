@@ -1,32 +1,25 @@
-import SwiftUI
+import UIKit
 import XCTest
 @testable import Puzzall
 
 final class TabArtTests: XCTestCase {
-    /// Every tab but Today, which shows the current level's body, has a drawing that stays on its board.
-    func testEveryTabHasItsOwnDrawing() {
-        let board = CGRect(x: 0, y: 0, width: TabArt.board, height: TabArt.board).insetBy(dx: -0.5, dy: -0.5)
-        for tab in AppTab.allCases {
-            guard let art = tab.art else {
-                XCTAssertEqual(tab, .today)
-                continue
-            }
-            XCTAssertFalse(art.layers.isEmpty, tab.title)
-            for (index, layer) in art.layers.enumerated() {
-                XCTAssertFalse(layer.path.isEmpty, "\(tab.title), layer \(index)")
-                XCTAssertFalse(layer.colors.isEmpty, "\(tab.title), layer \(index)")
-                XCTAssertTrue(board.contains(layer.path.boundingRect), "\(tab.title), layer \(index): \(layer.path.boundingRect)")
+    /// The real compiled asset catalogue supplies both state variants; no
+    /// bespoke navigation renderer or multicolour image overrides system tint.
+    func testEveryPrimaryTabHasDistinctNativeTemplateAssets() {
+        var names = Set<String>()
+        for tab in AppTab.nativeOrder {
+            for selected in [false, true] {
+                guard let name = tab.iconAsset(selected: selected) else { XCTFail("Missing icon"); continue }
+                XCTAssertTrue(names.insert(name).inserted)
+                let icon = UIImage(named: name)
+                XCTAssertNotNil(icon, name)
+                XCTAssertEqual(icon?.renderingMode, .alwaysTemplate)
+                XCTAssertEqual(icon?.size.width, 24)
+                XCTAssertEqual(icon?.size.height, 24)
             }
         }
-    }
-
-    func testTraceReadsEveryStep() {
-        var expected = Path()
-        expected.move(to: CGPoint(x: 1, y: 2.5))
-        expected.addLine(to: CGPoint(x: -3, y: 4))
-        expected.addCurve(to: CGPoint(x: 9, y: 10), control1: CGPoint(x: 5, y: 6), control2: CGPoint(x: 7, y: 8))
-        expected.closeSubpath()
-        XCTAssertEqual(TabArt.trace("M1 2.5 L-3 4 C5 6 7 8 9 10 Z"), expected)
+        XCTAssertEqual(names.count, 8)
+        XCTAssertNil(AppTab.profile.iconAsset(selected: false))
     }
 
     /// The system files Puzzall under games and offers it Game Mode.

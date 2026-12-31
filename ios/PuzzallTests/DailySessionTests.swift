@@ -665,45 +665,28 @@ final class ShoulderLayoutTests: XCTestCase {
 
 
 final class NativeNavigationTests: XCTestCase {
-    func testPresentationPreferenceAndFallback() {
-        XCTAssertEqual(GameNavigationStyle.allCases, [.classic, .liquidGlass])
-        XCTAssertEqual(GameNavigationStyle.classic.effective(liquidGlassAvailable: true), .classic)
-        XCTAssertEqual(GameNavigationStyle.liquidGlass.effective(liquidGlassAvailable: false), .classic)
-        XCTAssertEqual(GameNavigationStyle.liquidGlass.effective(liquidGlassAvailable: true), .liquidGlass)
-        XCTAssertFalse(GameNavigationStyle.classic.usesNativeBar(navigation: .bottom, liquidGlassAvailable: true))
-        XCTAssertTrue(GameNavigationStyle.liquidGlass.usesNativeBar(navigation: .bottom, liquidGlassAvailable: true))
-        XCTAssertFalse(GameNavigationStyle.liquidGlass.usesNativeBar(navigation: .bottom, liquidGlassAvailable: false))
-        XCTAssertFalse(GameNavigationStyle.liquidGlass.usesNativeBar(navigation: .leading, liquidGlassAvailable: true))
-        XCTAssertFalse(GameNavigationStyle.liquidGlass.usesNativeBar(navigation: .trailing, liquidGlassAvailable: true))
-        XCTAssertTrue(GameNavigationStyle.classic.usesClassicResume(navigation: .bottom, typeSize: .large, liquidGlassAvailable: true))
-        XCTAssertTrue(GameNavigationStyle.liquidGlass.usesClassicResume(navigation: .bottom, typeSize: .large, liquidGlassAvailable: false))
-        XCTAssertFalse(GameNavigationStyle.liquidGlass.usesClassicResume(navigation: .bottom, typeSize: .large, liquidGlassAvailable: true))
-        XCTAssertFalse(GameNavigationStyle.classic.usesClassicResume(navigation: .bottom, typeSize: .accessibility3, liquidGlassAvailable: true))
-        XCTAssertFalse(GameNavigationStyle.classic.usesClassicResume(navigation: .leading, typeSize: .large, liquidGlassAvailable: true))
-    }
-
     func testNativeTabOrderKeepsRouteIDsAndTrailingLeague() {
-        XCTAssertEqual(AppTab.nativeOrder.map(\.rawValue), ["expedition", "today", "league"])
+        XCTAssertEqual(AppTab.nativeOrder.map(\.rawValue), ["today", "expedition", "worlds", "league"])
         XCTAssertEqual(Set(AppTab.routeOrder), Set(AppTab.allCases))
-        XCTAssertEqual(AppTab.routeOrder.map(\.rawValue), ["worlds", "expedition", "today", "profile", "league"])
+        XCTAssertEqual(AppTab.routeOrder.map(\.rawValue), ["today", "expedition", "worlds", "profile", "league"])
         for active in AppTab.allCases {
             let visible = AppTab.nativeVisibleRoutes(selected: active)
             XCTAssertTrue(visible.contains(active), "The actual selected stack is never hidden")
             XCTAssertEqual(visible.compactMap(\.primary), AppTab.nativeOrder)
             XCTAssertEqual(visible.contains(.profile), active == .profile)
-            XCTAssertEqual(visible.contains(.worlds), active == .worlds)
+            XCTAssertTrue(visible.contains(.worlds))
         }
-        XCTAssertEqual(AppTab.worlds.primaryTitle, "Explore")
-        XCTAssertEqual(AppTab.worlds.primaryIdentifier, AppTab.expedition.primaryIdentifier)
-        XCTAssertEqual(AppTab.worlds.primarySymbol, AppTab.expedition.primarySymbol)
+        XCTAssertEqual(AppTab.worlds.primaryTitle, "Atlas")
+        XCTAssertEqual(AppTab.expedition.primaryTitle, "Explore")
+        XCTAssertNotEqual(AppTab.worlds.primaryIdentifier, AppTab.expedition.primaryIdentifier)
+        XCTAssertNotEqual(AppTab.worlds.primarySymbol, AppTab.expedition.primarySymbol)
         XCTAssertNil(AppTab.profile.primary)
-        XCTAssertFalse(NativeResumeAccessory.supported(navigation: .leading, typeSize: .large))
-        XCTAssertFalse(NativeResumeAccessory.supported(navigation: .trailing, typeSize: .large))
-        XCTAssertFalse(NativeResumeAccessory.supported(navigation: .bottom, typeSize: .accessibility3))
+        XCTAssertFalse(NativeResumeAccessory.supported(compact: false, typeSize: .large))
+        XCTAssertFalse(NativeResumeAccessory.supported(compact: true, typeSize: .accessibility3))
         if #available(iOS 26.1, *) {
-            XCTAssertTrue(NativeResumeAccessory.supported(navigation: .bottom, typeSize: .large))
+            XCTAssertTrue(NativeResumeAccessory.supported(compact: true, typeSize: .large))
         } else {
-            XCTAssertFalse(NativeResumeAccessory.supported(navigation: .bottom, typeSize: .large))
+            XCTAssertFalse(NativeResumeAccessory.supported(compact: true, typeSize: .large))
         }
     }
 }
