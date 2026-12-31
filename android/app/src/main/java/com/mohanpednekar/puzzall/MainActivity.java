@@ -22,7 +22,7 @@ public final class MainActivity extends Activity {
     private NumericPracticeController controller;
     private NumericPracticeController.ViewState visible;
     private Button[] cells=new Button[0],numbers=new Button[0];
-    private Button lunar,solar,stellar,magic,sudoku,clear,undo,restart,reload,chooseSquare;
+    private Button lunar,solar,stellar,galactic,magic,sudoku,knight,clear,undo,restart,reload,chooseSquare;
     private GridLayout board,keypad;
     private HorizontalScrollView boardScroll;
     private TextView status,target,selection,familyTitle;
@@ -42,6 +42,7 @@ public final class MainActivity extends Activity {
         sudoku=button(name(NumericPracticeFamily.SUDOKU),()->open(NumericPracticeFamily.SUDOKU));
         families.addView(magic,new LinearLayout.LayoutParams(0,-2,1f));
         families.addView(sudoku,new LinearLayout.LayoutParams(0,-2,1f));page.addView(families);
+        knight=button(name(NumericPracticeFamily.KNIGHT),()->open(NumericPracticeFamily.KNIGHT));page.addView(knight);
         familyTitle=label("",24);page.addView(familyTitle);
         page.addView(label("Local solo practice",14));
         page.addView(button("How to play",this::rules));
@@ -50,6 +51,7 @@ public final class MainActivity extends Activity {
         levels.addView(lunar,new LinearLayout.LayoutParams(0,-2,1f));
         levels.addView(solar,new LinearLayout.LayoutParams(0,-2,1f));page.addView(levels);
         stellar=button("Stellar · Medium",()->propose("medium"));page.addView(stellar);
+        galactic=button("Galactic · Hard",()->propose("hard"));page.addView(galactic);
         status=label("Restoring saved practice…",16);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);page.addView(status);
         reload=button("Reload saved practice",this::restore);page.addView(reload);
@@ -70,6 +72,7 @@ public final class MainActivity extends Activity {
         restart=button("Restart this puzzle",this::confirmRestart);page.addView(restart);
         NumericPracticeFamily initial=NumericPracticeFamily.MAGIC;
         if(state!=null&&"SUDOKU".equals(state.getString("practiceFamily")))initial=NumericPracticeFamily.SUDOKU;
+        else if(state!=null&&"KNIGHT".equals(state.getString("practiceFamily")))initial=NumericPracticeFamily.KNIGHT;
         open(initial);
     }
     @Override protected void onSaveInstanceState(Bundle state){
@@ -103,6 +106,8 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("How to play")
             .setMessage(family==NumericPracticeFamily.SUDOKU?
                 "Fill each row, column and 3×3 box with the numbers 1 through 9 exactly once. Scroll across the board if needed, or use Select square. Select a square, then a number. Clues cannot be changed. A marked cell means a rule conflict, not a comparison with a hidden answer.":
+                family==NumericPracticeFamily.KNIGHT?
+                "Fill the board with every number once. Consecutive numbers must be a knight’s move apart: two squares in one direction and one perpendicular. Select a square, then a number. Already placed numbers are marked Used; locked clues stay fixed. A marked cell means a rule conflict, not a comparison with a hidden answer.":
                 "Fill the empty squares using every number once. Each row, column and both long diagonals must sum to the displayed target. Select a square, then a number. Clues cannot be changed. A marked cell means a rule conflict, not a comparison with a hidden answer.")
             .setPositiveButton("Done",null).show();
     }
@@ -218,8 +223,11 @@ public final class MainActivity extends Activity {
         boolean enabled=!busy&&visible!=null&&visible.canStart();
         lunar.setEnabled(enabled);solar.setEnabled(enabled);
         stellar.setVisibility(family.supports("medium")?View.VISIBLE:View.GONE);stellar.setEnabled(enabled);
+        galactic.setVisibility(family.supports("hard")?View.VISIBLE:View.GONE);galactic.setEnabled(enabled);
         magic.setEnabled(!busy&&family!=NumericPracticeFamily.MAGIC);sudoku.setEnabled(!busy&&family!=NumericPracticeFamily.SUDOKU);
         magic.setSelected(family==NumericPracticeFamily.MAGIC);sudoku.setSelected(family==NumericPracticeFamily.SUDOKU);
+        knight.setEnabled(!busy&&family!=NumericPracticeFamily.KNIGHT);knight.setSelected(family==NumericPracticeFamily.KNIGHT);
+        knight.setContentDescription(name(NumericPracticeFamily.KNIGHT)+(family==NumericPracticeFamily.KNIGHT?", selected":""));
         magic.setContentDescription("Magic Square"+(family==NumericPracticeFamily.MAGIC?", selected":""));
         sudoku.setContentDescription(name(NumericPracticeFamily.SUDOKU)+(family==NumericPracticeFamily.SUDOKU?", selected":""));
         reload.setVisibility(visible==null||visible.status!=NumericPracticeController.Status.PLAYABLE?View.VISIBLE:View.GONE);
@@ -231,8 +239,8 @@ public final class MainActivity extends Activity {
         restart.setVisibility(hasBoard?View.VISIBLE:View.GONE);
         if(!hasBoard)return;
         NumericPracticeSession session=visible.session;ensureGeometry(session.board);
-        target.setText((session.board.target==null?"9 × 9 · ":("Target "+session.board.target+" · "))+visible.filled()+"/"+(boardSize*boardSize)+" filled · "+
-            ("beginner".equals(session.board.band)?"Lunar":"easy".equals(session.board.band)?"Solar":"Stellar"));
+        target.setText((session.board.target==null?boardSize+" × "+boardSize+" · ":("Target "+session.board.target+" · "))+visible.filled()+"/"+(boardSize*boardSize)+" filled · "+
+            ("beginner".equals(session.board.band)?"Lunar":"easy".equals(session.board.band)?"Solar":"medium".equals(session.board.band)?"Stellar":"Galactic"));
         selection.setText(session.board.solved?"Puzzle complete":selected<0?"Select a square above.":
             "Selected: row "+(selected/boardSize+1)+", column "+(selected%boardSize+1));
         Integer[] givens=session.board.givens(),entries=session.entries();
@@ -247,7 +255,8 @@ public final class MainActivity extends Activity {
                 (entries[i]==null?"blank":value)+(regions==null?"":", box "+(regions[i]+1))+(given?", locked clue":"")+(conflict?", conflict":"")+(chosen?", selected":""));
         }
         for(int i=0;i<numbers.length;i++){
-            numbers[i].setText(Integer.toString(symbols[i]));numbers[i].setContentDescription("Enter "+symbols[i]);
+            boolean used=family==NumericPracticeFamily.KNIGHT&&java.util.Arrays.asList(entries).contains(symbols[i]);
+            numbers[i].setText(Integer.toString(symbols[i])+(used?"\nUsed":""));numbers[i].setContentDescription("Enter "+symbols[i]+(used?", already placed":""));
             numbers[i].setEnabled(enabled&&visible.canEdit(selected));
         }
         chooseSquare.setEnabled(enabled&&!session.board.solved);
