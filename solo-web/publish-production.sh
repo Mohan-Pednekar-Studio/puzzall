@@ -20,7 +20,7 @@ elif [[ "$rc" == 2 ]]; then
  git worktree add --detach --no-checkout "$worktree" "$source_sha"; git -C "$worktree" switch --orphan puzzall-solo-production-bootstrap
 else echo "Cannot determine generated branch: $rc" >&2; exit 1; fi
 mkdir -p "$worktree/public"
-cp -a "$site/_headers" "$site/_redirects" "$site/web" "$site/release-receipt.json" "$worktree/public/"
+cp -a "$site/_headers" "$site/index.html" "$site/landing.css" "$site/wordmark-dark.svg" "$site/mark-dark.svg" "$site/favicon.svg" "$site/web" "$site/ios" "$site/android" "$site/watch" "$site/play" "$site/release-receipt.json" "$worktree/public/"
 node solo-web/production-proof.mjs published "$worktree/public" >/dev/null
 git -C "$worktree" add --all
 git -C "$worktree" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Deploy checked Puzzall solo web $source_sha"

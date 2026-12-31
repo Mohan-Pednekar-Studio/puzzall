@@ -18,4 +18,4 @@ node ../web/pack-wasm.mjs
 # Only the independent static runtime is staged; no package metadata or source maps.
 find dist/engine -type f \( -name '*.d.ts' -o -name '*.map' -o -name '*.tsbuildinfo' -o -name 'package*.json' \) -delete
 node verify-artifact.mjs
-mv dist site/web
+mv dist site/play

@@ -9,7 +9,7 @@ import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {REPO,REPO_ID,validReceipt,verifyPublished} from './production-proof.mjs'
 export const CHECKS=[{id:461589360,path:'.github/workflows/ci.yml',jobs:['Puzzle engine tests','Script tests']},{id:462143716,path:'.github/workflows/codeql.yml',jobs:['Analyze (actions)','Analyze (javascript-typescript)','Analyze (python)']}]
-export const INPUTS=['solo-web/','release-features.json','PuzzleCore/','web/boards.js','web/style.css','web/wasm-payload.js','web/pack-wasm.mjs','web/embed-resources.mjs','web/brand/','site/brand/wordmark-dark.svg','.github/workflows/solo-web-proof.yml','.github/workflows/solo-web-production.yml','tools/solo-public-release.test.mjs','tools/solo-web-production.test.mjs']
+export const INPUTS=['solo-web/','release-features.json','PuzzleCore/','web/boards.js','web/style.css','web/wasm-payload.js','web/pack-wasm.mjs','web/embed-resources.mjs','web/brand/','site/brand/wordmark-dark.svg','site/brand/mark-dark.svg','site/favicon.svg','.github/workflows/solo-web-proof.yml','.github/workflows/solo-web-production.yml','tools/solo-public-release.test.mjs','tools/solo-web-production.test.mjs']
 const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v),positive=v=>Number.isSafeInteger(v)&&v>0
 const exact=r=>r?.id===REPO_ID&&r.full_name===REPO
 const green=r=>r?.status==='completed'&&r.conclusion==='success'
