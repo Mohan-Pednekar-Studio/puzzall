@@ -17,7 +17,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
       - name: Read Xcode Cloud product and workflow metadata only
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
