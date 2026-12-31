@@ -406,7 +406,6 @@ private struct AppTabs: View {
         return (place == .today && dailyWaiting) || (place == .league && leagueWaiting) ? "Puzzle available" : ""
     }
 
-    @available(iOS 18.0, *)
     private func nativeTabRole(_ place: AppTab) -> TabRole? {
         #if compiler(>=6.4)
         // Xcode 27's documented native trailing tab, not a Search role
@@ -418,49 +417,18 @@ private struct AppTabs: View {
 
     @ViewBuilder private func tabs(hidesBar: Bool, dailyWaiting: Bool, leagueWaiting: Bool,
                                   inlineCue: RootNavigationCue?) -> some View {
-        if #available(iOS 26.0, *) {
-            TabView(selection: selection) {
-                ForEach(AppTab.routeOrder, id: \.self) { place in
-                    Tab(value: place, role: nativeTabRole(place)) { tabPage(place, hidesBar: hidesBar, inlineCue: inlineCue) } label: {
-                        tabLabel(place)
-                            .accessibilityValue(reminderValue(for: place, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting))
-                    }
-                    .badge(tabBadge(place, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting))
-                    .accessibilityIdentifier(place.primaryIdentifier)
-                    .hidden(!AppTab.nativeVisibleRoutes(selected: tab).contains(place))
+        TabView(selection: selection) {
+            ForEach(AppTab.routeOrder, id: \.self) { place in
+                Tab(value: place, role: nativeTabRole(place)) { tabPage(place, hidesBar: hidesBar, inlineCue: inlineCue) } label: {
+                    tabLabel(place)
+                        .accessibilityValue(reminderValue(for: place, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting))
                 }
-            }
-            .tabViewStyle(.tabBarOnly)
-        } else if #available(iOS 18.0, *) {
-            TabView(selection: selection) {
-                // TabContent.hidden is available from iOS 18. Preserve all
-                // five associated route stacks, including hidden Profile.
-                ForEach(AppTab.routeOrder, id: \.self) { place in
-                    Tab(value: place) { tabPage(place, hidesBar: hidesBar, inlineCue: inlineCue) } label: {
-                        tabLabel(place)
-                            .accessibilityValue(reminderValue(for: place, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting))
-                    }
-                    .badge(tabBadge(place, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting))
-                    .accessibilityIdentifier(place.primaryIdentifier)
-                    .hidden(!AppTab.nativeVisibleRoutes(selected: tab).contains(place))
-                }
-            }
-            .tabViewStyle(.tabBarOnly)
-        } else {
-            TabView(selection: selection) {
-                // The legacy iOS 17 builder lacks TabContent.hidden. Keep
-                // every primary stack stable and insert Profile only on entry.
-                ForEach(AppTab.nativeVisibleRoutes(selected: tab), id: \.self) { place in
-                    tabPage(place, hidesBar: hidesBar, inlineCue: inlineCue)
-                        .tabItem {
-                            tabLabel(place)
-                                .accessibilityValue(reminderValue(for: place, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting))
-                        }
-                        .badge(tabBadge(place, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting))
-                        .tag(place)
-                }
+                .badge(tabBadge(place, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting))
+                .accessibilityIdentifier(place.primaryIdentifier)
+                .hidden(!AppTab.nativeVisibleRoutes(selected: tab).contains(place))
             }
         }
+        .tabViewStyle(.tabBarOnly)
     }
 
     @ViewBuilder private func withNativeAccessory<T: View>(_ tabs: T, cue: RootNavigationCue?) -> some View {
@@ -474,9 +442,9 @@ private struct AppTabs: View {
                             }
                     }
                 }
-        } else if #available(iOS 26.0, *) {
+        } else {
             tabs.tabBarMinimizeBehavior(.never)
-        } else { tabs }
+        }
     }
 
     /// A shared contextual action; the glass material remains native where supported.
