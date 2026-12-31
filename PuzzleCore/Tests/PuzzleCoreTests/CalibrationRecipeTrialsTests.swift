@@ -118,7 +118,7 @@ final class CalibrationRecipeTrialsTests: XCTestCase {
                         return CalibrationMoveCandidates.candidate(kind: trial.kind, seed: candidateSeed)
                     }
                 }
-                let found = CertifiedCandidateSearch.search(kind: trial.kind, requested: trial.tier, seed: seed, candidate: provide)
+                let found = CertifiedCandidateSearch.search(kind: trial.kind, requested: trial.tier, seed: seed, width: 1, candidate: provide)
                 let attemptsUsed = attempts
                 XCTAssertLessThanOrEqual(attemptsUsed, 32)
                 if let found {

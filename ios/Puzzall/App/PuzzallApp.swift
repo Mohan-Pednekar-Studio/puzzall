@@ -25,7 +25,7 @@ struct PuzzallApp: App {
                     CanonicalOnlineHost().environment(store)
                         .onAppear { LiveLeague.reconcile(nil, mayStart: false) }
                 } else {
-                    BrandLaunchHost(ready: store != nil, onFinished: {
+                    BrandLaunchHost(ready: store != nil, charting: { isChartingToday }, onFinished: {
                         guard let store else { return }
                         GameCenter.shared.onSignIn = { store.reportToFriends() }
                         GameCenter.shared.authenticate()
@@ -49,6 +49,15 @@ struct PuzzallApp: App {
             if phase == .active { GameSounds.shared.becameActive() }
             else { GameSounds.shared.stopAll(); store.flush() }
         }
+    }
+
+    /// Today's current level is still being built.
+    @MainActor
+    private var isChartingToday: Bool {
+        guard let store else { return false }
+        let day = store.currentGameDay
+        return !store.calibratedTierReady(day, tier: store.currentDailyTier(day))
+            && !store.calibratedDailyFailed.contains(day)
     }
 
     @MainActor
@@ -126,6 +135,13 @@ struct PuzzallApp: App {
             .onAppear { MacWindow.keepUsable() }
     }
 
+    /// Starts charting with the save, so the splash and Today never wait on each other.
+    @MainActor
+    private func adopt(_ opened: ProgressStore) {
+        if !CanonicalCloudRollout.isEnabled { opened.prepareCalibratedDay(opened.currentGameDay) }
+        store = opened
+    }
+
     @MainActor
     private func openSaveOnce() async {
         guard store == nil else { return }
@@ -139,10 +155,10 @@ struct PuzzallApp: App {
         if let index = args.firstIndex(of: "-isolated-ui-test-profile"), args.indices.contains(index + 1),
            let id = UUID(uuidString: args[index + 1]),
            let isolated = UserDefaults(suiteName: "puzzall.ui-test.\(id.uuidString)") {
-            store = ProgressStore(defaults: isolated)
+            adopt(ProgressStore(defaults: isolated))
             return
         }
         #endif
-        store = ProgressStore()
+        adopt(ProgressStore())
     }
 }

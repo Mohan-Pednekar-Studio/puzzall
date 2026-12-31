@@ -189,12 +189,19 @@ struct BrandOrbitSweep {
 }
 
 /// Owns the local launch only. Mount the actual navigation tree once the save
-/// opens, behind the brand, so the real orbit can prepare during the reveal. Never wait for puzzle
-/// preparation, force a route, or expose playable controls during the sweep.
+/// opens, behind the brand, so the real orbit can prepare during the reveal. It waits, up to
+/// `longestChartingWait`, only for the current daily level. Never force a route or expose
+/// playable controls during the sweep.
 /// If Today is not the landing screen or cannot fit the orbit, fade normally.
 struct BrandLaunchHost<Content: View>: View {
     let ready: Bool
+    /// The player's current daily level is still being built: the splash holds,
+    /// with a glowing star, for a bounded time. Asked only until the sweep starts,
+    /// so later save changes don't re-evaluate the launch.
+    let charting: @MainActor () -> Bool
     let onFinished: () -> Void
+    static var longestChartingWait: Duration { .seconds(8) }
+    @State private var gaveUpCharting = false
     @ViewBuilder let content: () -> Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -210,13 +217,16 @@ struct BrandLaunchHost<Content: View>: View {
     @State private var backgroundOpacity = 1.0
     @State private var destinationOpacity = 1.0
 
-    init(ready: Bool, onFinished: @escaping () -> Void = {}, @ViewBuilder content: @escaping () -> Content) {
+    init(ready: Bool, charting: @escaping @MainActor () -> Bool = { false }, onFinished: @escaping () -> Void = {},
+         @ViewBuilder content: @escaping () -> Content) {
         self.ready = ready
+        self.charting = charting
         self.onFinished = onFinished
         self.content = content
     }
 
-    private var canStart: Bool { ready && introFinished && scenePhase == .active && !finished }
+    private var holdsForCharting: Bool { !finished && !started && ready && !gaveUpCharting && charting() }
+    private var canStart: Bool { ready && !holdsForCharting && introFinished && scenePhase == .active && !finished }
 
     var body: some View {
         ZStack {
@@ -229,9 +239,11 @@ struct BrandLaunchHost<Content: View>: View {
             }
             if !finished {
                 Color("LaunchBackground").opacity(backgroundOpacity).ignoresSafeArea()
-                BrandLoadingView(milestone: ready ? .ready : .openingLocal,
-                                 status: ready ? "Saved game opened" : "Opening saved game…",
-                                 waiting: !ready) { introFinished = true }
+                BrandLoadingView(milestone: !ready ? .openingLocal : holdsForCharting ? .localOpened : .ready,
+                                 status: !ready ? "Opening saved game…"
+                                    : holdsForCharting ? "Charting your daily puzzles…" : "Saved game opened",
+                                 waiting: !ready || holdsForCharting,
+                                 charting: holdsForCharting) { introFinished = true }
                     .opacity(logoOpacity)
                     .accessibilityHidden(started)
                 if let sweep {
@@ -258,6 +270,11 @@ struct BrandLaunchHost<Content: View>: View {
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { next in
             if started && next != viewport { complete() }
             viewport = next
+        }
+        .task(id: holdsForCharting) {
+            guard holdsForCharting else { return }
+            try? await Task.sleep(for: Self.longestChartingWait)
+            if !Task.isCancelled { gaveUpCharting = true }
         }
         .task(id: canStart) {
             guard canStart, !started else { return }
