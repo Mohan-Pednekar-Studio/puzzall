@@ -128,53 +128,23 @@ struct CosmicTabBar: View {
     let choose: (AppTab) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.layoutDirection) private var layoutDirection
 
     private func title(for tab: AppTab) -> String { tab.primaryTitle }
 
     var body: some View {
-        let layout = vertical ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 0))
-        layout {
-            ForEach(AppTab.nativeOrder, id: \.self) { tab in
-                Button { choose(tab) } label: { label(tab) }
-                    .buttonStyle(PressableStyle())
-                    .accessibilityLabel(title(for: tab))
-                    .accessibilityValue(tab == .league && leagueNews ? "Last week's result is in" :
-                                        (tab == .today && dailyWaiting) || (tab == .league && leagueWaiting) ? "Puzzle available" : "")
-                    .accessibilityAddTraits(tab == selection.primary ? .isSelected : [])
-                    .accessibilityIdentifier(tab.primaryIdentifier)
-                    .accessibilityShowsLargeContentViewer { Label(title(for: tab), systemImage: tab.largeViewerSymbol) }
-            }
-        }
-        .frame(maxWidth: vertical ? CGFloat(AdaptiveDisplayLayout.railWidth) : 560)
-        // On a wide window the same buttons occupy a side rail instead.
-        .frame(height: vertical ? nil : Self.height, alignment: .bottom)
-        .frame(maxWidth: vertical ? CGFloat(AdaptiveDisplayLayout.railWidth) : .infinity,
-               maxHeight: vertical ? .infinity : nil)
-        .background {
+        Group {
             if vertical {
-                LinearGradient(colors: [Theme.spaceTop, Theme.space], startPoint: .top, endPoint: .bottom)
-                    .overlay(Rectangle().strokeBorder(Theme.panelStroke))
-                    .ignoresSafeArea(edges: [.top, .bottom])
-            } else {
-                // The first two slots share the console, the third has its
-                // own surface. Position the dome at the actual middle of
-                // the whole bar, not the midpoint of the two-slot group.
-                GeometryReader { geometry in
-                    let barWidth = min(geometry.size.width, 560)
-                    let groupWidth = max(1, barWidth * 2 / 3 - 4)
-                    let center = (barWidth / 2) / groupWidth
-                    HStack(spacing: 8) {
-                        ConsolePanel(domeFraction: layoutDirection == .rightToLeft ? 1 - center : center)
-                            .frame(width: groupWidth)
-                        LeagueNavPill(selected: selection == .league)
-                            .padding(.vertical, 2)
-                            .frame(width: max(1, barWidth / 3 - 4))
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 10) {
+                    ForEach(AppTab.nativeOrder, id: \.self) { tab in tabButton(tab) }
                 }
-                .accessibilityHidden(true)
-                .allowsHitTesting(false)
+                .frame(maxWidth: CGFloat(AdaptiveDisplayLayout.railWidth), maxHeight: .infinity)
+                .background {
+                    LinearGradient(colors: [Theme.spaceTop, Theme.space], startPoint: .top, endPoint: .bottom)
+                        .overlay(Rectangle().strokeBorder(Theme.panelStroke))
+                        .ignoresSafeArea(edges: [.top, .bottom])
+                }
+            } else {
+                compactConsole
             }
         }
         .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.62), value: selection)
@@ -182,6 +152,56 @@ struct CosmicTabBar: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isTabBar)
+    }
+
+    /// Reserve the full interactive silhouette, including Today's dome.
+    /// Slot widths and artwork use the same actual destination order.
+    private var compactConsole: some View {
+        GeometryReader { geometry in
+            let order = AppTab.nativeOrder
+            let count = CGFloat(order.count)
+            let barWidth = max(0, min(geometry.size.width, 560))
+            let slotWidth = barWidth / count
+            let groupCount = CGFloat(order.count - 1)
+            let gap = min(8, slotWidth)
+            let groupWidth = max(0, slotWidth * groupCount - gap / 2)
+            let todayX = (CGFloat(order.firstIndex(of: .today) ?? 0) + 0.5) * slotWidth
+            let center = groupWidth > 0 ? min(1, max(0, todayX / groupWidth)) : 0.5
+
+            HStack(alignment: .bottom, spacing: 0) {
+                ForEach(order, id: \.self) { tab in
+                    tabButton(tab).frame(width: slotWidth)
+                }
+            }
+            .frame(width: barWidth, height: Self.height + Self.rise, alignment: .bottom)
+            .background(alignment: .bottom) {
+                // SwiftUI mirrors Shape paths and HStack placement on iOS 17+.
+                // Supply the logical leading-relative center exactly once.
+                HStack(spacing: gap) {
+                    ConsolePanel(domeFraction: center)
+                        .frame(width: groupWidth)
+                    LeagueNavPill(selected: selection == .league)
+                        .padding(.vertical, 2)
+                        .frame(width: max(0, slotWidth - gap / 2))
+                }
+                .frame(width: barWidth, height: Self.height)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        }
+        .frame(height: Self.height + Self.rise)
+    }
+
+    private func tabButton(_ tab: AppTab) -> some View {
+        Button { choose(tab) } label: { label(tab) }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(title(for: tab))
+            .accessibilityValue(tab == .league && leagueNews ? "Last week's result is in" :
+                                (tab == .today && dailyWaiting) || (tab == .league && leagueWaiting) ? "Puzzle available" : "")
+            .accessibilityAddTraits(tab == selection.primary ? .isSelected : [])
+            .accessibilityIdentifier(tab.primaryIdentifier)
+            .accessibilityShowsLargeContentViewer { Label(title(for: tab), systemImage: tab.largeViewerSymbol) }
     }
 
     private func label(_ tab: AppTab) -> some View {

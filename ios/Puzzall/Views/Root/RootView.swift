@@ -326,7 +326,6 @@ private struct AppTabs: View {
                     CosmicTabBar(selection: tab, level: store.currentDailyTier(today),
                                  leagueNews: store.league.unseenResult != nil, dailyWaiting: dailyWaiting,
                                  leagueWaiting: leagueWaiting) { choose($0) }
-                        .padding(.top, CosmicTabBar.rise)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
