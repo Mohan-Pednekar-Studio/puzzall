@@ -52,6 +52,7 @@ struct PuzzallApp: App {
     }
 
     /// Today's current level is still being built.
+    @MainActor
     private var isChartingToday: Bool {
         guard let store else { return false }
         let day = store.currentGameDay
@@ -136,7 +137,7 @@ struct PuzzallApp: App {
 
     /// Starts charting with the save, so the splash and Today never wait on each other.
     @MainActor
-    private func open(_ opened: ProgressStore) {
+    private func adopt(_ opened: ProgressStore) {
         if !CanonicalCloudRollout.isEnabled { opened.prepareCalibratedDay(opened.currentGameDay) }
         store = opened
     }
@@ -154,10 +155,10 @@ struct PuzzallApp: App {
         if let index = args.firstIndex(of: "-isolated-ui-test-profile"), args.indices.contains(index + 1),
            let id = UUID(uuidString: args[index + 1]),
            let isolated = UserDefaults(suiteName: "puzzall.ui-test.\(id.uuidString)") {
-            open(ProgressStore(defaults: isolated))
+            adopt(ProgressStore(defaults: isolated))
             return
         }
         #endif
-        open(ProgressStore())
+        adopt(ProgressStore())
     }
 }

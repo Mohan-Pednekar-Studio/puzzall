@@ -198,7 +198,7 @@ struct BrandLaunchHost<Content: View>: View {
     /// The player's current daily level is still being built: the splash holds,
     /// with a glowing star, for a bounded time. Asked only until the sweep starts,
     /// so later save changes don't re-evaluate the launch.
-    let charting: () -> Bool
+    let charting: @MainActor () -> Bool
     let onFinished: () -> Void
     static var longestChartingWait: Duration { .seconds(8) }
     @State private var gaveUpCharting = false
@@ -217,7 +217,7 @@ struct BrandLaunchHost<Content: View>: View {
     @State private var backgroundOpacity = 1.0
     @State private var destinationOpacity = 1.0
 
-    init(ready: Bool, charting: @escaping () -> Bool = { false }, onFinished: @escaping () -> Void = {},
+    init(ready: Bool, charting: @escaping @MainActor () -> Bool = { false }, onFinished: @escaping () -> Void = {},
          @ViewBuilder content: @escaping () -> Content) {
         self.ready = ready
         self.charting = charting
