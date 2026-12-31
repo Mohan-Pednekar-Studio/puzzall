@@ -46,6 +46,7 @@ final class MineLogicTests: XCTestCase {
             for cell in state.indices where state[cell] == 0 && board.layout[cell] == MineLogic.open {
                 session.cycle(cell, order: [nil, 0, 1])
             }
+            if session.completed { continue } // every mine already found
             let hint = try XCTUnwrap(session.nextHint)
             let cell = try XCTUnwrap(hint.focus.first)
             var trial = state
