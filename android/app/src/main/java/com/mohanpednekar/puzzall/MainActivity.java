@@ -15,17 +15,18 @@ import java.security.SecureRandom;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** First independent Android local Magic Square practice surface; not the full Puzzall catalogue. */
+/** Independent local numeric practice; not the full Puzzall catalogue. */
 public final class MainActivity extends Activity {
     private static final ExecutorService ENGINE=Executors.newSingleThreadExecutor();
     private final SecureRandom random=new SecureRandom();
-    private MagicPracticeController controller;
-    private MagicPracticeController.ViewState visible;
+    private NumericPracticeController controller;
+    private NumericPracticeController.ViewState visible;
     private Button[] cells=new Button[0],numbers=new Button[0];
-    private Button lunar,solar,clear,undo,restart,reload,chooseSquare;
+    private Button lunar,solar,stellar,magic,sudoku,clear,undo,restart,reload,chooseSquare;
     private GridLayout board,keypad;
     private HorizontalScrollView boardScroll;
-    private TextView status,target,selection;
+    private TextView status,target,selection,familyTitle;
+    private NumericPracticeFamily family=NumericPracticeFamily.MAGIC;
     private boolean busy;
     private int selected=-1,boardSize;
     private static final int ACCENT=0xffffa266,LIGHT=0xfff0f3fa,CONFLICT=0xffffb4b4;
@@ -36,13 +37,19 @@ public final class MainActivity extends Activity {
         LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(16),dp(20),dp(16),dp(20));scroll.addView(page);setContentView(scroll);
         TextView title=label("Puzzall",28);title.setTextColor(ACCENT);page.addView(title);
-        page.addView(label("Magic Square",24));
+        LinearLayout families=new LinearLayout(this);
+        magic=button("Magic Square",()->open(NumericPracticeFamily.MAGIC));
+        sudoku=button(name(NumericPracticeFamily.SUDOKU),()->open(NumericPracticeFamily.SUDOKU));
+        families.addView(magic,new LinearLayout.LayoutParams(0,-2,1f));
+        families.addView(sudoku,new LinearLayout.LayoutParams(0,-2,1f));page.addView(families);
+        familyTitle=label("",24);page.addView(familyTitle);
         page.addView(label("Local solo practice",14));
         page.addView(button("How to play",this::rules));
         LinearLayout levels=new LinearLayout(this);
         lunar=button("Lunar · Beginner",()->propose("beginner"));solar=button("Solar · Easy",()->propose("easy"));
         levels.addView(lunar,new LinearLayout.LayoutParams(0,-2,1f));
         levels.addView(solar,new LinearLayout.LayoutParams(0,-2,1f));page.addView(levels);
+        stellar=button("Stellar · Medium",()->propose("medium"));page.addView(stellar);
         status=label("Restoring saved practice…",16);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);page.addView(status);
         reload=button("Reload saved practice",this::restore);page.addView(reload);
@@ -61,8 +68,23 @@ public final class MainActivity extends Activity {
         actions.addView(clear,new LinearLayout.LayoutParams(0,-2,1f));
         actions.addView(undo,new LinearLayout.LayoutParams(0,-2,1f));page.addView(actions);
         restart=button("Restart this puzzle",this::confirmRestart);page.addView(restart);
-        MagicPracticeWire wire=new MagicPracticeWire();
-        controller=new MagicPracticeController(wire,MagicPracticeAtomicFile.openPrivate(getNoBackupFilesDir(),wire));
+        NumericPracticeFamily initial=NumericPracticeFamily.MAGIC;
+        if(state!=null&&"SUDOKU".equals(state.getString("practiceFamily")))initial=NumericPracticeFamily.SUDOKU;
+        open(initial);
+    }
+    @Override protected void onSaveInstanceState(Bundle state){
+        state.putString("practiceFamily",family.name());
+        super.onSaveInstanceState(state);
+    }
+    private String name(NumericPracticeFamily value){
+        return value.displayName(getResources().getConfiguration().getLocales().get(0));
+    }
+    private void open(NumericPracticeFamily next){
+        if(busy||(controller!=null&&family==next))return;
+        family=next;familyTitle.setText(name(family));boardSize=0;board.removeAllViews();keypad.removeAllViews();
+        boardScroll.scrollTo(0,0);selected=-1;visible=null;
+        NumericPracticeWire wire=new NumericPracticeWire(family);
+        controller=new NumericPracticeController(wire,NumericPracticeAtomicFile.openPrivate(getNoBackupFilesDir(),wire));
         restore();
     }
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -79,35 +101,43 @@ public final class MainActivity extends Activity {
     }
     private void rules(){
         new AlertDialog.Builder(this).setTitle("How to play")
-            .setMessage("Fill the empty squares using every number once. Each row, column and both long diagonals must sum to the displayed target. Select a square, then a number. Clues cannot be changed. A marked cell means a rule conflict, not a comparison with a hidden answer.")
+            .setMessage(family==NumericPracticeFamily.SUDOKU?
+                "Fill each row, column and 3×3 box with the numbers 1 through 9 exactly once. Scroll across the board if needed, or use Select square. Select a square, then a number. Clues cannot be changed. A marked cell means a rule conflict, not a comparison with a hidden answer.":
+                "Fill the empty squares using every number once. Each row, column and both long diagonals must sum to the displayed target. Select a square, then a number. Clues cannot be changed. A marked cell means a rule conflict, not a comparison with a hidden answer.")
             .setPositiveButton("Done",null).show();
     }
-    private void addGridButton(GridLayout grid,Button b,int index,int columns,boolean fixedWidth){
+    private void addGridButton(GridLayout grid,Button b,int index,int columns,boolean fixedWidth,int[] regions){
         GridLayout.LayoutParams p=new GridLayout.LayoutParams(GridLayout.spec(index/columns,1),
             fixedWidth?GridLayout.spec(index%columns,1):GridLayout.spec(index%columns,1,1f));
-        p.width=fixedWidth?dp(52):0;p.height=dp(56);p.setMargins(dp(2),dp(2),dp(2),dp(2));
+        p.width=fixedWidth?dp(52):0;p.height=dp(56);p.setMargins(dp(regions!=null&&index%columns>0&&regions[index]!=regions[index-1]?7:2),
+            dp(regions!=null&&index>=columns&&regions[index]!=regions[index-columns]?7:2),dp(2),dp(2));
         b.setPadding(dp(1),0,dp(1),0);b.setTextSize(14);grid.addView(b,p);
     }
-    private void ensureGeometry(int size){
+    private void ensureGeometry(NumericPracticeWire.Board model){
+        int size=model.size;
         if(boardSize==size)return;
         boardSize=size;selected=-1;board.removeAllViews();keypad.removeAllViews();
         board.setColumnCount(size);board.setRowCount(size);
-        keypad.setColumnCount(4);keypad.setRowCount((size*size+3)/4);
-        cells=new Button[size*size];numbers=new Button[size*size];
+        int keyColumns=family==NumericPracticeFamily.SUDOKU?3:4,keyCount=model.symbols().length;
+        keypad.setColumnCount(keyColumns);keypad.setRowCount((keyCount+keyColumns-1)/keyColumns);
+        cells=new Button[size*size];numbers=new Button[keyCount];int[] regions=model.regions();
         for(int i=0;i<cells.length;i++){
             final int index=i;
-            cells[i]=button("·",()->select(index));addGridButton(board,cells[i],i,size,true);
-            numbers[i]=button("",()->enter(index));addGridButton(keypad,numbers[i],i,4,false);
+            cells[i]=button("·",()->select(index));addGridButton(board,cells[i],i,size,true,regions);
+        }
+        for(int i=0;i<numbers.length;i++){
+            final int index=i;
+            numbers[i]=button("",()->enter(index));addGridButton(keypad,numbers[i],i,keyColumns,false,null);
         }
     }
     private void chooseSquare(){
         if(busy||visible==null||visible.session==null||visible.session.board.solved)return;
         java.util.ArrayList<Integer> editable=new java.util.ArrayList<>();
         java.util.ArrayList<String> labels=new java.util.ArrayList<>();
-        Integer[] entries=visible.session.entries();
+        Integer[] entries=visible.session.entries();int[] regions=visible.session.board.regions();
         for(int i=0;i<entries.length;i++)if(visible.canEdit(i)){
             editable.add(i);labels.add("Row "+(i/boardSize+1)+", column "+(i%boardSize+1)+", "+
-                (entries[i]==null?"blank":entries[i]));
+                (entries[i]==null?"blank":entries[i])+(regions==null?"":", box "+(regions[i]+1)));
         }
         if(editable.isEmpty())return;
         new AlertDialog.Builder(this).setTitle("Select a square")
@@ -141,33 +171,33 @@ public final class MainActivity extends Activity {
         if(busy)return;selected=-1;visible=null;run("Restoring saved practice…",true,controller::reload);
     }
     private void propose(String band){
-        if(busy||visible==null||!visible.canStart())return;
+        if(busy||visible==null||!visible.canStart()||!family.supports(band))return;
         if(!visible.needsReplacementConfirmation()){start(band,false);return;}
-        boolean damaged=visible.status==MagicPracticeController.Status.MALFORMED;
+        boolean damaged=visible.status==NumericPracticeController.Status.MALFORMED;
         new AlertDialog.Builder(this).setTitle(damaged?"Replace damaged practice?":"Start a new puzzle?")
             .setMessage(damaged?"The saved local practice cannot be opened. Replace it only after a new board is validated and saved.":
-                "Your current Magic Square practice will be replaced only after a new board is validated and saved.")
+                "Your current "+name(family)+" practice will be replaced only after a new board is validated and saved.")
             .setNegativeButton("Keep current",null)
             .setPositiveButton(damaged?"Replace practice":"Start new",(dialog,which)->start(band,true)).show();
     }
     private void start(String band,boolean confirmed){
-        if(busy||visible==null||!visible.canStart())return;
+        if(busy||visible==null||!visible.canStart()||!family.supports(band))return;
         String seed=Long.toUnsignedString(random.nextLong());
         run("Preparing your puzzle…",true,()->controller.startNew(band,seed,confirmed));
     }
-    private interface Work { MagicPracticeController.ViewState execute() throws Exception; }
+    private interface Work { NumericPracticeController.ViewState execute() throws Exception; }
     private void run(String message,boolean resetSelection,Work work){
         busy=true;status.setText(message);render();
         ENGINE.execute(()->{
-            MagicPracticeController.ViewState result;boolean failed=false;
+            NumericPracticeController.ViewState result;boolean failed=false;
             try{result=work.execute();}
             catch(Exception|LinkageError unavailable){failed=true;result=controller.snapshot();}
-            final MagicPracticeController.ViewState next=result;final boolean problem=failed;
+            final NumericPracticeController.ViewState next=result;final boolean problem=failed;
             runOnUiThread(()->{
                 if(isDestroyed()||isFinishing())return;
                 visible=next;busy=false;
                 if(resetSelection||!visible.canEdit(selected))selected=-1;
-                status.setText(problem?(visible.status==MagicPracticeController.Status.NEEDS_RELOAD?
+                status.setText(problem?(visible.status==NumericPracticeController.Status.NEEDS_RELOAD?
                     "Saved practice unavailable or uncertain. Reload before editing.":
                     "Could not complete that action. Your saved practice is unchanged."):summary());
                 render();
@@ -187,7 +217,12 @@ public final class MainActivity extends Activity {
     private void render(){
         boolean enabled=!busy&&visible!=null&&visible.canStart();
         lunar.setEnabled(enabled);solar.setEnabled(enabled);
-        reload.setVisibility(visible==null||visible.status!=MagicPracticeController.Status.PLAYABLE?View.VISIBLE:View.GONE);
+        stellar.setVisibility(family.supports("medium")?View.VISIBLE:View.GONE);stellar.setEnabled(enabled);
+        magic.setEnabled(!busy&&family!=NumericPracticeFamily.MAGIC);sudoku.setEnabled(!busy&&family!=NumericPracticeFamily.SUDOKU);
+        magic.setSelected(family==NumericPracticeFamily.MAGIC);sudoku.setSelected(family==NumericPracticeFamily.SUDOKU);
+        magic.setContentDescription("Magic Square"+(family==NumericPracticeFamily.MAGIC?", selected":""));
+        sudoku.setContentDescription(name(NumericPracticeFamily.SUDOKU)+(family==NumericPracticeFamily.SUDOKU?", selected":""));
+        reload.setVisibility(visible==null||visible.status!=NumericPracticeController.Status.PLAYABLE?View.VISIBLE:View.GONE);
         reload.setEnabled(!busy);
         boolean hasBoard=visible!=null&&visible.session!=null;
         boardScroll.setVisibility(hasBoard?View.VISIBLE:View.GONE);keypad.setVisibility(hasBoard?View.VISIBLE:View.GONE);
@@ -195,21 +230,23 @@ public final class MainActivity extends Activity {
         clear.setVisibility(hasBoard?View.VISIBLE:View.GONE);undo.setVisibility(hasBoard?View.VISIBLE:View.GONE);
         restart.setVisibility(hasBoard?View.VISIBLE:View.GONE);
         if(!hasBoard)return;
-        MagicPracticeSession session=visible.session;ensureGeometry(session.board.size);
-        target.setText("Target "+session.board.target+" · "+visible.filled()+"/"+(boardSize*boardSize)+" filled · "+
-            ("beginner".equals(session.board.band)?"Lunar":"Solar"));
+        NumericPracticeSession session=visible.session;ensureGeometry(session.board);
+        target.setText((session.board.target==null?"9 × 9 · ":("Target "+session.board.target+" · "))+visible.filled()+"/"+(boardSize*boardSize)+" filled · "+
+            ("beginner".equals(session.board.band)?"Lunar":"easy".equals(session.board.band)?"Solar":"Stellar"));
         selection.setText(session.board.solved?"Puzzle complete":selected<0?"Select a square above.":
             "Selected: row "+(selected/boardSize+1)+", column "+(selected%boardSize+1));
         Integer[] givens=session.board.givens(),entries=session.entries();
-        int[] conflicts=session.board.conflicts(),symbols=session.board.symbols();
+        int[] conflicts=session.board.conflicts(),symbols=session.board.symbols(),regions=session.board.regions();
         for(int i=0;i<cells.length;i++){
-            boolean given=givens[i]!=null,conflict=MagicPracticeWire.contains(conflicts,i),chosen=selected==i;
+            boolean given=givens[i]!=null,conflict=NumericPracticeWire.contains(conflicts,i),chosen=selected==i;
             String value=entries[i]==null?"·":entries[i].toString();
             cells[i].setText((chosen?"["+value+"]":value)+(conflict?" !":"")+(given?"\nClue":""));
             cells[i].setSelected(chosen);cells[i].setEnabled(enabled&&visible.canEdit(i));
             cells[i].setTextColor(conflict?CONFLICT:chosen?ACCENT:LIGHT);
             cells[i].setContentDescription("Row "+(i/boardSize+1)+", column "+(i%boardSize+1)+", "+
-                (entries[i]==null?"blank":value)+(given?", locked clue":"")+(conflict?", conflict":"")+(chosen?", selected":""));
+                (entries[i]==null?"blank":value)+(regions==null?"":", box "+(regions[i]+1))+(given?", locked clue":"")+(conflict?", conflict":"")+(chosen?", selected":""));
+        }
+        for(int i=0;i<numbers.length;i++){
             numbers[i].setText(Integer.toString(symbols[i]));numbers[i].setContentDescription("Enter "+symbols[i]);
             numbers[i].setEnabled(enabled&&visible.canEdit(selected));
         }

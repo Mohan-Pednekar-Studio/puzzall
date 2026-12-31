@@ -43,9 +43,12 @@ The current qualification and methodology are documented in [logical difficulty 
 
 ### Android development subset
 
-The initial local Android development scaffold admits only the cleared
-Magic Square family at Lunar (neutral V2 Beginner) and Solar (neutral V2
-Easy). This is a separate input-only PuzzleCore practice boundary, not
-iOS/web seed or save parity. All other families and bands remain unrouted
-on Android. The native catalogue matrix above is unchanged; package/device
+| Family | Lunar (Beginner) | Solar (Easy) | Stellar (Medium) | Galactic | Cosmic | Singular |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: |
+| Magic Square | ✓ | ✓ | — | — | — | — |
+| Sudoku (Number Place in Japan), classic 9×9 | ✓ | ✓ | ✓ | — | — | — |
+
+This is the separate calibrated input-only PuzzleCore Android development
+boundary, not iOS/web seed or save parity. All other families/bands remain
+unrouted. The native catalogue matrix above is unchanged; Android device
 proof and a full public Android profile remain pending.

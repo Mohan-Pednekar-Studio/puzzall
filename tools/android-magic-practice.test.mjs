@@ -9,27 +9,27 @@ test('Puzzall Android has a separate simple launcher and no providers or permiss
   assert.equal((manifest.match(/<activity /g)||[]).length,1);
   assert.doesNotMatch(manifest,/uses-permission|<provider|<service|<receiver|pancha/i);
   assert.match(gradle,/applicationId = "com.mohanpednekar.puzzall"/);
-  assert.match(gradle,/enginePin = "33fca131a56add37ab0338e6dc127391cb0123e8"/);
+  assert.match(gradle,/enginePin = "2072da5f31b0ea169ba79ffafb8bb67831aa107c"/);
   assert.match(gradle,/preBuild.*dependsOn\(verifyPuzzleCore\)/);
 });
-test('only actual shared input-only Magic Square mechanics and the own local record are admitted',()=>{
-  const wire=read(src+'MagicPracticeWire.java'),record=read(src+'MagicPracticeRecord.java'),store=read(src+'MagicPracticeStore.java');
+test('only actual shared input-only numeric mechanics and independent local records are admitted',()=>{
+  const wire=read(src+'NumericPracticeWire.java'),record=read(src+'NumericPracticeRecord.java'),store=read(src+'NumericPracticeStore.java'),family=read(src+'NumericPracticeFamily.java');
   assert.match(wire,/PuzzleMechanicsNative::handlePracticeV2/);
   assert.doesNotMatch(wire,/PuzzleMechanicsNative::handle(?:Practice)?\b/);
-  assert.match(wire,/FAMILY="magicSquare"/);assert.match(wire,/RECIPE=2/);
-  assert.match(wire,/"beginner"\.equals\(band\)\|\|"easy"\.equals\(band\)/);
+  assert.match(family,/MAGIC\("magicSquare","PUZZALL-MAGIC\/1","puzzall-magic-practice-v1",256\)/);assert.match(family,/SUDOKU\("sudoku","PUZZALL-SUDOKU\/1","puzzall-sudoku-practice-v1",320\)/);assert.match(wire,/RECIPE=2/);
+  assert.match(family,/"beginner"\.equals\(band\)\|\|"easy"\.equals\(band\)\|\|\(this==SUDOKU&&"medium"\.equals\(band\)\)/);
   assert.match(wire,/StrictJson\.requireObject\(raw\)/);
-  assert.match(record,/FILE_NAME="puzzall-magic-practice-v1"/);assert.match(record,/HEADER="PUZZALL-MAGIC\/1"/);
+  assert.match(record,/family\.recordHeader/);assert.match(record,/family\.wireName/);assert.match(store,/candidate\.board\.family!=wire\.family/);
   assert.match(store,/Arrays\.equals\(expected\.bytes,readBounded\(\)\)/);
   assert.match(store,/Arrays\.equals\(encoded,readBounded\(\)\)/);
   assert.doesNotMatch(record,/panchatarka|solution|provider/i);
 });
 test('visible local board uses real controller operations and safe recovery, not hidden test controls',()=>{
-  const main=read(src+'MainActivity.java'),controller=read(src+'MagicPracticeController.java');
-  assert.match(main,/label\("Puzzall",28\)/);assert.match(main,/label\("Magic Square",24\)/);
+  const main=read(src+'MainActivity.java'),controller=read(src+'NumericPracticeController.java');
+  assert.match(main,/label\("Puzzall",28\)/);assert.match(main,/button\("Magic Square",\(\)->open\(NumericPracticeFamily\.MAGIC\)\)/);assert.match(main,/button\(name\(NumericPracticeFamily\.SUDOKU\),\(\)->open\(NumericPracticeFamily\.SUDOKU\)\)/);
   assert.match(main,/button\("Lunar · Beginner",\(\)->propose\("beginner"\)\)/);
-  assert.match(main,/button\("Solar · Easy",\(\)->propose\("easy"\)\)/);
-  assert.match(main,/MagicPracticeAtomicFile\.openPrivate\(getNoBackupFilesDir\(\),wire\)/);
+  assert.match(main,/button\("Solar · Easy",\(\)->propose\("easy"\)\)/);assert.match(main,/button\("Stellar · Medium",\(\)->propose\("medium"\)\)/);
+  assert.match(main,/NumericPracticeAtomicFile\.openPrivate\(getNoBackupFilesDir\(\),wire\)/);
   assert.match(main,/new HorizontalScrollView\(this\)/);assert.match(main,/p\.width=fixedWidth\?dp\(52\):0;p\.height=dp\(56\)/);
   assert.match(main,/button\("Select square",this::chooseSquare\)/);assert.match(main,/visible\.canEdit\(i\)/);
   assert.match(main,/controller\.edit\(index,value\)/);assert.match(main,/controller::undo/);
@@ -39,4 +39,18 @@ test('visible local board uses real controller operations and safe recovery, not
   assert.match(controller,/committed=null;\s*try \{committed=store\.commitProgress/);
   assert.doesNotMatch(main,/getIntent\(\)|SharedPreferences|startActivity\(|performHapticFeedback|Vibrator/);
   assert.match(main,/setSoundEffectsEnabled\(false\);b\.setHapticFeedbackEnabled\(false\)/);
+});
+
+test('Sudoku uses exact region geometry and nine symbols, independent of the 81 cells',()=>{
+ const main=read(src+'MainActivity.java'),wire=read(src+'NumericPracticeWire.java'),family=read(src+'NumericPracticeFamily.java');
+ assert.match(family,/this==SUDOKU\?count==81/);
+ assert.match(family,/this==SUDOKU\?9:count/);
+ assert.match(family,/"JP"\.equalsIgnoreCase\(locale\.getCountry\(\)\)\?"Number Place":"Sudoku"/);
+ assert.match(wire,/keys\(b,"size","symbols","regions","givens","conflicts","solved"\)/);
+ assert.match(wire,/Arrays\.equals\(regions,other\.regions\)/);
+ assert.match(main,/keyCount=model\.symbols\(\)\.length/);
+ assert.match(main,/numbers=new Button\[keyCount\]/);
+ assert.match(main,/regions\[index\]!=regions\[index-1\]/);
+ assert.match(main,/regions\[index\]!=regions\[index-columns\]/);
+ assert.match(main,/box "\+\(regions\[i\]\+1\)/);
 });
