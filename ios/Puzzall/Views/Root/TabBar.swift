@@ -31,15 +31,41 @@ enum GameNavigationStyle: String, CaseIterable, Hashable {
     }
 }
 
-/// The five stable route IDs in Puzzall. Native navigation and the rail share one visual order.
-/// Each tab is short enough to take in at a glance on any iPhone; deeper content (a pack's levels,
-/// the archive, a planet's records, settings) opens on demand.
+/// Five stable internal routes, three primary destinations. Atlas belongs to
+/// Explore; Profile is reached from the headers, not a fourth tab.
 enum AppTab: String, CaseIterable, Hashable {
     // Keep the existing route/identifier for saved navigation and deep links.
     case worlds, expedition, today, league, profile
 
-    /// Four main destinations followed by League, in either orientation.
-    static let nativeOrder: [AppTab] = [.worlds, .expedition, .today, .profile, .league]
+    static let nativeOrder: [AppTab] = [.expedition, .today, .league]
+    /// Preserve the identity and order of all existing GameStacks.
+    static let routeOrder: [AppTab] = [.worlds, .expedition, .today, .profile, .league]
+
+    var primary: AppTab? {
+        switch self {
+        case .worlds, .expedition: .expedition
+        case .today, .league: self
+        case .profile: nil
+        }
+    }
+
+    /// The native bar keeps all GameStack identities, but only one Explore
+    /// leaf is exposed. The Profile route is made selectable only while its
+    /// entire tab bar is hidden (header Close returns to the prior route).
+    static func nativeVisibleRoutes(selected: AppTab) -> [AppTab] {
+        routeOrder.filter { place in
+            switch place {
+            case .worlds: selected == .worlds
+            case .expedition: selected != .worlds
+            case .profile: selected == .profile
+            case .today, .league: true
+            }
+        }
+    }
+
+    var primaryTitle: String { primary == .expedition ? "Explore" : title }
+    var primarySymbol: String { primary == .expedition ? "location.north.fill" : largeViewerSymbol }
+    var primaryIdentifier: String { "tab-\((primary ?? self).rawValue)" }
 
     var title: String {
         switch self {
@@ -76,7 +102,7 @@ enum AppTab: String, CaseIterable, Hashable {
 
 /// Classic compact navigation and the wide-device rail use the original console artwork.
 /// Liquid Glass leaves the actual native TabView bar visible instead.
-/// The console used four tabs with their own art (`TabArt`) around
+/// The console uses Explore and a distinct League destination around
 /// Today, a large body (`LevelBody`) in a dome that rises out of the middle of the console. The
 /// chosen tab's emblem lifts off a lit landing pad, and the others wait dimmed. The system bar can't draw one tab larger than the rest, so this is our own;
 /// it keeps what the system bar gives for free: the tab bar and selected traits for VoiceOver, the
@@ -99,12 +125,12 @@ struct CosmicTabBar: View {
     var dailyWaiting = false
     var leagueWaiting = false
     var vertical = false
-    var journeyChapter: JourneyChapter = .inception
     let choose: (AppTab) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var layoutDirection
 
-    private func title(for tab: AppTab) -> String { tab == .expedition ? journeyChapter.title : tab.title }
+    private func title(for tab: AppTab) -> String { tab.primaryTitle }
 
     var body: some View {
         let layout = vertical ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 0))
@@ -115,8 +141,8 @@ struct CosmicTabBar: View {
                     .accessibilityLabel(title(for: tab))
                     .accessibilityValue(tab == .league && leagueNews ? "Last week's result is in" :
                                         (tab == .today && dailyWaiting) || (tab == .league && leagueWaiting) ? "Puzzle available" : "")
-                    .accessibilityAddTraits(tab == selection ? .isSelected : [])
-                    .accessibilityIdentifier("tab-\(tab.rawValue)")
+                    .accessibilityAddTraits(tab == selection.primary ? .isSelected : [])
+                    .accessibilityIdentifier(tab.primaryIdentifier)
                     .accessibilityShowsLargeContentViewer { Label(title(for: tab), systemImage: tab.largeViewerSymbol) }
             }
         }
@@ -131,7 +157,24 @@ struct CosmicTabBar: View {
                     .overlay(Rectangle().strokeBorder(Theme.panelStroke))
                     .ignoresSafeArea(edges: [.top, .bottom])
             } else {
-                ConsolePanel().ignoresSafeArea(edges: [.horizontal, .bottom])
+                // The first two slots share the console, the third has its
+                // own surface. Position the dome at the actual middle of
+                // the whole bar, not the midpoint of the two-slot group.
+                GeometryReader { geometry in
+                    let barWidth = min(geometry.size.width, 560)
+                    let groupWidth = max(1, barWidth * 2 / 3 - 4)
+                    let center = (barWidth / 2) / groupWidth
+                    HStack(spacing: 8) {
+                        ConsolePanel(domeFraction: layoutDirection == .rightToLeft ? 1 - center : center)
+                            .frame(width: groupWidth)
+                        LeagueNavPill(selected: selection == .league)
+                            .padding(.vertical, 2)
+                            .frame(width: max(1, barWidth / 3 - 4))
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
             }
         }
         .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.62), value: selection)
@@ -142,7 +185,7 @@ struct CosmicTabBar: View {
     }
 
     private func label(_ tab: AppTab) -> some View {
-        let isSelected = tab == selection
+        let isSelected = tab == selection.primary
         return VStack(spacing: 2) {
             if tab == .today {
                 TodayBody(level: level, isSelected: isSelected)
@@ -161,6 +204,11 @@ struct CosmicTabBar: View {
         .padding(.bottom, 4)
         .frame(maxWidth: .infinity)
         .frame(height: vertical ? (tab == .today ? 76 : 64) : (tab == .today ? Self.height + Self.rise : Self.height), alignment: .bottom)
+        .background {
+            if tab == .league && vertical {
+                LeagueNavPill(selected: isSelected).padding(6)
+            }
+        }
         .contentShape(Rectangle())
     }
 
@@ -212,15 +260,29 @@ private struct NewsBadge: View {
 }
 
 /// The console behind the tabs: dark glass with a lit rim that arches over Today.
+private struct LeagueNavPill: View {
+    let selected: Bool
+
+    var body: some View {
+        Capsule()
+            .fill(LinearGradient(colors: [Color.indigo.opacity(selected ? 0.68 : 0.35),
+                                          Theme.space], startPoint: .top, endPoint: .bottom))
+            .overlay { Capsule().strokeBorder(.mint.opacity(selected ? 0.9 : 0.45), lineWidth: 1.5) }
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
+    }
+}
+
 private struct ConsolePanel: View {
+    var domeFraction: CGFloat = 0.5
     var body: some View {
         ZStack {
-            ConsoleShape()
+            ConsoleShape(domeFraction: domeFraction)
                 .fill(LinearGradient(colors: [Color(red: 0.17, green: 0.12, blue: 0.38), Color(red: 0.07, green: 0.05, blue: 0.19)],
                                      startPoint: .top, endPoint: .bottom))
             // A second, fainter line inside the rim gives the panel its edge.
-            ConsoleRim().stroke(.white.opacity(0.10), lineWidth: 1).offset(y: 4)
-            ConsoleRim()
+            ConsoleRim(domeFraction: domeFraction).stroke(.white.opacity(0.10), lineWidth: 1).offset(y: 4)
+            ConsoleRim(domeFraction: domeFraction)
                 .stroke(rim, lineWidth: 2)
                 .shadow(color: Theme.difficultyTint.opacity(0.7), radius: 5)
         }
@@ -240,23 +302,26 @@ private struct ConsolePanel: View {
 /// The console's top edge: level at each side, with a dome over the middle that is as tall as
 /// Today's rise. The dome sits above the shape's own rectangle.
 private struct ConsoleRim: Shape {
+    var domeFraction: CGFloat = 0.5
     func path(in rect: CGRect) -> Path {
-        let middle: CGFloat = rect.midX, top: CGFloat = rect.minY, peak: CGFloat = rect.minY - CosmicTabBar.rise + 1
+        let middle = rect.minX + rect.width * domeFraction, top: CGFloat = rect.minY, peak: CGFloat = rect.minY - CosmicTabBar.rise + 1
+        let half = max(0, min(58, middle - rect.minX, rect.maxX - middle))
         var path = Path()
         path.move(to: CGPoint(x: rect.minX, y: top))
-        path.addLine(to: CGPoint(x: middle - 58, y: top))
+        path.addLine(to: CGPoint(x: middle - half, y: top))
         path.addCurve(to: CGPoint(x: middle, y: peak),
-                      control1: CGPoint(x: middle - 36, y: top), control2: CGPoint(x: middle - 34, y: peak))
-        path.addCurve(to: CGPoint(x: middle + 58, y: top),
-                      control1: CGPoint(x: middle + 34, y: peak), control2: CGPoint(x: middle + 36, y: top))
+                      control1: CGPoint(x: middle - half * 36 / 58, y: top), control2: CGPoint(x: middle - half * 34 / 58, y: peak))
+        path.addCurve(to: CGPoint(x: middle + half, y: top),
+                      control1: CGPoint(x: middle + half * 34 / 58, y: peak), control2: CGPoint(x: middle + half * 36 / 58, y: top))
         path.addLine(to: CGPoint(x: rect.maxX, y: top))
         return path
     }
 }
 
 private struct ConsoleShape: Shape {
+    var domeFraction: CGFloat = 0.5
     func path(in rect: CGRect) -> Path {
-        var path = ConsoleRim().path(in: rect)
+        var path = ConsoleRim(domeFraction: domeFraction).path(in: rect)
         path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
         path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
         path.closeSubpath()

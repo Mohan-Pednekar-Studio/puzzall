@@ -7,6 +7,7 @@ import SwiftUI
 /// page is scrolled, until it's finished or waved away.
 struct TodayView: View {
     let today: DayKey
+    var openProfile: () -> Void = {}
     @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
     @Environment(ProgressStore.self) private var store
     @Environment(Purchases.self) private var purchases
@@ -76,6 +77,7 @@ struct TodayView: View {
                     .accessibilityLabel("\(summary.freezes) streak freezes, open streak")
                     .accessibilityIdentifier("today-freezes")
                 }
+                RootHeaderButton.profile(openProfile)
             }
 
             if let missed = repairDay(summary) {

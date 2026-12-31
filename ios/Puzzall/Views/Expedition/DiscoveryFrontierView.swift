@@ -6,6 +6,7 @@ import SwiftUI
 /// All progression and admission remain in the existing discovery/store rules.
 struct DiscoveryFrontierView: View {
     let openAtlas: () -> Void
+    let openProfile: () -> Void
     let openMap: () -> Void
     let explore: (PackLevelRef) -> Void
     @Environment(ProgressStore.self) private var store
@@ -18,7 +19,10 @@ struct DiscoveryFrontierView: View {
         TabScreen(reservesNativeResumeAccessory: true) {
             VStack(alignment: .leading, spacing: 5) {
                 Text("ODYSSEY").font(.caption.weight(.bold)).tracking(1.8).foregroundStyle(odysseyTint)
-                TabHeader(title: store.journeyChapter.title)
+                TabHeader(title: store.journeyChapter.title) {
+                    RootHeaderButton.atlas(openAtlas)
+                    RootHeaderButton.profile(openProfile)
+                }
                 Text("Discover new puzzles as you explore.")
                     .font(.subheadline).foregroundStyle(.white.opacity(0.75))
                 if !shoulderHUD {

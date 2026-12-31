@@ -683,8 +683,20 @@ final class NativeNavigationTests: XCTestCase {
     }
 
     func testNativeTabOrderKeepsRouteIDsAndTrailingLeague() {
-        XCTAssertEqual(AppTab.nativeOrder.map(\.rawValue), ["worlds", "expedition", "today", "profile", "league"])
-        XCTAssertEqual(Set(AppTab.nativeOrder), Set(AppTab.allCases))
+        XCTAssertEqual(AppTab.nativeOrder.map(\.rawValue), ["expedition", "today", "league"])
+        XCTAssertEqual(Set(AppTab.routeOrder), Set(AppTab.allCases))
+        XCTAssertEqual(AppTab.routeOrder.map(\.rawValue), ["worlds", "expedition", "today", "profile", "league"])
+        for active in AppTab.allCases {
+            let visible = AppTab.nativeVisibleRoutes(selected: active)
+            XCTAssertTrue(visible.contains(active), "The actual selected stack is never hidden")
+            XCTAssertEqual(visible.compactMap(\.primary), AppTab.nativeOrder)
+            XCTAssertEqual(visible.contains(.profile), active == .profile)
+            XCTAssertEqual(visible.contains(.worlds), active == .worlds)
+        }
+        XCTAssertEqual(AppTab.worlds.primaryTitle, "Explore")
+        XCTAssertEqual(AppTab.worlds.primaryIdentifier, AppTab.expedition.primaryIdentifier)
+        XCTAssertEqual(AppTab.worlds.primarySymbol, AppTab.expedition.primarySymbol)
+        XCTAssertNil(AppTab.profile.primary)
         XCTAssertFalse(NativeResumeAccessory.supported(navigation: .leading, typeSize: .large))
         XCTAssertFalse(NativeResumeAccessory.supported(navigation: .trailing, typeSize: .large))
         XCTAssertFalse(NativeResumeAccessory.supported(navigation: .bottom, typeSize: .accessibility3))

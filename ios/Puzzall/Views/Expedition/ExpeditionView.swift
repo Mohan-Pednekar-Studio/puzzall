@@ -14,6 +14,7 @@ import SwiftUI
 /// can enter is an `unlock` (in `GameModel.commit`).
 struct ExpeditionView: View {
     var openAtlas: () -> Void = {}
+    var openProfile: () -> Void = {}
     @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
     @Environment(ProgressStore.self) private var store
     @Environment(FlightDeck.self) private var deck
@@ -52,7 +53,7 @@ struct ExpeditionView: View {
     var body: some View {
         Group {
             if store.discoveryEnabled && !showJourneyMap {
-                DiscoveryFrontierView(openAtlas: openAtlas, openMap: { showJourneyMap = true }) { ref in
+                DiscoveryFrontierView(openAtlas: openAtlas, openProfile: openProfile, openMap: { showJourneyMap = true }) { ref in
                     play(.expedition(ref))
                 }
             } else {
@@ -220,6 +221,16 @@ struct ExpeditionView: View {
                     .overlay(Capsule().strokeBorder(Theme.panelStroke))
                     if !shoulderHUD { TokenStatus() }
                 }
+            }
+            HStack(spacing: 8) {
+                Button(action: openAtlas) {
+                    Label("Atlas", systemImage: "globe.asia.australia.fill")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(Theme.panel, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("explore-atlas")
+                RootHeaderButton.profile(openProfile)
             }
             if store.discoveryEnabled {
                 // Opening the frontier is navigation: no haptic.

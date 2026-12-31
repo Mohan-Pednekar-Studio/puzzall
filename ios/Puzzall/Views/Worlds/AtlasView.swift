@@ -8,6 +8,8 @@ import SwiftUI
 /// a puzzle is a `confirm` (through `playGame`).
 struct AtlasView: View {
     var catalog: PackCatalog = .bundled
+    var openExplore: () -> Void = {}
+    var openProfile: () -> Void = {}
     @Environment(ProgressStore.self) private var store
     @Environment(\.playGame) private var play
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -31,6 +33,8 @@ struct AtlasView: View {
         let count = store.discoveredCount
         TabScreen(reservesNativeResumeAccessory: true) {
             TabHeader(title: "Atlas") {
+                RootHeaderButton.explore(openExplore)
+                RootHeaderButton.profile(openProfile)
                 if !shoulderHUD {
                     Label("\(count)/\(total)", systemImage: "scope")
                         .font(.subheadline.monospacedDigit().weight(.semibold))

@@ -209,7 +209,7 @@ private struct CanonicalDevGate: ViewModifier {
     }
 }
 
-/// Keep a single system TabView and its five stacks for every presentation choice.
+/// Keep one system TabView and the five stable route stacks for each presentation.
 /// Classic/rail use our original console; compact Liquid Glass exposes the native bar.
 private enum RootNavigationCue {
     case resume(GameSession)
@@ -229,6 +229,7 @@ private struct AppTabs: View {
     @State private var games: [AppTab: [GameRoute]] = [:]
     /// Bumped when the current tab is tapped again, which takes it back to its first page.
     @State private var visits: [AppTab: Int] = [:]
+    @State private var profileReturn: AppTab = .today
     @State private var accessoryResume: AccessoryResumeRequest?
     @State private var leagueActivityResume: LeagueActivityResumeRequest?
     // The native accessory provides its content height; the floating system
@@ -266,20 +267,21 @@ private struct AppTabs: View {
 
     private func tabContent(navigation: AdaptiveNavigation) -> some View {
         let isPlaying = !games[tab, default: []].isEmpty
-        let opportunities = isPlaying ? PuzzleReminderSnapshot() : PuzzleReminderSnapshot.read(store: store, purchases: purchases, authority: authority)
+        let isProfile = tab == .profile
+        let opportunities = (isPlaying || isProfile) ? PuzzleReminderSnapshot() : PuzzleReminderSnapshot.read(store: store, purchases: purchases, authority: authority)
         let dailyWaiting = opportunities.daily?.isActionable(at: store.now()) == true
         let leagueWaiting = opportunities.league?.isActionable(at: store.now()) == true
         let musicRoute = games[tab]?.last
         let nativeBar = navigationStyle.usesNativeBar(navigation: navigation,
                                                        liquidGlassAvailable: GameNavigationStyle.liquidGlassAvailable)
-        let hasNativeAccessory = nativeBar && NativeResumeAccessory.supported(navigation: navigation, typeSize: typeSize)
-        let hasClassicAccessory = navigationStyle.usesClassicResume(navigation: navigation, typeSize: typeSize,
+        let hasNativeAccessory = !isProfile && nativeBar && NativeResumeAccessory.supported(navigation: navigation, typeSize: typeSize)
+        let hasClassicAccessory = !isProfile && navigationStyle.usesClassicResume(navigation: navigation, typeSize: typeSize,
                                                                     liquidGlassAvailable: GameNavigationStyle.liquidGlassAvailable)
         let leagueActivity = authority == nil ? LeagueActivityPresentation.read(store) : nil
         let activeLeague: LeagueActivityPresentation? = leagueActivity.flatMap { $0.token == expiredLeagueToken ? nil : $0 }
         let readyDiscoveries = tab == .worlds && store.discoveryEnabled ? store.chartedDestinations.count : 0
         let solo = store.gameToContinue
-        let choice = NavigationAccessoryPolicy.choose(playing: isPlaying, permitted: authority?.mayMutate ?? true,
+        let choice = NavigationAccessoryPolicy.choose(playing: isPlaying || isProfile, permitted: authority?.mayMutate ?? true,
             activeLeague: activeLeague != nil, onLeague: tab == .league, soloResume: solo != nil,
             onAtlas: tab == .worlds, readyDiscoveries: readyDiscoveries)
         let cue: RootNavigationCue? = switch choice {
@@ -296,22 +298,21 @@ private struct AppTabs: View {
         // The compact Classic footer is a separate, intrinsically sized
         // sibling, so the page receives only the space above it.
         return VStack(spacing: 0) {
-            withNativeAccessory(tabs(hidesBar: !nativeBar || isPlaying, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting), cue: showsNativeAccessory ? cue : nil)
+            withNativeAccessory(tabs(hidesBar: !nativeBar || isPlaying || isProfile, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting), cue: showsNativeAccessory ? cue : nil)
                 .environment(\.adaptiveNavigation, navigation)
                 .environment(\.usesRootResumeAccessory, hasNativeAccessory || hasClassicAccessory)
                 .environment(\.nativeResumeAccessoryClearance,
                              showsNativeAccessory ? max(72, nativeResumeHeight + 20) : 0)
                 .safeAreaInset(edge: navigation.edge, spacing: 0) {
-                    if !isPlaying && navigation.isSide {
+                    if !isPlaying && !isProfile && navigation.isSide {
                         CosmicTabBar(selection: tab, level: store.currentDailyTier(today),
                                      leagueNews: store.league.unseenResult != nil, dailyWaiting: dailyWaiting,
-                                     leagueWaiting: leagueWaiting, vertical: true,
-                                     journeyChapter: store.journeyChapter) { choose($0) }
+                                     leagueWaiting: leagueWaiting, vertical: true) { choose($0) }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            if !isPlaying && !nativeBar && !navigation.isSide {
+            if !isPlaying && !isProfile && !nativeBar && !navigation.isSide {
                 VStack(spacing: 0) {
                     if hasClassicAccessory, let cue {
                         navigationAccessory(cue, native: false)
@@ -324,7 +325,7 @@ private struct AppTabs: View {
                     // through the home indicator, not the buttons.
                     CosmicTabBar(selection: tab, level: store.currentDailyTier(today),
                                  leagueNews: store.league.unseenResult != nil, dailyWaiting: dailyWaiting,
-                                 leagueWaiting: leagueWaiting, journeyChapter: store.journeyChapter) { choose($0) }
+                                 leagueWaiting: leagueWaiting) { choose($0) }
                         .padding(.top, CosmicTabBar.rise)
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -385,11 +386,11 @@ private struct AppTabs: View {
         Binding(get: { tab }, set: { place in
             // Ignore repeated/programmatic writes of the selected value. The
             // native tab owns reselection; only explicit Classic/rail taps reset visits.
-            guard place != tab, games[tab, default: []].isEmpty else { return }
+            guard place != tab, tab != .profile, AppTab.nativeOrder.contains(place), games[tab, default: []].isEmpty else { return }
             choose(place)
         })
     }
-    private func title(for place: AppTab) -> String { place == .expedition ? store.journeyChapter.title : place.title }
+    private func title(for place: AppTab) -> String { place.primaryTitle }
     private func news(for place: AppTab) -> Int { place == .league && store.league.unseenResult != nil ? 1 : 0 }
 
     private func request(in place: AppTab) -> Binding<AccessoryResumeRequest?> {
@@ -411,29 +412,48 @@ private struct AppTabs: View {
         return (place == .today && dailyWaiting) || (place == .league && leagueWaiting) ? "Puzzle available" : ""
     }
 
+    @available(iOS 18.0, *)
+    private func nativeTabRole(_ place: AppTab) -> TabRole? {
+        #if compiler(>=6.4)
+        // Xcode 27's documented native trailing tab, not a Search role
+        // impersonation. Older compilers and older runtimes use nil.
+        if #available(iOS 27.0, *), place == .league { return .prominent }
+        #endif
+        return nil
+    }
+
     @ViewBuilder private func tabs(hidesBar: Bool, dailyWaiting: Bool, leagueWaiting: Bool) -> some View {
-        if #available(iOS 18.0, *) {
+        if #available(iOS 26.0, *) {
             TabView(selection: selection) {
-                ForEach(AppTab.nativeOrder, id: \.self) { place in
-                    Tab(value: place) { tabPage(place, hidesBar: hidesBar) } label: {
-                        Label(title(for: place), systemImage: place.largeViewerSymbol)
+                ForEach(AppTab.routeOrder, id: \.self) { place in
+                    Tab(value: place, role: nativeTabRole(place)) { tabPage(place, hidesBar: hidesBar) } label: {
+                        Label(title(for: place), systemImage: place.primarySymbol)
                             .accessibilityValue(reminderValue(for: place, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting))
                     }
                     .badge(news(for: place))
-                    .accessibilityIdentifier("tab-\(place.rawValue)")
+                    .accessibilityIdentifier(place.primaryIdentifier)
+                    // Apple's TabContent.hidden retains the tab's associated
+                    // state, unlike conditionally removing its GameStack.
+                    // Selection and visibility derive from the same route.
+                    .hidden(!AppTab.nativeVisibleRoutes(selected: tab).contains(place))
+                }
+            }
+            .tabViewStyle(.tabBarOnly)
+        } else if #available(iOS 18.0, *) {
+            TabView(selection: selection) {
+                ForEach(AppTab.routeOrder, id: \.self) { place in
+                    Tab(value: place) { tabPage(place, hidesBar: true) } label: {
+                        Label(title(for: place), systemImage: place.primarySymbol)
+                    }
+                    .accessibilityIdentifier(place.primaryIdentifier)
                 }
             }
             .tabViewStyle(.tabBarOnly)
         } else {
             TabView(selection: selection) {
-                ForEach(AppTab.nativeOrder, id: \.self) { place in
-                    tabPage(place, hidesBar: hidesBar)
-                        .tabItem {
-                            Label(title(for: place), systemImage: place.largeViewerSymbol)
-                                .accessibilityValue(reminderValue(for: place, dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting))
-                                .accessibilityIdentifier("tab-\(place.rawValue)")
-                        }
-                        .badge(news(for: place))
+                ForEach(AppTab.routeOrder, id: \.self) { place in
+                    tabPage(place, hidesBar: true)
+                        .tabItem { Label(title(for: place), systemImage: place.primarySymbol) }
                         .tag(place)
                 }
             }
@@ -554,11 +574,11 @@ private struct AppTabs: View {
     @ViewBuilder
     private func screen(_ place: AppTab) -> some View {
         switch place {
-        case .worlds: WorldsView()
-        case .expedition: ExpeditionView(openAtlas: { openLanding(.worlds) })
-        case .today: TodayView(today: today)
-        case .league: LeagueView(today: today)
-        case .profile: ProfileView(today: today)
+        case .worlds: WorldsView(openExplore: { choose(.expedition) }, openProfile: openProfile)
+        case .expedition: ExpeditionView(openAtlas: { choose(.worlds) }, openProfile: openProfile)
+        case .today: TodayView(today: today, openProfile: openProfile)
+        case .league: LeagueView(today: today, openProfile: openProfile)
+        case .profile: ProfileView(today: today, closeProfile: closeProfile)
         }
     }
 
@@ -590,6 +610,17 @@ private struct AppTabs: View {
         }
         openLanding(.league)
         leagueActivityResume = LeagueActivityResumeRequest(token: token, generation: store.saveGeneration)
+    }
+
+    private func openProfile() {
+        guard tab != .profile, games[tab, default: []].isEmpty else { return }
+        profileReturn = tab
+        choose(.profile)
+    }
+
+    private func closeProfile() {
+        guard tab == .profile, games[.profile, default: []].isEmpty else { return }
+        choose(profileReturn)
     }
 
     /// Switching tabs, and going back to a tab's first page, is navigation: no haptic.
@@ -963,12 +994,16 @@ struct TabScreen<Bar: View, Content: View>: View {
     @Environment(\.adaptiveNavigation) private var navigation
     @Environment(\.nativeResumeAccessoryClearance) private var nativeResumeAccessoryClearance
     private let title: String?
+    // A main route with persistent native navigation chrome, but still
+    // using the full root layout on wide windows (Profile).
+    private let rootNavigationTitle: String?
     private let bar: Bar?
     private let reservesNativeResumeAccessory: Bool
     private let content: Content
 
-    init(title: String? = nil, bar: Bar?, reservesNativeResumeAccessory: Bool = false, @ViewBuilder content: () -> Content) {
+    init(title: String? = nil, rootNavigationTitle: String? = nil, bar: Bar?, reservesNativeResumeAccessory: Bool = false, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.rootNavigationTitle = rootNavigationTitle
         self.bar = bar
         self.reservesNativeResumeAccessory = reservesNativeResumeAccessory
         self.content = content()
@@ -989,7 +1024,7 @@ struct TabScreen<Bar: View, Content: View>: View {
         .scrollBounceBehavior(.basedOnSize)
         .background { StarfieldBackground() }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if title == nil && !shoulderHUD {
+            if title == nil && rootNavigationTitle == nil && !shoulderHUD {
                 HStack {
                     Spacer(minLength: 0)
                     TokenStatus()
@@ -1016,18 +1051,20 @@ struct TabScreen<Bar: View, Content: View>: View {
         .clearsTabBar()
         .measuresPageRoom()
         .shoulderReadout(title == nil ? nil : ShoulderReadout(text: "", symbol: "", label: "", priority: 5))
-        .toolbar(title == nil ? .hidden : .automatic, for: .navigationBar)
-        .navigationTitle(title ?? "")
+        .toolbar(rootNavigationTitle != nil ? .visible : title == nil ? .hidden : .automatic, for: .navigationBar)
+        .navigationTitle(rootNavigationTitle ?? title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if title != nil && !shoulderHUD { ToolbarItem(placement: .topBarTrailing) { TokenStatus(compact: true) } }
+            if (title != nil || rootNavigationTitle != nil) && !shoulderHUD {
+                ToolbarItem(placement: .topBarTrailing) { TokenStatus(compact: true) }
+            }
         }
     }
 }
 
 extension TabScreen where Bar == Never {
-    init(title: String? = nil, reservesNativeResumeAccessory: Bool = false, @ViewBuilder content: () -> Content) {
-        self.init(title: title, bar: nil, reservesNativeResumeAccessory: reservesNativeResumeAccessory, content: content)
+    init(title: String? = nil, rootNavigationTitle: String? = nil, reservesNativeResumeAccessory: Bool = false, @ViewBuilder content: () -> Content) {
+        self.init(title: title, rootNavigationTitle: rootNavigationTitle, bar: nil, reservesNativeResumeAccessory: reservesNativeResumeAccessory, content: content)
     }
 }
 
@@ -1432,6 +1469,52 @@ private struct PhotonRefillTip: View {
     }
 }
 
+/// A real header action, not an extra tab or an overflow menu.
+struct RootHeaderButton: View {
+    let symbol: String
+    let title: String
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.9))
+                .frame(width: 44, height: 44)
+                .background(Theme.panel, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.panelStroke))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(identifier)
+        .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
+    }
+
+    static func profile(_ action: @escaping () -> Void) -> Self {
+        .init(symbol: "person.crop.circle.fill", title: "Profile", identifier: "root-profile", action: action)
+    }
+
+    static func atlas(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label("Atlas", systemImage: "globe.asia.australia.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.9))
+                .padding(.horizontal, 10)
+                .frame(minHeight: 44)
+                .background(Theme.panel, in: Capsule())
+                .overlay(Capsule().strokeBorder(Theme.panelStroke))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("explore-atlas")
+    }
+
+    static func explore(_ action: @escaping () -> Void) -> Self {
+        .init(symbol: "chevron.backward", title: "Back to Explore", identifier: "atlas-explore", action: action)
+    }
+}
+
 struct TabHeader<Trailing: View>: View {
     let title: String
     let subtitle: String
@@ -1445,31 +1528,45 @@ struct TabHeader<Trailing: View>: View {
         self.trailing = trailing()
     }
 
-    var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                if reportsBrandTitle {
-                    BrandScreenTitle(title: title)
-                } else {
-                    Text(title)
-                        .font(.system(.largeTitle, design: .rounded, weight: .heavy))
-                        .foregroundStyle(
-                            LinearGradient(colors: [.white, Color(red: 0.78, green: 0.70, blue: 1.0)], startPoint: .leading, endPoint: .trailing)
-                        )
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .accessibilityAddTraits(.isHeader)
-                }
-                if !subtitle.isEmpty {
-                    Text(subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(.white.opacity(0.65))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if reportsBrandTitle {
+                BrandScreenTitle(title: title)
+            } else {
+                Text(title)
+                    .font(.system(.largeTitle, design: .rounded, weight: .heavy))
+                    .foregroundStyle(
+                        LinearGradient(colors: [.white, Color(red: 0.78, green: 0.70, blue: 1.0)], startPoint: .leading, endPoint: .trailing)
+                    )
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .accessibilityAddTraits(.isHeader)
             }
-            Spacer(minLength: 0)
-            trailing
-                .layoutPriority(reportsBrandTitle ? 1 : 0)
+            if !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.65))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 12) {
+                heading.frame(minWidth: reportsBrandTitle ? 76 : 66)
+                Spacer(minLength: 0)
+                HStack(spacing: 8) { trailing }.fixedSize(horizontal: true, vertical: false)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                heading
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { trailing }
+                        .fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 6) { trailing }
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
         .padding(.top, 2)
     }
