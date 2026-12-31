@@ -26,7 +26,7 @@ jobs:
       LOGICAL_CALIBRATION_SHARD: ${{ matrix.shard }}
       LOGICAL_CALIBRATION_SHARDS: 4
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Measure deterministic procedural corpus
         shell: bash
         run: |
@@ -45,7 +45,7 @@ jobs:
     env:
       LOGICAL_CALIBRATION_SEEDS: ${{ inputs.seed_count || (github.event.label.name == 'measure-logical-difficulty-deep' && 10 || 3) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with:
           pattern: calibration-rows-*
@@ -79,7 +79,7 @@ jobs:
       LOGICAL_CALIBRATION_RECIPES: 1
       LOGICAL_CALIBRATION_SINGULAR: 1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Test independently seeded candidate admission
         shell: bash
         run: |
@@ -113,7 +113,7 @@ jobs:
       LOGICAL_CALIBRATION_GUIDED: 1
       LOGICAL_CALIBRATION_RARE: ${{ github.event.label.name == 'measure-logical-difficulty-rare' && 1 || 0 }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Test versioned calibrated profile and accepted-seed replay
         if: github.event.label.name == 'measure-logical-difficulty-guided'
         shell: bash
@@ -153,7 +153,7 @@ jobs:
       LOGICAL_CALIBRATION_SHARDS: 4
       LOGICAL_CALIBRATION_SINGULAR_PREPARE: 1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Prove repeatable exclusive challenge generation and exact replay
         shell: bash
         run: |
