@@ -31,7 +31,7 @@ final class CalibrationRareCosmicTrialsTests: XCTestCase {
                 let used = attempts
                 XCTAssertLessThanOrEqual(used,128)
                 if let found {
-                    let replay = CertifiedCandidateSearch.search(kind:trial.0,requested:.expert,seed:found.reproductionSeed,width:1,
+                    let replay = CertifiedCandidateSearch.search(kind:trial.0,requested:.expert,seed:found.reproductionSeed,
                                                                  maximumCandidates:1,candidate:provider)
                     XCTAssertEqual(found,replay)
                     XCTAssertTrue(PuzzleValidator.validate(found.board).isValid)
