@@ -1,17 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs'
+import {readFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync,renameSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {gzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import {gate,triggerIdentity,CHECKS,verifyPriorRun} from '../solo-web/production-gate.mjs'
-import {REPO,REPO_ID,expectedHeaders,ROOT_REDIRECT,createCandidate,verifyCandidate,makeBrowserReceipt,verifyRelease,validReceipt,verifyPublished} from '../solo-web/production-proof.mjs'
+import {REPO,REPO_ID,expectedHeaders,legacyHeaders,ROOT_REDIRECT,LANDING_FILES,createCandidate,verifyCandidate,makeBrowserReceipt,verifyRelease,validReceipt,verifyPublished} from '../solo-web/production-proof.mjs'
 const source='a'.repeat(40),prior='b'.repeat(40),branch='c'.repeat(40)
 const repo={id:REPO_ID,full_name:REPO,private:false,default_branch:'main'}
 const hash=b=>createHash('sha256').update(b).digest('hex')
 const identity={repository:REPO,repositoryId:REPO_ID,sourceSha:source,runId:10,attempt:1}
-const candidate={schema:1,profile:'solo-v1',identity:{...identity,sourceSha:prior},files:[{path:'_headers',bytes:1,sha256:'c'.repeat(64)}]}
+const candidate={schema:1,profile:'solo-v1',identity:{...identity,sourceSha:prior},files:['_headers','_redirects','web/index.html'].map(path=>({path,bytes:1,sha256:'c'.repeat(64)}))}
 const receipt={schema:1,profile:'solo-v1',candidate,browser:{schema:1,identity:candidate.identity,candidateSha256:hash(JSON.stringify(candidate)),passed:true,projects:['chromium','webkit']}}
 function fixture(){const map=new Map([['',structuredClone(repo)],['/branches/main',{name:'main',protected:true,commit:{sha:source}}],['/branches/web-production',null]])
  const runs=CHECKS.map((c,i)=>({id:40+i,run_number:30+i,run_attempt:1,workflow_id:c.id,path:c.path,head_sha:source,head_branch:'main',event:'push',repository:structuredClone(repo),head_repository:structuredClone(repo),status:'completed',conclusion:'success'}))
@@ -38,15 +38,22 @@ test('verified previous receipt required before duplicate or documentation-only 
  const f=fixture();f.map.set('/branches/web-production',{name:'web-production',commit:{sha:branch}});f.map.set('/contents/public/release-receipt.json?ref='+branch,{encoding:'base64',content:'e30='});await assert.rejects(f.run(),/Unrecognized/);f.map.set('/contents/public/release-receipt.json?ref='+branch,{encoding:'base64',content:Buffer.from(JSON.stringify(receipt)).toString('base64')});f.args.priorCheck=async()=>false;await assert.rejects(f.run(),/not independently verified/)
 })
 test('candidate and tested browser receipt bind every byte; altered source, test identity, headers and published tree fail closed',async()=>{
- const dir=mkdtempSync(join(tmpdir(),'puzzall-static-receipt-')),web=join(dir,'web'),engine=join(web,'engine'),proof=join(dir,'..','browser-'+Math.random()+'.json'),sourceRoot=new URL('..',import.meta.url)
+ const dir=mkdtempSync(join(tmpdir(),'puzzall-static-receipt-')),web=join(dir,'play'),engine=join(web,'engine'),proof=join(dir,'..','browser-'+Math.random()+'.json'),sourceRoot=new URL('..',import.meta.url)
  try{mkdirSync(engine,{recursive:true});const files=['app.js','board.css','solo.css','boards.js','wasm-payload.js','icon-32.png','wordmark-dark.svg','brand-license.txt'];for(const name of files)writeFileSync(join(web,name),'fixture only '+name)
- const html=readFileSync(new URL('../solo-web/index.html',import.meta.url),'utf8');writeFileSync(join(web,'index.html'),html);writeFileSync(join(dir,'_headers'),expectedHeaders(html));writeFileSync(join(dir,'_redirects'),ROOT_REDIRECT);writeFileSync(join(web,'release-features.json'),readFileSync(new URL('../release-features.json',import.meta.url)))
+ const html=readFileSync(new URL('../solo-web/index.html',import.meta.url),'utf8');writeFileSync(join(web,'index.html'),html);writeFileSync(join(dir,'_headers'),expectedHeaders(html));for(const path of ['web','ios','android','watch'])mkdirSync(join(dir,path));for(const [file,path] of Object.entries(LANDING_FILES))writeFileSync(join(dir,file),readFileSync(new URL('../'+path,import.meta.url)));writeFileSync(join(web,'release-features.json'),readFileSync(new URL('../release-features.json',import.meta.url)))
  const raw=Buffer.from([0,97,115,109,1,0,0,0]),gz=gzipSync(raw);writeFileSync(join(engine,'payload-000.bin'),gz);writeFileSync(join(engine,'index.js'),'// test-only transport fixture');writeFileSync(join(engine,'wasm-payload.json'),JSON.stringify({encoding:'gzip',sourceBytes:raw.length,sourceSha256:hash(raw),compressedBytes:gz.length,parts:[{file:'payload-000.bin',bytes:gz.length,sha256:hash(gz)}]}))
- const root=sourceRoot.pathname,c=await createCandidate(dir,identity,root);assert.deepEqual(await verifyCandidate(dir,identity,root),c);await assert.rejects(verifyCandidate(dir,{...identity,attempt:2},root),/identity/)
+ const root=sourceRoot.pathname,c=await createCandidate(dir,identity,root);writeFileSync(join(dir,'_redirects'),ROOT_REDIRECT);await assert.rejects(createCandidate(dir,identity,root),/Invalid candidate inventory/);rmSync(join(dir,'_redirects'));assert.deepEqual(await verifyCandidate(dir,identity,root),c);await assert.rejects(verifyCandidate(dir,{...identity,attempt:2},root),/identity/)
  await makeBrowserReceipt(dir,identity,proof,root);const r=await verifyRelease(dir,identity,proof,root);assert.ok(validReceipt(r));assert.equal(r.browser.candidateSha256,hash(JSON.stringify(c)))
  writeFileSync(join(web,'app.js'),'tampered');await assert.rejects(verifyRelease(dir,identity,proof,root),/hash mismatch/);writeFileSync(join(web,'app.js'),'fixture only app.js')
  writeFileSync(join(dir,'_headers'),'unsafe');await assert.rejects(verifyRelease(dir,identity,proof,root),/hash mismatch/);writeFileSync(join(dir,'_headers'),expectedHeaders(html))
- rmSync(join(dir,'candidate-proof.json'));writeFileSync(join(dir,'release-receipt.json'),JSON.stringify(r));assert.deepEqual(await verifyPublished(dir),r);writeFileSync(join(dir,'unexpected'),'no');await assert.rejects(verifyPublished(dir),/Unexpected static file/)
+ rmSync(join(dir,'candidate-proof.json'));writeFileSync(join(dir,'release-receipt.json'),JSON.stringify(r));assert.deepEqual(await verifyPublished(dir),r);writeFileSync(join(dir,'unexpected'),'no');await assert.rejects(verifyPublished(dir),/Unexpected static file/);rmSync(join(dir,'unexpected'))
+ // A genuine old-layout receipt may be read as historical evidence, but cannot become a new candidate.
+ for(const path of Object.keys(LANDING_FILES).filter(x=>x!=='web/index.html'))rmSync(join(dir,path));for(const path of ['web','ios','android','watch'])rmSync(join(dir,path),{recursive:true});renameSync(join(dir,'play'),join(dir,'web'))
+ writeFileSync(join(dir,'_headers'),legacyHeaders(html));writeFileSync(join(dir,'_redirects'),ROOT_REDIRECT)
+ const oldPaths=['_headers','_redirects',...c.files.filter(f=>f.path.startsWith('play/')).map(f=>f.path.replace('play/','web/'))].sort()
+ const oldCandidate={...c,identity:{...identity,sourceSha:prior},files:oldPaths.map(path=>{const bytes=readFileSync(join(dir,path));return {path,bytes:bytes.length,sha256:hash(bytes)}})}
+ const oldReceipt={schema:1,profile:'solo-v1',candidate:oldCandidate,browser:{...r.browser,identity:oldCandidate.identity,candidateSha256:hash(JSON.stringify(oldCandidate))}}
+ writeFileSync(join(dir,'release-receipt.json'),JSON.stringify(oldReceipt));assert.deepEqual(await verifyPublished(dir),oldReceipt);await assert.rejects(createCandidate(dir,identity,root))
  }finally{rmSync(dir,{recursive:true,force:true});rmSync(proof,{force:true})}
 })
 test('contract uses default-off exact same-run read-only proof; only generated branch publisher holds write token',()=>{

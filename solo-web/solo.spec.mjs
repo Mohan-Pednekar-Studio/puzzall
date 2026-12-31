@@ -1,19 +1,19 @@
 import {test,expect} from '@playwright/test'
 const noticeCopy='This web version is for exploration and testing only. It may be discontinued after the official App Store and Google Play launch.'
 async function dismissNotice(page){const notice=page.getByRole('dialog',{name:'About this web version'});await expect(notice).toBeVisible({timeout:90000});await expect(notice.getByText(noticeCopy,{exact:true})).toBeVisible();await expect(notice.getByText('Your progress may not transfer to the official apps.',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Play',exact:true})).toHaveCount(0);await notice.getByRole('button',{name:'Continue',exact:true}).click();await expect(notice).toBeHidden()}
-async function open(page,url='/web/'){await page.goto(url);await dismissNotice(page);await expect(page.getByRole('button',{name:'Play',exact:true})).toBeVisible({timeout:90000})}
+async function open(page,url='/play/'){await page.goto(url);await dismissNotice(page);await expect(page.getByRole('button',{name:'Play',exact:true})).toBeVisible({timeout:90000})}
 function solve(cells,n){const answer=[...cells],box=Math.sqrt(n);if(!Number.isInteger(box))throw Error('Unsupported Sudoku shape');function fill(){const i=answer.indexOf(0);if(i===-1)return true;const row=Math.floor(i/n),col=i%n;for(let v=1;v<=n;v++){let ok=true;for(let j=0;j<n;j++){if(answer[row*n+j]===v||answer[j*n+col]===v||answer[(Math.floor(row/box)*box+Math.floor(j/box))*n+Math.floor(col/box)*box+j%box]===v){ok=false;break}}if(!ok)continue;answer[i]=v;if(fill())return true;answer[i]=0}return false}if(!fill())throw Error('No Sudoku solution from visible clues');return answer}
 test('actual released catalogue and calibrated Sudoku, accepted actions, reload and completion',async({page})=>{
  const external=[],errors=[];page.on('request',r=>{if(!r.url().startsWith('http://127.0.0.1:4183/'))external.push(r.url())});page.on('pageerror',e=>errors.push(String(e)))
- await open(page,'/');expect(new URL(page.url()).pathname).toBe('/web/');await expect(page.getByLabel('Puzzle',{exact:true}).locator('option')).toHaveCount(23)
+ await page.goto('/');expect(new URL(page.url()).pathname).toBe('/');await expect(page.getByRole('heading',{name:'Puzzall: Logic Puzzles'})).toBeVisible();await expect(page.getByRole('dialog')).toHaveCount(0);await page.getByRole('link',{name:'Play on the web'}).click();await dismissNotice(page);await expect(page.getByRole('button',{name:'Play',exact:true})).toBeVisible({timeout:90000});expect(new URL(page.url()).pathname).toBe('/play/');await expect(page.getByLabel('Puzzle',{exact:true}).locator('option')).toHaveCount(23)
  await expect(page.getByLabel('Puzzle',{exact:true}).locator('option[value="slidingTiles"]')).toHaveCount(0)
  await page.getByLabel('Puzzle',{exact:true}).selectOption('sudoku');await expect(page.getByLabel('Difficulty').locator('option')).toHaveText(['Lunar','Solar','Stellar'])
  await page.getByLabel('Difficulty').selectOption('beginner');await page.getByRole('button',{name:'Play',exact:true}).click();await expect(page.getByRole('group',{name:'Sudoku board'})).toBeVisible({timeout:90000})
  const board=page.getByRole('group',{name:'Sudoku board'}),cells=board.getByRole('button'),labels=await cells.evaluateAll(nodes=>nodes.map(x=>x.getAttribute('aria-label'))),givens=labels.map(s=>Number(s.match(/given (\d+)/)?.[1]??0)),n=Math.sqrt(givens.length),answer=solve(givens,n)
  const empty=givens.findIndex(v=>!v);expect(empty).toBeGreaterThanOrEqual(0)
  await cells.nth(empty).click();await page.getByRole('button',{name:'Enter '+answer[empty],exact:true}).click();await expect(cells.nth(empty)).toHaveAccessibleName(new RegExp(', '+answer[empty]+'$'))
- await page.reload();await dismissNotice(page);await expect(board).toBeVisible({timeout:90000});await expect(cells.nth(empty)).toHaveAccessibleName(new RegExp(', '+answer[empty]+'$'))
- await page.getByRole('button',{name:'Undo',exact:true}).click();await expect(cells.nth(empty)).toHaveAccessibleName(/empty$/)
+ await page.goto('/web/');await page.getByRole('link',{name:'Play on the web'}).click();await dismissNotice(page);await expect(board).toBeVisible({timeout:90000});await expect(cells.nth(empty)).toHaveAccessibleName(new RegExp(', '+answer[empty]+'$'))
+ await page.reload();await dismissNotice(page);await expect(board).toBeVisible({timeout:90000});await expect(cells.nth(empty)).toHaveAccessibleName(new RegExp(', '+answer[empty]+'$'));await page.getByRole('button',{name:'Undo',exact:true}).click();await expect(cells.nth(empty)).toHaveAccessibleName(/empty$/)
  for(let i=0;i<givens.length;i++)if(!givens[i]){await cells.nth(i).click();await page.getByRole('button',{name:'Enter '+answer[i],exact:true}).click()}
  await expect(page.getByRole('status',{name:'Game status'})).toHaveText('Puzzle solved!');await expect(page.getByLabel('Puzzles solved')).toHaveText('1 solved')
  await page.reload();await dismissNotice(page);await expect(page.getByLabel('Puzzles solved')).toHaveText('1 solved');await expect(board).toHaveAttribute('data-completed','true')
@@ -23,7 +23,7 @@ test('actual released catalogue and calibrated Sudoku, accepted actions, reload 
 })
 test('foreign/corrupt save fails closed without deleting existing bytes',async({page})=>{
  await page.addInitScript(()=>localStorage.setItem('puzzall.web.solo.v1','{"format":"unrelated"}'))
- await page.goto('/web/');await dismissNotice(page);await expect(page.getByRole('status',{name:'Game status'})).toContainText('Invalid local save', {timeout:90000})
+ await page.goto('/play/');await dismissNotice(page);await expect(page.getByRole('status',{name:'Game status'})).toContainText('Invalid local save', {timeout:90000})
  expect(await page.evaluate(()=>localStorage.getItem('puzzall.web.solo.v1'))).toBe('{"format":"unrelated"}')
 })
 test('compact 320px controls and genuine Maze tap direction and restore',async({page})=>{
@@ -35,5 +35,15 @@ test('compact 320px controls and genuine Maze tap direction and restore',async({
 })
 
 test('Japanese language-only locale uses the generic number-puzzle name',async({browser})=>{
- const context=await browser.newContext({locale:'ja'});try{const p=await context.newPage();await open(p,'http://127.0.0.1:4183/web/');await expect(p.getByLabel('Puzzle',{exact:true}).locator('option[value="sudoku"]')).toHaveText('Number Place')}finally{await context.close()}
+ const context=await browser.newContext({locale:'ja'});try{const p=await context.newPage();await open(p,'http://127.0.0.1:4183/play/');await expect(p.getByLabel('Puzzle',{exact:true}).locator('option[value="sudoku"]')).toHaveText('Number Place')}finally{await context.close()}
+})
+
+for(const width of [320,1024])test('landing remains separate and accessible at '+width+'px',async({page})=>{
+ await page.setViewportSize({width,height:800});const response=await page.goto('/');expect(response.status()).toBe(200);expect(new URL(page.url()).pathname).toBe('/');await expect(page.getByRole('heading',{name:'Puzzall: Logic Puzzles'})).toBeVisible();const link=page.getByRole('link',{name:'Play on the web'});await expect(link).toBeVisible();await expect(link).toHaveAttribute('href','/play/');expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);await expect(page.locator('script,link[rel=manifest]')).toHaveCount(0);expect(await page.evaluate(()=>navigator.serviceWorker.controller)).toBeNull();await page.reload();expect(new URL(page.url()).pathname).toBe('/');await expect(link).toBeVisible();
+})
+test('slash-free play URL resolves to canonical game and notice',async({page})=>{await open(page,'/play');expect(new URL(page.url()).pathname).toBe('/play/')})
+for(const alias of ['/web','/web/','/web/index.html'])test('web informational '+alias+' stays separate until explicit play',async({page})=>{await page.goto(alias);expect(['/web/','/web/index.html']).toContain(new URL(page.url()).pathname);await expect(page.getByRole('heading',{name:'Web and PWA'})).toBeVisible();await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.locator('script,link[rel=manifest]')).toHaveCount(0);await page.getByRole('link',{name:'Play on the web'}).click();expect(new URL(page.url()).pathname).toBe('/play/');await dismissNotice(page)})
+
+for(const [path,title] of [['ios','Puzzall for iPhone and iPad'],['android','Puzzall for Android'],['watch','Puzzall for Apple Watch']])test(path+' describes truthful platform status',async({page})=>{
+ await page.goto('/'+path);expect(new URL(page.url()).pathname).toBe('/'+path+'/');await expect(page.getByRole('heading',{name:title})).toBeVisible();await expect(page.getByRole('link',{name:'Play on the web'})).toHaveAttribute('href','/play/');await expect(page.locator('script,link[rel=manifest]')).toHaveCount(0);await expect(page.getByRole('link',{name:'Puzzall home'})).toHaveAttribute('href','/')
 })
