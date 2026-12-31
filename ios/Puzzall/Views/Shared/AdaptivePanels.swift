@@ -2,10 +2,12 @@ import PuzzleCore
 import SwiftUI
 
 enum AdaptiveNavigation: Equatable {
-    case bottom, wide
+    case bottom, columns, wide
 
-    /// Content pairing, independent of the system's navigation placement.
+    /// A board sits beside its controls: only in a window that is wider than it is tall.
     var isSide: Bool { self == .wide }
+    /// Cards and lists pair into two columns, in portrait tablets too.
+    var hasColumns: Bool { self != .bottom }
 }
 
 private struct AdaptiveNavigationKey: EnvironmentKey {
@@ -23,21 +25,23 @@ extension EnvironmentValues {
 /// state. Each child receives a finite width; the enclosing page owns scrolling.
 struct AdaptivePair<Leading: View, Trailing: View>: View {
     @Environment(\.adaptiveNavigation) private var navigation
+    let spacing: CGFloat
     let leading: () -> Leading
     let trailing: () -> Trailing
 
-    init(@ViewBuilder leading: @escaping () -> Leading, @ViewBuilder trailing: @escaping () -> Trailing) {
+    init(spacing: CGFloat = 16, @ViewBuilder leading: @escaping () -> Leading, @ViewBuilder trailing: @escaping () -> Trailing) {
+        self.spacing = spacing
         self.leading = leading
         self.trailing = trailing
     }
 
     var body: some View {
-        let layout = navigation.isSide ? AnyLayout(PaneLayout(navigation: navigation)) :
-            AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+        let layout = navigation.hasColumns ? AnyLayout(PaneLayout(navigation: navigation)) :
+            AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
         layout {
-            VStack(alignment: .leading, spacing: 16) { leading() }
+            VStack(alignment: .leading, spacing: spacing) { leading() }
                 .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .leading, spacing: 16) { trailing() }
+            VStack(alignment: .leading, spacing: spacing) { trailing() }
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -105,7 +109,7 @@ struct PlayPanels: Layout {
         if wide {
             let pair = AdaptiveDisplayLayout.paneWidths(width: Double(width), leadingFraction: tablet ? 0.60 : 0.5)
             let left = CGFloat(pair.leading), right = CGFloat(pair.trailing)
-            let boardWidth = min(left, 640)
+            let boardWidth = min(left, CGFloat(AdaptiveDisplayLayout.boardLimit(tablet: tablet)))
             let toolsWidth = min(right, 560)
             let boardProposal = ProposedViewSize(width: boardWidth, height: height)
             let toolProposal = ProposedViewSize(width: toolsWidth, height: height)
@@ -115,7 +119,7 @@ struct PlayPanels: Layout {
             let toolProposal = ProposedViewSize(width: min(width, 560), height: nil)
             let tools = subviews[1].sizeThatFits(toolProposal)
             let available = max(1, height - tools.height - 12)
-            let boardProposal = ProposedViewSize(width: min(width, 640), height: available)
+            let boardProposal = ProposedViewSize(width: min(width, CGFloat(AdaptiveDisplayLayout.boardLimit(tablet: tablet))), height: available)
             // Keep the board just below the title on portrait, and playing
             // controls reachable at the bottom, as on the existing iPhone UI.
             subviews[0].place(at: CGPoint(x: bounds.midX, y: bounds.minY), anchor: .top, proposal: boardProposal)

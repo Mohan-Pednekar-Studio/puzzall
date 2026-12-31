@@ -338,8 +338,12 @@ struct TutorialLessonLink<Label: View>: View {
 
 struct TutorialCatalogView: View {
     @Environment(ProgressStore.self) private var store
+    @Environment(\.adaptiveNavigation) private var navigation
     var body: some View {
-        TabScreen {
+        // One lesson per line on a phone; several across where there is room.
+        let columns = navigation.hasColumns ? [GridItem(.adaptive(minimum: 260), spacing: 12)]
+            : [GridItem(.flexible())]
+        return TabScreen {
             TabHeader(title: "Tutorials") { EmptyView() }
             TutorialLessonLink(kind: .latinSquare, starter: true) {
                 HStack {
@@ -349,15 +353,17 @@ struct TutorialCatalogView: View {
                     Image(systemName: "chevron.right")
                 }.padding(14).cosmicCard(.cyan, radius: 14)
             }.accessibilityIdentifier("tutorial-starter")
-            ForEach(store.allowsInternalPuzzlePreview ? PuzzleKind.internalSoloKindsV1 : PuzzleKind.releasedKindsV1) { kind in
-                TutorialLessonLink(kind: kind) {
-                    HStack(spacing: 12) {
-                        PlanetBadge(kind: kind, size: 36)
-                        Text(kind.displayName).font(.subheadline.weight(.semibold))
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.caption)
-                    }.padding(10).cosmicCard(kind.color, radius: 14)
-                }.accessibilityIdentifier("tutorial-kind-\(kind.id)")
+            LazyVGrid(columns: columns, spacing: 16) {
+                ForEach(store.allowsInternalPuzzlePreview ? PuzzleKind.internalSoloKindsV1 : PuzzleKind.releasedKindsV1) { kind in
+                    TutorialLessonLink(kind: kind) {
+                        HStack(spacing: 12) {
+                            PlanetBadge(kind: kind, size: 36)
+                            Text(kind.displayName).font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption)
+                        }.padding(10).cosmicCard(kind.color, radius: 14)
+                    }.accessibilityIdentifier("tutorial-kind-\(kind.id)")
+                }
             }
         }
         .navigationBarTitleDisplayMode(.inline)

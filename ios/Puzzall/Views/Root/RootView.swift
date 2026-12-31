@@ -242,10 +242,11 @@ private struct AppTabs: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     private func navigation(in viewport: CGSize) -> AdaptiveNavigation {
-        guard AdaptiveDisplayLayout.usesSideBySide(width: Double(viewport.width), height: Double(viewport.height),
-                                                    accessibility: typeSize.isAccessibilitySize) else { return .bottom }
         // Content may pair on wide displays independently of system tab placement.
-        return .wide
+        if AdaptiveDisplayLayout.usesSideBySide(width: Double(viewport.width), height: Double(viewport.height),
+                                                accessibility: typeSize.isAccessibilitySize) { return .wide }
+        return AdaptiveDisplayLayout.usesColumns(width: Double(viewport.width),
+                                                 accessibility: typeSize.isAccessibilitySize) ? .columns : .bottom
     }
 
     var body: some View {
@@ -999,7 +1000,8 @@ struct TabScreen<Bar: View, Content: View>: View {
             .padding(.horizontal, 20)
             // The native bar owns its safe area on every supported OS.
             .padding(.bottom, bar == nil ? 12 : 8)
-            .frame(maxWidth: navigation.isSide && title == nil ? .infinity : 720)
+            // Root pages use the whole window for their two columns; pushed pages stop growing.
+            .frame(maxWidth: navigation.hasColumns ? (title == nil ? .infinity : CGFloat(AdaptiveDisplayLayout.widePageWidth)) : 720)
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)

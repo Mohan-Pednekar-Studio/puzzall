@@ -12,6 +12,8 @@ struct ArchiveCalendar<Cell: View>: View {
     /// Whether a day has something to show: a day in the archive (and, for one puzzle, in the
     /// player's ladder that day).
     let isActive: (DayKey) -> Bool
+    /// In a wide window: the month before sits beside the one shown.
+    var spread = false
     /// The cell for an active day, a button or link the caller builds.
     @ViewBuilder let cell: (DayKey) -> Cell
 
@@ -20,13 +22,36 @@ struct ArchiveCalendar<Cell: View>: View {
 
     private var index: Int { months.firstIndex(of: shown) ?? months.count - 1 }
 
+    private var pairs: Bool { spread && months.count > 1 }
+
+    /// The newest month on screen. Side by side, the oldest month is on the left, never alone.
+    private var newest: Int { pairs ? max(index, 1) : index }
+
     var body: some View {
-        VStack(spacing: 10) {
-            header
+        Group {
+            if pairs {
+                HStack(alignment: .top, spacing: 16) {
+                    panel(newest - 1, previous: true, next: false, isNewest: false)
+                    panel(newest, previous: false, next: true, isNewest: true)
+                }
+            } else {
+                panel(newest, previous: true, next: true, isNewest: true)
+                    // One month on its own stays a calendar, not a stretched table.
+                    .frame(maxWidth: spread ? 560 : .infinity)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    private func panel(_ at: Int, previous: Bool, next: Bool, isNewest: Bool) -> some View {
+        let month = months[at]
+        return VStack(spacing: 10) {
+            header(month, previous: previous, next: next, isNewest: isNewest)
             weekdayRow
             let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
             LazyVGrid(columns: columns, spacing: 6) {
-                ForEach(Array(shown.grid(firstWeekday: calendar.firstWeekday).enumerated()), id: \.offset) { _, day in
+                ForEach(Array(month.grid(firstWeekday: calendar.firstWeekday).enumerated()), id: \.offset) { _, day in
                     if let day {
                         if isActive(day) {
                             cell(day)
@@ -54,29 +79,36 @@ struct ArchiveCalendar<Cell: View>: View {
         .padding(12)
         .background(Theme.panel, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.panelStroke))
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
-    private var header: some View {
+    private func header(_ month: CalendarMonth, previous: Bool, next: Bool, isNewest: Bool) -> some View {
         HStack {
-            Button { step(-1) } label: {
-                Image(systemName: "chevron.left").font(.headline).frame(width: 44, height: 44)
+            if previous {
+                Button { step(-1) } label: {
+                    Image(systemName: "chevron.left").font(.headline).frame(width: 44, height: 44)
+                }
+                .disabled(newest <= (pairs ? 1 : 0))
+                .accessibilityLabel("Previous month")
+                .accessibilityIdentifier("archive-month-previous")
+            } else {
+                Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
             }
-            .disabled(index == 0)
-            .accessibilityLabel("Previous month")
-            .accessibilityIdentifier("archive-month-previous")
             Spacer()
-            Text(shown.firstDay.archiveDateTitle(template: "MMMM yyyy"))
+            Text(month.firstDay.archiveDateTitle(template: "MMMM yyyy"))
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("archive-month")
+                .accessibilityIdentifier(isNewest ? "archive-month" : "archive-month-earlier")
             Spacer()
-            Button { step(1) } label: {
-                Image(systemName: "chevron.right").font(.headline).frame(width: 44, height: 44)
+            if next {
+                Button { step(1) } label: {
+                    Image(systemName: "chevron.right").font(.headline).frame(width: 44, height: 44)
+                }
+                .disabled(newest == months.count - 1)
+                .accessibilityLabel("Next month")
+                .accessibilityIdentifier("archive-month-next")
+            } else {
+                Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
             }
-            .disabled(index == months.count - 1)
-            .accessibilityLabel("Next month")
-            .accessibilityIdentifier("archive-month-next")
         }
         .buttonStyle(.plain)
         .foregroundStyle(.white)
@@ -98,7 +130,7 @@ struct ArchiveCalendar<Cell: View>: View {
     }
 
     private func step(_ by: Int) {
-        let next = index + by
+        let next = newest + by
         guard months.indices.contains(next) else { return }
         withAnimation(.easeInOut(duration: 0.2)) { shown = months[next] }
     }

@@ -87,7 +87,7 @@ struct WorldsView: View {
             SectionTitle(text: "Worlds")
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("explore-worlds-heading")
-            LazyVGrid(columns: tileColumns(compact: 2, regular: 3, sizeClass: navigation.isSide ? .compact : sizeClass,
+            LazyVGrid(columns: tileColumns(compact: 2, regular: 3, sizeClass: navigation.hasColumns ? .compact : sizeClass,
                                            typeSize: typeSize, spacing: 12), alignment: .leading, spacing: 12) {
                 ForEach(catalog.regions) { region in
                     let packs = matchingPacks(in: region, search: search)

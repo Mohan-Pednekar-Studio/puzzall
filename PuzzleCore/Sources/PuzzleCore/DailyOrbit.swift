@@ -48,8 +48,9 @@ public struct DailyOrbit: Hashable, Sendable {
                 height = nil
                 return
             }
-            planet = width >= 380 ? 72 : 64
-            body = min(max(width - 2 * DailyOrbit.nameWidth(in: width) - 12, 80), 150)
+            // A tablet's ring is wider than any phone's, and its bodies grow with it.
+            planet = width >= 500 ? 88 : width >= 380 ? 72 : 64
+            body = min(max(width - 2 * DailyOrbit.nameWidth(in: width) - 12, 80), width >= 500 ? 190 : 150)
             height = room * (sharing ? 0.39 : 0.48)
         }
     }
