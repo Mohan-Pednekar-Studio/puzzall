@@ -22,10 +22,12 @@ final class WatchGlanceStore: NSObject, WCSessionDelegate {
     }
 
     func receive(_ data: Data?) {
-        guard let data, let next = GlanceShare.decode(data), next != snapshot else { return }
-        snapshot = next
-        GlanceShare.write(next)
-        WidgetCenter.shared.reloadAllTimelines()
+        guard let data, let next = GlanceShare.decode(data) else { return }
+        if next != snapshot { snapshot = next }
+        // Compared with what's stored, so a write the keychain refused is tried again.
+        if next != GlanceShare.read(), GlanceShare.write(next) {
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {

@@ -3,8 +3,9 @@ import PuzzleCore
 import UIKit
 import WatchConnectivity
 
-/// iPhone-only immediate messages. No transferUserInfo, application context,
-/// delayed transfer, separate cloud identity or pending Watch write queue.
+/// iPhone-only immediate messages. No transferUserInfo, delayed transfer, separate cloud
+/// identity or pending Watch write queue. The application context carries only the
+/// complications' display numbers (`WatchGlanceSender`), which holds no authority.
 @MainActor
 final class CanonicalWatchPhoneRelay: NSObject, WCSessionDelegate {
     private weak var authority: CanonicalSoloAuthority?
@@ -96,7 +97,14 @@ final class CanonicalWatchPhoneRelay: NSObject, WCSessionDelegate {
     }
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
-        Task { @MainActor in if activationState != .activated || error != nil { invalidateLink() } }
+        Task { @MainActor in
+            if activationState != .activated || error != nil { invalidateLink() }
+            else { WatchGlanceSender.shared.flush() }
+        }
+    }
+
+    nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
+        Task { @MainActor in WatchGlanceSender.shared.flush() }
     }
 
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {

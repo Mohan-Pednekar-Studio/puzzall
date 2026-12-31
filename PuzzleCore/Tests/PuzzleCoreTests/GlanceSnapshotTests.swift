@@ -27,6 +27,15 @@ final class GlanceSnapshotTests: XCTestCase {
         XCTAssertEqual(decoded, first)
     }
 
+    func testOnlyTheCoreGoesToTheWatch() {
+        let bank = TokenBank(stored: 4, since: now, plan: .infinity, purchased: 50, earned: 5, leagueBonus: 2)
+        let sent = GlanceSnapshot(today: today(), photons: bank, standing: nil).photons
+        XCTAssertEqual(sent.reserve, 0)
+        XCTAssertEqual(sent.stored, 4)
+        XCTAssertEqual(sent.capacity, bank.capacity)
+        XCTAssertEqual(sent.nextRefill(at: now), bank.nextRefill(at: now))
+    }
+
     func testStandingLineAndWeekEnd() {
         var standing = GlanceSnapshot.Standing(league: .asteroid, place: nil, size: 100, promotes: 20,
                                                dropsFrom: 81, ends: now, practice: true)

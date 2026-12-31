@@ -1,3 +1,4 @@
+import Observation
 import PuzzleCore
 import SwiftUI
 import WatchConnectivity
@@ -5,31 +6,42 @@ import WatchConnectivity
 /// Sends the Watch what its complications show. Only the latest numbers matter, so it uses the
 /// application context, which the system delivers when it can.
 @MainActor
+@Observable
 final class WatchGlanceSender: NSObject, WCSessionDelegate {
     static let shared = WatchGlanceSender()
-    private var latest: Data?
+    /// True once a paired Watch with the app can be sent to; nothing is built for anyone else.
+    private(set) var hasWatch = false
+    /// The last standing sent, so a relaunch of the rivals doesn't blank the complication.
+    @ObservationIgnored private(set) var standing: GlanceSnapshot.Standing?
+    @ObservationIgnored private var latest: Data?
+
+    func activate() {
+        guard WCSession.isSupported() else { return }
+        let session = WCSession.default
+        // One delegate per app: when the online Watch relay has it, leave it there.
+        if session.delegate == nil { session.delegate = self }
+        if session.activationState != .activated { session.activate() }
+        else { flush() }
+    }
 
     func send(_ snapshot: GlanceSnapshot) {
+        standing = snapshot.standing
         latest = try? JSONEncoder().encode(snapshot)
         flush()
     }
 
-    private func flush() {
-        guard WCSession.isSupported(), let latest else { return }
+    /// Also called by the online relay when it holds the delegate.
+    func flush() {
+        guard WCSession.isSupported() else { return }
         let session = WCSession.default
-        // One delegate per app: when the online Watch relay has it, leave it there.
-        if session.delegate == nil { session.delegate = self }
-        guard session.activationState == .activated else {
-            session.activate()
-            return
-        }
-        guard session.isPaired, session.isWatchAppInstalled else { return }
+        let ready = session.activationState == .activated && session.isPaired && session.isWatchAppInstalled
+        if ready != hasWatch { hasWatch = ready }
+        guard ready, let latest else { return }
         // Best effort: the next change or return to the app sends again.
         try? session.updateApplicationContext([GlanceShare.contextKey: latest])
     }
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
-        guard activationState == .activated else { return }
         Task { @MainActor in flush() }
     }
 
@@ -46,10 +58,10 @@ final class WatchGlanceSender: NSObject, WCSessionDelegate {
 /// Keeps the Watch's complications showing what the save says. No haptic: nothing was touched.
 struct WatchSync: ViewModifier {
     @Environment(ProgressStore.self) private var store
+    @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
     @Environment(\.scenePhase) private var scenePhase
-
-    /// This week's rivals, kept so a spent Photon doesn't build them again.
-    @State private var rivals: (key: String, field: [LeagueRival])?
+    /// This week's rivals, building or built, so nothing builds them twice.
+    @State private var rivals: (key: String, task: Task<[LeagueRival], Never>)?
 
     private struct Inputs: Equatable {
         /// Everything but the standing, which needs the rivals. Comparing the snapshot, not the
@@ -58,7 +70,9 @@ struct WatchSync: ViewModifier {
         let league: LeagueState
         let day: DayKey
         let ends: Date
-        let active: Bool
+        /// An account's ranked league has no simulated place to send.
+        let practice: Bool
+        let hasWatch: Bool
     }
 
     private var inputs: Inputs {
@@ -68,37 +82,51 @@ struct WatchSync: ViewModifier {
         let week = league.week ?? LeagueWeek(containing: day)
         let snapshot = GlanceSnapshot(today: WidgetSnapshot(store), photons: store.tokensNow, standing: nil)
         return Inputs(snapshot: snapshot, league: league, day: day,
-                      ends: store.leagueBoundary(week.next.monday), active: scenePhase == .active)
+                      ends: store.leagueBoundary(week.next.monday), practice: authority == nil,
+                      hasWatch: WatchGlanceSender.shared.hasWatch)
     }
 
     func body(content: Content) -> some View {
-        let inputs = inputs
-        content.task(id: inputs) { await publish(inputs) }
+        let current = inputs
+        content
+            .task(id: current) { await publish(current) }
+            // A new day, or a Watch paired while away. Navigation: no haptic.
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active { WatchGlanceSender.shared.activate() }
+            }
     }
 
     private func publish(_ inputs: Inputs) async {
-        let state = inputs.league
-        var field: [LeagueRival]?
-        if state.hasJoined, !state.rulesVersion.isScoreBased {
-            let week = state.week ?? LeagueWeek(containing: inputs.day)
-            let league = state.league
-            let version = state.rulesVersion
-            let key = "\(week)-\(league.rawValue)-\(version.rawValue)"
-            if let rivals, rivals.key == key {
-                field = rivals.field
-            } else {
-                let built = await Task.detached(priority: .utility) {
-                    LeagueField.rivals(week: week, league: league, version: version)
-                }.value
-                let group = LeagueField.group(players: [], rivals: built)
-                rivals = (key, group)
-                field = group
-            }
-        }
-        guard !Task.isCancelled else { return }
+        let sender = WatchGlanceSender.shared
+        guard inputs.hasWatch else { return }
         var snapshot = inputs.snapshot
+        let state = inputs.league
+        guard inputs.practice, state.hasJoined, !state.rulesVersion.isScoreBased else {
+            sender.send(snapshot)
+            return
+        }
+        let week = state.week ?? LeagueWeek(containing: inputs.day)
+        let league = state.league
+        let version = state.rulesVersion
+        let key = "\(week)-\(league.rawValue)-\(version.rawValue)"
+        let build: Task<[LeagueRival], Never>
+        if let rivals, rivals.key == key {
+            build = rivals.task
+        } else {
+            // Streak and Photons don't wait for the rivals.
+            if let last = sender.standing {
+                snapshot.standing = last
+                sender.send(snapshot)
+            }
+            build = Task.detached(priority: .utility) {
+                LeagueField.group(players: [], rivals: LeagueField.rivals(week: week, league: league, version: version))
+            }
+            rivals = (key, build)
+        }
+        let field = await build.value
+        guard !Task.isCancelled else { return }
         snapshot.standing = GlanceSnapshot.Standing(state: state, today: inputs.day, field: field,
                                                     ends: inputs.ends, practice: true)
-        WatchGlanceSender.shared.send(snapshot)
+        sender.send(snapshot)
     }
 }

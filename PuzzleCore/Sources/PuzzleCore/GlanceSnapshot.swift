@@ -57,10 +57,12 @@ public struct GlanceSnapshot: Codable, Hashable, Sendable {
 
     public init(today: WidgetSnapshot, photons: TokenBank, standing: Standing?) {
         self.today = today
-        // A full bank restarts its clock at every reading; pin it so equal banks compare equal.
-        var photons = photons
-        if photons.stored >= photons.capacity { photons.since = Date(timeIntervalSinceReferenceDate: 0) }
-        self.photons = photons
+        // Only the Core: the Watch shows no Vault. A full bank restarts its clock at every
+        // reading, so pin it and equal banks compare equal.
+        let full = photons.stored >= photons.capacity
+        self.photons = TokenBank(stored: photons.stored,
+                                 since: full ? Date(timeIntervalSinceReferenceDate: 0) : photons.since,
+                                 plan: photons.plan, leagueBonus: photons.leagueBonus)
         self.standing = standing
     }
 

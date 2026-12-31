@@ -53,7 +53,13 @@ struct GlanceProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<GlanceEntry>) -> Void) {
         let snapshot = GlanceShare.read()
-        completion(Timeline(entries: moments(snapshot, Date()).map { entry(snapshot, at: $0) }, policy: .atEnd))
+        let now = Date()
+        let dates = moments(snapshot, now)
+        // With nothing ahead, the app reloads when new numbers arrive. Without any numbers (or
+        // before first unlock), look again in an hour.
+        let policy: TimelineReloadPolicy = dates.count > 1 ? .atEnd
+            : snapshot != nil ? .never : .after(now.addingTimeInterval(3600))
+        completion(Timeline(entries: dates.map { entry(snapshot, at: $0) }, policy: policy))
     }
 }
 
@@ -218,7 +224,9 @@ private struct LeagueComplication: View {
             VStack(spacing: 0) {
                 Image(systemName: "trophy.fill").font(.caption2).widgetAccentable()
                 Text(entry.standing?.place.map(String.init) ?? "–").font(.headline)
-                if entry.standing?.practice == true { Text("Prac").font(.system(size: 9)) }
+                if entry.standing?.practice == true {
+                    Text("Practice").font(.system(size: 9)).lineLimit(1).minimumScaleFactor(0.6)
+                }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(entry.standing.map { ($0.practice ? "Practice league, " : "") + title($0) } ?? "League")
@@ -230,7 +238,7 @@ private struct LeagueComplication: View {
                     Text("Ends in \(standing.ends, style: .relative)").foregroundStyle(.secondary)
                 } else {
                     Label("League", systemImage: "trophy.fill").font(.headline).widgetAccentable()
-                    Text("Open Puzzall on iPhone")
+                    Text(entry.snapshot == nil ? "Open Puzzall on iPhone" : "No league place yet")
                 }
             }
             .lineLimit(1)
