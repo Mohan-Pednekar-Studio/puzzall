@@ -687,40 +687,6 @@ private struct RunningClock: View {
     }
 }
 
-/// This week's table so far: everyone's total over the days that count, fastest first.
-private struct WeekStandings {
-    struct Row: Identifiable {
-        let rank: Int
-        let name: String
-        let seconds: Double
-        let isPlayer: Bool
-        var id: Int { rank }
-    }
-
-    /// Days that count so far for the player and the rivals.
-    let days: Int
-    let rows: [Row]
-    var player: Row? { rows.first { $0.isPlayer } }
-
-    /// The player wins ties. Without a solve yet the player is last, as settling the week would
-    /// place them. Nil while the rivals are still being built.
-    init?(state: LeagueState, week: LeagueWeek, today: DayKey, field: [LeagueRival]?) {
-        let first = state.firstDay(of: week)
-        let counted = state.countedDays(today: today)
-        days = counted - first
-        // Nothing played yet: no table, and no need to wait for the rivals.
-        guard days > 0 else { rows = []; return }
-        guard let field else { return nil }
-        let mine = state.weekSeconds(week, from: first, throughDay: counted)
-        let solved = week.days.prefix(counted).dropFirst(first).contains { state.day($0).bestSeconds != nil }
-        var entries = field.map { (name: $0.name, seconds: $0.seconds(from: first, throughDay: counted), isPlayer: false) }
-        entries.sort { $0.seconds < $1.seconds }
-        let place = solved ? (entries.firstIndex(where: { $0.seconds >= mine }) ?? entries.count) : entries.count
-        entries.insert((name: "You", seconds: mine, isPlayer: true), at: place)
-        rows = entries.enumerated().map { Row(rank: $0.offset + 1, name: $0.element.name, seconds: $0.element.seconds, isPlayer: $0.element.isPlayer) }
-    }
-}
-
 /// Seven rows of the week's table around the player, with the promotion and drop lines drawn
 /// where they fall.
 private struct StandingsCard: View {

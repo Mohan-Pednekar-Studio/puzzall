@@ -39,7 +39,7 @@ test('canonical signing and map are selected by both explicit internal flags; pu
   assert.match(workflow, /internal-build-settings: \|-\n        PUZZALL_DEV_MODE=YES\n        PUZZALL_CANONICAL_SIGNING=YES\n/);
   assert.equal(setting(workflow, 'verify-internal-cloudkit-container'), container);
 });
-test('phone template grants only approved private CloudKit container and Game Center; Watch has no entitlement', () => {
+test('phone template grants only approved private CloudKit container and Game Center; Watch has only the complications keychain group', () => {
   const plist = new URL('ios/CanonicalInternal.entitlements', repo).pathname;
   const entitlements = JSON.parse(execFileSync('python3', ['-c', 'import plistlib,json,sys; print(json.dumps(plistlib.load(open(sys.argv[1],"rb"))))', plist], {encoding:'utf8'}));
   assert.deepEqual(entitlements, {
@@ -53,12 +53,15 @@ test('phone template grants only approved private CloudKit container and Game Ce
   // Without the internal flags the phone carries only SharePlay and the group it shares with its
   // widgets; the widgets carry the group alone.
   for (const [name, extra] of [['ios/Puzzall.entitlements', {'com.apple.developer.group-session': true}],
-    ['ios/PuzzallWidgets/PuzzallWidgets.entitlements', {}]]) {
+    ['ios/PuzzallWidgets/PuzzallWidgets.entitlements', {}],
+    ['ios/PuzzallWatch/PuzzallWatch.entitlements', {}],
+    ['ios/PuzzallWatchWidgets/PuzzallWatchWidgets.entitlements', {}]]) {
     const file = new URL(name, repo).pathname;
     assert.deepEqual(JSON.parse(execFileSync('python3', ['-c', 'import plistlib,json,sys; print(json.dumps(plistlib.load(open(sys.argv[1],"rb"))))', file], {encoding:'utf8'})),
       {...extra, 'keychain-access-groups': ['$(DEVELOPMENT_TEAM).com.mohanpednekar.puzzall.shared']});
   }
-  assert.doesNotMatch(watch, /CODE_SIGN_ENTITLEMENTS|PuzzallCanonicalContainer|PUZZALL_CANONICAL/);
+  assert.equal(setting(watch, 'CODE_SIGN_ENTITLEMENTS'), 'PuzzallWatch/PuzzallWatch.entitlements');
+  assert.doesNotMatch(watch, /PuzzallCanonicalContainer|PUZZALL_CANONICAL/);
   assert.equal(setting(watch, 'PUZZALL_DEV_MODE_CONDITION_NO'), '');
   assert.equal(setting(watch, 'PUZZALL_DEV_MODE_CONDITION_YES'), 'PUZZALL_DEV_MODE');
   assert.ok(cloud.includes('internalContainerIdentifier = "' + container + '"'));

@@ -8,6 +8,7 @@ xcuserdata/
 ios/Puzzall.xcodeproj/
 ios/Puzzall/Info.plist
 ios/PuzzallWidgets/Info.plist
+ios/PuzzallWatchWidgets/Info.plist
 ios/PuzzallMessages/Info.plist
 
 # Generated from native resources by web/embed-resources.mjs
