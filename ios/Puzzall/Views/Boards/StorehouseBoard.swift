@@ -28,6 +28,7 @@ struct StorehouseBoard: View {
                     storehouse(size: cell)
                         .frame(width: cell, height: cell * 2)
                         .hintGlow(hintCells.contains(store), cornerRadius: cell * 0.3)
+                        .boardHover(cornerRadius: cell * 0.3)
                 }
                 .frame(width: width)
                 directions
@@ -44,6 +45,7 @@ struct StorehouseBoard: View {
                 pit(i, size: size, own: own)
                     .frame(width: size, height: size)
                     .hintGlow(hintCells.contains(i), cornerRadius: size * 0.5)
+                    .boardHover(cornerRadius: size * 0.5)
                     .contentShape(Rectangle())
                     .onTapGesture { onTap(i) }
             }

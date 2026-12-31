@@ -30,6 +30,7 @@ struct SowingBoard: View {
                     pit(i, size: cell)
                         .frame(width: cell, height: cell)
                         .hintGlow(hintCells.contains(i), cornerRadius: cell * 0.3)
+                        .boardHover(cornerRadius: cell * 0.3)
                         .offset(x: CGFloat(i % n) * cell, y: CGFloat(i / n) * cell)
                 }
             }

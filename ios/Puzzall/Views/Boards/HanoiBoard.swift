@@ -25,6 +25,7 @@ struct HanoiBoard: View {
                         .contentShape(Rectangle())
                         .onTapGesture { onTap(peg) }
                         .hintGlow(hintCells.contains(peg), cornerRadius: 12)
+                        .boardHover(cornerRadius: 12)
                 }
             }
         }

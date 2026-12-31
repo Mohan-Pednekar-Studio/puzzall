@@ -22,6 +22,7 @@ struct JugsBoard: View {
                         .contentShape(Rectangle())
                         .onTapGesture { onTap(jug) }
                         .hintGlow(hintCells.contains(jug), cornerRadius: 14)
+                        .boardHover(cornerRadius: 14)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)

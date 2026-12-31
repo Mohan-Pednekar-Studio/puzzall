@@ -76,6 +76,7 @@ struct NumberGridBoard: View {
                     cellView(i, size: cell)
                         .frame(width: cell, height: cell)
                         .hintGlow(hintCells.contains(i), cornerRadius: isBlockGrid ? 2 : cell * 0.18)
+                        .boardHover(cornerRadius: isBlockGrid ? 2 : cell * 0.18)
                         .offset(x: inset + CGFloat(i % n) * (cell + gap), y: inset + CGFloat(i / n) * (cell + gap))
                 }
                 if puzzle.kind == .kropki {

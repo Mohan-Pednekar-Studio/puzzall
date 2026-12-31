@@ -22,6 +22,7 @@ struct MapBoard: View {
                     square(i, size: cell)
                         .frame(width: cell, height: cell)
                         .hintGlow(hintCells.contains(i), cornerRadius: 2)
+                        .boardHover(cornerRadius: 2)
                         .offset(x: CGFloat(i % n) * cell, y: CGFloat(i / n) * cell)
                 }
                 borders(cell: cell)
