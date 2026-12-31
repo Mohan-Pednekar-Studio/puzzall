@@ -200,7 +200,7 @@ struct AtlasView: View {
     }
 
     private func familyGrid(_ kinds: [PuzzleKind]) -> some View {
-        LazyVGrid(columns: tileColumns(compact: 2, regular: 3, sizeClass: navigation.isSide ? .compact : sizeClass,
+        LazyVGrid(columns: tileColumns(compact: 2, regular: 3, sizeClass: navigation.hasColumns ? .compact : sizeClass,
                                        typeSize: typeSize, spacing: 10), spacing: 10) {
             ForEach(kinds) { kind in familyCard(kind) }
         }
@@ -311,7 +311,7 @@ struct AtlasView: View {
         if !waiting.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle(text: "Undiscovered")
-                LazyVGrid(columns: tileColumns(compact: 3, regular: 4, sizeClass: navigation.isSide ? .compact : sizeClass,
+                LazyVGrid(columns: tileColumns(compact: 3, regular: 4, sizeClass: navigation.hasColumns ? .compact : sizeClass,
                                                typeSize: typeSize, spacing: 8), spacing: 10) {
                     ForEach(waiting) { destination in silhouette(destination) }
                 }

@@ -6,9 +6,28 @@ import Foundation
 public enum AdaptiveDisplayLayout {
     public static let railWidth: Double = 80
     public static let gutter: Double = 24
+    /// The narrowest window that can hold two useful columns.
+    public static let columnsMinimumWidth: Double = 700
+    /// The widest a pushed page of columns grows before it centres.
+    public static let widePageWidth: Double = 1180
+
+    /// Whether pages of cards and lists pair into two columns. A portrait tablet is wide enough
+    /// for that, though its boards still sit above their controls (see `usesSideBySide`).
+    public static func usesColumns(width: Double, accessibility: Bool = false) -> Bool {
+        !accessibility && width.isFinite && width >= columnsMinimumWidth
+    }
+
+    /// The largest a game board grows.
+    public static func boardLimit(tablet: Bool) -> Double { tablet ? 840 : 640 }
+
+    /// The widest the daily orbit grows: phones keep their size, tall wide windows get a bigger ring.
+    public static func orbitLimit(columns: Bool, room: Double) -> Double {
+        guard columns, room.isFinite else { return 420 }
+        return min(max(room * 0.55, 420), 560)
+    }
 
     public static func usesSideBySide(width: Double, height: Double, accessibility: Bool = false) -> Bool {
-        !accessibility && width.isFinite && height.isFinite && width >= 700 && height > 0 && width >= height * 1.12
+        !accessibility && width.isFinite && height.isFinite && width >= columnsMinimumWidth && height > 0 && width >= height * 1.12
     }
 
     /// Reserve the side navigation width when aligning the gutter with the

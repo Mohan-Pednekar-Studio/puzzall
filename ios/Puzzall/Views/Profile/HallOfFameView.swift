@@ -6,6 +6,7 @@ import SwiftUI
 struct HallOfFameView: View {
     @Environment(ProgressStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.adaptiveNavigation) private var navigation
     @State private var detail: JourneyHonor?
 
     private let orders: [JourneyHonor.Kind] = [
@@ -115,7 +116,7 @@ struct HallOfFameView: View {
                 }
             }
             .padding(16)
-            .frame(maxWidth: 760)
+            .frame(maxWidth: navigation.hasColumns ? CGFloat(AdaptiveDisplayLayout.widePageWidth) : 760)
             .frame(maxWidth: .infinity)
         }
         .background { StarfieldBackground(accent: .purple) }

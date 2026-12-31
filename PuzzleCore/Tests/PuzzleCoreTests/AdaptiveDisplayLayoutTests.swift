@@ -11,6 +11,22 @@ final class AdaptiveDisplayLayoutTests: XCTestCase {
         XCTAssertFalse(AdaptiveDisplayLayout.usesSideBySide(width: 890, height: 626, accessibility: true))
     }
 
+    func testPortraitTabletsGetColumnsWithoutSideBySideBoards() {
+        XCTAssertTrue(AdaptiveDisplayLayout.usesColumns(width: 820))
+        XCTAssertFalse(AdaptiveDisplayLayout.usesSideBySide(width: 820, height: 1180))
+        XCTAssertFalse(AdaptiveDisplayLayout.usesColumns(width: 440))
+        XCTAssertFalse(AdaptiveDisplayLayout.usesColumns(width: 1024, accessibility: true))
+    }
+
+    func testBoardsAndOrbitGrowOnlyWhereThereIsRoom() {
+        XCTAssertEqual(AdaptiveDisplayLayout.boardLimit(tablet: false), 640)
+        XCTAssertEqual(AdaptiveDisplayLayout.boardLimit(tablet: true), 840)
+        XCTAssertEqual(AdaptiveDisplayLayout.orbitLimit(columns: false, room: 1100), 420)
+        XCTAssertEqual(AdaptiveDisplayLayout.orbitLimit(columns: true, room: 390), 420)
+        XCTAssertEqual(AdaptiveDisplayLayout.orbitLimit(columns: true, room: 900), 495, accuracy: 0.01)
+        XCTAssertEqual(AdaptiveDisplayLayout.orbitLimit(columns: true, room: 1200), 560)
+    }
+
     func testFoldGutterRemainsAtWindowMidpointWithTrailingRail() {
         let width: Double = 770 // 890 minus 80pt rail and 40pt page margins
         let panes = AdaptiveDisplayLayout.paneWidths(width: width, rail: 80)

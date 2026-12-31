@@ -82,9 +82,25 @@ struct AchievementsTile: View {
 /// Every achievement, grouped, with how to earn the ones still to come.
 struct AchievementsView: View {
     @Environment(ProgressStore.self) private var store
+    @Environment(\.adaptiveNavigation) private var navigation
+
+    private static let note = "Every achievement can be earned for free. Levels that need Infinity don't count toward any of them."
 
     var body: some View {
         let progress = store.achievements
+        Group {
+            if navigation.hasColumns {
+                grid(progress)
+            } else {
+                list(progress)
+            }
+        }
+        .clearsTabBar()
+        .navigationTitle("Achievements")
+        .accessibilityIdentifier("achievements-list")
+    }
+
+    private func list(_ progress: AchievementProgress) -> some View {
         List {
             ForEach(Achievement.Category.allCases, id: \.self) { category in
                 let items = Achievements.all.filter { $0.category == category }
@@ -95,15 +111,42 @@ struct AchievementsView: View {
                 }
             }
             Section {
-                Text("Every achievement can be earned for free. Levels that need Infinity don't count toward any of them.")
+                Text(Self.note)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
         }
         .scrollContentBackground(.hidden)
-        .clearsTabBar()
-        .navigationTitle("Achievements")
-        .accessibilityIdentifier("achievements-list")
+    }
+
+    /// A wide window shows several achievements across instead of one long, stretched list.
+    private func grid(_ progress: AchievementProgress) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                ForEach(Achievement.Category.allCases, id: \.self) { category in
+                    let items = Achievements.all.filter { $0.category == category }
+                    if !items.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            SectionTitle(text: category.rawValue)
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 10)], alignment: .leading, spacing: 10) {
+                                ForEach(items) { a in
+                                    row(a, earnedOn: progress.earnedDate(a.id))
+                                        .padding(10)
+                                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                                        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                }
+                            }
+                        }
+                    }
+                }
+                Text(Self.note)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(20)
+            .frame(maxWidth: CGFloat(AdaptiveDisplayLayout.widePageWidth))
+            .frame(maxWidth: .infinity)
+        }
     }
 
     private func row(_ a: Achievement, earnedOn: Date?) -> some View {

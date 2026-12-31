@@ -1296,6 +1296,21 @@ private struct ScoredLeagueScreen: View {
     @State private var selectedSlot: Int?
     @State private var tick = 0
 
+    @ViewBuilder
+    private func honorsPanel(_ state: LeagueState) -> some View {
+        if let honors = state.weeklyHonors, !honors.trophies.isEmpty {
+            Panel(tint: state.league.color) {
+                HStack {
+                    Label("\(honors.crowns)", systemImage: "crown.fill").accessibilityLabel("\(honors.crowns) Crowns")
+                    Spacer()
+                    Label("\(honors.halos)", systemImage: "circle.dotted").accessibilityLabel("\(honors.halos) Halos")
+                    Spacer()
+                    Label("\(honors.orbits)", systemImage: "orbit").accessibilityLabel("\(honors.orbits) Orbits")
+                }.font(.subheadline.monospacedDigit())
+            }
+        }
+    }
+
     var body: some View {
         let _ = timeZone
         let _ = tick
@@ -1325,44 +1340,37 @@ private struct ScoredLeagueScreen: View {
                 if ledger.week.contains(today) {
                     let selection = ledger.announced.first { $0.number == selectedSlot }
                         ?? ledger.openAttempt?.slot ?? (store.allowsLocalWeeklyPractice ? ledger.announced.last(where: { $0.releasedOn <= today }) : nil) ?? ledger.announced.first
-                    WeeklyLeagueOrbit(ledger: ledger, entry: entry, today: today, selected: selection?.number, choose: { selectedSlot = $0 })
-                    if let opportunity = PuzzleReminderPolicy.league(ledger: ledger, entry: entry, joined: state.hasJoined,
-                        rankedAvailable: PuzzleReminderAvailability.isEnabled && authority?.weeklyLeagueConfigured == true && authority?.mayMutate == true,
-                        at: store.now()), opportunity.isActionable(at: store.now()) {
-                        Label(opportunity.hasResume ? "Ready to resume" : "\(opportunity.count) ready to play", systemImage: "sparkle")
-                            .font(.caption.weight(.medium)).foregroundStyle(.cyan.opacity(0.85))
-                            .accessibilityIdentifier("league-reminder-status")
+                    // In a wide window the week's orbit sits beside the puzzle it has picked.
+                    AdaptivePair {
+                        WeeklyLeagueOrbit(ledger: ledger, entry: entry, today: today, selected: selection?.number, choose: { selectedSlot = $0 })
+                        if let opportunity = PuzzleReminderPolicy.league(ledger: ledger, entry: entry, joined: state.hasJoined,
+                            rankedAvailable: PuzzleReminderAvailability.isEnabled && authority?.weeklyLeagueConfigured == true && authority?.mayMutate == true,
+                            at: store.now()), opportunity.isActionable(at: store.now()) {
+                            Label(opportunity.hasResume ? "Ready to resume" : "\(opportunity.count) ready to play", systemImage: "sparkle")
+                                .font(.caption.weight(.medium)).foregroundStyle(.cyan.opacity(0.85))
+                                .accessibilityIdentifier("league-reminder-status")
+                        }
+                    } trailing: {
+                        if let selection {
+                            WeeklySlotCard(ledger: ledger, entry: entry, slot: selection, today: today,
+                                play: { play(.league($0)) }, abandon: { abandoning = LeagueAbandonOffer(attempt: $0, generation: store.saveGeneration) })
+                                .id("\(ledger.week.monday)|\(ledger.league.rawValue)|\(selection.number)|\(ledger.attempts[selection.number] ?? 0)|\(ledger.openAttempt?.identity ?? "")")
+                        }
+                        // The sixth node is absent until all five real Cosmic solves are complete.
+                        if ledger.crossedEventHorizon, let singular = ledger.announced.first(where: { $0.number == 6 }) {
+                            Button { selectedSlot = singular.number } label: {
+                                Label("Event Horizon · Singular", systemImage: "sparkles")
+                                    .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                            }.buttonStyle(.borderedProminent)
+                             .accessibilityIdentifier("league-event-horizon")
+                        }
+                        honorsPanel(state)
                     }
-
-                    if let selection {
-                        WeeklySlotCard(ledger: ledger, entry: entry, slot: selection, today: today,
-                            play: { play(.league($0)) }, abandon: { abandoning = LeagueAbandonOffer(attempt: $0, generation: store.saveGeneration) })
-                            .id("\(ledger.week.monday)|\(ledger.league.rawValue)|\(selection.number)|\(ledger.attempts[selection.number] ?? 0)|\(ledger.openAttempt?.identity ?? "")")
-                    }
-                    // The sixth node is absent until all five real Cosmic solves are complete.
-                    if ledger.crossedEventHorizon, let singular = ledger.announced.first(where: { $0.number == 6 }) {
-                        Button { selectedSlot = singular.number } label: {
-                            Label("Event Horizon · Singular", systemImage: "sparkles")
-                                .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
-                        }.buttonStyle(.borderedProminent)
-                         .accessibilityIdentifier("league-event-horizon")
-                    }
-
                 } else {
                     Text("Weekly score \((Double(ledger.total) / Double(LeagueScoring.scale)).formatted(.number.precision(.fractionLength(2))))")
                         .font(.headline.monospacedDigit()).accessibilityIdentifier("league-week-points")
                     Text("Awaiting verified weekly ranking. No rank or reward claimed.").font(.caption).foregroundStyle(.secondary)
-                }
-                if let honors = state.weeklyHonors, !honors.trophies.isEmpty {
-                    Panel(tint: state.league.color) {
-                        HStack {
-                            Label("\(honors.crowns)", systemImage: "crown.fill").accessibilityLabel("\(honors.crowns) Crowns")
-                            Spacer()
-                            Label("\(honors.halos)", systemImage: "circle.dotted").accessibilityLabel("\(honors.halos) Halos")
-                            Spacer()
-                            Label("\(honors.orbits)", systemImage: "orbit").accessibilityLabel("\(honors.orbits) Orbits")
-                        }.font(.subheadline.monospacedDigit())
-                    }
+                    honorsPanel(state)
                 }
             } else {
                 Text("Weekly preview unavailable.").font(.caption).foregroundStyle(.secondary)

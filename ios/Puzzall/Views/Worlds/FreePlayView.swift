@@ -37,7 +37,7 @@ struct FreePlayShelf: View {
                         .font(.caption).foregroundStyle(.white.opacity(0.6))
                     searchGrid(named)
                 }
-            } else if navigation.isSide {
+            } else if navigation.hasColumns {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 86), spacing: 8)], spacing: 12) {
                     ForEach(FreePlayView.plain(internalPreview: store.allowsInternalPuzzlePreview)) { kind in
                         KindCard(kind: kind, solved: store.stats(for: kind).solved, id: "free-play-shelf") { choosing = kind }
@@ -108,6 +108,7 @@ struct FreePlayView: View {
     @Environment(ProgressStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.adaptiveNavigation) private var navigation
     @State private var choosing: PuzzleKind?
     @State private var query = ""
 
@@ -139,7 +140,9 @@ struct FreePlayView: View {
     }
 
     private func grid(_ kinds: [PuzzleKind]) -> some View {
-        LazyVGrid(columns: tileColumns(compact: 3, regular: 5, sizeClass: sizeClass, typeSize: typeSize, spacing: 8), spacing: 14) {
+        let columns = navigation.hasColumns ? [GridItem(.adaptive(minimum: 110), spacing: 8)]
+            : tileColumns(compact: 3, regular: 5, sizeClass: sizeClass, typeSize: typeSize, spacing: 8)
+        return LazyVGrid(columns: columns, spacing: 14) {
             ForEach(kinds) { kind in
                 // Opening the difficulty sheet is navigation; the haptic comes when a game starts.
                 KindCard(kind: kind, solved: store.stats(for: kind).solved, id: "free-play") { choosing = kind }

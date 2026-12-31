@@ -242,10 +242,11 @@ private struct AppTabs: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     private func navigation(in viewport: CGSize) -> AdaptiveNavigation {
-        guard AdaptiveDisplayLayout.usesSideBySide(width: Double(viewport.width), height: Double(viewport.height),
-                                                    accessibility: typeSize.isAccessibilitySize) else { return .bottom }
         // Content may pair on wide displays independently of system tab placement.
-        return .wide
+        if AdaptiveDisplayLayout.usesSideBySide(width: Double(viewport.width), height: Double(viewport.height),
+                                                accessibility: typeSize.isAccessibilitySize) { return .wide }
+        return AdaptiveDisplayLayout.usesColumns(width: Double(viewport.width),
+                                                 accessibility: typeSize.isAccessibilitySize) ? .columns : .bottom
     }
 
     var body: some View {
@@ -966,6 +967,16 @@ extension EnvironmentValues {
     }
 }
 
+/// How wide a `TabScreen` lets its content grow.
+enum TabPageWidth {
+    /// By the title: a root page or a page opened from one.
+    case automatic
+    /// A single stack of content, such as Today's header and orbit.
+    case stack
+    /// Opened from another page, but drawing its own header.
+    case pushed
+}
+
 /// A tab's root screen: a compact header and its content. It scrolls when the content is longer
 /// than the screen (the puzzle lists grow with every type), and doesn't bounce when it fits.
 /// With a `title` it is a page opened from a tab: the navigation bar shows it and the way back.
@@ -981,14 +992,27 @@ struct TabScreen<Bar: View, Content: View>: View {
     private let rootNavigationTitle: String?
     private let bar: Bar?
     private let reservesNativeResumeAccessory: Bool
+    private let width: TabPageWidth
     private let content: Content
 
-    init(title: String? = nil, rootNavigationTitle: String? = nil, bar: Bar?, reservesNativeResumeAccessory: Bool = false, @ViewBuilder content: () -> Content) {
+    init(title: String? = nil, rootNavigationTitle: String? = nil, bar: Bar?, reservesNativeResumeAccessory: Bool = false, width: TabPageWidth = .automatic, @ViewBuilder content: () -> Content) {
+        self.width = width
         self.title = title
         self.rootNavigationTitle = rootNavigationTitle
         self.bar = bar
         self.reservesNativeResumeAccessory = reservesNativeResumeAccessory
         self.content = content()
+    }
+
+    /// Root pages use the whole window for their two columns; pushed pages stop growing, and a
+    /// page that is a single stack stays phone-width until a board can sit beside its controls.
+    private var maxContentWidth: CGFloat {
+        switch width {
+        case .stack: navigation.isSide ? .infinity : 720
+        case .pushed: navigation.hasColumns ? CGFloat(AdaptiveDisplayLayout.widePageWidth) : 720
+        case .automatic:
+            navigation.hasColumns ? (title == nil ? .infinity : CGFloat(AdaptiveDisplayLayout.widePageWidth)) : 720
+        }
     }
 
     var body: some View {
@@ -999,7 +1023,7 @@ struct TabScreen<Bar: View, Content: View>: View {
             .padding(.horizontal, 20)
             // The native bar owns its safe area on every supported OS.
             .padding(.bottom, bar == nil ? 12 : 8)
-            .frame(maxWidth: navigation.isSide && title == nil ? .infinity : 720)
+            .frame(maxWidth: maxContentWidth)
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
@@ -1045,8 +1069,8 @@ struct TabScreen<Bar: View, Content: View>: View {
 }
 
 extension TabScreen where Bar == Never {
-    init(title: String? = nil, rootNavigationTitle: String? = nil, reservesNativeResumeAccessory: Bool = false, @ViewBuilder content: () -> Content) {
-        self.init(title: title, rootNavigationTitle: rootNavigationTitle, bar: nil, reservesNativeResumeAccessory: reservesNativeResumeAccessory, content: content)
+    init(title: String? = nil, rootNavigationTitle: String? = nil, reservesNativeResumeAccessory: Bool = false, width: TabPageWidth = .automatic, @ViewBuilder content: () -> Content) {
+        self.init(title: title, rootNavigationTitle: rootNavigationTitle, bar: nil, reservesNativeResumeAccessory: reservesNativeResumeAccessory, width: width, content: content)
     }
 }
 
