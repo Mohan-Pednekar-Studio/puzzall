@@ -29,21 +29,51 @@ final class NumericPracticeWire {
     }
     static boolean contains(int[] values,int v) { for(int n:values) if(n==v) return true;return false; }
 
+    /** A public directed clue. Its apex always points to the lesser cell. */
+    static final class Inequality {
+        final int less,greater;
+        private Inequality(int less,int greater){this.less=less;this.greater=greater;}
+        int first(){return Math.min(less,greater);}
+        boolean horizontal(int size){return less/size==greater/size;}
+        String glyph(int size){
+            boolean lesserFirst=less==first();
+            return horizontal(size)?(lesserFirst?"<":">"):(lesserFirst?"∧":"∨");
+        }
+        String relation(int cell,int size){
+            if(cell!=less&&cell!=greater)return "";
+            int other=cell==less?greater:less;
+            return ", "+(cell==less?"less":"greater")+" than row "+(other/size+1)+", column "+(other%size+1);
+        }
+        @Override public boolean equals(Object o){
+            return o instanceof Inequality&&((Inequality)o).less==less&&((Inequality)o).greater==greater;
+        }
+        @Override public int hashCode(){return 31*less+greater;}
+    }
+
     static final class Board {
         final NumericPracticeFamily family; final String band,seed; final int size; final Integer target; final boolean solved;
         private final int[] symbols,conflicts,regions;
         private final Integer[] givens;
-        private Board(NumericPracticeFamily family,String band,String seed,int size,Integer target,boolean solved,int[] symbols,Integer[] givens,int[] conflicts,int[] regions) {
+        private final Inequality[] inequalities;
+        private Board(NumericPracticeFamily family,String band,String seed,int size,Integer target,boolean solved,int[] symbols,Integer[] givens,int[] conflicts,int[] regions,Inequality[] inequalities) {
             this.family=family;this.band=band;this.seed=seed;this.size=size;this.target=target;this.solved=solved;
             this.symbols=symbols.clone();this.givens=givens.clone();this.conflicts=conflicts.clone();this.regions=regions==null?null:regions.clone();
+            this.inequalities=inequalities==null?null:inequalities.clone();
         }
         int[] symbols() { return symbols.clone(); }
         Integer[] givens() { return givens.clone(); }
         int[] conflicts() { return conflicts.clone(); }
         int[] regions() { return regions==null?null:regions.clone(); }
+        Inequality[] inequalities(){return inequalities==null?null:inequalities.clone();}
+        String inequalityRelations(int cell){
+            if(inequalities==null)return "";
+            StringBuilder text=new StringBuilder();
+            for(Inequality clue:inequalities)text.append(clue.relation(cell,size));
+            return text.toString();
+        }
         void requireSamePuzzle(Board other) {
             if(other==null||family!=other.family||!band.equals(other.band)||!seed.equals(other.seed)||size!=other.size||!java.util.Objects.equals(target,other.target)||
-                !Arrays.equals(regions,other.regions)||
+                !Arrays.equals(regions,other.regions)||!Arrays.equals(inequalities,other.inequalities)||
                 !Arrays.equals(symbols,other.symbols)||!Arrays.equals(givens,other.givens))
                 throw new IllegalStateException("Replay changed puzzle identity");
         }
@@ -91,17 +121,21 @@ final class NumericPracticeWire {
         String seed=string(r.get("seed"));requireSeed(seed);
         if(!generate&&!requestedSeed.equals(seed)) throw new IllegalStateException("Wrong accepted seed");
         JSONObject b=r.getJSONObject("numeric");
-        boolean sudoku=family==NumericPracticeFamily.SUDOKU,knight=family==NumericPracticeFamily.KNIGHT,latin=family==NumericPracticeFamily.LATIN,binary=family==NumericPracticeFamily.BINARY;
+        boolean sudoku=family==NumericPracticeFamily.SUDOKU,knight=family==NumericPracticeFamily.KNIGHT,latin=family==NumericPracticeFamily.LATIN,binary=family==NumericPracticeFamily.BINARY,futoshiki=family==NumericPracticeFamily.FUTOSHIKI;
         if(sudoku) keys(b,"size","symbols","regions","givens","conflicts","solved");
+        else if(futoshiki)keys(b,"size","symbols","inequalities","givens","conflicts","solved");
         else if(knight||latin||binary)keys(b,"size","symbols","givens","conflicts","solved");
         else keys(b,"size","symbols","target","givens","conflicts","solved");
-        int size=binary?exactInt(b.get("size"),6,12):exactInt(b.get("size"),sudoku?9:knight||latin?5:3,sudoku?9:knight?6:latin?8:5),count=size*size;
+        int size=futoshiki?exactInt(b.get("size"),4,7):binary?exactInt(b.get("size"),6,12):exactInt(b.get("size"),sudoku?9:knight||latin?5:3,sudoku?9:knight?6:latin?8:5),count=size*size;
         if(binary&&!family.validCount(band,count))throw new IllegalStateException("Wrong Binary Puzzle geometry");
+        if(futoshiki&&!family.validCount(band,count))throw new IllegalStateException("Wrong Futoshiki geometry");
         int max=family.maxSymbol(count);
         int[] symbols=binary?ints(b.getJSONArray("symbols"),2,2,0,1):ints(b.getJSONArray("symbols"),max,max,1,max);
         if(binary&&(symbols[0]!=0||symbols[1]!=1))throw new IllegalStateException("Wrong Binary Puzzle palette");
         if(latin)for(int i=0;i<max;i++)if(symbols[i]!=i+1)
             throw new IllegalStateException("Wrong Latin Square palette");
+        if(futoshiki)for(int i=0;i<max;i++)if(symbols[i]!=i+1)
+            throw new IllegalStateException("Wrong Futoshiki palette");
         // Sudoku's classic boxes are explicit engine geometry, not inferred at display time.
         int[] regions=null;
         if(sudoku) {
@@ -111,6 +145,21 @@ final class NumericPracticeWire {
             for(int i=0;i<count;i++) {
                 regions[i]=exactInt(map.get(i),0,8);
                 if(regions[i]!=(i/size/3)*3+(i%size/3))throw new IllegalStateException("Nonclassic region geometry");
+            }
+        }
+        Inequality[] inequalities=null;
+        if(futoshiki){
+            JSONArray signs=b.getJSONArray("inequalities");
+            if(signs.length()==0||signs.length()>2*size*(size-1))throw new IllegalStateException("Wrong Futoshiki sign count");
+            inequalities=new Inequality[signs.length()];
+            Set<Integer> pairs=new HashSet<>();
+            for(int i=0;i<inequalities.length;i++){
+                JSONObject sign=signs.getJSONObject(i);keys(sign,"less","greater");
+                int less=exactInt(sign.get("less"),0,count-1),greater=exactInt(sign.get("greater"),0,count-1);
+                if(Math.abs(less/size-greater/size)+Math.abs(less%size-greater%size)!=1||
+                    !pairs.add(Math.min(less,greater)*count+Math.max(less,greater)))
+                    throw new IllegalStateException("Invalid adjacent Futoshiki sign");
+                inequalities[i]=new Inequality(less,greater);
             }
         }
         JSONArray values=b.getJSONArray("givens");
@@ -123,7 +172,7 @@ final class NumericPracticeWire {
         int[] conflicts=ints(b.getJSONArray("conflicts"),0,count,0,count-1);
         Object solved=b.get("solved");
         if(!(solved instanceof Boolean)||((Boolean)solved&&conflicts.length>0)) throw new IllegalStateException("Invalid solved state");
-        return new Board(family,band,seed,size,(sudoku||knight||latin||binary)?null:exactInt(b.get("target"),1,1000),(Boolean)solved,symbols,givens,conflicts,regions);
+        return new Board(family,band,seed,size,(sudoku||knight||latin||binary||futoshiki)?null:exactInt(b.get("target"),1,1000),(Boolean)solved,symbols,givens,conflicts,regions,inequalities);
     }
     private static void keys(JSONObject obj,String... names) {
         Set<String> expected=new HashSet<>(Arrays.asList(names));Iterator<String> i=obj.keys();
