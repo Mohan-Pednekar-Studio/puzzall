@@ -10,7 +10,7 @@ public enum SoundTheme: String, CaseIterable, Hashable, Sendable {
         switch kind {
         case .waterJugs: return .water
         case .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .shapeFit, .slidingTiles: return .tactile
-        case .nonogram, .mapColouring, .lightUp, .maze: return .paint
+        case .nonogram, .mapColouring, .lightUp, .maze, .mineLogic: return .paint
         default: return .number
         }
     }

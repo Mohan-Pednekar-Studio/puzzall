@@ -27,10 +27,11 @@ public enum PuzzleKind: String, Codable, CaseIterable, Sendable, Identifiable {
     case lightUp
     case loneNumbers
     case slidingTiles
+    case mineLogic
 
     /// Frozen v1 published pool; preview types remain solo-only.
     public static let releasedKindsV1: [PuzzleKind] = [.sudoku, .futoshiki, .takuzu, .nonogram, .latinSquare, .magicSquare, .maze, .pegSolitaire, .shapeFit, .sowing, .queens, .mapColouring, .knightsTour, .storehouseSowing, .towerOfHanoi, .waterJugs, .skyscrapers, .kropki, .jigsawSudoku, .sumCages, .cageMath, .lightUp, .loneNumbers]
-    public static let internalSoloKindsV1: [PuzzleKind] = releasedKindsV1 + [.slidingTiles]
+    public static let internalSoloKindsV1: [PuzzleKind] = releasedKindsV1 + [.slidingTiles, .mineLogic]
 
     public var id: String { rawValue }
 
@@ -66,6 +67,7 @@ public enum PuzzleKind: String, Codable, CaseIterable, Sendable, Identifiable {
         case .lightUp: "Light Up"
         case .loneNumbers: "Lone Numbers"
         case .slidingTiles: "Sliding Tiles"
+        case .mineLogic: "Mine Logic"
         }
     }
 
@@ -106,6 +108,7 @@ public enum PuzzleKind: String, Codable, CaseIterable, Sendable, Identifiable {
         case .lightUp: "Light every cell with bulbs that never shine on each other."
         case .loneNumbers: "Shade the repeats until every number stands alone."
         case .slidingTiles: "Slide numbered tiles into order, with the empty space last."
+        case .mineLogic: "Work out every hidden mine from the numbers, with no guessing."
         }
     }
 
@@ -246,6 +249,12 @@ public enum PuzzleKind: String, Codable, CaseIterable, Sendable, Identifiable {
                 "A bulb lights its whole row and column until a wall stops the light. Every white cell must be lit, and no bulb may shine on another.",
                 "A number on a wall says how many bulbs sit right beside it, above, below, left and right.",
             ]
+        case .mineLogic:
+            [
+                "Tap an open cell for a mine, again for a cross, again to clear it.",
+                "A number says how many mines sit in the eight cells around it. Numbered cells never hide a mine.",
+                "Mark every mine. The numbers alone always settle the grid, so you never need to guess.",
+            ]
         case .slidingTiles:
             ["Tap a tile next to the empty space to slide it there.", "Arrange 1–8 in reading order, with the blank at the bottom right.", "Finish within the move limit. Undo to try a different route."]
         case .loneNumbers:
@@ -261,7 +270,7 @@ public enum PuzzleKind: String, Codable, CaseIterable, Sendable, Identifiable {
     public var usesNumberPad: Bool {
         switch self {
         case .sudoku, .futoshiki, .latinSquare, .magicSquare, .knightsTour, .skyscrapers, .kropki, .jigsawSudoku, .sumCages, .cageMath: true
-        case .takuzu, .nonogram, .maze, .pegSolitaire, .shapeFit, .sowing, .queens, .mapColouring, .storehouseSowing, .towerOfHanoi, .waterJugs, .lightUp, .loneNumbers, .slidingTiles: false
+        case .takuzu, .nonogram, .maze, .pegSolitaire, .shapeFit, .sowing, .queens, .mapColouring, .storehouseSowing, .towerOfHanoi, .waterJugs, .lightUp, .loneNumbers, .slidingTiles, .mineLogic: false
         }
     }
 
@@ -473,7 +482,7 @@ public struct Puzzle: Codable, Hashable, Sendable, Identifiable {
         switch kind {
         case .sudoku, .futoshiki, .latinSquare, .skyscrapers, .kropki, .jigsawSudoku, .sumCages, .cageMath: Array(1...size)
         case .magicSquare, .knightsTour: Array(1...(size * size))
-        case .takuzu, .nonogram, .queens, .lightUp, .loneNumbers: [0, 1]
+        case .takuzu, .nonogram, .queens, .lightUp, .loneNumbers, .mineLogic: [0, 1]
         case .maze: [1]
         case .pegSolitaire: [0, 1]
         case .shapeFit: Array(1...max(1, solution.max() ?? 1))

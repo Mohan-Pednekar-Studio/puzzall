@@ -27,6 +27,8 @@ struct PuzzleBoard: View {
             TakuzuBoard(session: session, conflicts: conflicts, hintCells: hintCells, onTap: onTap)
         case .queens:
             QueensBoard(session: session, conflicts: conflicts, hintCells: hintCells, onTap: onTap)
+        case .mineLogic:
+            MineLogicBoard(session: session, conflicts: conflicts, hintCells: hintCells, onTap: onTap)
         case .lightUp:
             LightUpBoard(session: session, conflicts: conflicts, hintCells: hintCells, onTap: onTap)
         case .slidingTiles:

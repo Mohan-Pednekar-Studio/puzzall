@@ -73,6 +73,13 @@ export function renderBoard(grid,m,{selected,hintCells,blocked,onCell}){
       else if(m.litCells.includes(i))b.classList.add('lit')
       label+=m.layout[i]!==-1?', wall '+value:''
     }
+    if(k==='mineLogic'){
+      const clue=m.layout[i]>=0
+      value=clue?m.layout[i]:v===1?'✱':v===0?'×':''
+      if(clue)b.classList.add('wall')
+      else if(v===1)b.classList.add('lamp')
+      label+=clue?', number '+value:''
+    }
     if(k==='loneNumbers'){value=m.layout[i];if(v===1)b.classList.add('shaded');if(v===0)b.classList.add('marked');label+=', number '+value}
     if(k==='shapeFit'&&given){b.classList.add('offboard');value=''}
     else if(k==='shapeFit'||k==='mapColouring'){
