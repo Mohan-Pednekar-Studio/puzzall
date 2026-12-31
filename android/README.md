@@ -116,8 +116,23 @@ replacement. No solved board edits/undo; restart is explicit local
 replay, with no rewards to duplicate. Undo history is bounded to 128
 committed edits and session-local, not restored after departure/reload.
 
-Run the optional host test with real pinned PuzzleCore C and JNI host libraries
-(the SwiftPM C product can include the mechanics statically),
+For an independently rebuilt, exact-pinned Linux host proof, supply the
+already installed Swift/C/JDK tools, original API26 JSON sources, original
+checksummed OpenJDK JNI headers (`jni.h`, `jni_md.h`), and an existing empty
+scratch outside the source trees. No network or Android build is initiated.
+
+```sh
+bash android/tools/build-host-practice-proof.sh ENGINE JSON_SOURCE_DIR JNI_HEADER_DIR EMPTY_SCRATCH
+```
+
+It checks the app pin and clean engine checkout without refreshing Git's
+index, stages only the two verified JNI headers, and confines tool caches,
+configuration, build, compiler and JVM temporary files to the supplied
+scratch. It builds the actual native C product and JNI wrapper, verifies
+the exact loaded C library, then invokes
+the same real route tests. Alternatively, use existing freshly built pinned
+PuzzleCore C and JNI host libraries (the SwiftPM C product can include the
+mechanics statically),
 original six checksummed AOSP API26 org/json sources and an empty scratch:
 
 ```sh

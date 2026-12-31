@@ -8,9 +8,17 @@ json="$(realpath "${2:?Original API26 org/json sources required}")"
 host="$(realpath "${3:?Existing actual host JNI library directory required}")"
 out="$(realpath "${4:?Empty scratch classes directory required}")"
 android="$(cd "$(dirname "$0")/.." && pwd)"
+consumer="$(cd "$android/.." && pwd)"
+test -d "$out" && test -r "$out" && test -w "$out" && test -x "$out"
+case "$out/" in
+  "$engine/"*|"$consumer/"*|"$json/"*|"$host/"*) echo "Choose separate scratch outside source and host trees" >&2; exit 2 ;;
+esac
+export GIT_OPTIONAL_LOCKS=0
 test "$(git -C "$engine" rev-parse HEAD)" = 2072da5f31b0ea169ba79ffafb8bb67831aa107c
-test -z "$(git -C "$engine" status --porcelain --untracked-files=all)"
-test -z "$(find "$out" -mindepth 1 -maxdepth 1 -print -quit)"
+engine_status="$(git -C "$engine" -c core.fsmonitor=false status --porcelain --untracked-files=all)"
+test -z "$engine_status"
+out_entry="$(find "$out" -mindepth 1 -maxdepth 1 -print -quit)"
+test -z "$out_entry"
 # Bind actual reviewed engine and native boundary bytes, not a mutable tag.
 test "$(git -C "$engine" hash-object Sources/PuzzleMechanics/PracticeWireV2.swift)" = 0afe6f8614c31cd3524941d3fd17a9ad99d24ec7
 test "$(git -C "$engine" hash-object Sources/PuzzleMechanicsC/WireABI.swift)" = 62d1c37fb62a547dd9430abc884ff55dcdaa7872
@@ -34,15 +42,25 @@ test -s "$host/libPuzzleMechanicsC.so" && test -s "$host/libpuzzle_mechanics_jni
 # libPuzzleMechanics.so is not an ABI requirement.
 export LD_LIBRARY_PATH="$host:${LD_LIBRARY_PATH:-}"
 src="$android/app/src/main/java/com/mohanpednekar/puzzall"
-if command -v javac >/dev/null; then compile=(javac); else compile=(java -m jdk.compiler/com.sun.tools.javac.Main); fi
-"${compile[@]}" -d "$out" "$json/JSON.java" "$json/JSONArray.java" "$json/JSONException.java" \
+# Every nested compiler/JVM and the witness temporary save directories stay
+# in the explicitly supplied empty output directory, even when run directly.
+mkdir "$out/.java-tmp" "$out/.java-home"
+export TMPDIR="$out/.java-tmp" TMP="$out/.java-tmp" TEMP="$out/.java-tmp"
+unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS JDK_JAVA_OPTIONS JDK_JAVAC_OPTIONS
+java_opts=(-Djava.io.tmpdir="$out/.java-tmp" -Duser.home="$out/.java-home" -XX:-UsePerfData)
+if command -v javac >/dev/null; then
+  compile=(javac "-J${java_opts[0]}" "-J${java_opts[1]}" "-J${java_opts[2]}")
+else
+  compile=(java "${java_opts[@]}" -m jdk.compiler/com.sun.tools.javac.Main)
+fi
+"${compile[@]}" -proc:none -classpath "$out" -sourcepath "$out" -d "$out" "$json/JSON.java" "$json/JSONArray.java" "$json/JSONException.java" \
   "$json/JSONObject.java" "$json/JSONStringer.java" "$json/JSONTokener.java" \
   "$engine/interop/jni/java/com/mohanpednekar/puzzlemechanics/PuzzleMechanicsNative.java" \
   "$src/StrictJson.java" "$src/NumericPracticeFamily.java" "$src/NumericPracticeWire.java" "$src/NumericPracticeSession.java" \
   "$src/NumericPracticeRecord.java" "$src/NumericPracticeStore.java" "$src/NumericPracticeController.java" \
   "$android/tools/MagicPracticeHostSmoke.java" "$android/tools/SudokuPracticeHostSmoke.java" "$android/tools/KnightPracticeHostSmoke.java"
-java -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mohanpednekar.puzzall.MagicPracticeHostSmoke
+java "${java_opts[@]}" -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mohanpednekar.puzzall.MagicPracticeHostSmoke
 
-java -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mohanpednekar.puzzall.SudokuPracticeHostSmoke
+java "${java_opts[@]}" -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mohanpednekar.puzzall.SudokuPracticeHostSmoke
 
-java -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mohanpednekar.puzzall.KnightPracticeHostSmoke
+java "${java_opts[@]}" -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mohanpednekar.puzzall.KnightPracticeHostSmoke
