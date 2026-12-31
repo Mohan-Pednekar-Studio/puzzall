@@ -27,7 +27,10 @@ final class CanonicalWatchPhoneRelay: NSObject, WCSessionDelegate {
         enabled = true
         let session = WCSession.default
         session.delegate = self
-        if session.activationState != .activated { session.activate() }
+        if session.activationState != .activated {
+            WatchGlanceSender.shared.invalidateAvailability()
+            session.activate()
+        }
     }
 
     private func live(_ session: WCSession) -> Bool {
@@ -98,8 +101,10 @@ final class CanonicalWatchPhoneRelay: NSObject, WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         Task { @MainActor in
-            if activationState != .activated || error != nil { invalidateLink() }
-            else { WatchGlanceSender.shared.flush() }
+            if activationState != .activated || error != nil {
+                WatchGlanceSender.shared.invalidateAvailability()
+                invalidateLink()
+            } else { WatchGlanceSender.shared.flush() }
         }
     }
 
@@ -108,11 +113,15 @@ final class CanonicalWatchPhoneRelay: NSObject, WCSessionDelegate {
     }
 
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {
-        Task { @MainActor in invalidateLink() }
+        Task { @MainActor in
+            WatchGlanceSender.shared.invalidateAvailability()
+            invalidateLink()
+        }
     }
 
     nonisolated func sessionDidDeactivate(_ session: WCSession) {
         Task { @MainActor in
+            WatchGlanceSender.shared.invalidateAvailability()
             invalidateLink()
             if enabled { session.activate() }
         }

@@ -15,13 +15,20 @@ final class WatchGlanceSender: NSObject, WCSessionDelegate {
     @ObservationIgnored private(set) var standing: GlanceSnapshot.Standing?
     @ObservationIgnored private var latest: Data?
 
+    /// Session transitions revoke presentation eligibility without sending any context.
+    func invalidateAvailability() {
+        if hasWatch { hasWatch = false }
+    }
+
     func activate() {
-        guard WCSession.isSupported() else { return }
+        guard WCSession.isSupported() else { invalidateAvailability(); return }
         let session = WCSession.default
         // One delegate per app: when the online Watch relay has it, leave it there.
         if session.delegate == nil { session.delegate = self }
-        if session.activationState != .activated { session.activate() }
-        else { flush() }
+        if session.activationState != .activated {
+            invalidateAvailability()
+            session.activate()
+        } else { flush() }
     }
 
     func send(_ snapshot: GlanceSnapshot) {
@@ -32,7 +39,7 @@ final class WatchGlanceSender: NSObject, WCSessionDelegate {
 
     /// Also called by the online relay when it holds the delegate.
     func flush() {
-        guard WCSession.isSupported() else { return }
+        guard WCSession.isSupported() else { invalidateAvailability(); return }
         let session = WCSession.default
         let ready = session.activationState == .activated && session.isPaired && session.isWatchAppInstalled
         if ready != hasWatch { hasWatch = ready }
@@ -42,12 +49,22 @@ final class WatchGlanceSender: NSObject, WCSessionDelegate {
     }
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
-        Task { @MainActor in flush() }
+        Task { @MainActor in
+            if activationState == .activated && error == nil { flush() }
+            else { invalidateAvailability() }
+        }
     }
 
-    nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
+    nonisolated func sessionDidBecomeInactive(_ session: WCSession) {
+        Task { @MainActor in invalidateAvailability() }
+    }
 
-    nonisolated func sessionDidDeactivate(_ session: WCSession) { session.activate() }
+    nonisolated func sessionDidDeactivate(_ session: WCSession) {
+        Task { @MainActor in
+            invalidateAvailability()
+            session.activate()
+        }
+    }
 
     /// The Watch app was just installed, or another Watch was paired.
     nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
