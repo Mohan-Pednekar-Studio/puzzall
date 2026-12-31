@@ -39,7 +39,7 @@ Puzzall is designed for iPhone and iPad, with adaptive layouts, VoiceOver labels
 | iPhone and iPad (iOS/iPadOS 17+) | Fresh identity; internal TestFlight pending first signed Puzzall build |
 | Apple Watch (watchOS 10+) | Companion included in source; first signed Puzzall delivery pending |
 | Web | [Browser/PWA beta source](web/README.md); new domain deployment pending verified release |
-| Android | Planned; not released |
+| Android | Initial local Magic Square development source; package/device proof pending, not released |
 
 The App Store release and public beta are separate from internal TestFlight. Game Center friend features and genuine solo achievements are internal-only; fresh provider setup and validation are required. Unverified legacy League and Daily/streak rankings are disabled; shared native online progress and verified live rankings are still in development.
 
@@ -75,6 +75,7 @@ Select your development team in Signing & Capabilities and run the iOS or Watch 
 | --- | --- |
 | [PuzzleCore](PuzzleCore/) | Puzzle generators, solvers, validation, seeds, rules, sessions and tests |
 | [ios](ios/) | SwiftUI iPhone/iPad and Apple Watch apps, XcodeGen config and native tests |
+| [android](android/) | Independent local Magic Square development scaffold with pinned input-only PuzzleCore JNI |
 | [web](web/) | Shared-engine WebAssembly preview |
 | [site](site/) | Project landing site |
 | [tools](tools/) | Development and validation tooling |
