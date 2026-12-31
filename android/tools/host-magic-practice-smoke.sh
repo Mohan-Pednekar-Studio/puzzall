@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Optional host-only schema-2 Puzzall Magic Square JNI smoke. No Android project build,
+# Optional host-only schema-2 Puzzall numeric practice JNI smoke. No Android project build,
 # network or installations. Supply a clean exact reviewed PuzzleCore ABI
 # source checkout, Apache API26 org.json sources and its actual host libraries.
 set -euo pipefail
@@ -34,7 +34,9 @@ if command -v javac >/dev/null; then compile=(javac); else compile=(java -m jdk.
 "${compile[@]}" -d "$out" "$json/JSON.java" "$json/JSONArray.java" "$json/JSONException.java" \
   "$json/JSONObject.java" "$json/JSONStringer.java" "$json/JSONTokener.java" \
   "$engine/interop/jni/java/com/mohanpednekar/puzzlemechanics/PuzzleMechanicsNative.java" \
-  "$src/StrictJson.java" "$src/MagicPracticeWire.java" "$src/MagicPracticeSession.java" \
-  "$src/MagicPracticeRecord.java" "$src/MagicPracticeStore.java" "$src/MagicPracticeController.java" \
-  "$android/tools/MagicPracticeHostSmoke.java"
+  "$src/StrictJson.java" "$src/NumericPracticeFamily.java" "$src/NumericPracticeWire.java" "$src/NumericPracticeSession.java" \
+  "$src/NumericPracticeRecord.java" "$src/NumericPracticeStore.java" "$src/NumericPracticeController.java" \
+  "$android/tools/MagicPracticeHostSmoke.java" "$android/tools/SudokuPracticeHostSmoke.java"
 java -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mohanpednekar.puzzall.MagicPracticeHostSmoke
+
+java -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mohanpednekar.puzzall.SudokuPracticeHostSmoke

@@ -7,7 +7,7 @@ import java.util.Arrays;
  * candidate. All instances share one process lock; no multi-process writer
  * is supported. No storage is opened/created here until the caller requests it.
  */
-final class MagicPracticeStore {
+final class NumericPracticeStore {
     private static final Object PROCESS_LOCK = new Object();
     interface Backend {
         /** Null means confirmed absence, never unreadable/oversized data. */
@@ -18,25 +18,25 @@ final class MagicPracticeStore {
     enum Status { MISSING, MALFORMED, RESTORED }
     static final class Observation {
         final Status status;
-        final MagicPracticeSession session;
-        private final MagicPracticeStore owner;
+        final NumericPracticeSession session;
+        private final NumericPracticeStore owner;
         private final byte[] bytes;
         private boolean spent;
-        private Observation(MagicPracticeStore owner, byte[] bytes, Status status, MagicPracticeSession session) {
+        private Observation(NumericPracticeStore owner, byte[] bytes, Status status, NumericPracticeSession session) {
             this.owner=owner; this.bytes=bytes==null?null:bytes.clone(); this.status=status; this.session=session;
         }
     }
 
-    private final MagicPracticeWire wire;
+    private final NumericPracticeWire wire;
     private final Backend backend;
-    MagicPracticeStore(MagicPracticeWire wire, Backend backend) {
+    NumericPracticeStore(NumericPracticeWire wire, Backend backend) {
         if(wire==null||backend==null) throw new IllegalArgumentException("Missing practice boundary");
         this.wire=wire; this.backend=backend;
     }
     private byte[] readBounded() throws IOException {
         byte[] bytes=backend.read();
-        if(bytes!=null&&bytes.length>MagicPracticeRecord.MAX_BYTES)
-            throw new IOException("Local Magic Square practice record exceeds bound");
+        if(bytes!=null&&bytes.length>wire.family.maxBytes)
+            throw new IOException("Local numeric practice record exceeds bound");
         return bytes==null?null:bytes.clone();
     }
 
@@ -44,23 +44,23 @@ final class MagicPracticeStore {
         synchronized(PROCESS_LOCK) {
             byte[] data=readBounded();
             if(data==null) return new Observation(this,null,Status.MISSING,null);
-            final MagicPracticeRecord record;
-            try { record=MagicPracticeRecord.decode(data); }
+            final NumericPracticeRecord record;
+            try { record=NumericPracticeRecord.decode(wire.family,data); }
             catch(IllegalArgumentException malformed) {
                 return new Observation(this,data,Status.MALFORMED,null);
             }
             // Engine refusal or unavailability is NOT evidence that the bytes
             // are structurally corrupt. No replacement observation is issued.
-            MagicPracticeSession restored=record.restore(wire);
+            NumericPracticeSession restored=record.restore(wire);
             return new Observation(this,data,Status.RESTORED,restored);
         }
     }
 
-    Observation commitProgress(Observation expected, MagicPracticeSession candidate) throws Exception {
+    Observation commitProgress(Observation expected, NumericPracticeSession candidate) throws Exception {
         return commit(expected,candidate,Status.RESTORED,false);
     }
     /** Explicit new puzzle selection from a valid record, or first creation. */
-    Observation startNew(Observation expected, MagicPracticeSession initial) throws Exception {
+    Observation startNew(Observation expected, NumericPracticeSession initial) throws Exception {
         if(expected==null) throw new IllegalArgumentException("Observed baseline required");
         if(expected.status==Status.MALFORMED) throw new IOException("Explicit malformed-record recovery required");
         return commit(expected,initial,expected.status,true);
@@ -68,37 +68,37 @@ final class MagicPracticeStore {
     /** An explicit caller decision may replace only the exact structurally
      * malformed snapshot seen in this store. Never automatic or used for
      * an unavailable engine or oversized/unreadable record. */
-    Observation replaceMalformed(Observation expected, MagicPracticeSession initial) throws Exception {
+    Observation replaceMalformed(Observation expected, NumericPracticeSession initial) throws Exception {
         return commit(expected,initial,Status.MALFORMED,true);
     }
 
-    private Observation commit(Observation expected,MagicPracticeSession candidate,Status required,boolean initialOnly) throws Exception {
+    private Observation commit(Observation expected,NumericPracticeSession candidate,Status required,boolean initialOnly) throws Exception {
         synchronized(PROCESS_LOCK) {
             if(expected==null||expected.owner!=this||expected.spent||expected.status!=required)
-                throw new IOException("Unreconciled local Magic Square practice baseline");
+                throw new IOException("Unreconciled local numeric practice baseline");
             // After any attempted commit the old observation is unusable.
             // A failure (including after atomic rename) requires an exact reload.
             expected.spent=true;
-            if(candidate==null)
+            if(candidate==null||candidate.board.family!=wire.family)
                 throw new IllegalArgumentException("Candidate route mismatch");
-            MagicPracticeRecord next=MagicPracticeRecord.from(candidate);
+            NumericPracticeRecord next=NumericPracticeRecord.from(candidate);
             if(!initialOnly) {
-                MagicPracticeRecord before=MagicPracticeRecord.from(expected.session);
+                NumericPracticeRecord before=NumericPracticeRecord.from(expected.session);
                 if(!before.band.equals(next.band)||!before.seed.equals(next.seed))
                     throw new IllegalArgumentException("Candidate changed puzzle identity");
             }
-            MagicPracticeSession verified=initialOnly
-                ? MagicPracticeSession.generate(wire,next.band,next.seed)
+            NumericPracticeSession verified=initialOnly
+                ? NumericPracticeSession.generate(wire,next.band,next.seed)
                 : next.restore(wire);
-            if(!next.equals(MagicPracticeRecord.from(verified)))
+            if(!next.equals(NumericPracticeRecord.from(verified)))
                 throw new IllegalArgumentException("Candidate differs from accepted inputs or initial state");
             if(!candidate.sameInput(verified))
                 throw new IllegalStateException("Candidate differs from authoritative replay");
             // Compare exact observed bytes, not just decoded identity/checksum.
-            if(!Arrays.equals(expected.bytes,readBounded())) throw new IOException("Local Magic Square practice changed elsewhere");
+            if(!Arrays.equals(expected.bytes,readBounded())) throw new IOException("Local numeric practice changed elsewhere");
             byte[] encoded=next.encode();
             backend.write(encoded.clone());
-            if(!Arrays.equals(encoded,readBounded())) throw new IOException("Local Magic Square practice commit could not be verified");
+            if(!Arrays.equals(encoded,readBounded())) throw new IOException("Local numeric practice commit could not be verified");
             return new Observation(this,encoded,Status.RESTORED,verified);
         }
     }

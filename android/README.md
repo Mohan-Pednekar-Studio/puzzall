@@ -1,25 +1,26 @@
-# Puzzall Android initial local solo practice
+# Puzzall Android local solo practice
 
-This is the first independent Android development scaffold, not the public
-Puzzall app or its 23-family catalogue. One normal Magic Square launcher
-supports Lunar/Beginner and Solar/Easy, the two actual calibrated bands
-admitted by the external neutral input-only V2 ABI. Both are untimed local
-practice, not progression unlocks, and use the existing cleared generic
-Magic Square mechanics with generated boards. The current Puzzall native
+This independent Android development subset is not the public Puzzall app
+or its 23-family catalogue. The visible family picker opens Magic Square
+(Lunar/Beginner and Solar/Easy) and classic 9×9 Sudoku (Lunar/Beginner,
+Solar/Easy and Stellar/Medium). All five family/band routes use actual
+calibrated neutral input-only V2 practice, not progression unlocks. Existing
+clearance applies, including Number Place on devices set to Japan. The current Puzzall native
 and web catalogue, identities, public release profile, and saves are
 unchanged. No accounts, syncing, advertising, commerce, rewards, timers,
 competitive actions or provider credentials exist here. No notes or full
-profile parity are claimed. No Sudoku route: the pinned input-only interop
-does not accept Sudoku, and legacy generation-only answer-bearing APIs
-are not a substitute.
+profile parity are claimed. No legacy answer-bearing API, jigsaw Sudoku, tiny Watch Sudoku or
+unqualified fourth/fifth Sudoku band is admitted.
 
 The app-owned namespace and application ID are `com.mohanpednekar.puzzall`,
 consistent with the current owner prefix; not a Play Store registration.
 Branding is English Puzzall and a dark native practice surface. The board
-uses actual engine geometry (3×3–5×5), 52dp-wide/56dp-high touch cells on
-a horizontally scrollable surface with a four-column keypad. Normal
+uses actual engine geometry (3×3–5×5 Magic, 9×9 Sudoku), 52dp-wide/56dp-high touch cells on
+a horizontally scrollable surface with four-column Magic or three-column
+nine-digit Sudoku keypad. Actual Sudoku box boundaries have wider gaps and
+spoken box labels. Normal
 Select square offers named editable alternatives for accessibility.
-Visible target, filled count, clue/selection/conflict markers, rule
+Visible Magic target, filled count, clue/selection/conflict markers, rule
 explanation, clear, bounded transient undo, explicit restart/new puzzle
 and reload are genuine controller inputs. No hidden fixture controls.
 The haptic/sound decision for this barebones stage is no app-initiated
@@ -32,9 +33,10 @@ No new vocabulary, native API call, permission or shared preference copy.
 
 The Android consumer independently pins public neutral PuzzleCore
 `33fca131a56add37ab0338e6dc127391cb0123e8`. It calls only
-`PuzzleMechanicsNative.handlePracticeV2(byte[])` for Magic Square recipe 2,
+`PuzzleMechanicsNative.handlePracticeV2(byte[])` for numeric recipe 2 (Magic Square and Sudoku),
 using bounded typed canonical identity, accepted unsigned seed and actual
-entry vector. Strict bounded JSON rejects duplicate/unknown/trailing fields,
+entry vector. Sudoku includes only nine symbols and the actual 81-cell
+classic region map, with no target. Strict bounded JSON rejects duplicate/unknown/trailing fields,
 including answer-bearing fields. Matching replay and authoritative
 conflict/solved state are required before display. No Java puzzle solver
 or historic square reproduction is bundled. The test-only mathematical
@@ -87,9 +89,11 @@ Normal development signing remains local and separate.
 
 ## Durable Puzzall-only record and proof
 
-A private no-backup `puzzall-magic-practice-v1` atomic file (256-byte bound)
-stores the `PUZZALL-MAGIC/1` header, magicSquare family, recipe, band,
-accepted unsigned decimal seed and exact numeric entry vector; SHA-256
+Independent private no-backup atomic files are `puzzall-magic-practice-v1`
+(256-byte bound, `PUZZALL-MAGIC/1`, unchanged original bytes) and
+`puzzall-sudoku-practice-v1` (320-byte bound, `PUZZALL-SUDOKU/1`). Each stores
+its family, recipe, band, accepted unsigned decimal seed and exact numeric
+entry vector; family switching reopens only the selected file. SHA-256
 detects accidental corruption, not deliberate tampering. No iOS/web or
 other-product record, answer, outcome or provider identifier is imported
 or exported. Restore regenerates the accepted seed and checks locked clues
@@ -114,8 +118,8 @@ original six checksummed AOSP API26 org/json sources and an empty scratch:
 bash android/tools/host-magic-practice-smoke.sh ENGINE JSON_SOURCE_DIR HOST_JNI_LIB_DIR EMPTY_SCRATCH
 ```
 
-The host tests cover both admitted bands, actual conflict/edit/clear/undo/
-restart, 3×3 terminal solve, exact record/replay, stale CAS, uncertain
+The host tests cover all five admitted family/band routes, actual conflict/edit/clear/undo/
+restart, 3×3 Magic and 9×9 Sudoku terminal solve, exact record/replay, stale CAS, uncertain
 prior/post-rename and no-write failure, malformed/oversized data, changed
 locked clue, unavailable engine and strict response rejection. Host atomic
 rename is not Android AtomicFile runtime proof. Node source guards verify
@@ -124,7 +128,7 @@ API35 stub Java source compilation is not APK or device evidence.
 
 Before distributing an isolated Android development build, validate the
 complete actual unsigned APK then exercise the visible route on a supported
-signed development device: launch, both bands, compact/large text/landscape/
+signed development device: launch, both families and all five bands, compact/large text/landscape/
 wide layout, scrolling and square selection, TalkBack, actual conflict and
 solved state, clear/undo/restart/explicit replacement, rotation/Force stop/
 relaunch, and recovery after a real write interruption using isolated
