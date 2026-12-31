@@ -1,5 +1,5 @@
 import {readFile,writeFile,copyFile,mkdir,readdir,lstat} from 'node:fs/promises'
-import {expectedHeaders,ROOT_REDIRECT} from './production-proof.mjs'
+import {expectedHeaders,LANDING_FILES} from './production-proof.mjs'
 import {join} from 'node:path'
 const profile=JSON.parse(await readFile('../release-features.json','utf8'))
 const expected=['soloFreePlay','calibratedDifficulty','localProgress','rules','undo','notes','restart']
@@ -19,6 +19,6 @@ if(lines.some(line=>line.includes('url(')))throw Error('Unexpected external/shar
 await writeFile('dist/board.css',lines.join('\n')+'\n[hidden]{display:none!important}\n')
 const html=await readFile('dist/index.html','utf8')
 await copyFile('../release-features.json','dist/release-features.json')
-await mkdir('site',{recursive:true})
+for(const path of ['web','ios','android','watch'])await mkdir('site/'+path,{recursive:true})
 await writeFile('site/_headers',expectedHeaders(html))
-await writeFile('site/_redirects',ROOT_REDIRECT)
+for(const [file,source] of Object.entries(LANDING_FILES))await copyFile('../'+source,join('site',file))
