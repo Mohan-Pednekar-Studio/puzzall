@@ -166,18 +166,26 @@ public enum PuzzleReminderPolicy {
         public let progress: [PuzzleReminderProgress]
         public var visualKey: String { progress.map(\.visualKey).joined(separator: "|") }
 
+        // Counts describe only the opportunities actually eligible at the
+        // scheduled fire, never total open/locked/paid-shortfall slots.
+        let dailyCount: Int
+        let leagueCount: Int
+
         public var message: String {
-            if !progress.isEmpty, progress.count == (destination == .both ? 2 : 1),
-               progress.allSatisfy({ $0.next != nil }) {
-                return progress.compactMap { row in
-                    row.nextText.map { "\(row.title) · \($0) (\(row.solved)/\(row.slots.count) solved)" }
-                }.joined(separator: "\n")
+            func line(isLeague: Bool, count: Int) -> String? {
+                guard count > 0 else { return nil }
+                if let row = progress.first(where: { $0.isLeague == isLeague }),
+                   let next = row.nextText {
+                    return "\(row.title) · \(next) (\(row.solved)/\(row.slots.count) solved)"
+                }
+                // A missing or incomplete row must not invent a family or
+                // imply that the other, independently verified row is unknown.
+                let title = isLeague ? "League" : "Daily"
+                return "\(title) · \(count) playable puzzle\(count == 1 ? "" : "s")"
             }
-            return switch destination {
-            case .today: hasResume ? "Your Daily puzzle is ready to resume." : "Today's puzzles are here whenever you're ready."
-            case .league: hasResume ? "Your League puzzle is ready to resume." : "A League puzzle is available when you have time."
-            case .both: "Daily and League puzzles are available when you have time."
-            }
+            return [line(isLeague: false, count: dailyCount),
+                    line(isLeague: true, count: leagueCount)]
+                .compactMap { $0 }.joined(separator: "\n")
         }
     }
 
@@ -210,6 +218,7 @@ public enum PuzzleReminderPolicy {
         guard d || l else { return nil }
         return .init(date: fire, day: day, destination: d && l ? .both : d ? .today : .league,
                      hasResume: (d && daily?.hasResume == true) || (l && league?.hasResume == true),
-                     progress: [d ? daily?.progress : nil, l ? league?.progress : nil].compactMap { $0 })
+                     progress: [d ? daily?.progress : nil, l ? league?.progress : nil].compactMap { $0 },
+                     dailyCount: d ? (daily?.count ?? 0) : 0, leagueCount: l ? (league?.count ?? 0) : 0)
     }
 }
