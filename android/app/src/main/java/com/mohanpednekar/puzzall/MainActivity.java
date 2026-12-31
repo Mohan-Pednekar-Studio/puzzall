@@ -1,0 +1,220 @@
+package com.mohanpednekar.puzzall;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.GridLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import java.security.SecureRandom;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** First independent Android local Magic Square practice surface; not the full Puzzall catalogue. */
+public final class MainActivity extends Activity {
+    private static final ExecutorService ENGINE=Executors.newSingleThreadExecutor();
+    private final SecureRandom random=new SecureRandom();
+    private MagicPracticeController controller;
+    private MagicPracticeController.ViewState visible;
+    private Button[] cells=new Button[0],numbers=new Button[0];
+    private Button lunar,solar,clear,undo,restart,reload,chooseSquare;
+    private GridLayout board,keypad;
+    private HorizontalScrollView boardScroll;
+    private TextView status,target,selection;
+    private boolean busy;
+    private int selected=-1,boardSize;
+    private static final int ACCENT=0xffffa266,LIGHT=0xfff0f3fa,CONFLICT=0xffffb4b4;
+
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);
+        ScrollView scroll=new ScrollView(this);scroll.setFitsSystemWindows(true);
+        LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(16),dp(20),dp(16),dp(20));scroll.addView(page);setContentView(scroll);
+        TextView title=label("Puzzall",28);title.setTextColor(ACCENT);page.addView(title);
+        page.addView(label("Magic Square",24));
+        page.addView(label("Local solo practice",14));
+        page.addView(button("How to play",this::rules));
+        LinearLayout levels=new LinearLayout(this);
+        lunar=button("Lunar · Beginner",()->propose("beginner"));solar=button("Solar · Easy",()->propose("easy"));
+        levels.addView(lunar,new LinearLayout.LayoutParams(0,-2,1f));
+        levels.addView(solar,new LinearLayout.LayoutParams(0,-2,1f));page.addView(levels);
+        status=label("Restoring saved practice…",16);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);page.addView(status);
+        reload=button("Reload saved practice",this::restore);page.addView(reload);
+        target=label("",20);page.addView(target);
+        boardScroll=new HorizontalScrollView(this);boardScroll.setFillViewport(true);
+        android.widget.FrameLayout holder=new android.widget.FrameLayout(this);
+        board=new GridLayout(this);board.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        holder.addView(board,new android.widget.FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
+        boardScroll.addView(holder,new android.widget.FrameLayout.LayoutParams(-2,-2));
+        page.addView(boardScroll,new LinearLayout.LayoutParams(-1,-2));
+        selection=label("",16);selection.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);page.addView(selection);
+        chooseSquare=button("Select square",this::chooseSquare);page.addView(chooseSquare);
+        keypad=new GridLayout(this);page.addView(keypad,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout actions=new LinearLayout(this);
+        clear=button("Clear",()->edit(null));undo=button("Undo",this::undo);
+        actions.addView(clear,new LinearLayout.LayoutParams(0,-2,1f));
+        actions.addView(undo,new LinearLayout.LayoutParams(0,-2,1f));page.addView(actions);
+        restart=button("Restart this puzzle",this::confirmRestart);page.addView(restart);
+        MagicPracticeWire wire=new MagicPracticeWire();
+        controller=new MagicPracticeController(wire,MagicPracticeAtomicFile.openPrivate(getNoBackupFilesDir(),wire));
+        restore();
+    }
+    private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    private TextView label(String text,int size){
+        TextView view=new TextView(this);view.setText(text);view.setTextSize(size);view.setTextColor(LIGHT);
+        view.setPadding(0,dp(5),0,dp(5));return view;
+    }
+    private Button button(String text,Runnable action){
+        Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setGravity(Gravity.CENTER);
+        b.setMinHeight(dp(48));b.setMinWidth(0);b.setMinimumWidth(0);
+        // Deliberately no app haptic or sound feedback on this local scaffold.
+        b.setSoundEffectsEnabled(false);b.setHapticFeedbackEnabled(false);
+        b.setOnClickListener(v->action.run());return b;
+    }
+    private void rules(){
+        new AlertDialog.Builder(this).setTitle("How to play")
+            .setMessage("Fill the empty squares using every number once. Each row, column and both long diagonals must sum to the displayed target. Select a square, then a number. Clues cannot be changed. A marked cell means a rule conflict, not a comparison with a hidden answer.")
+            .setPositiveButton("Done",null).show();
+    }
+    private void addGridButton(GridLayout grid,Button b,int index,int columns,boolean fixedWidth){
+        GridLayout.LayoutParams p=new GridLayout.LayoutParams(GridLayout.spec(index/columns,1),
+            fixedWidth?GridLayout.spec(index%columns,1):GridLayout.spec(index%columns,1,1f));
+        p.width=fixedWidth?dp(52):0;p.height=dp(56);p.setMargins(dp(2),dp(2),dp(2),dp(2));
+        b.setPadding(dp(1),0,dp(1),0);b.setTextSize(14);grid.addView(b,p);
+    }
+    private void ensureGeometry(int size){
+        if(boardSize==size)return;
+        boardSize=size;selected=-1;board.removeAllViews();keypad.removeAllViews();
+        board.setColumnCount(size);board.setRowCount(size);
+        keypad.setColumnCount(4);keypad.setRowCount((size*size+3)/4);
+        cells=new Button[size*size];numbers=new Button[size*size];
+        for(int i=0;i<cells.length;i++){
+            final int index=i;
+            cells[i]=button("·",()->select(index));addGridButton(board,cells[i],i,size,true);
+            numbers[i]=button("",()->enter(index));addGridButton(keypad,numbers[i],i,4,false);
+        }
+    }
+    private void chooseSquare(){
+        if(busy||visible==null||visible.session==null||visible.session.board.solved)return;
+        java.util.ArrayList<Integer> editable=new java.util.ArrayList<>();
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        Integer[] entries=visible.session.entries();
+        for(int i=0;i<entries.length;i++)if(visible.canEdit(i)){
+            editable.add(i);labels.add("Row "+(i/boardSize+1)+", column "+(i%boardSize+1)+", "+
+                (entries[i]==null?"blank":entries[i]));
+        }
+        if(editable.isEmpty())return;
+        new AlertDialog.Builder(this).setTitle("Select a square")
+            .setItems(labels.toArray(new String[0]),(dialog,index)->select(editable.get(index)))
+            .setNegativeButton("Cancel",null).show();
+    }
+    private void select(int index){
+        if(!busy&&visible!=null&&visible.canEdit(index)){selected=index;render();}
+    }
+    private void enter(int index){
+        if(!busy&&visible!=null&&visible.session!=null&&index>=0&&index<numbers.length)
+            edit(visible.session.board.symbols()[index]);
+    }
+    private void edit(Integer value){
+        if(busy||visible==null||!visible.canEdit(selected))return;
+        int index=selected;run("Checking…",false,()->controller.edit(index,value));
+    }
+    private void undo(){
+        if(!busy&&visible!=null&&visible.canUndo())run("Undoing…",false,controller::undo);
+    }
+    private void confirmRestart(){
+        if(busy||visible==null||!visible.canRestart())return;
+        new AlertDialog.Builder(this).setTitle("Restart this puzzle?")
+            .setMessage("Clear all your entries from this board. The same puzzle and its clues will remain.")
+            .setNegativeButton("Keep playing",null)
+            .setPositiveButton("Restart",(dialog,which)->{
+                if(!busy&&visible!=null&&visible.canRestart())run("Restarting…",true,()->controller.restart(true));
+            }).show();
+    }
+    private void restore(){
+        if(busy)return;selected=-1;visible=null;run("Restoring saved practice…",true,controller::reload);
+    }
+    private void propose(String band){
+        if(busy||visible==null||!visible.canStart())return;
+        if(!visible.needsReplacementConfirmation()){start(band,false);return;}
+        boolean damaged=visible.status==MagicPracticeController.Status.MALFORMED;
+        new AlertDialog.Builder(this).setTitle(damaged?"Replace damaged practice?":"Start a new puzzle?")
+            .setMessage(damaged?"The saved local practice cannot be opened. Replace it only after a new board is validated and saved.":
+                "Your current Magic Square practice will be replaced only after a new board is validated and saved.")
+            .setNegativeButton("Keep current",null)
+            .setPositiveButton(damaged?"Replace practice":"Start new",(dialog,which)->start(band,true)).show();
+    }
+    private void start(String band,boolean confirmed){
+        if(busy||visible==null||!visible.canStart())return;
+        String seed=Long.toUnsignedString(random.nextLong());
+        run("Preparing your puzzle…",true,()->controller.startNew(band,seed,confirmed));
+    }
+    private interface Work { MagicPracticeController.ViewState execute() throws Exception; }
+    private void run(String message,boolean resetSelection,Work work){
+        busy=true;status.setText(message);render();
+        ENGINE.execute(()->{
+            MagicPracticeController.ViewState result;boolean failed=false;
+            try{result=work.execute();}
+            catch(Exception|LinkageError unavailable){failed=true;result=controller.snapshot();}
+            final MagicPracticeController.ViewState next=result;final boolean problem=failed;
+            runOnUiThread(()->{
+                if(isDestroyed()||isFinishing())return;
+                visible=next;busy=false;
+                if(resetSelection||!visible.canEdit(selected))selected=-1;
+                status.setText(problem?(visible.status==MagicPracticeController.Status.NEEDS_RELOAD?
+                    "Saved practice unavailable or uncertain. Reload before editing.":
+                    "Could not complete that action. Your saved practice is unchanged."):summary());
+                render();
+            });
+        });
+    }
+    private String summary(){
+        switch(visible.status){
+            case MISSING:return "Choose a difficulty to start.";
+            case MALFORMED:return "Saved practice is damaged. Choose a difficulty to replace it, or reload.";
+            case NEEDS_RELOAD:return "Reload saved practice before editing.";
+            case PLAYABLE:return visible.session.board.solved?"Solved!":
+                (visible.session.board.conflicts().length>0?"Rule conflict in cells marked !. ":"")+"Select a square, then a number.";
+            default:return "";
+        }
+    }
+    private void render(){
+        boolean enabled=!busy&&visible!=null&&visible.canStart();
+        lunar.setEnabled(enabled);solar.setEnabled(enabled);
+        reload.setVisibility(visible==null||visible.status!=MagicPracticeController.Status.PLAYABLE?View.VISIBLE:View.GONE);
+        reload.setEnabled(!busy);
+        boolean hasBoard=visible!=null&&visible.session!=null;
+        boardScroll.setVisibility(hasBoard?View.VISIBLE:View.GONE);keypad.setVisibility(hasBoard?View.VISIBLE:View.GONE);
+        target.setVisibility(hasBoard?View.VISIBLE:View.GONE);selection.setVisibility(hasBoard?View.VISIBLE:View.GONE);chooseSquare.setVisibility(hasBoard?View.VISIBLE:View.GONE);
+        clear.setVisibility(hasBoard?View.VISIBLE:View.GONE);undo.setVisibility(hasBoard?View.VISIBLE:View.GONE);
+        restart.setVisibility(hasBoard?View.VISIBLE:View.GONE);
+        if(!hasBoard)return;
+        MagicPracticeSession session=visible.session;ensureGeometry(session.board.size);
+        target.setText("Target "+session.board.target+" · "+visible.filled()+"/"+(boardSize*boardSize)+" filled · "+
+            ("beginner".equals(session.board.band)?"Lunar":"Solar"));
+        selection.setText(session.board.solved?"Puzzle complete":selected<0?"Select a square above.":
+            "Selected: row "+(selected/boardSize+1)+", column "+(selected%boardSize+1));
+        Integer[] givens=session.board.givens(),entries=session.entries();
+        int[] conflicts=session.board.conflicts(),symbols=session.board.symbols();
+        for(int i=0;i<cells.length;i++){
+            boolean given=givens[i]!=null,conflict=MagicPracticeWire.contains(conflicts,i),chosen=selected==i;
+            String value=entries[i]==null?"·":entries[i].toString();
+            cells[i].setText((chosen?"["+value+"]":value)+(conflict?" !":"")+(given?"\nClue":""));
+            cells[i].setSelected(chosen);cells[i].setEnabled(enabled&&visible.canEdit(i));
+            cells[i].setTextColor(conflict?CONFLICT:chosen?ACCENT:LIGHT);
+            cells[i].setContentDescription("Row "+(i/boardSize+1)+", column "+(i%boardSize+1)+", "+
+                (entries[i]==null?"blank":value)+(given?", locked clue":"")+(conflict?", conflict":"")+(chosen?", selected":""));
+            numbers[i].setText(Integer.toString(symbols[i]));numbers[i].setContentDescription("Enter "+symbols[i]);
+            numbers[i].setEnabled(enabled&&visible.canEdit(selected));
+        }
+        chooseSquare.setEnabled(enabled&&!session.board.solved);
+        clear.setEnabled(enabled&&visible.canEdit(selected));undo.setEnabled(!busy&&visible.canUndo());
+        restart.setEnabled(!busy&&visible.canRestart());
+    }
+}

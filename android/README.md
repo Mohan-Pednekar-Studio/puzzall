@@ -1,0 +1,132 @@
+# Puzzall Android initial local solo practice
+
+This is the first independent Android development scaffold, not the public
+Puzzall app or its 23-family catalogue. One normal Magic Square launcher
+supports Lunar/Beginner and Solar/Easy, the two actual calibrated bands
+admitted by the external neutral input-only V2 ABI. Both are untimed local
+practice, not progression unlocks, and use the existing cleared generic
+Magic Square mechanics with generated boards. The current Puzzall native
+and web catalogue, identities, public release profile, and saves are
+unchanged. No accounts, syncing, advertising, commerce, rewards, timers,
+competitive actions or provider credentials exist here. No notes or full
+profile parity are claimed. No Sudoku route: the pinned input-only interop
+does not accept Sudoku, and legacy generation-only answer-bearing APIs
+are not a substitute.
+
+The app-owned namespace and application ID are `com.mohanpednekar.puzzall`,
+consistent with the current owner prefix; not a Play Store registration.
+Branding is English Puzzall and a dark native practice surface. The board
+uses actual engine geometry (3×3–5×5), 52dp-wide/56dp-high touch cells on
+a horizontally scrollable surface with a four-column keypad. Normal
+Select square offers named editable alternatives for accessibility.
+Visible target, filled count, clue/selection/conflict markers, rule
+explanation, clear, bounded transient undo, explicit restart/new puzzle
+and reload are genuine controller inputs. No hidden fixture controls.
+The haptic/sound decision for this barebones stage is no app-initiated
+feedback for select, place, clear, undo, restart, solve, opening/reloading,
+rule inspection and non-actions; results stay visible and accessible.
+System dialogs retain their normal platform feedback settings.
+No new vocabulary, native API call, permission or shared preference copy.
+
+## Reviewed native engine inputs
+
+The Android consumer independently pins public neutral PuzzleCore
+`33fca131a56add37ab0338e6dc127391cb0123e8`. It calls only
+`PuzzleMechanicsNative.handlePracticeV2(byte[])` for Magic Square recipe 2,
+using bounded typed canonical identity, accepted unsigned seed and actual
+entry vector. Strict bounded JSON rejects duplicate/unknown/trailing fields,
+including answer-bearing fields. Matching replay and authoritative
+conflict/solved state are required before display. No Java puzzle solver
+or historic square reproduction is bundled. The test-only mathematical
+3×3 witness stays in host tooling.
+
+The local build reuses the already proven neutral Android engine staging
+and ELF/native closure validation pattern from the Studio's other consumer;
+no product saves, family names, activity identity, assets or rules are
+shared. The staging script checks the exact clean engine checkout, uses its
+own reviewed ABI probe and dependency/16KiB ELF audit, copies only audited
+two-ABI libraries and exact Java binding, and stages hashes. Gradle preBuild
+rejects missing, extra, changed or wrong-revision inputs. No binaries
+are committed.
+
+With the already provisioned official Linux Swift 6.4.4 Android SDK and
+NDK r30 (30.0.16248370, API26), Android SDK platform 35, Java17 and compatible
+Gradle 8.9/AGP 8.7.3:
+
+```sh
+export ANDROID_NDK_HOME=/path/to/installed/ndk/30.0.16248370
+bash android/tools/prepare-engine.sh /path/to/exact/PuzzleCore /path/to/fresh-scratch-with-swift-sdks
+cd android
+gradle :app:assembleDebug
+```
+
+No downloads or license acceptance are initiated by the prepare script.
+The Android consumer package proof workflow runs only for source/tooling PRs
+from this repository, or deliberate manual dispatch. Android Markdown-only
+and non-Android changes do not start this proof. The workflow uses the
+same official Ubuntu 24.04 pre-installed SDK35/NDK r30/JDK17 and verified
+Swift Android SDK/container as the established Studio Android proof. It
+requires the runner's tools before downloading the checksummed Swift SDK or
+the official exact Gradle 8.9 distribution if required. No additional
+SDK/NDK installations or license acceptance are performed. The actual
+engine build is network-isolated with the engine and NDK mounted read-only.
+It verifies exact consumer and neutral revisions, audits the native closure,
+runs unsigned Gradle without signing, validates package identity, Android
+SDK levels, Puzzall label, no manifest permissions or APK signatures, ELF
+closure and 16KiB ZIP alignment. No APK upload, install, deployment or
+release action is performed.
+
+To reproduce the isolated unsigned static package proof locally, use
+`gradle :app:assembleDebug -PunsignedConsumerProof=true` and
+`python3 tools/check-consumer-apk.py ENGINE APK app/build/puzzlecore NDK`
+plus official zipalign 16KiB validation and package identity verification.
+The opt-in Gradle property allows only this task, disables debug signing
+for that invocation, and selects the existing verified NDK. The workflow is read-only and has no signing identity, credentials, artifact
+upload or publishing automation.
+Normal development signing remains local and separate.
+
+## Durable Puzzall-only record and proof
+
+A private no-backup `puzzall-magic-practice-v1` atomic file (256-byte bound)
+stores the `PUZZALL-MAGIC/1` header, magicSquare family, recipe, band,
+accepted unsigned decimal seed and exact numeric entry vector; SHA-256
+detects accidental corruption, not deliberate tampering. No iOS/web or
+other-product record, answer, outcome or provider identifier is imported
+or exported. Restore regenerates the accepted seed and checks locked clues
+and identity through JNI before enabling input.
+
+The store compares exact observed bytes, syncs and atomically completes
+the platform file, then verifies exact read-back. A stale observation,
+interrupted write or uncertain readback requires fresh successful reload
+before editing. Oversized/unreadable records and unavailable/refused engine
+replay are fenced, not treated as absent. Only genuinely malformed bounded
+bytes may be replaced by explicit player confirmation after a new board
+is verified. Restart resets to the same accepted root by a genuine durable
+input commit, while new puzzle changes identity only after explicit
+replacement. No solved board edits/undo; restart is explicit local
+replay, with no rewards to duplicate. Undo history is bounded to 128
+committed edits and session-local, not restored after departure/reload.
+
+Run the optional host test with real pinned PuzzleCore JNI host libraries,
+original six checksummed AOSP API26 org/json sources and an empty scratch:
+
+```sh
+bash android/tools/host-magic-practice-smoke.sh ENGINE JSON_SOURCE_DIR HOST_JNI_LIB_DIR EMPTY_SCRATCH
+```
+
+The host tests cover both admitted bands, actual conflict/edit/clear/undo/
+restart, 3×3 terminal solve, exact record/replay, stale CAS, uncertain
+prior/post-rename and no-write failure, malformed/oversized data, changed
+locked clue, unavailable engine and strict response rejection. Host atomic
+rename is not Android AtomicFile runtime proof. Node source guards verify
+route, identity, absence of permissions and ordinary control wiring.
+API35 stub Java source compilation is not APK or device evidence.
+
+Before distributing an isolated Android development build, validate the
+complete actual unsigned APK then exercise the visible route on a supported
+signed development device: launch, both bands, compact/large text/landscape/
+wide layout, scrolling and square selection, TalkBack, actual conflict and
+solved state, clear/undo/restart/explicit replacement, rotation/Force stop/
+relaunch, and recovery after a real write interruption using isolated
+test data. Do not infer device reliability, cross-platform save parity,
+release eligibility or public availability from this scaffold.

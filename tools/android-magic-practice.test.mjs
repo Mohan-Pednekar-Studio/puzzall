@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const src='android/app/src/main/java/com/mohanpednekar/puzzall/';
+test('Puzzall Android has a separate simple launcher and no providers or permissions',()=>{
+  const manifest=read('android/app/src/main/AndroidManifest.xml'),gradle=read('android/app/build.gradle.kts');
+  assert.match(manifest,/android:allowBackup="false"/);assert.match(manifest,/android:name="\.MainActivity" android:exported="true"/);
+  assert.equal((manifest.match(/<activity /g)||[]).length,1);
+  assert.doesNotMatch(manifest,/uses-permission|<provider|<service|<receiver|pancha/i);
+  assert.match(gradle,/applicationId = "com.mohanpednekar.puzzall"/);
+  assert.match(gradle,/enginePin = "33fca131a56add37ab0338e6dc127391cb0123e8"/);
+  assert.match(gradle,/preBuild.*dependsOn\(verifyPuzzleCore\)/);
+});
+test('only actual shared input-only Magic Square mechanics and the own local record are admitted',()=>{
+  const wire=read(src+'MagicPracticeWire.java'),record=read(src+'MagicPracticeRecord.java'),store=read(src+'MagicPracticeStore.java');
+  assert.match(wire,/PuzzleMechanicsNative::handlePracticeV2/);
+  assert.doesNotMatch(wire,/PuzzleMechanicsNative::handle(?:Practice)?\b/);
+  assert.match(wire,/FAMILY="magicSquare"/);assert.match(wire,/RECIPE=2/);
+  assert.match(wire,/"beginner"\.equals\(band\)\|\|"easy"\.equals\(band\)/);
+  assert.match(wire,/StrictJson\.requireObject\(raw\)/);
+  assert.match(record,/FILE_NAME="puzzall-magic-practice-v1"/);assert.match(record,/HEADER="PUZZALL-MAGIC\/1"/);
+  assert.match(store,/Arrays\.equals\(expected\.bytes,readBounded\(\)\)/);
+  assert.match(store,/Arrays\.equals\(encoded,readBounded\(\)\)/);
+  assert.doesNotMatch(record,/panchatarka|solution|provider/i);
+});
+test('visible local board uses real controller operations and safe recovery, not hidden test controls',()=>{
+  const main=read(src+'MainActivity.java'),controller=read(src+'MagicPracticeController.java');
+  assert.match(main,/label\("Puzzall",28\)/);assert.match(main,/label\("Magic Square",24\)/);
+  assert.match(main,/button\("Lunar · Beginner",\(\)->propose\("beginner"\)\)/);
+  assert.match(main,/button\("Solar · Easy",\(\)->propose\("easy"\)\)/);
+  assert.match(main,/MagicPracticeAtomicFile\.openPrivate\(getNoBackupFilesDir\(\),wire\)/);
+  assert.match(main,/new HorizontalScrollView\(this\)/);assert.match(main,/p\.width=fixedWidth\?dp\(52\):0;p\.height=dp\(56\)/);
+  assert.match(main,/button\("Select square",this::chooseSquare\)/);assert.match(main,/visible\.canEdit\(i\)/);
+  assert.match(main,/controller\.edit\(index,value\)/);assert.match(main,/controller::undo/);
+  assert.match(main,/controller\.restart\(true\)/);assert.match(main,/controller::reload/);
+  assert.match(main,/visible\.needsReplacementConfirmation\(\)/);
+  assert.match(main,/session\.board\.conflicts\(\)/);assert.match(main,/session\.board\.solved/);
+  assert.match(controller,/committed=null;\s*try \{committed=store\.commitProgress/);
+  assert.doesNotMatch(main,/getIntent\(\)|SharedPreferences|startActivity\(|performHapticFeedback|Vibrator/);
+  assert.match(main,/setSoundEffectsEnabled\(false\);b\.setHapticFeedbackEnabled\(false\)/);
+});
