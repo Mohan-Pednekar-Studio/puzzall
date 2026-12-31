@@ -493,20 +493,20 @@ final class NavigationTourTests: XCTestCase {
         if UIDevice.current.userInterfaceIdiom == .pad {
             let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 let frame = app.windows.firstMatch.frame
-                return frame.width > frame.height && app.hasVerticalTabRail
+                return frame.width > frame.height && app.tabBars.firstMatch.exists && app.tabButton("Today").isHittable
             }, object: nil)
             XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 10), .completed)
         }
         let window = app.windows.firstMatch.frame
         if window.width >= 700 && window.width >= window.height * 1.12 {
-            XCTAssertTrue(app.hasVerticalTabRail, "Wide navigation uses the side rail")
-            for tab in ["Today", "Explore", "League"] {
+            XCTAssertTrue(app.tabBars.firstMatch.exists, "Wide navigation stays native")
+            for tab in ["Today", "Explore", "Atlas", "League"] {
                 app.openTab(tab)
                 XCTAssertTrue(app.tabButton(tab).isSelected)
                 attachScreenshot(app, "adaptive-wide-\(tab.lowercased())")
             }
         } else {
-            XCTAssertFalse(app.hasVerticalTabRail, "Compact navigation keeps native tabs")
+            XCTAssertTrue(app.tabBars.firstMatch.exists, "Compact navigation stays native")
         }
     }
 
@@ -1111,7 +1111,7 @@ final class NavigationTourTests: XCTestCase {
         let lastCell = app.descendants(matching: .any)["number-grid-cell-80"]
         XCTAssertTrue(lastCell.waitForExistence(timeout: 30))
         app.dismissFirstRules()
-        let worldsTab = app.tabButton("Explore")
+        let worldsTab = app.tabButton("Atlas")
         XCTAssertFalse(worldsTab.exists && worldsTab.isHittable, "the tabs hide during a game")
         let pad = app.buttons["number-pad-9"], undo = app.buttons["game-tool-undo"]
         XCTAssertTrue(lastCell.isHittable && pad.isHittable && undo.isHittable)
@@ -1141,11 +1141,10 @@ final class NavigationTourTests: XCTestCase {
         // screen; any pack opens its sheet with the whole level grid; the last pack scrolls into view.
         app.openTab("Atlas")
         app.scrollToTop()
-        let primary = ["Explore", "Today", "League"].map { app.tabButton($0) }
+        let primary = ["Today", "Explore", "Atlas", "League"].map { app.tabButton($0) }
         XCTAssertTrue(primary.allSatisfy { $0.exists && $0.isHittable })
         XCTAssertEqual(app.tabButton("Explore").label, "Explore")
-        XCTAssertTrue(app.buttons["atlas-explore"].isHittable)
-        XCTAssertFalse(app.buttons.matching(identifier: "tab-worlds").allElementsBoundByIndex.contains { $0.isHittable })
+        XCTAssertTrue(app.tabButton("Atlas").isHittable && app.tabButton("Atlas").isSelected)
         XCTAssertFalse(app.buttons.matching(identifier: "tab-profile").allElementsBoundByIndex.contains { $0.isHittable })
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@", "tab-", "Worlds")).firstMatch.exists)
         app.assertOnScreen(app.buttons["free-play-shelf-sudoku"], "Free Play is directly reachable")
@@ -1268,285 +1267,199 @@ final class NavigationTourTests: XCTestCase {
         attachScreenshot(app, "11-archive-by-puzzle")
     }
 
-    /// The default Classic console exposes three real destinations, its large
-    /// Today centerpiece, and selected traits at normal/large text sizes.
+    /// Native navigation is the only presentation, including large text.
     @MainActor
     func testNativeTabsKeepStableSelectionAndReachability() throws {
-        continueAfterFailure = true
+        continueAfterFailure = false
         for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
             let app = XCUIApplication.onTestDay()
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
             app.launch()
             app.waitForGameLanding()
-            XCTAssertTrue(app.tabButton("Today").waitForExistence(timeout: 10))
-            XCTAssertTrue(app.tabButton("Today").isSelected, "the app opens on Today")
-            chooseNavigationStyle("settings-nav-classic", in: app)
-            app.openTab("Today")
             let today = app.tabButton("Today"), window = app.windows.firstMatch.frame
-            if app.hasVerticalTabRail {
-                XCTAssertEqual(today.frame.midY, window.midY, accuracy: 12, "Today sits in the middle of the rail")
-                let rail = ["Explore", "Today", "League"].map { app.tabButton($0) }
-                XCTAssertTrue(rail.allSatisfy { $0.exists && $0.isHittable })
-                let positions = rail.map { $0.frame.midY }
-                XCTAssertEqual(positions, positions.sorted(), "Three primary destinations retain order on the wide rail")
-            } else {
-                let atlas = app.tabButton("Explore"), league = app.tabButton("League")
-                XCTAssertTrue([atlas, league].allSatisfy { $0.exists && $0.isHittable })
-                let positions = [atlas, today, league].map { $0.frame.midX }
-                XCTAssertTrue(positions == positions.sorted() || positions == positions.sorted(by: >),
-                              "Explore and Today precede the distinct League (mirrored for RTL)")
-                XCTAssertEqual(today.frame.midX, window.midX, accuracy: 2, "Classic keeps Today centered")
-                // Measure the actual actionable tab frames, not a decorative
-                // container. A bottom console placed midway up the page can
-                // still be hittable while covering the map and daily controls.
-                XCTAssertLessThanOrEqual(window.maxY - atlas.frame.maxY, 44,
-                                         "Classic console sits at the bottom above the home indicator")
-                XCTAssertEqual(today.frame.maxY, atlas.frame.maxY, accuracy: 2)
-                XCTAssertEqual(atlas.frame.minY - today.frame.minY, 24, accuracy: 2,
-                               "Today rises only its original dome height")
-                XCTAssertTrue(today.isHittable)
-            }
-            for name in ["Explore", "League"] {
-                let tab = app.tabButton(name)
-                XCTAssertLessThan(tab.frame.height, today.frame.height, "Classic and the wide rail retain Today’s original hierarchy")
-                XCTAssertGreaterThanOrEqual(tab.frame.width, 44, "\(name) is wide enough to press")
-                XCTAssertLessThanOrEqual(tab.frame.maxY, window.maxY, "\(name) is on screen")
-                XCTAssertTrue(tab.isHittable)
-                let copies = app.buttons.matching(identifier: tab.identifier)
-                XCTAssertEqual((0..<copies.count).filter { copies.element(boundBy: $0).isHittable }.count, 1,
-                               "Only one actual navigation control for \(name)")
-                tab.tap()
-                XCTAssertTrue(tab.isSelected, "\(name) shows it's chosen")
-                XCTAssertFalse(today.isSelected, "Today isn't")
+            app.waitForPlayable(today)
+            XCTAssertTrue(today.isSelected, "the app opens on Today")
+            let controls = ["Today", "Explore", "Atlas", "League"].map { app.tabButton($0) }
+            XCTAssertTrue(controls.allSatisfy { $0.exists && $0.isEnabled && $0.isHittable })
+            XCTAssertEqual(Set(controls.map(\.label)).count, 4)
+            XCTAssertTrue(app.tabBars.firstMatch.exists, "The actual system tab bar owns the controls")
+            let positions = controls.map { $0.frame.midX }
+            XCTAssertTrue(positions == positions.sorted() || positions == positions.sorted(by: >),
+                          "Today, Explore and Atlas precede League (mirrored for RTL)")
+            for name in ["Explore", "Atlas", "League"] {
+                let control = app.tabButton(name)
+                app.waitForPlayable(control)
+                XCTAssertTrue(window.intersects(control.frame))
+                control.tap()
+                XCTAssertTrue(control.isSelected)
+                XCTAssertFalse(today.isSelected)
                 if size.hasSuffix("XXXL") { attachScreenshot(app, "31-large-text-\(name.lowercased())") }
             }
             app.openTab("Atlas")
-            XCTAssertTrue(app.buttons["atlas-explore"].isHittable)
-            XCTAssertTrue(app.tabButton("Explore").isSelected)
             app.openTab("Profile")
             let close = app.buttons["profile-close"]
-            XCTAssertTrue(close.isHittable)
-            XCTAssertTrue(app.navigationBars["Profile"].exists)
+            app.waitForPlayable(close)
             XCTAssertFalse(today.exists && today.isHittable)
             for _ in 0..<3 { app.swipeUp() }
-            XCTAssertTrue(close.isHittable, "Profile Close stays visible while records scroll")
+            app.waitForPlayable(close)
             close.tap()
-            XCTAssertTrue(app.buttons["atlas-explore"].waitForExistence(timeout: 5))
-            XCTAssertTrue(app.tabButton("Explore").isSelected, "Avatar close returns to the exact Atlas route")
+            app.waitForPlayable(app.tabButton("Atlas"))
+            XCTAssertTrue(app.tabButton("Atlas").isSelected, "Avatar close returns to the exact Atlas route")
+            app.waitForPlayable(today)
             today.tap()
-            XCTAssertTrue(today.isSelected, "back to Today")
+            XCTAssertTrue(today.isSelected)
         }
     }
 
-    /// Exercise genuine native controls on the admitted iOS 27 simulator.
-    /// Screenshots are for the native prominent separation and not mock-ups.
+    /// Genuine native prominent separation, available only on modern OS.
     @MainActor
-    func testTrimmedNativeTabsAndLeagueHeaderNavigation() throws {
+    func testBalancedNativeTabsAndLeagueHeaderNavigation() throws {
+        continueAfterFailure = false
         guard #available(iOS 27.0, *) else { throw XCTSkip("Native prominent layout requires iOS 27") }
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication.onTestDay()
         app.launch()
         app.waitForGameLanding()
-        guard !app.hasVerticalTabRail else { throw XCTSkip("Compact native tab layout") }
-        chooseNavigationStyle("settings-nav-liquid-glass", in: app)
-        app.openTab("Today")
-        XCTAssertTrue(app.tabBars.firstMatch.exists)
-        let controls = ["Explore", "Today", "League"].map { app.tabButton($0) }
+        let controls = ["Today", "Explore", "Atlas", "League"].map { app.tabButton($0) }
         XCTAssertTrue(controls.allSatisfy { $0.exists && $0.isHittable })
-        XCTAssertEqual(Set(controls.map(\.label)).count, 3)
+        XCTAssertTrue(app.tabBars.firstMatch.exists)
         let x = controls.map { $0.frame.midX }
         XCTAssertTrue(x == x.sorted() || x == x.sorted(by: >))
-        XCTAssertFalse(app.buttons.matching(identifier: "tab-worlds").allElementsBoundByIndex.contains { $0.isHittable })
         XCTAssertFalse(app.buttons.matching(identifier: "tab-profile").allElementsBoundByIndex.contains { $0.isHittable })
-        attachScreenshot(app, "native27-trimmed-prominent-league")
+        attachScreenshot(app, "native27-balanced-prominent-league")
         app.openTab("Atlas")
-        XCTAssertTrue(app.tabButton("Explore").isSelected)
-        attachScreenshot(app, "native27-atlas-inside-explore")
+        attachScreenshot(app, "native27-atlas-selected")
+        app.openTab("Explore")
+        XCTAssertFalse(app.tabButton("Atlas").isSelected)
+        app.openTab("Atlas")
         app.openTab("Profile")
-        XCTAssertFalse(controls[1].exists && controls[1].isHittable)
-        XCTAssertTrue(app.navigationBars["Profile"].exists)
+        XCTAssertFalse(controls[0].exists && controls[0].isHittable)
         let close = app.buttons["profile-close"]
-        for _ in 0..<3 { app.swipeUp() }
-        XCTAssertTrue(close.isHittable, "Close remains in native navigation chrome")
+        app.waitForPlayable(close)
         close.tap()
-        app.waitForPlayable(app.buttons["atlas-explore"])
-        XCTAssertTrue(app.tabButton("Explore").isSelected)
+        app.waitForPlayable(app.tabButton("Atlas"))
+        XCTAssertTrue(app.tabButton("Atlas").isSelected)
         app.openTab("League")
-        XCTAssertTrue(app.tabButton("League").isSelected)
         attachScreenshot(app, "native27-prominent-league-selected")
         app.openTab("Profile")
-        app.buttons["profile-close"].tap()
+        app.waitForPlayable(close)
+        close.tap()
         XCTAssertTrue(app.tabButton("League").isSelected, "Profile returns to League")
     }
 
-    /// The native accessory opens the actual saved board from another tab. Its
-    /// close button only hides the suggestion; it cannot spend or erase progress.
+    /// The real saved board is resumed through one native accessory or inline
+    /// contextual action, on any supported OS, without charging twice.
     @MainActor
     func testNativeResumeAccessoryPreservesGame() throws {
+        continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-sample-dailies", "0", "-test-store", "-reset-test-store"]
         app.launch()
         app.waitForGameLanding()
-        XCTAssertTrue(app.tabButton("Today").waitForExistence(timeout: 10))
-        guard #available(iOS 26.1, *), !app.hasVerticalTabRail else {
-            throw XCTSkip("Native bottom accessory is available in compact layouts on iOS 26.1+")
-        }
-        chooseNavigationStyle("settings-nav-classic", in: app)
         app.openTab("Today")
         let resume = app.buttons["today-continue"]
         XCTAssertFalse(resume.exists, "No filler accessory before a puzzle is played")
         let daily = app.buttons["daily-sudoku"]
-        XCTAssertTrue(daily.waitForExistence(timeout: 10) && daily.isHittable)
+        app.waitForPlayable(daily)
         daily.tap()
         XCTAssertTrue(app.buttons["number-pad-9"].waitForExistence(timeout: 30))
         app.dismissFirstRules()
         let edited = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'number-grid-cell-' AND label CONTAINS ', empty'")).firstMatch
-        XCTAssertTrue(edited.waitForExistence(timeout: 10))
-        let editedID = edited.identifier
-        let beforeEntry = edited.label
+        app.waitForPlayable(edited)
+        let editedID = edited.identifier, beforeEntry = edited.label
         app.enterOneNumber()
         let enteredCell = app.descendants(matching: .any)[editedID]
         let savedEntry = enteredCell.label
         XCTAssertNotEqual(savedEntry, beforeEntry)
         app.goBack()
-        XCTAssertTrue(resume.waitForExistence(timeout: 10) && resume.isHittable)
+        app.waitForPlayable(resume)
         let bank = app.descendants(matching: .any)["token-bank"]
         XCTAssertTrue(bank.waitForExistence(timeout: 5))
         let balance = bank.label
         XCTAssertTrue(balance.contains("9 of 10"))
         app.openTab("Atlas")
-        XCTAssertTrue(resume.waitForExistence(timeout: 5) && resume.isHittable)
-        XCTAssertEqual(app.buttons.matching(identifier: "today-continue").count, 1)
+        app.waitForPlayable(resume)
+        XCTAssertEqual(app.buttons.matching(identifier: "today-continue").allElementsBoundByIndex.filter(\.isHittable).count, 1)
         XCTAssertEqual(bank.label, balance)
-        let classicToday = app.tabButton("Today")
-        let classicAtlas = app.tabButton("Explore")
-        let window = app.windows.firstMatch.frame
-        XCTAssertTrue(classicAtlas.isHittable && classicToday.isHittable)
-        XCTAssertLessThanOrEqual(window.maxY - classicAtlas.frame.maxY, 44,
-                                 "Classic stays at the bottom with Continue")
-        XCTAssertEqual(classicToday.frame.maxY, classicAtlas.frame.maxY, accuracy: 2)
-        XCTAssertLessThanOrEqual(resume.frame.maxY, classicToday.frame.minY + 1,
-                                 "Continue sits above the actual dome")
-        XCTAssertLessThanOrEqual(classicToday.frame.minY - resume.frame.maxY, 16,
-                                 "Continue is adjacent to Classic, not floating in the page")
-        XCTAssertGreaterThan(resume.frame.minY, window.minY + window.height * 0.65)
-        attachScreenshot(app, "classic-tab-resume-accessory")
+        let atlas = app.tabButton("Atlas")
+        app.waitForPlayable(atlas)
+        XCTAssertTrue(app.tabBars.firstMatch.exists)
+        XCTAssertFalse(resume.frame.intersects(atlas.frame), "The contextual action does not cover navigation")
+        attachScreenshot(app, "native-tab-resume-accessory")
+        app.openTab("Profile")
+        XCTAssertFalse(resume.exists && resume.isHittable)
+        app.openTab("Atlas")
+        app.waitForPlayable(resume)
         resume.tap()
         let paused = app.buttons["Resume"].firstMatch
-        XCTAssertTrue(paused.waitForExistence(timeout: 30) && paused.isHittable)
-        XCTAssertFalse(app.tabButton("Explore").exists && app.tabButton("Explore").isHittable)
+        app.waitForPlayable(paused, timeout: 30)
+        XCTAssertFalse(atlas.exists && atlas.isHittable)
+        XCTAssertFalse(resume.exists && resume.isHittable)
         paused.tap()
-        XCTAssertTrue(enteredCell.waitForExistence(timeout: 10))
-        XCTAssertEqual(enteredCell.label, savedEntry, "Classic opens the actual saved board")
+        app.waitForPlayable(enteredCell)
+        XCTAssertEqual(enteredCell.label, savedEntry)
         app.goBack()
-        XCTAssertTrue(app.tabButton("Explore").isSelected)
-        XCTAssertEqual(bank.label, balance)
-        // Change only the presentation through the real Settings page while
-        // a saved, paid puzzle exists; the page and selected Profile survive.
-        chooseNavigationStyle("settings-nav-liquid-glass", in: app)
-        XCTAssertTrue(app.buttons["profile-close"].exists)
-        XCTAssertFalse(resume.exists && resume.isHittable, "Profile has no root navigation accessory")
-        app.openTab("Atlas")
-        XCTAssertTrue(resume.waitForExistence(timeout: 5) && resume.isHittable)
-        let atlas = app.tabButton("Explore")
-        XCTAssertEqual(bank.label, balance)
-        XCTAssertTrue(app.tabBars.firstMatch.exists, "Liquid Glass uses actual native tabs")
-        XCTAssertTrue(atlas.isHittable)
-        XCTAssertLessThanOrEqual(window.maxY - atlas.frame.maxY, 88,
-                                 "Native tabs also stay in the bottom region")
-        XCTAssertGreaterThan(resume.frame.minY, window.minY + window.height * 0.65)
-        XCTAssertLessThanOrEqual(resume.frame.maxY, atlas.frame.minY + 1,
-                                 "Native Continue does not cover an actionable tab")
-        attachScreenshot(app, "native-tab-resume-accessory")
-        resume.tap()
-        XCTAssertTrue(paused.waitForExistence(timeout: 30) && paused.isHittable)
-        XCTAssertFalse(atlas.exists && atlas.isHittable, "The game hides native tabs")
-        XCTAssertFalse(resume.exists && resume.isHittable, "The playing board has no accessory")
-        paused.tap()
-        XCTAssertTrue(enteredCell.waitForExistence(timeout: 10))
-        XCTAssertEqual(enteredCell.label, savedEntry, "Liquid Glass resumes the same entered cell after switching")
-        app.goBack()
-        XCTAssertTrue(atlas.waitForExistence(timeout: 10) && atlas.isSelected)
+        app.waitForPlayable(atlas)
+        XCTAssertTrue(atlas.isSelected)
         XCTAssertEqual(bank.label, balance, "Resume does not spend a second Photon")
-        XCTAssertTrue(resume.waitForExistence(timeout: 5) && resume.isHittable)
-        app.buttons["today-continue-hide"].tap()
+        app.waitForPlayable(resume)
+        let hide = app.buttons["today-continue-hide"]
+        app.waitForPlayable(hide)
+        hide.tap()
         XCTAssertTrue(resume.waitForNonExistence(timeout: 5))
         app.openTab("Today")
-        XCTAssertTrue(daily.waitForExistence(timeout: 5) && daily.isHittable)
+        app.waitForPlayable(daily)
         daily.tap()
-        XCTAssertTrue(paused.waitForExistence(timeout: 30) && paused.isHittable, "Hiding the accessory leaves the saved game intact")
+        app.waitForPlayable(paused, timeout: 30)
         app.goBack()
-        chooseNavigationStyle("settings-nav-classic", in: app)
-        XCTAssertEqual(bank.label, balance, "Style changes do not mutate the saved game balance")
+        XCTAssertEqual(bank.label, balance)
     }
 
     @MainActor
-    func testDiscoveryAccessoryRoutesToTheRealFrontierInBothStyles() throws {
+    func testDiscoveryAccessoryRoutesToTheRealFrontier() throws {
+        continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-discovery-preview", "-sample-world-mastery", "-isolated-ui-test-profile",
                                 UUID().uuidString, "-test-store", "-reset-test-store"]
         app.launch()
         app.waitForGameLanding()
-        guard #available(iOS 26.1, *), !app.hasVerticalTabRail else {
-            throw XCTSkip("Both compact navigation presentations are tested on iOS 26.1+")
-        }
-        for style in ["settings-nav-classic", "settings-nav-liquid-glass"] {
-            chooseNavigationStyle(style, in: app)
-            app.openTab("Atlas")
-            let cue = app.buttons["nav-odyssey-discovery"]
-            XCTAssertTrue(cue.waitForExistence(timeout: 10) && cue.isHittable)
-            XCTAssertEqual(app.buttons.matching(identifier: cue.identifier).count, 1)
-            XCTAssertLessThanOrEqual(cue.frame.maxY, app.tabButton("Explore").frame.minY + 2)
-            cue.tap()
-            XCTAssertTrue(app.descendants(matching: .any)["frontier-progress"].waitForExistence(timeout: 10))
-            XCTAssertFalse(cue.exists && cue.isHittable, "No duplicate cue on its destination")
-            XCTAssertTrue(app.buttons["frontier-explore-takuzu"].waitForExistence(timeout: 10))
-        }
+        app.openTab("Atlas")
+        let cue = app.buttons["nav-odyssey-discovery"]
+        app.waitForPlayable(cue)
+        XCTAssertEqual(app.buttons.matching(identifier: cue.identifier).allElementsBoundByIndex.filter(\.isHittable).count, 1)
+        XCTAssertFalse(cue.frame.intersects(app.tabButton("Atlas").frame))
+        cue.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["frontier-progress"].waitForExistence(timeout: 10))
+        XCTAssertFalse(cue.exists && cue.isHittable)
+        XCTAssertTrue(app.buttons["frontier-explore-takuzu"].waitForExistence(timeout: 10))
     }
 
     @MainActor
-    private func chooseNavigationStyle(_ id: String, in app: XCUIApplication) {
-        if !app.buttons["profile-close"].exists { app.openTab("Profile") }
-        let settings = app.buttons["profile-settings"]
-        // Explicitly enter Settings via the actual Profile control.
-        app.assertReachable(settings, "profile settings")
-        settings.tap()
-        let choice = app.buttons[id]
-        app.assertReachable(choice, "navigation style")
-        choice.tap()
-        XCTAssertTrue(choice.isSelected)
-        XCTAssertTrue(app.navigationBars["Settings"].exists, "Changing style leaves the Settings route in place")
-        app.goBack()
-        XCTAssertTrue(app.buttons["profile-close"].exists, "Changing style keeps Profile open")
-    }
-
-    @MainActor
-    func testNavigationStylePreferencePersists() throws {
-        guard #available(iOS 26.0, *) else { throw XCTSkip("Liquid Glass requires iOS 26") }
+    func testSettingsNoLongerOfferNavigationStyle() throws {
+        continueAfterFailure = false
         let app = XCUIApplication.onTestDay()
         app.launch()
         app.waitForGameLanding()
-        XCTAssertTrue(app.tabButton("Today").waitForExistence(timeout: 10))
-        chooseNavigationStyle("settings-nav-liquid-glass", in: app)
+        app.openTab("Profile")
+        let settings = app.buttons["profile-settings"]
+        app.waitForPlayable(settings)
+        settings.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        for _ in 0..<5 {
+            XCTAssertFalse(app.buttons["settings-nav-classic"].exists)
+            XCTAssertFalse(app.buttons["settings-nav-liquid-glass"].exists)
+            app.swipeUp()
+        }
+        app.goBack()
+        app.openTab("Today")
         app.terminate()
         app.launch()
         app.waitForGameLanding()
-        XCTAssertTrue(app.tabButton("Today").waitForExistence(timeout: 10))
-        app.openTab("Profile")
-        app.buttons["profile-settings"].tap()
-        let persisted = app.buttons["settings-nav-liquid-glass"]
-        app.assertReachable(persisted, "persisted navigation style")
-        XCTAssertTrue(persisted.isSelected, "Nondefault preference persists across launch")
-        let classic = app.buttons["settings-nav-classic"]
-        app.assertReachable(classic, "Classic navigation")
-        classic.tap()
-        XCTAssertTrue(classic.isSelected)
-        XCTAssertTrue(app.navigationBars["Settings"].exists)
-        app.goBack()
-        XCTAssertTrue(app.buttons["profile-close"].exists)
+        app.waitForPlayable(app.tabButton("Today"))
+        XCTAssertTrue(app.tabBars.firstMatch.exists)
     }
 
     /// The five dailies stay balanced, and on one screen, however far along the player is.

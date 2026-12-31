@@ -114,9 +114,7 @@ struct ExpeditionView: View {
         .safeAreaInset(edge: .top, spacing: 0) { header }
         .safeAreaInset(edge: .trailing, spacing: 0) {
             if navigation.isSide, let selected {
-                let panes = AdaptiveDisplayLayout.paneWidths(width: Double(viewportWidth > 0 ? viewportWidth : 700),
-                                                             rail: Double(navigation.railWidth),
-                                                             railOnLeading: navigation == .leading)
+                let panes = AdaptiveDisplayLayout.paneWidths(width: Double(viewportWidth > 0 ? viewportWidth : 700))
                 // Keep the map interactive. Long planet details scroll in
                 // their own area rather than hiding the map or other controls.
                 ScrollView {
@@ -222,16 +220,8 @@ struct ExpeditionView: View {
                     if !shoulderHUD { TokenStatus() }
                 }
             }
-            HStack(spacing: 8) {
-                Button(action: openAtlas) {
-                    Label("Atlas", systemImage: "globe.asia.australia.fill")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Theme.panel, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("explore-atlas")
-                RootHeaderButton.profile(openProfile)
-            }
+            RootHeaderButton.profile(openProfile)
+                .frame(maxWidth: .infinity, alignment: .trailing)
             if store.discoveryEnabled {
                 // Opening the frontier is navigation: no haptic.
                 Button { selected = nil; showJourneyMap = false } label: {
