@@ -808,7 +808,7 @@ final class GameModel: SaveWriter {
             selected = cell
             let value: Int? = s.entries[cell] == brush ? nil : brush
             apply(&s, cell: cell) { $0.setRegion(of: cell, to: value) }
-        case .queens, .lightUp, .loneNumbers:
+        case .queens, .lightUp, .loneNumbers, .mineLogic:
             selected = cell
             // Empty → queen, bulb or shade → cross or circle → empty.
             apply(&s, cell: cell) { $0.cycle(cell, order: [nil, 1, 0]) }
@@ -1212,7 +1212,7 @@ final class GameModel: SaveWriter {
 
     /// Boards where a tap steps a cell through its values, the first of them 1.
     private static func cycles(_ kind: PuzzleKind) -> Bool {
-        [.takuzu, .queens, .lightUp, .loneNumbers].contains(kind)
+        [.takuzu, .queens, .lightUp, .loneNumbers, .mineLogic].contains(kind)
     }
 
     /// Any change to the board before then cancels it (see `commit`), and so does pausing or
@@ -1237,7 +1237,7 @@ final class GameModel: SaveWriter {
             events = [touch]
         } else if value == nil {
             events = [.clear]
-        } else if [.nonogram, .queens, .lightUp, .loneNumbers].contains(after.puzzle.kind) && value == 0 {
+        } else if [.nonogram, .queens, .lightUp, .loneNumbers, .mineLogic].contains(after.puzzle.kind) && value == 0 {
             events = [.mark] // A cross or a circle is an annotation, not a fill.
         } else {
             events = [.place]

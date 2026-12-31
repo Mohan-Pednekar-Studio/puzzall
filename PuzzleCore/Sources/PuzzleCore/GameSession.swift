@@ -335,7 +335,7 @@ public struct GameSession: Codable, Hashable, Sendable {
     }
 
     func cellIsCorrect(_ cell: Int) -> Bool {
-        if [.nonogram, .maze, .queens, .lightUp, .loneNumbers].contains(puzzle.kind) {
+        if [.nonogram, .maze, .queens, .lightUp, .loneNumbers, .mineLogic].contains(puzzle.kind) {
             // Crossed (nonogram, queens, light up), kept (lone numbers), blank and off-path all mean "empty".
             return (entries[cell] == 1) == (puzzle.solution[cell] == 1)
         }
@@ -472,7 +472,7 @@ public struct GameSession: Codable, Hashable, Sendable {
     /// Crosses and circles are annotations, like pencil notes: changing them adds no time.
     private func isEntry(_ value: Int?) -> Bool {
         guard let value else { return false }
-        return value != 0 || ![.nonogram, .queens, .lightUp, .loneNumbers].contains(puzzle.kind)
+        return value != 0 || ![.nonogram, .queens, .lightUp, .loneNumbers, .mineLogic].contains(puzzle.kind)
     }
 
     private func takesBackEarlier(_ cell: Int, becoming value: Int?) -> Bool {
@@ -498,7 +498,7 @@ public struct GameSession: Codable, Hashable, Sendable {
                 lastEntryCells = (lastEntryCells ?? []).union([cell])
                 return
             }
-            if entries[cell] == nil && [.queens, .lightUp, .loneNumbers].contains(puzzle.kind) {
+            if entries[cell] == nil && [.queens, .lightUp, .loneNumbers, .mineLogic].contains(puzzle.kind) {
                 entryBeforeLast = lastEntryCells ?? []
             }
             lastEntryCells = [cell]
