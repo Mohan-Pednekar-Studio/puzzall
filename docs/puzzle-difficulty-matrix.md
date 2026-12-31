@@ -53,3 +53,5 @@ This is the separate calibrated input-only PuzzleCore Android development
 boundary, not iOS/web seed or save parity. All other families/bands remain
 unrouted. The native catalogue matrix above is unchanged; Android device
 proof and a full public Android profile remain pending.
+
+Android local Latin Square source retains the existing two calibrated Lunar/Beginner and Solar/Easy bands, genuine 5–8 grid geometry, and remains pending the protected neutral V2 consumer repin and actual Android device proof.

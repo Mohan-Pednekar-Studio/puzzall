@@ -60,8 +60,8 @@ test('Knight’s Tour is separate, bounded and follows the actual neutral four-b
  assert.match(family,/KNIGHT\("knightsTour","PUZZALL-KNIGHT\/1","puzzall-knight-practice-v1",320\)/);
  assert.match(family,/this==KNIGHT&&\("medium"\.equals\(band\)\|\|"hard"\.equals\(band\)\)/);
  assert.match(family,/this==KNIGHT\?count==25\|\|count==36/);
- assert.match(wire,/else if\(knight\)keys\(b,"size","symbols","givens","conflicts","solved"\)/);
- assert.match(wire,/sudoku\?9:knight\?5:3,sudoku\?9:knight\?6:5/);
+ assert.match(wire,/else if\(knight\|\|latin\)keys\(b,"size","symbols","givens","conflicts","solved"\)/);
+ assert.match(wire,/sudoku\?9:knight\|\|latin\?5:3,sudoku\?9:knight\?6:latin\?8:5/);
  assert.match(record,/family\.maxSymbol\(entries\.length\)/);
  assert.match(main,/button\(name\(NumericPracticeFamily\.KNIGHT\),\(\)->open\(NumericPracticeFamily\.KNIGHT\)\)/);
  assert.match(main,/button\("Galactic · Hard",\(\)->propose\("hard"\)\)/);
@@ -69,4 +69,20 @@ test('Knight’s Tour is separate, bounded and follows the actual neutral four-b
  assert.match(main,/Used/);
  assert.match(main,/already placed/);
  assert.match(main,/boardSize\+" × "\+boardSize/);
+});
+
+test('Latin Square uses only the existing two calibrated bands and true 5–8 row/column geometry',()=>{
+ const main=read(src+'MainActivity.java'),wire=read(src+'NumericPracticeWire.java'),family=read(src+'NumericPracticeFamily.java'),record=read(src+'NumericPracticeRecord.java');
+ assert.match(family,/LATIN\("latinSquare","PUZZALL-LATIN\/1","puzzall-latin-practice-v1",320\)/);
+ assert.match(family,/this==LATIN\?count==25\|\|count==36\|\|count==49\|\|count==64/);
+ assert.match(family,/if\(count==25\)return 5;if\(count==36\)return 6;if\(count==49\)return 7;if\(count==64\)return 8/);
+ assert.match(wire,/else if\(knight\|\|latin\)keys\(b,"size","symbols","givens","conflicts","solved"\)/);
+ assert.match(wire,/if\(latin\)for\(int i=0;i<max;i\+\+\)if\(symbols\[i\]!=i\+1\)/);
+ assert.match(record,/family\.maxSymbol\(entries\.length\)/);
+ assert.match(main,/button\(name\(NumericPracticeFamily\.LATIN\),\(\)->open\(NumericPracticeFamily\.LATIN\)\)/);
+ assert.match(main,/setScrollbarFadingEnabled\(family!=NumericPracticeFamily\.LATIN\)/);
+ assert.match(main,/boardHint\.setVisibility\(hasBoard&&family==NumericPracticeFamily\.LATIN\?View\.VISIBLE:View\.GONE\)/);
+ assert.match(main,/keyCount=model\.symbols\(\)\.length/);
+ assert.match(main,/p\.width=fixedWidth\?dp\(52\):0;p\.height=dp\(56\)/);
+ assert.match(main,/Latin Square|Fill every row and column/);
 });

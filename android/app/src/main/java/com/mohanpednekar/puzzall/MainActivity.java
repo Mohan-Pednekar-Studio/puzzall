@@ -22,10 +22,10 @@ public final class MainActivity extends Activity {
     private NumericPracticeController controller;
     private NumericPracticeController.ViewState visible;
     private Button[] cells=new Button[0],numbers=new Button[0];
-    private Button lunar,solar,stellar,galactic,magic,sudoku,knight,clear,undo,restart,reload,chooseSquare;
+    private Button lunar,solar,stellar,galactic,magic,sudoku,knight,latin,clear,undo,restart,reload,chooseSquare;
     private GridLayout board,keypad;
     private HorizontalScrollView boardScroll;
-    private TextView status,target,selection,familyTitle;
+    private TextView status,target,selection,familyTitle,boardHint;
     private NumericPracticeFamily family=NumericPracticeFamily.MAGIC;
     private boolean busy;
     private int selected=-1,boardSize;
@@ -42,7 +42,11 @@ public final class MainActivity extends Activity {
         sudoku=button(name(NumericPracticeFamily.SUDOKU),()->open(NumericPracticeFamily.SUDOKU));
         families.addView(magic,new LinearLayout.LayoutParams(0,-2,1f));
         families.addView(sudoku,new LinearLayout.LayoutParams(0,-2,1f));page.addView(families);
-        knight=button(name(NumericPracticeFamily.KNIGHT),()->open(NumericPracticeFamily.KNIGHT));page.addView(knight);
+        LinearLayout moreFamilies=new LinearLayout(this);
+        knight=button(name(NumericPracticeFamily.KNIGHT),()->open(NumericPracticeFamily.KNIGHT));
+        latin=button(name(NumericPracticeFamily.LATIN),()->open(NumericPracticeFamily.LATIN));
+        moreFamilies.addView(knight,new LinearLayout.LayoutParams(0,-2,1f));
+        moreFamilies.addView(latin,new LinearLayout.LayoutParams(0,-2,1f));page.addView(moreFamilies);
         familyTitle=label("",24);page.addView(familyTitle);
         page.addView(label("Local solo practice",14));
         page.addView(button("How to play",this::rules));
@@ -62,6 +66,8 @@ public final class MainActivity extends Activity {
         holder.addView(board,new android.widget.FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
         boardScroll.addView(holder,new android.widget.FrameLayout.LayoutParams(-2,-2));
         page.addView(boardScroll,new LinearLayout.LayoutParams(-1,-2));
+        boardHint=label("Swipe the board sideways if needed, or select any editable square below.",14);
+        boardHint.setVisibility(View.GONE);page.addView(boardHint);
         selection=label("",16);selection.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);page.addView(selection);
         chooseSquare=button("Select square",this::chooseSquare);page.addView(chooseSquare);
         keypad=new GridLayout(this);page.addView(keypad,new LinearLayout.LayoutParams(-1,-2));
@@ -73,6 +79,7 @@ public final class MainActivity extends Activity {
         NumericPracticeFamily initial=NumericPracticeFamily.MAGIC;
         if(state!=null&&"SUDOKU".equals(state.getString("practiceFamily")))initial=NumericPracticeFamily.SUDOKU;
         else if(state!=null&&"KNIGHT".equals(state.getString("practiceFamily")))initial=NumericPracticeFamily.KNIGHT;
+        else if(state!=null&&"LATIN".equals(state.getString("practiceFamily")))initial=NumericPracticeFamily.LATIN;
         open(initial);
     }
     @Override protected void onSaveInstanceState(Bundle state){
@@ -85,7 +92,12 @@ public final class MainActivity extends Activity {
     private void open(NumericPracticeFamily next){
         if(busy||(controller!=null&&family==next))return;
         family=next;familyTitle.setText(name(family));boardSize=0;board.removeAllViews();keypad.removeAllViews();
-        boardScroll.scrollTo(0,0);selected=-1;visible=null;
+        boardScroll.scrollTo(0,0);
+        // Keep the actual horizontal scrollbar visible when a Latin board
+        // extends past the viewport. No miniature, clipped touch targets or
+        // alternate hidden board are introduced.
+        boardScroll.setScrollbarFadingEnabled(family!=NumericPracticeFamily.LATIN);
+        selected=-1;visible=null;
         NumericPracticeWire wire=new NumericPracticeWire(family);
         controller=new NumericPracticeController(wire,NumericPracticeAtomicFile.openPrivate(getNoBackupFilesDir(),wire));
         restore();
@@ -106,6 +118,8 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("How to play")
             .setMessage(family==NumericPracticeFamily.SUDOKU?
                 "Fill each row, column and 3×3 box with the numbers 1 through 9 exactly once. Scroll across the board if needed, or use Select square. Select a square, then a number. Clues cannot be changed. A marked cell means a rule conflict, not a comparison with a hidden answer.":
+                family==NumericPracticeFamily.LATIN?
+                "Fill every row and column with the numbers 1 through the board size exactly once. Scroll across the board if needed, or use Select square. Select a square, then a number. Clues stay fixed. Marked cells are actual row or column conflicts, not comparisons with a hidden answer.":
                 family==NumericPracticeFamily.KNIGHT?
                 "Fill the board with every number once. Consecutive numbers must be a knight’s move apart: two squares in one direction and one perpendicular. Select a square, then a number. Already placed numbers are marked Used; locked clues stay fixed. A marked cell means a rule conflict, not a comparison with a hidden answer.":
                 "Fill the empty squares using every number once. Each row, column and both long diagonals must sum to the displayed target. Select a square, then a number. Clues cannot be changed. A marked cell means a rule conflict, not a comparison with a hidden answer.")
@@ -227,6 +241,8 @@ public final class MainActivity extends Activity {
         magic.setEnabled(!busy&&family!=NumericPracticeFamily.MAGIC);sudoku.setEnabled(!busy&&family!=NumericPracticeFamily.SUDOKU);
         magic.setSelected(family==NumericPracticeFamily.MAGIC);sudoku.setSelected(family==NumericPracticeFamily.SUDOKU);
         knight.setEnabled(!busy&&family!=NumericPracticeFamily.KNIGHT);knight.setSelected(family==NumericPracticeFamily.KNIGHT);
+        latin.setEnabled(!busy&&family!=NumericPracticeFamily.LATIN);latin.setSelected(family==NumericPracticeFamily.LATIN);
+        latin.setContentDescription(name(NumericPracticeFamily.LATIN)+(family==NumericPracticeFamily.LATIN?", selected":""));
         knight.setContentDescription(name(NumericPracticeFamily.KNIGHT)+(family==NumericPracticeFamily.KNIGHT?", selected":""));
         magic.setContentDescription("Magic Square"+(family==NumericPracticeFamily.MAGIC?", selected":""));
         sudoku.setContentDescription(name(NumericPracticeFamily.SUDOKU)+(family==NumericPracticeFamily.SUDOKU?", selected":""));
@@ -234,6 +250,7 @@ public final class MainActivity extends Activity {
         reload.setEnabled(!busy);
         boolean hasBoard=visible!=null&&visible.session!=null;
         boardScroll.setVisibility(hasBoard?View.VISIBLE:View.GONE);keypad.setVisibility(hasBoard?View.VISIBLE:View.GONE);
+        boardHint.setVisibility(hasBoard&&family==NumericPracticeFamily.LATIN?View.VISIBLE:View.GONE);
         target.setVisibility(hasBoard?View.VISIBLE:View.GONE);selection.setVisibility(hasBoard?View.VISIBLE:View.GONE);chooseSquare.setVisibility(hasBoard?View.VISIBLE:View.GONE);
         clear.setVisibility(hasBoard?View.VISIBLE:View.GONE);undo.setVisibility(hasBoard?View.VISIBLE:View.GONE);
         restart.setVisibility(hasBoard?View.VISIBLE:View.GONE);

@@ -4,7 +4,7 @@ This independent Android development subset is not the public Puzzall app
 or its 23-family catalogue. The visible family picker opens Magic Square
 (Lunar/Beginner and Solar/Easy) and classic 9×9 Sudoku (Lunar/Beginner,
 Solar/Easy and Stellar/Medium) and Knight’s Tour (Lunar/Beginner,
-Solar/Easy, Stellar/Medium and Galactic/Hard). All nine family/band routes use actual
+Solar/Easy, Stellar/Medium and Galactic/Hard). These nine existing family/band routes use actual
 calibrated neutral input-only V2 practice, not progression unlocks. Existing
 clearance applies, including Number Place on devices set to Japan. The current Puzzall native
 and web catalogue, identities, public release profile, and saves are
@@ -13,6 +13,11 @@ competitive actions or provider credentials exist here. No notes or full
 profile parity are claimed. No legacy answer-bearing API, Expert Knight’s Tour, jigsaw Sudoku, tiny Watch Sudoku or
 unqualified fourth/fifth Sudoku band is admitted.
 
+Latin Square consumer source is staged for two additional calibrated routes
+(Lunar/Beginner and Solar/Easy). It must not ship on the old engine pin:
+the protected Latin Square V2 engine change and exact consumer repin are
+separate merge gates. No legacy or fixture fallback is permitted.
+
 The app-owned namespace and application ID are `com.mohanpednekar.puzzall`,
 consistent with the current owner prefix; not a Play Store registration.
 Branding is English Puzzall and a dark native practice surface. The board
@@ -20,7 +25,10 @@ uses actual engine geometry (3×3–5×5 Magic, 9×9 Sudoku, 5×5–6×6 Knight)
 a horizontally scrollable surface with four-column Magic or three-column
 nine-digit Sudoku keypad. Knight’s Tour has the real 25/36-number keypad,
 marks already placed numbers as Used (visually and spoken), and uses the
-shared editable-square chooser and genuine rule conflicts. Actual Sudoku box boundaries have wider gaps and
+shared editable-square chooser and genuine rule conflicts. Latin Square uses
+the actual 5×5 to 8×8 board, 5–8-symbol keypad, visible horizontal scrollbar
+and editable-square chooser; the rule is exactly one of each symbol per row
+and column. Actual Sudoku box boundaries have wider gaps and
 spoken box labels. Normal
 Select square offers named editable alternatives for accessibility.
 Visible Magic target, filled count, clue/selection/conflict markers, rule
@@ -96,7 +104,8 @@ Normal development signing remains local and separate.
 Independent private no-backup atomic files are `puzzall-magic-practice-v1`
 (256-byte bound, `PUZZALL-MAGIC/1`, unchanged original bytes) and
 `puzzall-sudoku-practice-v1` (320-byte bound, `PUZZALL-SUDOKU/1`), and
-`puzzall-knight-practice-v1` (320-byte bound, `PUZZALL-KNIGHT/1`). Each stores
+`puzzall-knight-practice-v1` (320-byte bound, `PUZZALL-KNIGHT/1`), and
+staged Latin file `puzzall-latin-practice-v1` (320-byte bound, `PUZZALL-LATIN/1`). Each stores
 its family, recipe, band, accepted unsigned decimal seed and exact numeric
 entry vector; family switching reopens only the selected file. SHA-256
 detects accidental corruption, not deliberate tampering. No iOS/web or
@@ -131,6 +140,15 @@ locked clue, unavailable engine and strict response rejection. Host atomic
 rename is not Android AtomicFile runtime proof. Node source guards verify
 route, identity, absence of permissions and ordinary control wiring.
 API35 stub Java source compilation is not APK or device evidence.
+
+The new `LatinPracticeHostSmoke` is tested explicitly against the exact
+temporary neutral Latin candidate before its protected merge. Actual roots
+1, 9 and 42 (Beginner) and 42 (Easy) cover 5×5, 6×6, 7×7 and 8×8
+respectively, including an advanced accepted seed. The witness checks genuine
+row/column conflicts, highest palette value, terminal completion, durable
+replay, restart/undo, recovery and untouched records of the other three
+families. Wire the new witness into the pinned host runner only when the
+protected engine commit is repinned.
 
 Before distributing an isolated Android development build, validate the
 complete actual unsigned APK then exercise the visible route on a supported
