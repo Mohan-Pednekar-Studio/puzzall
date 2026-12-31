@@ -34,7 +34,7 @@ const planetArt={
  skyscrapers:['#8fa3fa','#ffbd80','▥','Skyline Station'],kropki:['#ebebf5','#9999b3','◉','The Dotted Rings'],
  jigsawSudoku:['#fa859e','#85dbcc','✚','The Jigsaw Nebula'],sumCages:['#fad65c','#db7af0','⊞','The Cage Cluster'],
  cageMath:['#75e68f','#ff9e5c','±','The Arithmetic Moons'],lightUp:['#ffdb5c','#66669e','☀','The Lantern Belt'],
- loneNumbers:['#80ccfa','#f08fb3','⠿','The Lone Stars'],slidingTiles:['#66d9d1','#4d99db','▦','The Sliding Mosaic']
+ loneNumbers:['#80ccfa','#f08fb3','⠿','The Lone Stars'],slidingTiles:['#66d9d1','#4d99db','▦','The Sliding Mosaic'],mineLogic:['#ff8f7a','#6b3b52','✱','The Buried Field']
 }
 const art=(id)=>planetArt[id]??['#9e92cd','#686290','✦','']
 const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=text;return el}

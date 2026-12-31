@@ -19,6 +19,7 @@
 | Magic Square | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | Map Colouring | ✓ | ✓ | — | — | — | — |
 | Maze | ✓ | ✓ | — | — | — | — |
+| Mine Logic³ | ✓ | ✓ | — | — | — | — |
 | Nonogram | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Peg Solitaire | ✓ | ✓ | ✓ | — | — | — |
 | Shape Fit | — | ✓ | ✓ | — | — | — |
@@ -30,11 +31,13 @@
 | Sum Cages | ✓ | ✓ | ✓ | ✓ | — | — |
 | Tower of Hanoi | ✓ | ✓ | — | — | — | — |
 | Water Jugs | ✓ | ✓ | — | — | — | — |
-| **Families supported** | 21 | 23 | 16 | 9 | 5 | 1 |
+| **Families supported** | 22 | 24 | 16 | 9 | 5 | 1 |
 
 ¹ Singular is currently qualified only for Nonogram, generated procedurally with a deeper proof certificate. It is not part of the ordinary five-level catalogue. The V5 League preview remains isolated/internal.
 
 ² Sliding Tiles is currently internal solo-only; it does not enter Today or League. Ordinary band counts include it.
+
+³ Mine Logic is internal solo-only, like Sliding Tiles; its deeper generator tiers are not offered until they are calibrated. Ordinary band counts include it.
 
 **Maintenance rule:** This table must mirror [CalibratedPuzzleGenerator.swift](../PuzzleCore/Sources/PuzzleCore/CalibratedPuzzleGenerator.swift) and [CalibratedSingularGenerator.swift](../PuzzleCore/Sources/PuzzleCore/CalibratedSingularGenerator.swift). Update this document in the same change that adds, removes, or requalifies a puzzle family or difficulty band. Never infer support from nominal legacy difficulty labels. A family needs at least two genuine bands unless an exceptional one-band case is documented and approved. Purely documentary edits must not cause a game build.
 

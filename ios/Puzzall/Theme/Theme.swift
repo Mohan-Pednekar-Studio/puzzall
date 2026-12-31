@@ -46,6 +46,7 @@ extension PuzzleKind {
         case .lightUp: Color(red: 0.40, green: 0.40, blue: 0.62)
         case .loneNumbers: Color(red: 0.94, green: 0.56, blue: 0.70)
         case .slidingTiles: Color(red: 0.30, green: 0.60, blue: 0.86)
+        case .mineLogic: Color(red: 0.78, green: 0.38, blue: 0.34)
         }
     }
 
@@ -75,6 +76,7 @@ extension PuzzleKind {
         case .lightUp: "The Lantern Belt"
         case .loneNumbers: "The Lone Stars"
         case .slidingTiles: "The Sliding Mosaic"
+        case .mineLogic: "The Buried Field"
         }
     }
 }

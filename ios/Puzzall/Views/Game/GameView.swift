@@ -812,6 +812,18 @@ struct GameView: View {
                 .padding(.vertical, 12)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Tap a square to cycle between queen, cross and empty")
+            case .mineLogic:
+                HStack(spacing: 18) {
+                    Label("Mine", systemImage: "circle.hexagongrid.fill").foregroundStyle(MineLogicBoard.mineColor)
+                    Image(systemName: "arrow.right").foregroundStyle(.white.opacity(0.4))
+                    Label("Cross", systemImage: "xmark").foregroundStyle(.white.opacity(0.6))
+                    Image(systemName: "arrow.right").foregroundStyle(.white.opacity(0.4))
+                    Text("Empty").foregroundStyle(.white.opacity(0.6))
+                }
+                .font(.subheadline.weight(.medium))
+                .padding(.vertical, 12)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Tap an open cell to cycle between mine, cross and empty")
             case .lightUp:
                 HStack(spacing: 18) {
                     Label("Bulb", systemImage: "lightbulb.fill").foregroundStyle(LightUpBoard.bulbColor)

@@ -30,6 +30,7 @@ extension PuzzleKind {
         case .lightUp: Color(red: 1.0, green: 0.86, blue: 0.36)
         case .loneNumbers: Color(red: 0.50, green: 0.80, blue: 0.98)
         case .slidingTiles: Color(red: 0.40, green: 0.85, blue: 0.82)
+        case .mineLogic: Color(red: 1.0, green: 0.56, blue: 0.48)
         }
     }
 
@@ -59,6 +60,7 @@ extension PuzzleKind {
         case .lightUp: "lightbulb.fill"
         case .loneNumbers: "circle.grid.3x3.fill"
         case .slidingTiles: "square.grid.3x3.fill"
+        case .mineLogic: "circle.hexagongrid.fill"
         }
     }
 

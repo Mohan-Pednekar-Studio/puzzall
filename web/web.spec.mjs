@@ -48,7 +48,7 @@ test('shared WASM engine and resources', async ({ page })=>{
   })
   expect(result.valid).toBe('true')
   expect(result.size).toBe('9')
-  expect(result.kindCount).toBe(process.env.PUZZALL_INTERNAL_PUZZLES==='true'?'24':'23')
+  expect(result.kindCount).toBe(process.env.PUZZALL_INTERNAL_PUZZLES==='true'?'25':'23')
   expect(Number(result.packCount)).toBeGreaterThan(0)
   expect(result.id).toBe('sudoku-beginner-42')
 })
