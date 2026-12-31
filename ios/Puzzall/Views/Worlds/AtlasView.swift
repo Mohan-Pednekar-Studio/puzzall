@@ -8,7 +8,6 @@ import SwiftUI
 /// a puzzle is a `confirm` (through `playGame`).
 struct AtlasView: View {
     var catalog: PackCatalog = .bundled
-    var openExplore: () -> Void = {}
     var openProfile: () -> Void = {}
     @Environment(ProgressStore.self) private var store
     @Environment(\.playGame) private var play
@@ -44,7 +43,6 @@ struct AtlasView: View {
         let hasCollections = catalog.regions.contains { !matchingPacks(in: $0, search: search).isEmpty }
         TabScreen(reservesNativeResumeAccessory: true) {
             TabHeader(title: "Atlas") {
-                RootHeaderButton.explore(openExplore)
                 RootHeaderButton.profile(openProfile)
                 if !shoulderHUD {
                     Label("\(count)/\(total)", systemImage: "scope")

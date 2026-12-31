@@ -5,32 +5,38 @@ const read = p => fs.readFileSync(new URL('../'+p, import.meta.url), 'utf8');
 const root = read('ios/Puzzall/Views/Root/RootView.swift');
 const bar = read('ios/Puzzall/Views/Root/TabBar.swift');
 
-test('three primary destinations share exactly one preserved five-route native stack set', () => {
-  assert.match(bar, /static let nativeOrder: \[AppTab\] = \[\.expedition, \.today, \.league\]/);
-  assert.match(bar, /static let routeOrder: \[AppTab\] = \[\.worlds, \.expedition, \.today, \.profile, \.league\]/);
-  assert.match(bar, /case \.worlds, \.expedition: \.expedition/);
-  assert.match(bar, /case \.worlds: selected == \.worlds/);
-  assert.match(bar, /case \.profile: selected == \.profile/);
+test('four primary destinations start with Today, keep Atlas distinct and preserve five route identities', () => {
+  assert.match(bar, /static let nativeOrder: \[AppTab\] = \[\.today, \.expedition, \.worlds, \.league\]/);
+  assert.match(bar, /static let routeOrder: \[AppTab\] = \[\.today, \.expedition, \.worlds, \.profile, \.league\]/);
+  assert.match(bar, /self == \.profile \? nil : self/);
+  assert.match(bar, /routeOrder\.filter \{ \$0 != \.profile \|\| selected == \.profile \}/);
+  assert.match(bar, /var primaryIdentifier: String \{ "tab-\\\(rawValue\)" \}/);
   assert.match(root, /ForEach\(AppTab\.routeOrder, id: \\.self\)/);
   assert.match(root, /\.hidden\(!AppTab\.nativeVisibleRoutes\(selected: tab\)\.contains\(place\)\)/);
   assert.match(root, /GameStack\(path: path\(in: place\)/);
   assert.match(root, /\.environment\(\\\.shoulderTabActive, place == tab\)/);
-  assert.match(root, /tabs\(hidesBar: !nativeBar \|\| isPlaying \|\| isProfile,/);
-  assert.match(root, /if !isPlaying && !isProfile && navigation\.isSide/);
-  assert.match(root, /if !isPlaying && !isProfile && !nativeBar && !navigation\.isSide/);
+  assert.match(root, /tabs\(hidesBar: isPlaying \|\| isProfile,/);
+  assert.equal((root.match(/ForEach\(AppTab\.nativeVisibleRoutes\(selected: tab\), id:/g) || []).length, 1);
+  assert.equal((root.match(/ForEach\(AppTab\.routeOrder, id:/g) || []).length, 2);
+  assert.equal((root.match(/\.hidden\(!AppTab\.nativeVisibleRoutes\(selected: tab\)\.contains\(place\)\)/g) || []).length, 2);
+  assert.doesNotMatch(root, /CosmicTabBar|hidesBar: true|navigationStyle/);
 });
 
-test('League is not Search: guarded SDK27 prominent role and a separate Classic pill', () => {
+test('League is not Search: genuine guarded SDK27 prominent role and native accessory', () => {
   assert.match(root, /#if compiler\(>=6\.4\)[\s\S]*?if #available\(iOS 27\.0, \*\), place == \.league \{ return \.prominent \}[\s\S]*?#endif\s*return nil/);
   assert.match(root, /Tab\(value: place, role: nativeTabRole\(place\)\)/);
   assert.doesNotMatch(root, /role: \.search/);
   assert.match(root, /\.tabViewBottomAccessory\(isEnabled: cue != nil\)/);
-  assert.match(bar, /HStack\(spacing: 8\) \{\s*ConsolePanel\(domeFraction:[\s\S]*?LeagueNavPill\(selected: selection == \.league\)/);
-  assert.match(bar, /if tab == \.league && vertical/);
+  assert.doesNotMatch(bar, /CosmicTabBar|ConsolePanel|LeagueNavPill|GameNavigationStyle/);
+  assert.match(root, /inlineCue: hasNativeAccessory \? nil : cue/);
+  assert.match(root, /if place == tab, !hidesBar, let inlineCue/);
+  assert.match(root, /readyDiscoveries = tab == \.worlds/);
+  assert.match(root, /onAtlas: tab == \.worlds/);
+  assert.match(root, /NativeResumeAccessory\.supported\(compact: widthClass == \.compact && !navigation\.isSide, typeSize: typeSize\)/);
 });
 
-test('Atlas and Profile use visible headers, with exact return route and no game reset', () => {
-  assert.match(root, /case \.worlds: WorldsView\(openExplore: \{ choose\(\.expedition\) \}, openProfile: openProfile\)/);
+test('Atlas uses its own tab, Profile uses visible headers with exact return route and no game reset', () => {
+  assert.match(root, /case \.worlds: WorldsView\(openProfile: openProfile\)/);
   assert.match(root, /case \.expedition: ExpeditionView\(openAtlas: \{ choose\(\.worlds\) \}, openProfile: openProfile\)/);
   assert.match(root, /private func openProfile\(\) \{\s*guard tab != \.profile, games\[tab, default: \[\]\]\.isEmpty else \{ return \}\s*profileReturn = tab\s*choose\(\.profile\)/);
   assert.match(root, /private func closeProfile\(\) \{\s*guard tab == \.profile, games\[\.profile, default: \[\]\]\.isEmpty else \{ return \}\s*choose\(profileReturn\)/);
@@ -41,4 +47,29 @@ test('Atlas and Profile use visible headers, with exact return route and no game
   assert.match(profile, /TabScreen\(rootNavigationTitle: "Profile"\)/);
   assert.match(profile, /ToolbarItem\(placement: \.topBarLeading\) \{\s*Button\(action: closeProfile\)[\s\S]*?\.accessibilityIdentifier\("profile-close"\)/);
   assert.match(root, /\.toolbar\(rootNavigationTitle != nil \? \.visible/);
+});
+
+
+test('native icon variants are distinct vector templates and no retired style preference remains', () => {
+  assert.match(root, /Image\(asset\)\.renderingMode\(\.template\)/);
+  assert.match(root, /place\.iconAsset\(selected: tab == place\)/);
+  assert.match(root, /\.badge\(tabBadge\(place,/);
+  for (const p of ['Root/RootView.swift','Root/TabBar.swift','Profile/ProfileView.swift']) {
+    assert.doesNotMatch(read('ios/Puzzall/Views/'+p), /GameNavigationStyle|settings-nav-classic|settings-nav-liquid-glass|puzzall\.navigation\.style/);
+  }
+  assert.doesNotMatch(read('ios/Puzzall/DevMode/DevPanelView.swift'), /GameNavigationStyle|CosmicTabBar/);
+  for (const icon of ['Today','Explore','Atlas','League']) {
+    const vectors = ['','Selected'].map(state => {
+      const dir = 'ios/Puzzall/Resources/Assets.xcassets/Nav'+icon+state+'.imageset/';
+      const meta = JSON.parse(read(dir+'Contents.json'));
+      assert.equal(meta.properties['template-rendering-intent'],'template');
+      assert.equal(meta.properties['preserves-vector-representation'],true);
+      assert.equal(meta.images[0].filename,'icon.svg');
+      const svg = read(dir+'icon.svg');
+      assert.match(svg,/viewBox="0 0 24 24"/);
+      assert.doesNotMatch(svg, /#[0-9a-f]{3,8}|<image/);
+      return svg;
+    });
+    assert.notEqual(vectors[0],vectors[1],icon);
+  }
 });

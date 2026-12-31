@@ -502,9 +502,13 @@ private struct DevBenchPlacement: ViewModifier {
     let tab: AppTab
     @Environment(DevModeController.self) private var dev
     @Environment(ProgressStore.self) private var store
-    @AppStorage(GameNavigationStyle.storageKey) private var navigationStyle: GameNavigationStyle = .classic
+    @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var mode: Mode = .closed
+    private var isModernTabSystem: Bool {
+        if #available(iOS 18.0, *) { return true }
+        return false
+    }
 
     func body(content: Content) -> some View {
         GeometryReader { geometry in
@@ -515,18 +519,15 @@ private struct DevBenchPlacement: ViewModifier {
             let panelHeight = max(140, min(320, geometry.size.height * (typeSize.isAccessibilitySize ? 0.55 : 0.46)))
             let expandedWidth = wideViewport ? min(330, geometry.size.width * 0.36) : geometry.size.width
             let panelWidth = wide ? expandedWidth : geometry.size.width
-            let sideRail = AdaptiveDisplayLayout.usesSideBySide(width: Double(geometry.size.width), height: Double(geometry.size.height),
-                                                               accessibility: typeSize.isAccessibilitySize)
-            let navigation: AdaptiveNavigation = sideRail ? .leading : .bottom
-            let nativeBar = navigationStyle.usesNativeBar(navigation: navigation,
-                                                           liquidGlassAvailable: GameNavigationStyle.liquidGlassAvailable)
-            let hasResume = store.gameToContinue != nil && !dev.gameOnScreen
-            let nativeResume = nativeBar && NativeResumeAccessory.supported(navigation: navigation, typeSize: typeSize) && hasResume
-            let classicResume = navigationStyle.usesClassicResume(navigation: navigation, typeSize: typeSize,
-                                                                  liquidGlassAvailable: GameNavigationStyle.liquidGlassAvailable) && hasResume
-            // This only places the floating launcher; it never pads the game.
-            let barClearance = CosmicTabBar.height + 8 + (!sideRail && !nativeBar ? CosmicTabBar.rise : 0)
-                + (nativeResume ? 56 : classicResume ? 76 : 0)
+            // Only the floating Dev launcher needs clearance; navigation
+            // and game content remain in the system's own safe area.
+            let hasCue = NavigationAccessoryPolicy.choose(playing: dev.gameOnScreen || tab == .profile,
+                permitted: true, activeLeague: LeagueActivityPresentation.read(store) != nil,
+                onLeague: tab == .league, soloResume: store.gameToContinue != nil,
+                onAtlas: tab == .worlds,
+                readyDiscoveries: tab == .worlds && store.discoveryEnabled ? store.chartedDestinations.count : 0) != nil
+            let nativeBottomBar = widthClass == .compact || !isModernTabSystem
+            let barClearance: CGFloat = (nativeBottomBar ? 72 : 8) + (hasCue ? 76 : 0)
             layout {
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
