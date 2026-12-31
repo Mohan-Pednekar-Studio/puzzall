@@ -50,9 +50,9 @@ The current qualification and methodology are documented in [logical difficulty 
 | Knight's Tour, 5×5–6×6 | ✓ | ✓ | ✓ | ✓ | — | — |
 | Latin Square, 5×5–8×8 | ✓ | ✓ | — | — | — | — |
 | Binary Puzzle, 6×6–12×12 | ✓ | — | ✓ | — | — | — |
+| Futoshiki, 4×4–7×7 | ✓ | ✓ | — | — | — | — |
 
 This is the separate calibrated input-only PuzzleCore Android development
 boundary, not iOS/web seed or save parity. All other families/bands remain
 unrouted. The native catalogue matrix above is unchanged; Android device
 proof and a full public Android profile remain pending.
-

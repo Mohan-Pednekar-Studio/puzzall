@@ -9,7 +9,7 @@ test('Puzzall Android has a separate simple launcher and no providers or permiss
   assert.equal((manifest.match(/<activity /g)||[]).length,1);
   assert.doesNotMatch(manifest,/uses-permission|<provider|<service|<receiver|pancha/i);
   assert.match(gradle,/applicationId = "com.mohanpednekar.puzzall"/);
-  assert.match(gradle,/enginePin = "51b79cafcd059b3a8bd6191dfc5633a29f2d6e63"/);
+  assert.match(gradle,/enginePin = "040781d4902eef12d3d9a5cac717b7297e383cc1"/);
   assert.match(gradle,/preBuild.*dependsOn\(verifyPuzzleCore\)/);
 });
 test('only actual shared input-only numeric mechanics and independent local records are admitted',()=>{
@@ -80,8 +80,8 @@ test('Latin Square uses only the existing two calibrated bands and true 5–8 ro
  assert.match(wire,/if\(latin\)for\(int i=0;i<max;i\+\+\)if\(symbols\[i\]!=i\+1\)/);
  assert.match(record,/family\.maxSymbol\(entries\.length\)/);
  assert.match(main,/button\(name\(NumericPracticeFamily\.LATIN\),\(\)->open\(NumericPracticeFamily\.LATIN\)\)/);
- assert.match(main,/setScrollbarFadingEnabled\(family!=NumericPracticeFamily\.LATIN&&family!=NumericPracticeFamily\.BINARY\)/);
- assert.match(main,/boardHint\.setVisibility\(hasBoard&&\(family==NumericPracticeFamily\.LATIN\|\|family==NumericPracticeFamily\.BINARY\)\?View\.VISIBLE:View\.GONE\)/);
+ assert.match(main,/setScrollbarFadingEnabled\(family!=NumericPracticeFamily\.LATIN&&family!=NumericPracticeFamily\.BINARY&&family!=NumericPracticeFamily\.FUTOSHIKI\)/);
+ assert.match(main,/boardHint\.setVisibility\(hasBoard&&\(family==NumericPracticeFamily\.LATIN\|\|family==NumericPracticeFamily\.BINARY\|\|family==NumericPracticeFamily\.FUTOSHIKI\)\?View\.VISIBLE:View\.GONE\)/);
  assert.match(main,/keyCount=model\.symbols\(\)\.length/);
  assert.match(main,/p\.width=fixedWidth\?dp\(52\):0;p\.height=dp\(56\)/);
  assert.match(main,/Latin Square|Fill every row and column/);
@@ -103,9 +103,37 @@ test('Binary Puzzle preserves zero as a symbol, null as blank and independent bo
  assert.match(main,/button\(name\(NumericPracticeFamily\.BINARY\),\(\)->open\(NumericPracticeFamily\.BINARY\)\)/);
  assert.match(main,/solar\.setVisibility\(family\.supports\("easy"\)/);
  assert.match(main,/family==NumericPracticeFamily\.BINARY\?2:family==NumericPracticeFamily\.SUDOKU\?3:4/);
- assert.match(main,/page\.addView\(playControls,boardIndex\+\(binaryFamily\?1:2\)\)/);
+ assert.match(main,/page\.addView\(playControls,boardIndex\+\(tallBoard\?1:2\)\)/);
  assert.match(main,/clear=button\("Clear",\(\)->edit\(null\)\)/);
  assert.match(main,/String value=entries\[i\]==null\?"·":entries\[i\]\.toString\(\)/);
  assert.match(main,/page\.addView\(boardScroll,new LinearLayout\.LayoutParams\(-1,-2\)\)/);
  assert.match(main,/Zero is a symbol; Clear makes a square empty/);
+});
+
+test('Futoshiki is genuine directed adjacent clues with visible and spoken geometry',()=>{
+ const main=read(src+'MainActivity.java'),wire=read(src+'NumericPracticeWire.java'),family=read(src+'NumericPracticeFamily.java'),record=read(src+'NumericPracticeRecord.java');
+ assert.match(family,/FUTOSHIKI\("futoshiki","PUZZALL-FUTOSHIKI\/1","puzzall-futoshiki-practice-v1",320\)/);
+ assert.match(family,/if\(this==FUTOSHIKI\)return "beginner"\.equals\(band\)\?count==16\|\|count==25:"easy"\.equals\(band\)&&\(count==25\|\|count==36\|\|count==49\)/);
+ assert.match(family,/if\(count==16\)return 4;if\(count==25\)return 5;if\(count==36\)return 6;if\(count==49\)return 7/);
+ assert.match(wire,/else if\(futoshiki\)keys\(b,"size","symbols","inequalities","givens","conflicts","solved"\)/);
+ assert.match(wire,/Arrays\.equals\(inequalities,other\.inequalities\)/);
+ assert.match(wire,/keys\(sign,"less","greater"\)/);
+ assert.match(wire,/Math\.abs\(less\/size-greater\/size\)\+Math\.abs\(less%size-greater%size\)!=1/);
+ assert.match(wire,/pairs\.add\(Math\.min\(less,greater\)\*count\+Math\.max\(less,greater\)\)/);
+ assert.match(wire,/horizontal\(size\)\?\(lesserFirst\?"<":">"\):\(lesserFirst\?"∧":"∨"\)/);
+ assert.match(record,/family\.validCount\(band,values\.length\)/);
+ assert.match(main,/button\(name\(NumericPracticeFamily\.FUTOSHIKI\),\(\)->open\(NumericPracticeFamily\.FUTOSHIKI\)\)/);
+ assert.match(main,/board\.setColumnCount\(inequalities\?2\*size-1:size\);board\.setRowCount\(inequalities\?2\*size-1:size\)/);
+ assert.match(main,/p\.width=dp\(52\);p\.height=dp\(56\)/);
+ assert.match(main,/addFutoshikiSign\(2\*\(i\/size\),2\*\(i%size\)\+1,true\)/);
+ assert.match(main,/addFutoshikiSign\(2\*\(i\/size\)\+1,2\*\(i%size\),false\)/);
+ assert.match(main,/sign\.setTextDirection\(View\.TEXT_DIRECTION_LTR\)/);
+ assert.match(main,/sign\.setImportantForAccessibility\(View\.IMPORTANT_FOR_ACCESSIBILITY_NO\)/);
+ assert.match(main,/p\.width=dp\(horizontal\?24:52\);p\.height=dp\(horizontal\?56:24\);p\.setGravity\(Gravity\.CENTER\);board\.addView\(sign,p\)/);
+ assert.match(main,/for\(TextView sign:horizontalSigns\)if\(sign!=null\)sign\.setText\(""\)/);
+ assert.match(main,/for\(TextView sign:verticalSigns\)if\(sign!=null\)sign\.setText\(""\)/);
+ assert.match(main,/ensureGeometry\(session\.board\);updateFutoshikiSigns\(session\.board\)/);
+ assert.match(main,/visible\.session\.board\.inequalityRelations\(i\)/);
+ assert.match(main,/session\.board\.inequalityRelations\(i\)/);
+ assert.match(main,/point faces the smaller number, horizontally or vertically/);
 });
