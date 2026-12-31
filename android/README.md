@@ -61,13 +61,28 @@ gradle :app:assembleDebug
 ```
 
 No downloads or license acceptance are initiated by the prepare script.
-An isolated unsigned static package proof can use
+The Android consumer package proof workflow runs only for source/tooling PRs
+from this repository, or deliberate manual dispatch. Android Markdown-only
+and non-Android changes do not start this proof. The workflow uses the
+same official Ubuntu 24.04 pre-installed SDK35/NDK r30/JDK17 and verified
+Swift Android SDK/container as the established Studio Android proof. It
+requires the runner's tools before downloading the checksummed Swift SDK or
+the official exact Gradle 8.9 distribution if required. No additional
+SDK/NDK installations or license acceptance are performed. The actual
+engine build is network-isolated with the engine and NDK mounted read-only.
+It verifies exact consumer and neutral revisions, audits the native closure,
+runs unsigned Gradle without signing, validates package identity, Android
+SDK levels, Puzzall label, no manifest permissions or APK signatures, ELF
+closure and 16KiB ZIP alignment. No APK upload, install, deployment or
+release action is performed.
+
+To reproduce the isolated unsigned static package proof locally, use
 `gradle :app:assembleDebug -PunsignedConsumerProof=true` and
 `python3 tools/check-consumer-apk.py ENGINE APK app/build/puzzlecore NDK`
 plus official zipalign 16KiB validation and package identity verification.
 The opt-in Gradle property allows only this task, disables debug signing
-for that invocation, and selects the existing verified NDK. No CI
-workflow/permission, signing identity or publishing automation is added.
+for that invocation, and selects the existing verified NDK. The workflow is read-only and has no signing identity, credentials, artifact
+upload or publishing automation.
 Normal development signing remains local and separate.
 
 ## Durable Puzzall-only record and proof

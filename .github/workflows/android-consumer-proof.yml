@@ -1,0 +1,191 @@
+name: Android consumer package proof
+
+# Android source/tooling PRs only, or a deliberate manual check. No docs-only
+# or iOS/Mac run. No credentials, release signing, artifact upload or deployment.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/android-consumer-proof.yml'
+      - 'android/app/src/main/**'
+      - 'android/app/build.gradle.kts'
+      - 'android/build.gradle.kts'
+      - 'android/settings.gradle.kts'
+      - 'android/tools/**'
+      - 'tools/android-magic-practice.test.mjs'
+      - 'tools/android-consumer-proof.test.mjs'
+      - '!android/**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-consumer:
+    name: Unsigned ARM64 and x86_64 debug package
+    # Do not run this costly proof for a fork's modified workflow, even though
+    # ordinary pull_request already has no secrets or write permissions.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Same independently verified public revision as the Android application.
+      ENGINE_PIN: 33fca131a56add37ab0338e6dc127391cb0123e8
+      SWIFT_IMAGE: swift:6.4.4-noble@sha256:bebbd782deedca01bba833c13bc9c59fdedfe021d6ef297d257e2ea316998a64
+      PYTHONDONTWRITEBYTECODE: '1'
+      GIT_TERMINAL_PROMPT: '0'
+      EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      # Same reviewed checkout SHA as the neutral engine's existing green job.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Verify installed toolchain before downloading or building
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(uname -m)" = x86_64
+          ndk="${ANDROID_NDK_LATEST_HOME:?runner must provide NDK r30}"
+          grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*30\.0\.16248370[[:space:]]*$' "$ndk/source.properties"
+          sdk="${ANDROID_HOME:?runner must provide Android SDK}"
+          test -s "$sdk/platforms/android-35/android.jar"
+          # AGP 8.7.3: default build tools 34, verify archive with 35 (16 KiB).
+          test -x "$sdk/build-tools/34.0.0/aapt2"
+          test -x "$sdk/build-tools/35.0.0/zipalign"
+          test -x "$sdk/build-tools/35.0.0/apksigner"
+          # Proof-specific AGP uses the same installed r30, not AGP's older
+          # default NDK (which the current hosted image does not provide).
+          test "$(realpath "$sdk/ndk/30.0.16248370")" = "$(realpath "$ndk")"
+          jdk="${JAVA_HOME_17_X64:?runner must provide JDK 17}"
+          export JAVA_HOME="$jdk"
+          export PATH="$jdk/bin:$PATH"
+          "$JAVA_HOME/bin/java" -version 2>&1 | grep -E 'version "17\.'
+          # Use the runner's installed Gradle if compatible. On the current
+          # newer runner (9.x), obtain only the exact official Gradle 8.9 ZIP;
+          # the independent published SHA-256 must match before any execution.
+          version=""
+          if command -v gradle >/dev/null && gradle_version_output="$(gradle --version 2>/dev/null)"; then
+            version="$(sed -n -E 's/^Gradle ([0-9]+\.[0-9]+(\.[0-9]+)?)$/\1/p' <<< "$gradle_version_output")"
+          fi
+          if [[ "$version" =~ ^8\.([0-9]+)(\.[0-9]+)?$ ]] && (( BASH_REMATCH[1] >= 9 )); then
+            echo "Using compatible installed Gradle $version"
+          else
+            distribution="$RUNNER_TEMP/gradle-8.9-bin.zip"
+            install="$RUNNER_TEMP/puzzall-proof-gradle-tool"
+            mkdir -p "$install"
+            curl --proto '=https' --proto-redir '=https' --fail --location --show-error --silent \
+              --retry 2 --max-time 180 --output "$distribution" \
+              https://services.gradle.org/distributions/gradle-8.9-bin.zip
+            # Source: https://gradle.org/release-checksums/ (binary-only 8.9).
+            printf '%s  %s\n' d725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab "$distribution" | sha256sum -c -
+            unzip -q "$distribution" -d "$install"
+            export PATH="$install/gradle-8.9/bin:$PATH"
+            echo "$install/gradle-8.9/bin" >> "$GITHUB_PATH"
+            gradle --version | grep -Fx 'Gradle 8.9'
+          fi
+          gradle --version
+          echo "JAVA_HOME=$jdk" >> "$GITHUB_ENV"
+          echo "$jdk/bin" >> "$GITHUB_PATH"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ndk" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK=$ndk" >> "$GITHUB_ENV"
+          echo "GRADLE_USER_HOME=$RUNNER_TEMP/puzzall-proof-gradle" >> "$GITHUB_ENV"
+
+      - name: Check strict input response syntax on host Java
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/puzzall-strict-json"
+          mkdir -p "$classes"
+          "$JAVA_HOME/bin/javac" -d "$classes" \
+            android/app/src/main/java/com/mohanpednekar/puzzall/StrictJson.java \
+            android/tools/StrictJsonSmoke.java
+          "$JAVA_HOME/bin/java" -cp "$classes" com.mohanpednekar.puzzall.StrictJsonSmoke
+
+      - name: Read exact public neutral mechanics checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine="$RUNNER_TEMP/puzzall-proof-engine"
+          git init -q "$engine"
+          git -C "$engine" -c credential.helper= -c http.extraHeader= fetch --depth=1 \
+            https://github.com/Mohan-Pednekar-Studio/puzzlecore.git "$ENGINE_PIN"
+          git -C "$engine" checkout --detach FETCH_HEAD
+          test "$(git -C "$engine" rev-parse HEAD)" = "$ENGINE_PIN"
+          test -z "$(git -C "$engine" status --porcelain --untracked-files=all)"
+          grep -F "val enginePin = \"$ENGINE_PIN\"" android/app/build.gradle.kts
+          echo "Consumer $EXPECTED_SHA; neutral engine $ENGINE_PIN"
+
+      - name: Prepare checksummed official Swift Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          scratch="$RUNNER_TEMP/puzzall-proof-native"
+          mkdir -p "$scratch/home" "$scratch/swift-sdks"
+          docker run --rm -e HOME=/probe/home -v "$scratch:/probe" "$SWIFT_IMAGE" \
+            bash -euc 'swift --version | grep -F "Swift version 6.4.4"; swift sdk install --swift-sdks-path /probe/swift-sdks https://download.swift.org/swift-6.4.4-release/android-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_android.artifactbundle.tar.gz --checksum 02cbb6152920de71709c135d21e4b6797ee136825f834ed68396246f4a20f770; swift sdk list --swift-sdks-path /probe/swift-sdks | grep -Fx swift-6.4.4-RELEASE_android'
+
+      - name: Cross-link the same pinned neutral engine for both Android ABIs
+        shell: bash
+        run: |
+          set -euo pipefail
+          scratch="$RUNNER_TEMP/puzzall-proof-native"
+          engine="$RUNNER_TEMP/puzzall-proof-engine"
+          # No app source, credentials or network inside the actual engine build.
+          docker run --rm --network none -e HOME=/probe/home -e ANDROID_NDK_HOME=/ndk \
+            -v "$scratch:/probe" -v "$engine:/src:ro" -v "$ANDROID_NDK_HOME:/ndk:ro" \
+            "$SWIFT_IMAGE" bash /src/tools/android-abi-probe.sh /src /probe
+
+      - name: Stage the audited runtime dependency closure for the consumer
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine="$RUNNER_TEMP/puzzall-proof-engine"
+          scratch="$RUNNER_TEMP/puzzall-proof-native"
+          python3 -m unittest discover -s "$engine/tools" -p test_check_android_elf.py -v
+          stage="$GITHUB_WORKSPACE/android/app/build/puzzlecore"
+          test ! -e "$stage"
+          mkdir -p "$stage"
+          python3 android/tools/stage-engine.py "$engine" "$scratch" "$ANDROID_NDK_HOME" "$stage"
+
+      - name: Assemble unsigned debug APK (local runner only)
+        working-directory: android
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Standard public repositories and existing pinned AGP; download no
+          # additional SDK/NDK or Java toolchains, accept no licenses, use no keys.
+          gradle --no-daemon --no-build-cache \
+            -Pandroid.builder.sdkDownload=false \
+            -Dorg.gradle.java.installations.auto-download=false \
+            -PunsignedConsumerProof=true :app:assembleDebug
+
+      - name: Verify actual packaged native closure and 16 KiB ZIP alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$GITHUB_WORKSPACE/android/app/build/outputs/apk/debug/app-debug-unsigned.apk"
+          test -s "$apk"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/zipalign" -c -P 16 -v 4 "$apk"
+          # A signed package is outside this proof. The archive checker also
+          # rejects APK signing blocks and JAR signature entries independently.
+          if "$tools/apksigner" verify "$apk"; then
+            echo 'Unexpected signed package' >&2
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging "$apk" > "$RUNNER_TEMP/puzzall-badging.txt"
+          grep -E "^package: name='com\.mohanpednekar\.puzzall'" "$RUNNER_TEMP/puzzall-badging.txt"
+          grep -Fx "sdkVersion:'26'" "$RUNNER_TEMP/puzzall-badging.txt"
+          grep -Fx "targetSdkVersion:'35'" "$RUNNER_TEMP/puzzall-badging.txt"
+          grep -Fx "application-label:'Puzzall'" "$RUNNER_TEMP/puzzall-badging.txt"
+          if grep -Eq '^uses-permission' "$RUNNER_TEMP/puzzall-badging.txt"; then
+            echo 'Unexpected manifest permission in local-only Android package' >&2
+            exit 1
+          fi
+          python3 android/tools/check-consumer-apk.py "$RUNNER_TEMP/puzzall-proof-engine" \
+            "$apk" android/app/build/puzzlecore "$ANDROID_NDK_HOME"
+          echo "Unsigned local APK package inspection complete for $EXPECTED_SHA (not installed or run)."
