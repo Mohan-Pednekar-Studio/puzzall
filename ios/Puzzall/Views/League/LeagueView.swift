@@ -45,6 +45,7 @@ private enum LeagueCarouselMotion: Equatable {
 struct LeagueView: View {
     @Environment(\.timeZone) private var timeZone
     let today: DayKey
+    var openProfile: () -> Void = {}
     @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
     @Environment(ProgressStore.self) private var store
     @Environment(\.playGame) private var play
@@ -73,7 +74,7 @@ struct LeagueView: View {
         let _ = timeZone
         if store.league.rulesVersion.isScoreBased,
            store.saveKey == ProgressStore.devSaveKey || store.allowsLocalWeeklyPractice || authority?.weeklyLeagueConfigured == true {
-            ScoredLeagueScreen()
+            ScoredLeagueScreen(openProfile: openProfile)
                 // The persistent Dev dock queues a deliberate visual replay
                 // while minimizing. Weekly preview must consume that cue too.
                 .onAppear { isOnScreen = true; flyIfPromoted() }
@@ -88,12 +89,12 @@ struct LeagueView: View {
             }
         } else if store.league.rulesVersion == .weeklyScored {
             TabScreen {
-                TabHeader(title: "League", subtitle: "Ranked play unavailable")
+                TabHeader(title: "League", subtitle: "Ranked play unavailable") { RootHeaderButton.profile(openProfile) }
                 Text("Weekly ranking configuration is not connected. Your saved progress is safe.").font(.caption)
             }
         } else if authority == nil, store.needsLocalWeeklyPracticePreparation {
             TabScreen {
-                TabHeader(title: "League", subtitle: "Weekly score · Practice")
+                TabHeader(title: "League", subtitle: "Weekly score · Practice") { RootHeaderButton.profile(openProfile) }
                 ProgressView("Preparing weekly puzzles…")
                     .frame(maxWidth: .infinity)
             }
@@ -115,6 +116,7 @@ struct LeagueView: View {
             VStack(spacing: 4) {
                 TabHeader(title: "League", subtitle: authority == nil ? "Practice · \(subtitle(week))" : subtitle(week)) {
                     LeagueDeadlineFallback(week: week)
+                    RootHeaderButton.profile(openProfile)
                 }
                 if practiceOnly {
                     Text("Simulated opponents · no live rank or rewards")
@@ -1284,6 +1286,7 @@ struct LeagueAbandonOffer: Identifiable {
 
 /// Isolated score-only gameplay preview. The real provider is not activated by this view.
 private struct ScoredLeagueScreen: View {
+    let openProfile: () -> Void
     @Environment(\.timeZone) private var timeZone
     @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
     @Environment(ProgressStore.self) private var store
@@ -1303,6 +1306,7 @@ private struct ScoredLeagueScreen: View {
             VStack(spacing: 4) {
                 TabHeader(title: "League", subtitle: store.allowsLocalWeeklyPractice ? "Weekly score · Practice" : authority == nil ? "Weekly score · Internal preview" : "Weekly score") {
                     LeagueDeadlineFallback(week: state.weeklyLedger?.week ?? LeagueWeek(containing: today))
+                    RootHeaderButton.profile(openProfile)
                 }
                 LadderStrip(state: state) { inspected = $0 }
             }

@@ -24,7 +24,7 @@ extension XCUIApplication {
     /// Stable route identifiers on the native TabContent and wide rail. Older
     /// system versions can expose only the native title, never a hidden control.
     func tabButton(_ name: String) -> XCUIElement {
-        let id = "tab-\(name == "Atlas" ? "worlds" : name.lowercased())"
+        let id = "tab-\(name == "Explore" ? "expedition" : name.lowercased())"
         let matches = buttons.matching(identifier: id)
         let identified = matches.firstMatch
         // Even a unique identifier can belong to the hidden system item.
@@ -34,7 +34,7 @@ extension XCUIApplication {
             let candidate = matches.element(boundBy: index)
             if candidate.isEnabled && candidate.isHittable { return candidate }
         }
-        let titles = name == "Expedition" ? ["Inception", "Probe", "Expedition", "Traverse", "Voyage", "Odyssey"] : [name]
+        let titles = [name]
         let native = tabBars.buttons.matching(NSPredicate(format: "label IN %@", titles))
         for index in 0..<native.count {
             let candidate = native.element(boundBy: index)
@@ -48,7 +48,7 @@ extension XCUIApplication {
     /// Where the tab bar starts, or nil while it's hidden. Today rises above this, so measure a
     /// tab beside it.
     var hasVerticalTabRail: Bool {
-        let first = tabButton("Atlas"), last = tabButton("Profile")
+        let first = tabButton("Explore"), last = tabButton("League")
         return first.exists && last.exists && abs(first.frame.midX - last.frame.midX) < 8 &&
             abs(first.frame.midY - last.frame.midY) > 40
     }
@@ -70,7 +70,7 @@ extension XCUIApplication {
     }
 
     private func navigationBounds() -> NavigationBounds {
-        let first = tabButton("Atlas"), last = tabButton("Profile")
+        let first = tabButton("Explore"), last = tabButton("League")
         let firstFrame = first.exists ? first.frame : nil
         let lastFrame = last.exists ? last.frame : nil
         let window = windows.firstMatch.frame
@@ -91,6 +91,56 @@ extension XCUIApplication {
 
     @MainActor
     func openTab(_ name: String, promotionMayCoverTab: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
+        // Secondary destinations are actual header actions, never synthetic tabs.
+        let profileClose = buttons["profile-close"]
+        if name == "Profile" {
+            let avatar = buttons["root-profile"]
+            if profileClose.exists || navigationBars["Profile"].exists {
+                waitForPlayable(profileClose, file: file, line: line)
+                return
+            }
+            if !avatar.isHittable { scrollToTop() }
+            waitForPlayable(avatar, file: file, line: line)
+            guard avatar.isHittable else { return }
+            avatar.tap()
+            waitForPlayable(profileClose, file: file, line: line)
+            return
+        }
+        // Profile Close is pinned in the native navigation bar. Never use
+        // a hidden tab or shortcut to leave it.
+        if profileClose.exists || navigationBars["Profile"].exists {
+            waitForPlayable(profileClose, file: file, line: line)
+            guard profileClose.isHittable else { return }
+            profileClose.tap()
+        }
+        if name == "Atlas" || name == "Expedition" {
+            // If a child page within Atlas was open, return using the actual
+            // Back control before selecting the collection again.
+            for _ in 0..<3 where !buttons["atlas-explore"].exists && tabButton("Explore").isSelected {
+                let back = navigationBars.buttons.firstMatch
+                guard back.exists && back.isHittable else { break }
+                goBack(file: file, line: line)
+            }
+            if buttons["atlas-explore"].exists {
+                let back = buttons["atlas-explore"]
+                if !back.isHittable { scrollToTop() }
+                waitForPlayable(back, file: file, line: line)
+                guard back.isHittable else { return }
+                back.tap()
+            } else if !tabButton("Explore").isSelected {
+                openTab("Explore", file: file, line: line)
+            }
+            let atlas = buttons["explore-atlas"]
+            if !atlas.isHittable { scrollToTop() }
+            waitForPlayable(atlas, file: file, line: line)
+            if name == "Atlas" {
+                guard atlas.isHittable else { return }
+                atlas.tap()
+                waitForPlayable(buttons["atlas-explore"], file: file, line: line)
+            }
+            XCTAssertTrue(tabButton("Explore").isSelected, file: file, line: line)
+            return
+        }
         let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             let candidate = self.tabButton(name)
             return candidate.exists && candidate.isEnabled && candidate.isHittable

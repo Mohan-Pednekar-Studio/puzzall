@@ -50,6 +50,7 @@ private struct ProfileFriendLink: View {
 /// settings each open on their own page, so this screen stays a single screen.
 struct ProfileView: View {
     let today: DayKey
+    var closeProfile: () -> Void = {}
     @Environment(ProgressStore.self) private var store
     @Environment(Purchases.self) private var purchases
     @State private var showPlus = false
@@ -61,8 +62,8 @@ struct ProfileView: View {
         let packsDone = packs.reduce(0) { $0 + (WorldCollectionID.parse(store.activeWorldCollection($1).id)?.cycle ?? 0) }
         let streak = store.streak(today: today)
         let summary = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
-        TabScreen {
-            TabHeader(title: "Profile") {
+        TabScreen(rootNavigationTitle: "Profile") {
+            HStack(spacing: 12) {
                 // Opening the Plus page is navigation: no haptic.
                 Button { showPlus = true } label: {
                     Label("Plans", systemImage: "sparkles")
@@ -76,6 +77,7 @@ struct ProfileView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Compare Free, Eternity and Infinity")
                 .accessibilityIdentifier("profile-plus")
+                Spacer(minLength: 4)
                 NavigationLink {
                     SettingsView()
                 } label: {
@@ -194,6 +196,18 @@ struct ProfileView: View {
                 .padding(.vertical, 4)
                 .background(Color.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.panelStroke))
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(action: closeProfile) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 17, weight: .semibold))
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Close Profile")
+                .accessibilityIdentifier("profile-close")
             }
         }
         .sheet(isPresented: $showPlus) {
