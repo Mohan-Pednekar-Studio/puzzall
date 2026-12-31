@@ -24,14 +24,14 @@ final class CalibrationRareCosmicTrialsTests: XCTestCase {
                 var found: CertifiedCandidateSearch.Candidate?
                 for chunk in 0..<4 {
                     let chunkSeed = chunk == 0 ? seed : Seeds.combine(seed,UInt64(chunk))
-                    if let result = CertifiedCandidateSearch.search(kind:trial.0,requested:.expert,seed:chunkSeed,candidate:provider) {
+                    if let result = CertifiedCandidateSearch.search(kind:trial.0,requested:.expert,seed:chunkSeed,width:1,candidate:provider) {
                         found = result; break
                     }
                 }
                 let used = attempts
                 XCTAssertLessThanOrEqual(used,128)
                 if let found {
-                    let replay = CertifiedCandidateSearch.search(kind:trial.0,requested:.expert,seed:found.reproductionSeed,
+                    let replay = CertifiedCandidateSearch.search(kind:trial.0,requested:.expert,seed:found.reproductionSeed,width:1,
                                                                  maximumCandidates:1,candidate:provider)
                     XCTAssertEqual(found,replay)
                     XCTAssertTrue(PuzzleValidator.validate(found.board).isValid)
