@@ -1290,7 +1290,7 @@ final class ProgressStore {
     private func prewarmCalibratedDay(after day: DayKey) {
         let next = day.offset(by:1)
         guard day == currentGameDay, requiresCalibratedDaily(next), !calibratedDayReady(next),
-              calibratedDailyPrewarming.isEmpty else { return }
+              !calibratedDailyPrewarming.contains(next) else { return }
         let generation = saveGeneration, player = playerSeed
         let retryOrdinal = (data.calibratedDailyRetryOrdinals ?? [:])[next.description] ?? 0
         let missing = DailyChallenge.tiers.filter { !calibratedTierReady(next,tier:$0) }
@@ -1300,7 +1300,9 @@ final class ProgressStore {
                 let manifest = await Task.detached(priority:.utility) {
                     CalibratedDailyManifest.produceForPlayer(day:next,tier:tier,player:player,retryOrdinal:retryOrdinal)
                 }.value
-                guard let self, self.saveGeneration == generation, let manifest else { break }
+                guard let self, self.saveGeneration == generation else { break }
+                // A miss stays marked, so this run doesn't repeat it on every visit.
+                guard let manifest else { return }
                 self.pinCalibratedDaily(manifest)
             }
             self?.calibratedDailyPrewarming.remove(next)
