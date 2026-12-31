@@ -1221,46 +1221,89 @@ final class ProgressStore {
     }
 
     func calibratedDayReady(_ day: DayKey) -> Bool {
-        !requiresCalibratedDaily(day) || DailyChallenge.tiers.allSatisfy {
-            calibratedDailyManifest(day,tier:$0)?.families(for:playerSeed)?.count == DailyChallenge.setSize
-        }
+        DailyChallenge.tiers.allSatisfy { calibratedTierReady(day,tier:$0) }
+    }
+
+    /// One level can be played as soon as its own set is ready.
+    func calibratedTierReady(_ day: DayKey, tier: Difficulty) -> Bool {
+        !requiresCalibratedDaily(day)
+            || calibratedDailyManifest(day,tier:tier)?.families(for:playerSeed)?.count == DailyChallenge.setSize
     }
 
     private(set) var calibratedDailyPreparing: Set<DayKey> = []
     private(set) var calibratedDailyFailed: Set<DayKey> = []
-    /// Produce a complete versioned set off the main actor. Never write
-    /// the results into a different save or issue a partially prepared day.
+    private var calibratedDailyPrewarming: Set<DayKey> = []
+
+    /// Produce versioned sets off the main actor, one level at a time,
+    /// starting with the level the player is on: the hardest ones take far
+    /// longer and are the last to be reached. A level is never issued
+    /// partially prepared, and results never go into a different save.
     func prepareCalibratedDay(_ day: DayKey) {
-        guard requiresCalibratedDaily(day), !calibratedDayReady(day),
-              calibratedDailyPreparing.isEmpty else { return }
+        guard requiresCalibratedDaily(day) else { return }
+        guard !calibratedDayReady(day) else { prewarmCalibratedDay(after:day); return }
+        guard calibratedDailyPreparing.isEmpty else { return }
         if data.calibratedDailyStart == nil { data.calibratedDailyStart = nextCalibratedDailyStart }
         let generation = saveGeneration, player = playerSeed
         let retryOrdinal = (data.calibratedDailyRetryOrdinals ?? [:])[day.description] ?? 0
+        let current = currentDailyTier(day)
+        let missing = ([current] + DailyChallenge.tiers.filter { $0 != current })
+            .filter { !calibratedTierReady(day,tier:$0) }
         calibratedDailyPreparing.insert(day)
         calibratedDailyFailed.remove(day)
         Task { [weak self] in
-            let manifests = await Task.detached(priority:.utility) { () -> [CalibratedDailyManifest]? in
-                var result = [CalibratedDailyManifest]()
-                for tier in DailyChallenge.tiers {
-                    guard let manifest = CalibratedDailyManifest.produceForPlayer(day:day,tier:tier,player:player,retryOrdinal:retryOrdinal) else { return nil }
-                    result.append(manifest)
+            for tier in missing {
+                // The player is waiting on this: background priority would
+                // leave it to the slow cores.
+                let manifest = await Task.detached(priority:.userInitiated) {
+                    CalibratedDailyManifest.produceForPlayer(day:day,tier:tier,player:player,retryOrdinal:retryOrdinal)
+                }.value
+                guard let self else { return }
+                guard self.saveGeneration == generation else { break }
+                guard let manifest else {
+                    var ordinals = self.data.calibratedDailyRetryOrdinals ?? [:]
+                    ordinals[day.description] = min(10_000,retryOrdinal+1)
+                    self.data.calibratedDailyRetryOrdinals = ordinals
+                    self.calibratedDailyFailed.insert(day)
+                    break
                 }
-                return result
-            }.value
-            guard let self else { return }
-            defer { self.calibratedDailyPreparing.remove(day) }
-            guard self.saveGeneration == generation else { return }
-            guard let manifests else {
-                var ordinals = self.data.calibratedDailyRetryOrdinals ?? [:]
-                ordinals[day.description] = min(10_000,retryOrdinal+1)
-                self.data.calibratedDailyRetryOrdinals = ordinals
-                self.calibratedDailyFailed.insert(day)
-                return
+                self.pinCalibratedDaily(manifest)
             }
-            var pinned = self.data.calibratedDailyManifests ?? [:]
-            for manifest in manifests { pinned[self.calibratedDailyKey(day,tier:manifest.tier)] = manifest }
-            self.data.calibratedDailyManifests = pinned
-            self.calibratedDailyFailed.remove(day)
+            guard let self else { return }
+            self.calibratedDailyPreparing.remove(day)
+            if self.saveGeneration == generation && self.calibratedDayReady(day) {
+                self.prewarmCalibratedDay(after:day)
+            }
+        }
+    }
+
+    private func pinCalibratedDaily(_ manifest: CalibratedDailyManifest) {
+        var pinned = data.calibratedDailyManifests ?? [:]
+        let key = calibratedDailyKey(manifest.day,tier:manifest.tier)
+        // A set already offered to the player stays as it is.
+        if pinned[key]?.families(for:playerSeed) == nil { pinned[key] = manifest }
+        data.calibratedDailyManifests = pinned
+    }
+
+    /// Once today is ready, builds tomorrow's sets quietly so the next day
+    /// opens without a wait. The same seeds give the same boards either way;
+    /// a miss here is left for the day itself to retry.
+    private func prewarmCalibratedDay(after day: DayKey) {
+        let next = day.offset(by:1)
+        guard day == currentGameDay, requiresCalibratedDaily(next), !calibratedDayReady(next),
+              calibratedDailyPrewarming.isEmpty else { return }
+        let generation = saveGeneration, player = playerSeed
+        let retryOrdinal = (data.calibratedDailyRetryOrdinals ?? [:])[next.description] ?? 0
+        let missing = DailyChallenge.tiers.filter { !calibratedTierReady(next,tier:$0) }
+        calibratedDailyPrewarming.insert(next)
+        Task { [weak self] in
+            for tier in missing {
+                let manifest = await Task.detached(priority:.utility) {
+                    CalibratedDailyManifest.produceForPlayer(day:next,tier:tier,player:player,retryOrdinal:retryOrdinal)
+                }.value
+                guard let self, self.saveGeneration == generation, let manifest else { break }
+                self.pinCalibratedDaily(manifest)
+            }
+            self?.calibratedDailyPrewarming.remove(next)
         }
     }
 

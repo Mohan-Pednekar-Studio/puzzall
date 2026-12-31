@@ -36,7 +36,7 @@ enum GameAdmission {
         case .daily(let kind, let day, let tier):
             guard PuzzleKind.releasedKindsV1.contains(kind) else { return .locked(.unavailable) }
             if store.requiresCalibratedDaily(day) && !store.hasSavedDaily(kind,day:day,tier:tier) {
-                guard store.calibratedDayReady(day), CalibratedPuzzleGenerator.supports(tier,for:kind) else {
+                guard store.calibratedTierReady(day,tier:tier), CalibratedPuzzleGenerator.supports(tier,for:kind) else {
                     return .locked(.unavailable)
                 }
             }

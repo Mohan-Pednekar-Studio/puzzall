@@ -54,6 +54,7 @@ struct BrandLoadingView: View {
     let milestone: BrandLoadMilestone
     let status: String
     let waiting: Bool
+    var charting = false
     var onFinished: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -95,6 +96,13 @@ struct BrandLoadingView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
                     .accessibilityIdentifier("brand-save-status")
+                    // Below the status without moving the measured lockup.
+                    .overlay(alignment: .bottom) {
+                        if charting && introCompleted {
+                            GlowingStar(still: reduceMotion || scenePhase != .active)
+                                .offset(y: 56)
+                        }
+                    }
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -170,6 +178,26 @@ struct BrandLoadingView: View {
                                        alreadyFinished: didFinish) else { return }
         didFinish = true
         onFinished()
+    }
+}
+
+/// The constellation's gold star, breathing while the day's puzzles are charted.
+private struct GlowingStar: View {
+    let still: Bool
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { context in
+            let pulse = still ? 0.5 : (sin(context.date.timeIntervalSinceReferenceDate * .pi / 0.9) + 1) / 2
+            let gold = Color(red: 1, green: 0.788, blue: 0.337)
+            BrandConstellation.star(center: CGPoint(x: 20, y: 20), radius: 20)
+                .fill(LinearGradient(colors: [Color(red: 1, green: 0.945, blue: 0.729), gold],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: 40, height: 40)
+                .scaleEffect(0.88 + 0.12 * pulse)
+                .shadow(color: gold.opacity(0.55 + 0.4 * pulse), radius: 8 + 14 * pulse)
+                .shadow(color: gold.opacity(0.25 + 0.3 * pulse), radius: 24)
+        }
+        .accessibilityHidden(true)
     }
 }
 

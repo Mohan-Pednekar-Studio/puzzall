@@ -32,25 +32,7 @@ struct DailyLadder: View {
     @State private var settled = true
 
     var body: some View {
-        Group {
-            if store.requiresCalibratedDaily(day) && !store.calibratedDayReady(day) {
-                VStack(spacing:12) {
-                    if !store.calibratedDailyFailed.contains(day) {
-                        ProgressView()
-                        Text("Charting your daily puzzles…").font(.subheadline)
-                    } else {
-                        Text("These daily puzzles aren’t ready yet.").font(.subheadline)
-                        Button("Prepare puzzles") { store.prepareCalibratedDay(day) }
-                            .buttonStyle(PressableStyle())
-                    }
-                }
-                .frame(maxWidth:.infinity)
-                .padding(24)
-                .accessibilityIdentifier("daily-calibration-preparing")
-            } else {
-                ladderBody
-            }
-        }
+        ladderBody
         .task(id:day) { store.prepareCalibratedDay(day) }
         .onChange(of:store.calibratedDailyPreparing) { _, preparing in
             if preparing.isEmpty && !store.calibratedDailyFailed.contains(day) {
@@ -68,12 +50,30 @@ struct DailyLadder: View {
         let arrangement = navigation.isSide ? AnyLayout(PaneLayout(navigation: navigation, daily: true)) : AnyLayout(VStackLayout(spacing: 14))
         return arrangement {
             LevelPicker(states: states, state: state) { pick($0) }
-            LevelOrbit(day: day, state: state, settled: settled, reportsLaunchOrbit: reportsLaunchOrbit) { frame in
-                // While a journey carries the screen, its frame moves with it: keep the place it
-                // will land back in.
-                guard deck.flight?.journey != true else { return }
-                middle = frame
-                if isFlying { deck.place = frame }
+            if store.calibratedTierReady(day, tier: level) {
+                LevelOrbit(day: day, state: state, settled: settled, reportsLaunchOrbit: reportsLaunchOrbit) { frame in
+                    // While a journey carries the screen, its frame moves with it: keep the place it
+                    // will land back in.
+                    guard deck.flight?.journey != true else { return }
+                    middle = frame
+                    if isFlying { deck.place = frame }
+                }
+            } else {
+                Group {
+                    if store.calibratedDailyFailed.contains(day) {
+                        VStack(spacing: 12) {
+                            Text("These daily puzzles aren’t ready yet.").font(.subheadline)
+                            Button("Prepare puzzles") { store.prepareCalibratedDay(day) }
+                                .buttonStyle(PressableStyle())
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 200)
+                    } else {
+                        // Waiting isn't an interaction: no haptic.
+                        ChartingOrbit()
+                    }
+                }
+                .accessibilityIdentifier("daily-calibration-preparing")
+                .onAppear { middle = nil }
             }
             LevelFooter(day: day, state: state, open: open, showPlus: $showPlus) { pick($0) }
         }
@@ -347,6 +347,50 @@ private struct LevelButton: View {
         .accessibilityLabel("\(state.level.displayName), \(state.spoken)")
         .accessibilityAddTraits(isChosen ? .isSelected : [])
         .accessibilityIdentifier("daily-level-\(state.level.rawValue)")
+    }
+}
+
+// MARK: Still charting
+
+/// The orbit's outline while its level is being built: a ring, the body and five planets with a
+/// band of light passing over them. With Reduce Motion the outline holds still.
+private struct ChartingOrbit: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if reduceMotion {
+                outline
+            } else {
+                outline.overlay {
+                    TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+                        let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.4) / 1.4
+                        GeometryReader { proxy in
+                            LinearGradient(colors: [.clear, .white.opacity(0.35), .clear], startPoint: .leading, endPoint: .trailing)
+                                .frame(width: proxy.size.width * 0.45)
+                                .offset(x: proxy.size.width * (CGFloat(phase) * 1.45 - 0.45))
+                        }
+                    }
+                    .mask { outline }
+                }
+            }
+            Text("Charting your daily puzzles…").font(.subheadline).foregroundStyle(.white.opacity(0.8))
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var outline: some View {
+        ZStack {
+            Circle().stroke(.white.opacity(0.14), lineWidth: 2).frame(width: 210, height: 210)
+            Circle().fill(.white.opacity(0.14)).frame(width: 80, height: 80)
+            ForEach(0..<DailyChallenge.setSize, id: \.self) { index in
+                let angle = DailyOrbit.angle(index)
+                Circle().fill(.white.opacity(0.18)).frame(width: 52, height: 52)
+                    .offset(x: 105 * cos(angle), y: 105 * sin(angle))
+            }
+        }
+        .frame(width: 270, height: 270)
     }
 }
 
