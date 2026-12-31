@@ -1,13 +1,13 @@
 {
   "encoding": "gzip",
-  "sourceBytes": 72226144,
-  "sourceSha256": "c5f6907eb39ec0ab2db08c382a60eca4daf4fea9fc8b63efa841d65eb3710a89",
-  "compressedBytes": 23988295,
+  "sourceBytes": 72265989,
+  "sourceSha256": "36fdefe09ebefba5ef00ab56dc5c52a73875dd4141d9e1c0f037e4d59c85194e",
+  "compressedBytes": 23996010,
   "parts": [
     {
       "file": "payload-000.bin",
-      "bytes": 23988295,
-      "sha256": "33c7f03a799bb88a0ad0398595edd8fa539b3428ddbd89b3fbf23c46f7ad5f3a"
+      "bytes": 23996010,
+      "sha256": "fd5af435cdbe50bf7438b7efa1bc1adc2ac1e72c200b33efe809ed87d93ec325"
     }
   ]
 }
