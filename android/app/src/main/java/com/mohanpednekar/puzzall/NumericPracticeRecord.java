@@ -11,11 +11,11 @@ final class NumericPracticeRecord {
     final String band,seed;
     private final Integer[] entries;
     private NumericPracticeRecord(NumericPracticeFamily family,String band,String seed,Integer[] values) {
-        if(family==null||!family.supports(band)||values==null||!family.validCount(values.length))
+        if(family==null||!family.supports(band)||values==null||!family.validCount(band,values.length))
             throw new IllegalArgumentException("Invalid record band/size");
         NumericPracticeWire.requireSeed(seed);
         entries=values.clone();
-        for(Integer v:entries) if(v!=null&&(v<1||v>family.maxSymbol(entries.length))) throw new IllegalArgumentException("Invalid entry");
+        for(Integer v:entries) if(v!=null&&(v<family.minSymbol()||v>family.maxSymbol(entries.length))) throw new IllegalArgumentException("Invalid entry");
         this.family=family;this.band=band;this.seed=seed;
     }
     static NumericPracticeRecord from(NumericPracticeSession session) {
@@ -45,7 +45,7 @@ final class NumericPracticeRecord {
         String[] tokens=lines[5].split(",",-1);Integer[] values=new Integer[tokens.length];
         for(int i=0;i<tokens.length;i++) {
             if("-".equals(tokens[i]))continue;
-            if(!tokens[i].matches("[1-9]|[1-3][0-9]"))throw new IllegalArgumentException("Noncanonical cell value");
+            if(!tokens[i].matches(family==NumericPracticeFamily.BINARY?"[01]":"[1-9]|[1-3][0-9]"))throw new IllegalArgumentException("Noncanonical cell value");
             values[i]=Integer.parseInt(tokens[i]);
         }
         NumericPracticeRecord r=new NumericPracticeRecord(family,lines[3],lines[4],values);

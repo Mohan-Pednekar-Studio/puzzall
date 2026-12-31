@@ -60,7 +60,7 @@ test('Knight’s Tour is separate, bounded and follows the actual neutral four-b
  assert.match(family,/KNIGHT\("knightsTour","PUZZALL-KNIGHT\/1","puzzall-knight-practice-v1",320\)/);
  assert.match(family,/this==KNIGHT&&\("medium"\.equals\(band\)\|\|"hard"\.equals\(band\)\)/);
  assert.match(family,/this==KNIGHT\?count==25\|\|count==36/);
- assert.match(wire,/else if\(knight\|\|latin\)keys\(b,"size","symbols","givens","conflicts","solved"\)/);
+ assert.match(wire,/else if\(knight\|\|latin\|\|binary\)keys\(b,"size","symbols","givens","conflicts","solved"\)/);
  assert.match(wire,/sudoku\?9:knight\|\|latin\?5:3,sudoku\?9:knight\?6:latin\?8:5/);
  assert.match(record,/family\.maxSymbol\(entries\.length\)/);
  assert.match(main,/button\(name\(NumericPracticeFamily\.KNIGHT\),\(\)->open\(NumericPracticeFamily\.KNIGHT\)\)/);
@@ -76,13 +76,36 @@ test('Latin Square uses only the existing two calibrated bands and true 5–8 ro
  assert.match(family,/LATIN\("latinSquare","PUZZALL-LATIN\/1","puzzall-latin-practice-v1",320\)/);
  assert.match(family,/this==LATIN\?count==25\|\|count==36\|\|count==49\|\|count==64/);
  assert.match(family,/if\(count==25\)return 5;if\(count==36\)return 6;if\(count==49\)return 7;if\(count==64\)return 8/);
- assert.match(wire,/else if\(knight\|\|latin\)keys\(b,"size","symbols","givens","conflicts","solved"\)/);
+ assert.match(wire,/else if\(knight\|\|latin\|\|binary\)keys\(b,"size","symbols","givens","conflicts","solved"\)/);
  assert.match(wire,/if\(latin\)for\(int i=0;i<max;i\+\+\)if\(symbols\[i\]!=i\+1\)/);
  assert.match(record,/family\.maxSymbol\(entries\.length\)/);
  assert.match(main,/button\(name\(NumericPracticeFamily\.LATIN\),\(\)->open\(NumericPracticeFamily\.LATIN\)\)/);
- assert.match(main,/setScrollbarFadingEnabled\(family!=NumericPracticeFamily\.LATIN\)/);
- assert.match(main,/boardHint\.setVisibility\(hasBoard&&family==NumericPracticeFamily\.LATIN\?View\.VISIBLE:View\.GONE\)/);
+ assert.match(main,/setScrollbarFadingEnabled\(family!=NumericPracticeFamily\.LATIN&&family!=NumericPracticeFamily\.BINARY\)/);
+ assert.match(main,/boardHint\.setVisibility\(hasBoard&&\(family==NumericPracticeFamily\.LATIN\|\|family==NumericPracticeFamily\.BINARY\)\?View\.VISIBLE:View\.GONE\)/);
  assert.match(main,/keyCount=model\.symbols\(\)\.length/);
  assert.match(main,/p\.width=fixedWidth\?dp\(52\):0;p\.height=dp\(56\)/);
  assert.match(main,/Latin Square|Fill every row and column/);
+});
+
+test('Binary Puzzle preserves zero as a symbol, null as blank and independent bounded records',()=>{
+ const main=read(src+'MainActivity.java'),wire=read(src+'NumericPracticeWire.java'),family=read(src+'NumericPracticeFamily.java'),record=read(src+'NumericPracticeRecord.java');
+ assert.match(family,/BINARY\("binaryPuzzle","PUZZALL-BINARY\/1","puzzall-binary-practice-v1",512\)/);
+ assert.match(family,/if\(this==BINARY\)return "beginner"\.equals\(band\)\|\|"medium"\.equals\(band\)/);
+ assert.match(family,/"beginner"\.equals\(band\)\?count==36\|\|count==64:"medium"\.equals\(band\)&&\(count==100\|\|count==144\)/);
+ assert.match(family,/return this==BINARY\?0:1/);
+ assert.match(wire,/!family\.validCount\(band,entries\.length\)/);
+ assert.match(wire,/if\(binary&&!family\.validCount\(band,count\)\)/);
+ assert.match(wire,/binary\?ints\(b\.getJSONArray\("symbols"\),2,2,0,1\)/);
+ assert.match(wire,/if\(binary&&\(symbols\[0\]!=0\|\|symbols\[1\]!=1\)\)/);
+ assert.match(wire,/exactInt\(values\.get\(i\),family\.minSymbol\(\),max\)/);
+ assert.match(record,/family==NumericPracticeFamily\.BINARY\?"\[01\]":"\[1-9\]\|\[1-3\]\[0-9\]"/);
+ assert.match(record,/entries\[i\]==null\?"-":entries\[i\]\.toString\(\)/);
+ assert.match(main,/button\(name\(NumericPracticeFamily\.BINARY\),\(\)->open\(NumericPracticeFamily\.BINARY\)\)/);
+ assert.match(main,/solar\.setVisibility\(family\.supports\("easy"\)/);
+ assert.match(main,/family==NumericPracticeFamily\.BINARY\?2:family==NumericPracticeFamily\.SUDOKU\?3:4/);
+ assert.match(main,/page\.addView\(playControls,boardIndex\+\(binaryFamily\?1:2\)\)/);
+ assert.match(main,/clear=button\("Clear",\(\)->edit\(null\)\)/);
+ assert.match(main,/String value=entries\[i\]==null\?"·":entries\[i\]\.toString\(\)/);
+ assert.match(main,/page\.addView\(boardScroll,new LinearLayout\.LayoutParams\(-1,-2\)\)/);
+ assert.match(main,/Zero is a symbol; Clear makes a square empty/);
 });

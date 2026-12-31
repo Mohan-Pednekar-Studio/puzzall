@@ -13,6 +13,8 @@ competitive actions or provider credentials exist here. No notes or full
 profile parity are claimed. No legacy answer-bearing API, Expert Knight’s Tour, jigsaw Sudoku, tiny Watch Sudoku or
 unqualified fourth/fifth Sudoku band is admitted.
 
+Binary Puzzle consumer source is staged for the existing Lunar/Beginner and Stellar/Medium calibrated bands. It must not ship until the protected neutral V2 engine and exact consumer pin are updated together. The actual 6×6, 8×8, 10×10 and 12×12 boards use 0 and 1 as genuine entries and null as empty; Clear is the only empty input. Easy is not admitted. The separate 512-byte `PUZZALL-BINARY/1` file `puzzall-binary-practice-v1` leaves earlier families’ positive-only records unchanged. The visible input actions and editable-square chooser precede the tall board; the board uses the existing horizontal surface and normal page vertical scroll with real 52×56dp cells. The host-only `BinaryPracticeHostSmoke` must be included in the exact pinned runner after the protected engine merge; it verifies actual zero entries, locked zeros, conflicts, terminal solve and durable record isolation over all four geometries.
+
 The app-owned namespace and application ID are `com.mohanpednekar.puzzall`,
 consistent with the current owner prefix; not a Play Store registration.
 Branding is English Puzzall and a dark native practice surface. The board

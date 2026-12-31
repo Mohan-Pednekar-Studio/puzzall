@@ -55,3 +55,4 @@ boundary, not iOS/web seed or save parity. All other families/bands remain
 unrouted. The native catalogue matrix above is unchanged; Android device
 proof and a full public Android profile remain pending.
 
+Android local Binary Puzzle source is staged for existing Lunar/Beginner (6×6 or 8×8) and Stellar/Medium (10×10 or 12×12) bands only, pending protected neutral engine repin and device proof. Solar/Easy is deliberately absent.
