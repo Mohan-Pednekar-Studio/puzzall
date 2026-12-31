@@ -762,6 +762,10 @@ private struct PuzzleReminderSettings: View {
                     .accessibilityIdentifier("settings-reminder-time")
                 // Offered only with the Watch app there; stays while on, so it can be turned off.
                 if tap || WatchGlanceSender.shared.hasWatch {
+                    Text("When you have a streak but haven’t earned today’s star, your reminder may tap your Watch or vibrate your iPhone. Your Watch may chime unless in Silent Mode. Delivery depends on notification settings; Sounds must be allowed. Your seven-day streak repair is unchanged.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("settings-reminder-watch-disclosure")
                     GamePreferenceSwitch("Tap my Watch for my streak", isOn: Binding(get: { tap }, set: { value in
                         tap = value
                         if value {
@@ -771,7 +775,7 @@ private struct PuzzleReminderSettings: View {
                     }), identifier: "settings-reminder-watch-tap")
                 }
             }
-            if service.authorization == .denied || (enabled && tap && !service.soundAllowed) {
+            if service.authorization == .denied || (enabled && tap && (service.authorization != .authorized || !service.soundAllowed)) {
                 Button("Open notification settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
@@ -781,9 +785,6 @@ private struct PuzzleReminderSettings: View {
             Text("Reminders")
         } footer: {
             Text("Optional; at most one a day, between 9 am and 8 pm in your local time. We only schedule known unfinished puzzles. Opening the game refreshes them; another device's completion may not cancel an alert while this device is closed.")
-            if enabled && tap {
-                Text("When your streak is at risk, your Watch taps if your iPhone is locked and you are wearing it; otherwise the iPhone may vibrate. The iPhone plays no sound; the Watch may chime unless it is in Silent Mode. It needs Sounds allowed for Puzzall in notification settings.")
-            }
         }
         .task { await service.refreshAuthorization() }
     }

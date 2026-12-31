@@ -38,5 +38,7 @@ final class PuzzleReminderUITests: XCTestCase {
         XCTAssertTrue(reminders.waitForExistence(timeout: 5) && reminders.isHittable)
         XCTAssertEqual(reminders.value as? String, "Off")
         XCTAssertFalse(app.descendants(matching: .any)["settings-reminder-time"].exists)
+        XCTAssertFalse(app.buttons["settings-reminder-watch-tap"].exists)
+        XCTAssertFalse(app.staticTexts["settings-reminder-watch-disclosure"].exists)
     }
 }

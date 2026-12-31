@@ -5,6 +5,7 @@ import PuzzleCore
 import SwiftUI
 import UIKit
 import UserNotifications
+import WatchConnectivity
 
 enum PuzzleReminderAvailability {
     static var isEnabled: Bool {
@@ -56,7 +57,7 @@ struct PuzzleReminderSnapshot: Hashable {
         // The streak is only worked out for a player who asked for the wrist tap.
         let streak = UserDefaults.standard.bool(forKey: PuzzleReminderService.tapKey) ? store.streak(today: day) : nil
         let daily = PuzzleReminderPolicy.daily(slots: slots, expiresAt: store.reminderDailyBoundary(day.offset(by: 1)),
-                                               streakAtRisk: streak.map { $0.current > 0 && !$0.todayDone } ?? false)
+                                               streakAwaitingTodayStar: streak.map { $0.current > 0 && !$0.todayDone } ?? false)
         let league = PuzzleReminderPolicy.league(ledger: store.league.weeklyLedger, entry: store.league.weeklyEntry,
             joined: store.league.hasJoined, rankedAvailable: authority?.weeklyLeagueConfigured == true,
             at: store.now())
@@ -74,20 +75,31 @@ final class PuzzleReminderService: NSObject, UNUserNotificationCenterDelegate {
     static let enabledKey = "puzzall.reminders.enabled"
     static let minuteKey = "puzzall.reminders.minute"
     static let tapKey = "puzzall.reminders.tap"
-    /// A silent file in the app: a Watch taps only for a notification that has a sound. The
-    /// iPhone plays the silence; a Watch ignores custom sounds and uses its own.
+    /// Silence on the phone when the custom file is bundled. The OS decides whether
+    /// and where an alert sounds or taps; a Watch may use its own standard chime.
     private static let tapSound = "ReminderTap.wav"
     private static let reservedFireKey = "puzzall.reminders.reservedFire"
     private static let reservedLeagueFireKey = "puzzall.reminders.reservedLeagueFire"
     nonisolated private static let requestID = "puzzall.daily-league.reminder.v1"
 
     private(set) var authorization: UNAuthorizationStatus = .notDetermined
-    /// False until iOS lets the app's notifications play a sound, without which no Watch taps.
+    /// Requested sound delivery is ineligible without OS sound permission.
     private(set) var soundAllowed = false
     var destination: PuzzleReminderPolicy.Destination?
     private var latest: PuzzleReminderSnapshot?
     private var workerRunning = false
     private let center = UNUserNotificationCenter.current()
+
+    // Read live pairing/installation state rather than trusting a stale UI snapshot.
+    private var watchAvailable: Bool {
+        guard WatchGlanceSender.shared.hasWatch, WCSession.isSupported() else { return false }
+        let session = WCSession.default
+        return session.activationState == .activated && session.isPaired && session.isWatchAppInstalled
+    }
+
+    private var silentSoundAvailable: Bool {
+        Bundle.main.url(forResource: "ReminderTap", withExtension: "wav") != nil
+    }
 
     func refreshAuthorization() async {
         let settings = await center.notificationSettings()
@@ -99,13 +111,18 @@ final class PuzzleReminderService: NSObject, UNUserNotificationCenterDelegate {
     func requestPermission() async {
         await refreshAuthorization()
         if authorization == .notDetermined {
-            _ = try? await center.requestAuthorization(options: [.alert, .sound])
+            _ = try? await center.requestAuthorization(options: [.alert])
             await refreshAuthorization()
         }
     }
 
     /// Called only by the explicit wrist tap switch, for a permission granted without sound.
     func requestSound() async {
+        await refreshAuthorization()
+        let defaults = UserDefaults.standard
+        guard PuzzleReminderAvailability.isEnabled, defaults.bool(forKey: Self.enabledKey),
+              defaults.bool(forKey: Self.tapKey), watchAvailable, silentSoundAvailable,
+              authorization != .denied, !soundAllowed else { return }
         _ = try? await center.requestAuthorization(options: [.alert, .sound])
         await refreshAuthorization()
     }
@@ -133,7 +150,8 @@ final class PuzzleReminderService: NSObject, UNUserNotificationCenterDelegate {
             let leagueReserved = defaults.object(forKey: Self.reservedLeagueFireKey) as? Date
             let plan = PuzzleReminderPolicy.plan(now: now, minute: stored, enabled: enabled, authorized: authorized,
                 lastReservedFire: reserved, lastLeagueReservedFire: leagueReserved, daily: snapshot.daily, league: snapshot.league,
-                tapWanted: defaults.bool(forKey: Self.tapKey))
+                tapWanted: defaults.bool(forKey: Self.tapKey), watchAvailable: watchAvailable,
+                soundAllowed: authorization == .authorized && soundAllowed && silentSoundAvailable)
             let pending = await center.pendingNotificationRequests().first { $0.identifier == Self.requestID }
             if latest != nil { continue }
             if let plan {
@@ -150,7 +168,7 @@ final class PuzzleReminderService: NSObject, UNUserNotificationCenterDelegate {
                 content.userInfo = ["destination": plan.destination.rawValue, "progressKey": "progress-v1:" + plan.visualKey,
                                     "tap": plan.taps]
                 // Do not request critical/time-sensitive interruption or bypass Focus.
-                // Passive, unless the player asked for a wrist tap and the streak is at risk.
+                // No active interruption without explicit opt-in and known delivery prerequisites.
                 content.interruptionLevel = plan.taps ? .active : .passive
                 if plan.taps { content.sound = UNNotificationSound(named: UNNotificationSoundName(Self.tapSound)) }
                 let artwork = PuzzleReminderArtwork.make(plan.progress)
@@ -239,6 +257,12 @@ struct PuzzleReminderSync: ViewModifier {
             .onChange(of: minute) { _, _ in service.reconcile(snapshot) }
             .onChange(of: tap) { _, _ in service.reconcile(snapshot) }
             .onChange(of: service.authorization) { _, _ in
+                if scenePhase == .active { service.reconcile(snapshot) }
+            }
+            .onChange(of: service.soundAllowed) { _, _ in
+                if scenePhase == .active { service.reconcile(snapshot) }
+            }
+            .onChange(of: WatchGlanceSender.shared.hasWatch) { _, _ in
                 if scenePhase == .active { service.reconcile(snapshot) }
             }
             .onChange(of: scenePhase) { _, phase in if phase == .active { service.reconcile(snapshot) } }
