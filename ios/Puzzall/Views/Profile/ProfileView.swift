@@ -782,7 +782,7 @@ private struct PuzzleReminderSettings: View {
         } footer: {
             Text("Optional; at most one a day, between 9 am and 8 pm in your local time. We only schedule known unfinished puzzles. Opening the game refreshes them; another device's completion may not cancel an alert while this device is closed.")
             if enabled && tap {
-                Text("When your streak is at risk, your Watch taps if your iPhone is locked; otherwise the iPhone may vibrate. No sound plays. It needs Sounds allowed for Puzzall in notification settings.")
+                Text("When your streak is at risk, your Watch taps if your iPhone is locked and you are wearing it; otherwise the iPhone may vibrate. The iPhone plays no sound; the Watch may chime unless it is in Silent Mode. It needs Sounds allowed for Puzzall in notification settings.")
             }
         }
         .task { await service.refreshAuthorization() }

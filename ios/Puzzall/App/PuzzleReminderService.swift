@@ -74,7 +74,8 @@ final class PuzzleReminderService: NSObject, UNUserNotificationCenterDelegate {
     static let enabledKey = "puzzall.reminders.enabled"
     static let minuteKey = "puzzall.reminders.minute"
     static let tapKey = "puzzall.reminders.tap"
-    /// A silent file in the app: a Watch taps only for a notification that has a sound.
+    /// A silent file in the app: a Watch taps only for a notification that has a sound. The
+    /// iPhone plays the silence; a Watch ignores custom sounds and uses its own.
     private static let tapSound = "ReminderTap.wav"
     private static let reservedFireKey = "puzzall.reminders.reservedFire"
     private static let reservedLeagueFireKey = "puzzall.reminders.reservedLeagueFire"
