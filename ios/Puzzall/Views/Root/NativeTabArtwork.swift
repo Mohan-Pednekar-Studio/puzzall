@@ -11,7 +11,9 @@ import UIKit
         let scale: Int
     }
     private static var cache: [Key: UIImage] = [:]
-    private static let points: CGFloat = 24
+    // A larger but bounded 30pt glyph canvas; the OS still decides the tab
+    // bar's layout and accessibility. Keep equal dimensions in both states.
+    private static let points: CGFloat = 30
 
     static func image(for place: AppTab, level: Difficulty?, selected: Bool,
                       displayScale: CGFloat, increasedContrast: Bool) -> UIImage? {
@@ -33,8 +35,9 @@ import UIKit
     @ViewBuilder private static func artwork(_ place: AppTab, level: Difficulty?, selected: Bool) -> some View {
         switch place {
         case .today:
-            if let level { LevelBody(level: level, size: points, glow: selected ? 1 : 0.3)
-                .opacity(selected ? 1 : 0.75) }
+            if let level { LevelBody(level: level, size: points, glow: selected ? 1 : 0.60)
+                .saturation(selected ? 1.12 : 1)
+                .opacity(selected ? 1 : 0.94) }
         case .expedition: emblem(.rocket, selected: selected)
         case .worlds: emblem(.world, selected: selected)
         case .league: emblem(.trophy, selected: selected)
@@ -43,8 +46,15 @@ import UIKit
     }
 
     private static func emblem(_ art: TabArt, selected: Bool) -> some View {
-        TabEmblem(art: art, size: points)
-            .saturation(selected ? 1 : 0.6)
-            .opacity(selected ? 1 : 0.7)
+        ZStack {
+            // Use the original emblem's own accent as restrained light,
+            // not another badge or a custom tab-bar background.
+            RadialGradient(colors: [art.glow.opacity(selected ? 0.32 : 0.08), .clear],
+                           center: .center, startRadius: 2, endRadius: points / 2)
+            TabEmblem(art: art, size: points)
+                .saturation(selected ? 1.16 : 1)
+                .opacity(selected ? 1 : 0.94)
+        }
+        .frame(width: points, height: points)
     }
 }

@@ -60,6 +60,10 @@ test('original native icons retain distinct accessible vector fallbacks and no r
   assert.match(art, /ImageRenderer\(content: artwork\(/);
   assert.match(art, /image\.withRenderingMode\(\.alwaysOriginal\)/);
   assert.match(art, /guard !increasedContrast/);
+  assert.match(art, /private static let points: CGFloat = 30/);
+  assert.match(art, /RadialGradient\(colors: \[art.glow.opacity\(selected \? 0.32 : 0.08\)/);
+  assert.match(art, /\.saturation\(selected \? 1.16 : 1\)/);
+  assert.match(art, /\.opacity\(selected \? 1 : 0.94\)/);
   assert.match(art, /case \.today:[\s\S]*?LevelBody\(level: level/);
   assert.match(art, /case \.expedition: emblem\(\.rocket/);
   assert.match(art, /case \.worlds: emblem\(\.world/);
