@@ -78,6 +78,51 @@ final class PuzzleReminderTests: XCTestCase {
         XCTAssertEqual(PuzzleReminderPolicy.plan(now: now, calendar: cal, enabled: true, authorized: true, daily: d, league: expired)?.destination, .today)
     }
 
+    func testTextOnlyFallbackReportsVerifiedPlayableCountsAndRetainsKnownRows() throws {
+        let now = date("2026-12-29T06:00:00Z"), cal = calendar("Asia/Kolkata")
+        let expiry = date("2026-12-29T18:30:00Z")
+        let unknownDaily = PuzzleReminderOpportunity(count: 3, expiresAt: expiry)
+        let unknownLeague = PuzzleReminderOpportunity(count: 1, hasResume: true, expiresAt: expiry)
+        let knownDaily = PuzzleReminderPolicy.daily(slots: [
+            .latinSquare, .maze, .nonogram, .takuzu, .lightUp
+        ].enumerated().map { index, kind in
+            .init(open: true, cleared: index == 0, precleared: index == 2,
+                  accessible: index != 4, affordable: index != 3, resumable: index == 3,
+                  family: kind, difficulty: .easy)
+        }, expiresAt: expiry)
+        let week = LeagueWeek(containing: DayKey(year: 2026, month: 12, day: 28))
+        let entry = WeeklyLeagueEntry(playerKey: 17)
+        let ledger = WeeklyLeagueLedger(week: week, league: .asteroid, playerKey: 17, ranked: true)
+        let knownLeague = try XCTUnwrap(PuzzleReminderPolicy.league(
+            ledger: ledger, entry: entry, joined: true, rankedAvailable: true, at: now))
+        func plan(_ daily: PuzzleReminderOpportunity?, _ league: PuzzleReminderOpportunity?) throws -> PuzzleReminderPolicy.Plan {
+            try XCTUnwrap(PuzzleReminderPolicy.plan(now: now, calendar: cal, enabled: true, authorized: true,
+                                                   daily: daily, league: league))
+        }
+        XCTAssertEqual(try plan(unknownDaily, nil).message, "Daily · 3 playable puzzles")
+        XCTAssertEqual(try plan(nil, unknownLeague).message, "League · 1 playable puzzle")
+        XCTAssertEqual(try plan(unknownDaily, unknownLeague).message,
+                       "Daily · 3 playable puzzles\nLeague · 1 playable puzzle")
+        let dailyLine = try plan(knownDaily, nil).message
+        let leagueLine = try plan(nil, knownLeague).message
+        XCTAssertTrue(dailyLine.contains("Resume: Binary Puzzle"))
+        XCTAssertTrue(leagueLine.contains("Next:"))
+        XCTAssertEqual(try plan(knownDaily, unknownLeague).message,
+                       dailyLine + "\nLeague · 1 playable puzzle")
+        XCTAssertEqual(try plan(unknownDaily, knownLeague).message,
+                       "Daily · 3 playable puzzles\n" + leagueLine)
+        XCTAssertEqual(try plan(knownDaily, knownLeague).message, dailyLine + "\n" + leagueLine)
+        let countChanged = try plan(.init(count: 2, expiresAt: expiry), nil)
+        XCTAssertEqual(countChanged.visualKey, try plan(unknownDaily, nil).visualKey)
+        XCTAssertNotEqual(countChanged.message, try plan(unknownDaily, nil).message,
+                          "Same-ID replacement also compares notification body")
+        // Expired or exhausted opportunities never contribute a fallback count.
+        XCTAssertEqual(try plan(unknownDaily, .init(count: 7, expiresAt: now)).message,
+                       "Daily · 3 playable puzzles")
+        XCTAssertEqual(try plan(.init(count: 0, expiresAt: expiry), unknownLeague).message,
+                       "League · 1 playable puzzle")
+    }
+
     func testOneWeekendLeagueCatchupStillAllowsDaily() {
         let now = date("2027-01-03T08:00:00Z"), cal = calendar("Asia/Kolkata")
         let d = PuzzleReminderOpportunity(count: 2, expiresAt: date("2027-01-03T18:30:00Z"))
