@@ -78,21 +78,39 @@ final class PuzzleReminderTests: XCTestCase {
         XCTAssertEqual(PuzzleReminderPolicy.plan(now: now, calendar: cal, enabled: true, authorized: true, daily: d, league: expired)?.destination, .today)
     }
 
-    func testTheWristTapIsOptInAndOnlyForAStreakAtRisk() {
+    func testWristTapRequiresConsentTodayStarAndKnownDeliveryPrerequisites() throws {
         let now = date("2026-12-29T06:00:00Z"), cal = calendar("Asia/Kolkata")
         let expiry = date("2026-12-29T18:30:00Z")
-        let atRisk = PuzzleReminderOpportunity(count: 2, expiresAt: expiry, streakAtRisk: true)
-        let safe = PuzzleReminderOpportunity(count: 2, expiresAt: expiry)
-        func taps(_ daily: PuzzleReminderOpportunity?, league: PuzzleReminderOpportunity? = nil,
-                  wanted: Bool = true) -> Bool? {
-            PuzzleReminderPolicy.plan(now: now, calendar: cal, enabled: true, authorized: true,
-                                      daily: daily, league: league, tapWanted: wanted)?.taps
+        let awaitingStar = PuzzleReminderOpportunity(count: 2, expiresAt: expiry, streakAwaitingTodayStar: true)
+        let earnedStar = PuzzleReminderOpportunity(count: 2, expiresAt: expiry)
+        func plan(_ daily: PuzzleReminderOpportunity?, league: PuzzleReminderOpportunity? = nil,
+                  wanted: Bool = true, watch: Bool = true, sound: Bool = true,
+                  enabled: Bool = true, authorized: Bool = true, reserved: Date? = nil) -> PuzzleReminderPolicy.Plan? {
+            PuzzleReminderPolicy.plan(now: now, calendar: cal, enabled: enabled, authorized: authorized,
+                                      lastReservedFire: reserved, daily: daily, league: league,
+                                      tapWanted: wanted, watchAvailable: watch, soundAllowed: sound)
         }
-        XCTAssertEqual(taps(atRisk), true)
-        XCTAssertEqual(taps(atRisk, wanted: false), false)
-        XCTAssertEqual(taps(safe), false)
-        // A League-only reminder never taps.
-        XCTAssertEqual(taps(nil, league: atRisk), false)
+        let active = try XCTUnwrap(plan(awaitingStar, league: earnedStar))
+        XCTAssertTrue(active.taps)
+        XCTAssertEqual(active.destination, .both)
+        // Passive fallback keeps the exact same eligible reminder, not a second one.
+        for fallback in [plan(awaitingStar, league: earnedStar, wanted: false),
+                         plan(awaitingStar, league: earnedStar, watch: false),
+                         plan(awaitingStar, league: earnedStar, sound: false)] {
+            let passive = try XCTUnwrap(fallback)
+            XCTAssertFalse(passive.taps)
+            XCTAssertEqual(passive.date, active.date)
+            XCTAssertEqual(passive.destination, active.destination)
+            XCTAssertEqual(passive.message, active.message)
+        }
+        XCTAssertEqual(plan(earnedStar)?.taps, false)
+        XCTAssertEqual(plan(nil, league: awaitingStar)?.taps, false)
+        XCTAssertNil(plan(awaitingStar, enabled: false))
+        XCTAssertNil(plan(awaitingStar, authorized: false))
+        XCTAssertNil(plan(awaitingStar, reserved: date("2026-12-29T05:00:00Z")))
+        // Without explicit known delivery prerequisites, the default stays passive.
+        XCTAssertEqual(PuzzleReminderPolicy.plan(now: now, calendar: cal, enabled: true, authorized: true,
+            daily: awaitingStar, league: nil, tapWanted: true)?.taps, false)
     }
 
     func testTextOnlyFallbackReportsVerifiedPlayableCountsAndRetainsKnownRows() throws {
