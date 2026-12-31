@@ -731,6 +731,7 @@ struct StreakDetailView: View {
 private struct PuzzleReminderSettings: View {
     @AppStorage(PuzzleReminderService.enabledKey) private var enabled = false
     @AppStorage(PuzzleReminderService.minuteKey) private var minute = PuzzleReminderPolicy.defaultMinute
+    @AppStorage(PuzzleReminderService.tapKey) private var tap = false
     @State private var service = PuzzleReminderService.shared
     @Environment(\.openURL) private var openURL
 
@@ -759,8 +760,18 @@ private struct PuzzleReminderSettings: View {
             if enabled {
                 DatePicker("Preferred time", selection: selection, displayedComponents: .hourAndMinute)
                     .accessibilityIdentifier("settings-reminder-time")
+                // Offered only with the Watch app there; stays while on, so it can be turned off.
+                if tap || WatchGlanceSender.shared.hasWatch {
+                    GamePreferenceSwitch("Tap my Watch for my streak", isOn: Binding(get: { tap }, set: { value in
+                        tap = value
+                        if value {
+                            Haptics.shared.play(.toggle)
+                            Task { await service.requestSound() }
+                        }
+                    }), identifier: "settings-reminder-watch-tap")
+                }
             }
-            if service.authorization == .denied {
+            if service.authorization == .denied || (enabled && tap && !service.soundAllowed) {
                 Button("Open notification settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
@@ -770,6 +781,9 @@ private struct PuzzleReminderSettings: View {
             Text("Reminders")
         } footer: {
             Text("Optional; at most one a day, between 9 am and 8 pm in your local time. We only schedule known unfinished puzzles. Opening the game refreshes them; another device's completion may not cancel an alert while this device is closed.")
+            if enabled && tap {
+                Text("When your streak is at risk, your Watch taps if your iPhone is locked and you are wearing it; otherwise the iPhone may vibrate. The iPhone plays no sound; the Watch may chime unless it is in Silent Mode. It needs Sounds allowed for Puzzall in notification settings.")
+            }
         }
         .task { await service.refreshAuthorization() }
     }
