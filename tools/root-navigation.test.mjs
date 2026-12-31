@@ -16,10 +16,10 @@ test('four primary destinations start with Today, keep Atlas distinct and preser
   assert.match(root, /GameStack\(path: path\(in: place\)/);
   assert.match(root, /\.environment\(\\\.shoulderTabActive, place == tab\)/);
   assert.match(root, /tabs\(hidesBar: isPlaying \|\| isProfile,/);
-  assert.equal((root.match(/ForEach\(AppTab\.nativeVisibleRoutes\(selected: tab\), id:/g) || []).length, 1);
-  assert.equal((root.match(/ForEach\(AppTab\.routeOrder, id:/g) || []).length, 2);
-  assert.equal((root.match(/\.hidden\(!AppTab\.nativeVisibleRoutes\(selected: tab\)\.contains\(place\)\)/g) || []).length, 2);
-  assert.doesNotMatch(root, /CosmicTabBar|hidesBar: true|navigationStyle/);
+  assert.equal((root.match(/ForEach\(AppTab\.nativeVisibleRoutes\(selected: tab\), id:/g) || []).length, 0);
+  assert.equal((root.match(/ForEach\(AppTab\.routeOrder, id:/g) || []).length, 1);
+  assert.equal((root.match(/\.hidden\(!AppTab\.nativeVisibleRoutes\(selected: tab\)\.contains\(place\)\)/g) || []).length, 1);
+  assert.doesNotMatch(root, /CosmicTabBar|hidesBar: true|navigationStyle|\.tabItem\s*\{|#available\(iOS (?:17|18|26\.0)/);
 });
 
 test('League is not Search: genuine guarded SDK27 prominent role and native accessory', () => {
@@ -72,4 +72,24 @@ test('native icon variants are distinct vector templates and no retired style pr
     });
     assert.notEqual(vectors[0],vectors[1],icon);
   }
+});
+
+test('iPhone/iPad deployment floor is 26.0 in full and public projects while Watch and the portable package stay independent', () => {
+  const full = read('ios/project.yml');
+  const limited = read('ios/project-public.yml');
+  assert.match(full, /deploymentTarget:\n    iOS: "26\.0"\n    watchOS: "10\.0"/);
+  assert.match(limited, /deploymentTarget:\n    iOS: "26\.0"/);
+  for (const project of [full, limited]) {
+    assert.equal((project.match(/deploymentTarget:/g) || []).length, 1);
+    assert.doesNotMatch(project, /IPHONEOS_DEPLOYMENT_TARGET|WATCHOS_DEPLOYMENT_TARGET/);
+  }
+  for (const target of ['Puzzall', 'PuzzallWidgets', 'PuzzallMessages', 'PuzzallTests', 'PuzzallUITests']) {
+    assert.match(full, new RegExp('  '+target+':\\n    type: [^\\n]+\\n    platform: iOS\\n'));
+  }
+  for (const target of ['PuzzallWatch', 'PuzzallWatchWidgets', 'PuzzallWatchUITests']) {
+    assert.match(full, new RegExp('  '+target+':\\n    type: [^\\n]+\\n    platform: watchOS\\n'));
+  }
+  assert.match(read('PuzzleCore/Package.swift'), /platforms: \[\.iOS\(\.v17\), \.watchOS\(\.v10\), \.macOS\(\.v14\)\]/);
+  assert.match(root, /if #available\(iOS 26\.1, \*\)/);
+  assert.match(bar, /if #available\(iOS 26\.1, \*\) \{ return true \}/);
 });
