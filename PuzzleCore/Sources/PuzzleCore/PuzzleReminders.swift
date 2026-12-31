@@ -69,10 +69,14 @@ public struct PuzzleReminderOpportunity: Hashable, Sendable {
     /// Absolute deadline of this known opportunity; never schedule after it.
     public let expiresAt: Date
     public let progress: PuzzleReminderProgress?
+    /// A streak exists and today has no star yet: the one case the opt-in wrist tap is for.
+    public let streakAtRisk: Bool
 
-    public init(count: Int, hasResume: Bool = false, expiresAt: Date, progress: PuzzleReminderProgress? = nil) {
+    public init(count: Int, hasResume: Bool = false, expiresAt: Date, progress: PuzzleReminderProgress? = nil,
+                streakAtRisk: Bool = false) {
         self.count = max(0, count); self.hasResume = hasResume; self.expiresAt = expiresAt
         self.progress = progress
+        self.streakAtRisk = streakAtRisk
     }
 
     public func isActionable(at date: Date) -> Bool { count > 0 && date < expiresAt }
@@ -104,7 +108,8 @@ public enum PuzzleReminderPolicy {
 
     /// Only the primary, actually eligible slots count. Neither paid skips nor optional
     /// extra puzzles create an obligation. A started slot remains resumable without a debit.
-    public static func daily(slots: [DailySlot], expiresAt: Date) -> PuzzleReminderOpportunity {
+    public static func daily(slots: [DailySlot], expiresAt: Date,
+                             streakAtRisk: Bool = false) -> PuzzleReminderOpportunity {
         let available = slots.filter(\.actionable)
         let chosen = available.first(where: \.resumable) ?? available.first
         var progress: PuzzleReminderProgress?
@@ -120,7 +125,7 @@ public enum PuzzleReminderPolicy {
             }
         }
         return .init(count: available.count, hasResume: available.contains(where: \.resumable),
-                     expiresAt: expiresAt, progress: progress)
+                     expiresAt: expiresAt, progress: progress, streakAtRisk: streakAtRisk)
     }
 
     /// Current weekday's newly released puzzle, or remaining released slots on the weekend.
@@ -164,6 +169,8 @@ public enum PuzzleReminderPolicy {
         public let destination: Destination
         public let hasResume: Bool
         public let progress: [PuzzleReminderProgress]
+        /// The player asked for a wrist tap and this reminder is about a streak at risk.
+        public let taps: Bool
         public var visualKey: String { progress.map(\.visualKey).joined(separator: "|") }
 
         // Counts describe only the opportunities actually eligible at the
@@ -196,7 +203,8 @@ public enum PuzzleReminderPolicy {
     /// with the current timezone preserves local civil time at DST boundaries.
     public static func plan(now: Date, calendar input: Calendar = .current, minute: Int = defaultMinute,
                             enabled: Bool, authorized: Bool, lastReservedFire: Date? = nil,
-                            lastLeagueReservedFire: Date? = nil, daily: PuzzleReminderOpportunity?, league: PuzzleReminderOpportunity?) -> Plan? {
+                            lastLeagueReservedFire: Date? = nil, daily: PuzzleReminderOpportunity?, league: PuzzleReminderOpportunity?,
+                            tapWanted: Bool = false) -> Plan? {
         guard enabled, authorized else { return nil }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = input.timeZone
@@ -219,6 +227,7 @@ public enum PuzzleReminderPolicy {
         return .init(date: fire, day: day, destination: d && l ? .both : d ? .today : .league,
                      hasResume: (d && daily?.hasResume == true) || (l && league?.hasResume == true),
                      progress: [d ? daily?.progress : nil, l ? league?.progress : nil].compactMap { $0 },
+                     taps: tapWanted && d && daily?.streakAtRisk == true,
                      dailyCount: d ? (daily?.count ?? 0) : 0, leagueCount: l ? (league?.count ?? 0) : 0)
     }
 }

@@ -53,7 +53,10 @@ struct PuzzleReminderSnapshot: Hashable {
                     resumable: saved, family: kind, difficulty: tier)
             }
         }
-        let daily = PuzzleReminderPolicy.daily(slots: slots, expiresAt: store.reminderDailyBoundary(day.offset(by: 1)))
+        // The streak is only worked out for a player who asked for the wrist tap.
+        let streak = UserDefaults.standard.bool(forKey: PuzzleReminderService.tapKey) ? store.streak(today: day) : nil
+        let daily = PuzzleReminderPolicy.daily(slots: slots, expiresAt: store.reminderDailyBoundary(day.offset(by: 1)),
+                                               streakAtRisk: streak.map { $0.current > 0 && !$0.todayDone } ?? false)
         let league = PuzzleReminderPolicy.league(ledger: store.league.weeklyLedger, entry: store.league.weeklyEntry,
             joined: store.league.hasJoined, rankedAvailable: authority?.weeklyLeagueConfigured == true,
             at: store.now())
@@ -70,27 +73,40 @@ final class PuzzleReminderService: NSObject, UNUserNotificationCenterDelegate {
     static let shared = PuzzleReminderService()
     static let enabledKey = "puzzall.reminders.enabled"
     static let minuteKey = "puzzall.reminders.minute"
+    static let tapKey = "puzzall.reminders.tap"
+    /// A silent file in the app: a Watch taps only for a notification that has a sound.
+    private static let tapSound = "ReminderTap.wav"
     private static let reservedFireKey = "puzzall.reminders.reservedFire"
     private static let reservedLeagueFireKey = "puzzall.reminders.reservedLeagueFire"
     nonisolated private static let requestID = "puzzall.daily-league.reminder.v1"
 
     private(set) var authorization: UNAuthorizationStatus = .notDetermined
+    /// False until iOS lets the app's notifications play a sound, without which no Watch taps.
+    private(set) var soundAllowed = false
     var destination: PuzzleReminderPolicy.Destination?
     private var latest: PuzzleReminderSnapshot?
     private var workerRunning = false
     private let center = UNUserNotificationCenter.current()
 
     func refreshAuthorization() async {
-        authorization = await center.notificationSettings().authorizationStatus
+        let settings = await center.notificationSettings()
+        authorization = settings.authorizationStatus
+        soundAllowed = settings.soundSetting == .enabled
     }
 
     /// Called only by the explicit Settings action.
     func requestPermission() async {
         await refreshAuthorization()
         if authorization == .notDetermined {
-            _ = try? await center.requestAuthorization(options: [.alert])
+            _ = try? await center.requestAuthorization(options: [.alert, .sound])
             await refreshAuthorization()
         }
+    }
+
+    /// Called only by the explicit wrist tap switch, for a permission granted without sound.
+    func requestSound() async {
+        _ = try? await center.requestAuthorization(options: [.alert, .sound])
+        await refreshAuthorization()
     }
 
     func reconcile(_ snapshot: PuzzleReminderSnapshot) {
@@ -115,22 +131,27 @@ final class PuzzleReminderService: NSObject, UNUserNotificationCenterDelegate {
             let reserved = defaults.object(forKey: Self.reservedFireKey) as? Date
             let leagueReserved = defaults.object(forKey: Self.reservedLeagueFireKey) as? Date
             let plan = PuzzleReminderPolicy.plan(now: now, minute: stored, enabled: enabled, authorized: authorized,
-                lastReservedFire: reserved, lastLeagueReservedFire: leagueReserved, daily: snapshot.daily, league: snapshot.league)
+                lastReservedFire: reserved, lastLeagueReservedFire: leagueReserved, daily: snapshot.daily, league: snapshot.league,
+                tapWanted: defaults.bool(forKey: Self.tapKey))
             let pending = await center.pendingNotificationRequests().first { $0.identifier == Self.requestID }
             if latest != nil { continue }
             if let plan {
                 if let pending, reserved == plan.date,
                    pending.content.userInfo["destination"] as? String == plan.destination.rawValue,
                    pending.content.body == plan.message,
+                   (pending.content.userInfo["tap"] as? Bool ?? false) == plan.taps,
                    pending.content.userInfo["progressKey"] as? String == "progress-v1:" + plan.visualKey { continue }
                 // Adding the same identifier replaces the pending request atomically at
                 // the notification service; avoid an asynchronous remove racing the add.
                 let content = UNMutableNotificationContent()
                 content.title = "Puzzall"
                 content.body = plan.message
-                content.userInfo = ["destination": plan.destination.rawValue, "progressKey": "progress-v1:" + plan.visualKey]
+                content.userInfo = ["destination": plan.destination.rawValue, "progressKey": "progress-v1:" + plan.visualKey,
+                                    "tap": plan.taps]
                 // Do not request critical/time-sensitive interruption or bypass Focus.
-                content.interruptionLevel = .passive
+                // Passive, unless the player asked for a wrist tap and the streak is at risk.
+                content.interruptionLevel = plan.taps ? .active : .passive
+                if plan.taps { content.sound = UNNotificationSound(named: UNNotificationSoundName(Self.tapSound)) }
                 let artwork = PuzzleReminderArtwork.make(plan.progress)
                 defer { if let artwork { try? FileManager.default.removeItem(at: artwork.file) } }
                 if let artwork { content.attachments = [artwork.attachment] }
@@ -201,6 +222,7 @@ struct PuzzleReminderSync: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(PuzzleReminderService.enabledKey) private var enabled = false
     @AppStorage(PuzzleReminderService.minuteKey) private var minute = PuzzleReminderPolicy.defaultMinute
+    @AppStorage(PuzzleReminderService.tapKey) private var tap = false
     @State private var service = PuzzleReminderService.shared
 
     private var snapshot: PuzzleReminderSnapshot { .read(store: store, purchases: purchases, authority: authority) }
@@ -214,6 +236,7 @@ struct PuzzleReminderSync: ViewModifier {
             }
             .onChange(of: enabled) { _, _ in service.reconcile(snapshot) }
             .onChange(of: minute) { _, _ in service.reconcile(snapshot) }
+            .onChange(of: tap) { _, _ in service.reconcile(snapshot) }
             .onChange(of: service.authorization) { _, _ in
                 if scenePhase == .active { service.reconcile(snapshot) }
             }

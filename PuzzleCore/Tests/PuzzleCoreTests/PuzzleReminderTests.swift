@@ -78,6 +78,23 @@ final class PuzzleReminderTests: XCTestCase {
         XCTAssertEqual(PuzzleReminderPolicy.plan(now: now, calendar: cal, enabled: true, authorized: true, daily: d, league: expired)?.destination, .today)
     }
 
+    func testTheWristTapIsOptInAndOnlyForAStreakAtRisk() {
+        let now = date("2026-12-29T06:00:00Z"), cal = calendar("Asia/Kolkata")
+        let expiry = date("2026-12-29T18:30:00Z")
+        let atRisk = PuzzleReminderOpportunity(count: 2, expiresAt: expiry, streakAtRisk: true)
+        let safe = PuzzleReminderOpportunity(count: 2, expiresAt: expiry)
+        func taps(_ daily: PuzzleReminderOpportunity?, league: PuzzleReminderOpportunity? = nil,
+                  wanted: Bool = true) -> Bool? {
+            PuzzleReminderPolicy.plan(now: now, calendar: cal, enabled: true, authorized: true,
+                                      daily: daily, league: league, tapWanted: wanted)?.taps
+        }
+        XCTAssertEqual(taps(atRisk), true)
+        XCTAssertEqual(taps(atRisk, wanted: false), false)
+        XCTAssertEqual(taps(safe), false)
+        // A League-only reminder never taps.
+        XCTAssertEqual(taps(nil, league: atRisk), false)
+    }
+
     func testTextOnlyFallbackReportsVerifiedPlayableCountsAndRetainsKnownRows() throws {
         let now = date("2026-12-29T06:00:00Z"), cal = calendar("Asia/Kolkata")
         let expiry = date("2026-12-29T18:30:00Z")
