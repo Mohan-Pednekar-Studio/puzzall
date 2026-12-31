@@ -48,8 +48,10 @@ The current qualification and methodology are documented in [logical difficulty 
 | Magic Square | ✓ | ✓ | — | — | — | — |
 | Sudoku (Number Place in Japan), classic 9×9 | ✓ | ✓ | ✓ | — | — | — |
 | Knight's Tour, 5×5–6×6 | ✓ | ✓ | ✓ | ✓ | — | — |
+| Latin Square, 5×5–8×8 | ✓ | ✓ | — | — | — | — |
 
 This is the separate calibrated input-only PuzzleCore Android development
 boundary, not iOS/web seed or save parity. All other families/bands remain
 unrouted. The native catalogue matrix above is unchanged; Android device
 proof and a full public Android profile remain pending.
+

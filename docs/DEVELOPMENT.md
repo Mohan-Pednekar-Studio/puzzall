@@ -24,7 +24,7 @@ node --test tools/*.test.mjs
 cd ios && xcodegen generate
 ```
 
-Open `ios/Puzzall.xcodeproj` from the repository root. Run the native app and the bundled `PuzzleCore` tests in Xcode. iOS minimum 17.0; watchOS minimum 10.0. Do not commit the generated Xcode project.
+Open `ios/Puzzall.xcodeproj` from the repository root. Run the native app and the bundled `PuzzleCore` tests in Xcode. iOS/iPadOS minimum 26.0 for the app, extensions, and public-only project; build with Xcode 27. watchOS minimum stays 10.0; the shared PuzzleCore package retains its independent portable platform minimums. Do not commit the generated Xcode project.
 
 ## TestFlight and release
 
