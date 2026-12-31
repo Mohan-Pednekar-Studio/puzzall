@@ -63,10 +63,24 @@ test('new release and native entrypoints fail closed before external cutover',()
 
 test('fresh Apple record is the exact verified ID and never a historical record',()=>{assert.equal(appIdentity.bundleId,bundle);assert.equal(appIdentity.displayName,'Puzzall');assert.equal(appIdentity.appStoreConnectId,'6854122195');assert.ok(!appIdentity.historicalAppStoreConnectIds.includes(appIdentity.appStoreConnectId))})
 
-test('Studio transfer preserves the original maintainer-only auto-merge author',()=>{
+test('Studio transfer preserves the original maintainer-only auto-merge author and protected dry-run boundary',()=>{
   const workflow=read('.github/workflows/auto-merge.yml')
   assert.match(workflow,/^      authors: mohanpednekar(?:\s+#.*)?$/m)
   assert.equal(workflow.match(/^      authors:/gm).length,1)
-  assert.match(workflow,/^      ci-workflows: CI$/m)
   assert.match(workflow,/^      merge-method: squash$/m)
+  assert.equal(workflow.match(/^      merge-method:/gm).length,1)
+  assert.match(workflow,/^on:\n  workflow_run:\n    workflows: \[CI, PR ready, Cross review\]\n    types: \[completed\]$/m)
+  assert.match(workflow,/^permissions: \{\}$/m)
+  assert.match(workflow,/^    permissions:\n      id-token: write$/m)
+  assert.match(workflow,/^    uses: mohanpednekar\/\.github\/\.github\/workflows\/auto-merge-oidc\.yml@a2997b575f2a31827e2cb70ad0716722d34fcd13$/m)
+  assert.match(workflow,/^      app-client-id: Iv23liagrw8E2ndGncsX$/m)
+  // A separately reviewed App dry-run pilot may turn app-enabled on, but must
+  // keep execution disabled. Enabling real protected merges requires changing
+  // this test in its own reviewed activation PR.
+  assert.match(workflow,/^      app-enabled: (false|true)$/m)
+  assert.equal(workflow.match(/^      app-enabled:/gm).length,1)
+  assert.match(workflow,/^      execute: false$/m)
+  assert.equal(workflow.match(/^      execute:/gm).length,1)
+  assert.match(workflow,/^      hold-label: hold,do-not-merge,wip$/m)
+  assert.doesNotMatch(workflow,/^  (pull_request|pull_request_target|issue_comment|workflow_dispatch|push|schedule):|^    secrets:|GH_AUTOMATION_PAT|AUTO_MERGE_TOKEN|secrets\.|ci-workflows:/m)
 })

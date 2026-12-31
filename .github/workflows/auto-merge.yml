@@ -1,29 +1,19 @@
 name: Auto-merge
-
-# Merges the owner's PRs (squash) once CI passes on their latest commit, with the shared workflow in
-# mohanpednekar/.github, so they ship to internal TestFlight without waiting. A new push or a CI
-# failure turns auto-merge off again until CI passes. Never for drafts, forks or community PRs;
-# add the "hold" label to keep a PR open. Needs the AUTO_MERGE_TOKEN secret.
+# Protected default-branch only; no PAT or PR-token writes, never arm persistent auto-merge.
 on:
-  # main's copy: the only runs that turn auto-merge on. PR ready (pr-ready.yml) gives a PR another
-  # look once it's marked ready or loses its hold label.
   workflow_run:
-    workflows: [CI, PR ready]
+    workflows: [CI, PR ready, Cross review]
     types: [completed]
-  # The PR's own copy, so these runs only turn auto-merge off. (GitHub blocks pull_request_target in
-  # public repos.)
-  pull_request:
-    types: [synchronize, labeled, converted_to_draft]
-
-permissions:
-  contents: read
-
+permissions: {}
 jobs:
   auto-merge:
-    uses: mohanpednekar/.github/.github/workflows/auto-merge.yml@main
+    permissions:
+      id-token: write
+    uses: mohanpednekar/.github/.github/workflows/auto-merge-oidc.yml@a2997b575f2a31827e2cb70ad0716722d34fcd13
     with:
-      ci-workflows: CI
-      authors: mohanpednekar # Preserve the exact existing maintainer after organization transfer.
+      app-enabled: false
+      execute: false
+      app-client-id: Iv23liagrw8E2ndGncsX
+      authors: mohanpednekar
       merge-method: squash
-    secrets:
-      AUTO_MERGE_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
+      hold-label: hold,do-not-merge,wip
