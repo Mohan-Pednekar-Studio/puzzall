@@ -238,6 +238,8 @@ private struct AppTabs: View {
     @State private var expiredLeagueToken: String?
     @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private func navigation(in viewport: CGSize) -> AdaptiveNavigation {
         guard AdaptiveDisplayLayout.usesSideBySide(width: Double(viewport.width), height: Double(viewport.height),
@@ -387,7 +389,12 @@ private struct AppTabs: View {
         Label {
             Text(title(for: place))
         } icon: {
-            if let asset = place.iconAsset(selected: tab == place) {
+            if let artwork = NativeTabArtwork.image(for: place,
+                    level: place == .today ? store.currentDailyTier(today) : nil,
+                    selected: tab == place, displayScale: displayScale,
+                    increasedContrast: contrast == .increased) {
+                Image(uiImage: artwork).renderingMode(.original)
+            } else if let asset = place.iconAsset(selected: tab == place) {
                 Image(asset).renderingMode(.template)
             } else {
                 Image(systemName: place.primarySymbol)
@@ -402,8 +409,12 @@ private struct AppTabs: View {
     }
 
     private func reminderValue(for place: AppTab, dailyWaiting: Bool, leagueWaiting: Bool) -> String {
+        if place == .today {
+            let difficulty = "\(store.currentDailyTier(today).displayName) difficulty"
+            return dailyWaiting ? "\(difficulty), Puzzle available" : difficulty
+        }
         if place == .league && store.league.unseenResult != nil { return "Last week's result is in" }
-        return (place == .today && dailyWaiting) || (place == .league && leagueWaiting) ? "Puzzle available" : ""
+        return place == .league && leagueWaiting ? "Puzzle available" : ""
     }
 
     private func nativeTabRole(_ place: AppTab) -> TabRole? {

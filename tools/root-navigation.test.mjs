@@ -50,7 +50,20 @@ test('Atlas uses its own tab, Profile uses visible headers with exact return rou
 });
 
 
-test('native icon variants are distinct vector templates and no retired style preference remains', () => {
+test('original native icons retain distinct accessible vector fallbacks and no retired style preference remains', () => {
+  assert.match(root, /NativeTabArtwork\.image\(for: place,[\s\S]*?store\.currentDailyTier\(today\)[\s\S]*?contrast == \.increased/);
+  assert.match(root, /Image\(uiImage: artwork\)\.renderingMode\(\.original\)/);
+  assert.match(root, /if place == \.today \{[\s\S]*?store\.currentDailyTier\(today\)\.displayName[\s\S]*?Puzzle available/);
+  assert.match(root, /if place == \.league && store\.league\.unseenResult != nil \{ return "Last week's result is in" \}/);
+  assert.match(root, /\.accessibilityValue\(reminderValue\(for: place,/);
+  const art = read('ios/Puzzall/Views/Root/NativeTabArtwork.swift');
+  assert.match(art, /ImageRenderer\(content: artwork\(/);
+  assert.match(art, /image\.withRenderingMode\(\.alwaysOriginal\)/);
+  assert.match(art, /guard !increasedContrast/);
+  assert.match(art, /case \.today:[\s\S]*?LevelBody\(level: level/);
+  assert.match(art, /case \.expedition: emblem\(\.rocket/);
+  assert.match(art, /case \.worlds: emblem\(\.world/);
+  assert.match(art, /case \.league: emblem\(\.trophy/);
   assert.match(root, /Image\(asset\)\.renderingMode\(\.template\)/);
   assert.match(root, /place\.iconAsset\(selected: tab == place\)/);
   assert.match(root, /\.badge\(tabBadge\(place,/);

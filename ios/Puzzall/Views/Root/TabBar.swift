@@ -35,8 +35,8 @@ enum AppTab: String, CaseIterable, Hashable {
         }
     }
 
-    /// Monochrome, template-rendered native tab artwork. The system supplies
-    /// tint, selection animation, accessibility and bar material.
+    /// Accessible template fallbacks when original artwork is not appropriate.
+    /// The system supplies tint, selection animation, accessibility and bar material.
     func iconAsset(selected: Bool) -> String? {
         let stem: String
         switch self {
