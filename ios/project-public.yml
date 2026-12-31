@@ -29,6 +29,7 @@ targets:
       - path: Puzzall/Theme/Theme.swift
       - path: Puzzall/Theme/Skies.swift
       - path: Shared/PuzzleProgressGlyph.swift
+      - path: Shared/PuzzleCatalogueSearch.swift
       - path: Puzzall/Resources/Assets.xcassets
       - path: ../release-features.json
         buildPhase: resources

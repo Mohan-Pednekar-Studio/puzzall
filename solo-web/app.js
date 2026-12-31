@@ -7,15 +7,40 @@ let api,catalog=[],model=null,saved='',selected=null,pencil=false,brush=1,pieceT
 const status=text=>{$('status').textContent=text}
 // A document-scoped notice: no persistent acknowledgement, and no SPA route hook.
 const launchNotice=$('launchNotice')
-launchNotice.addEventListener('close',()=>{const main=document.querySelector('main');main.inert=false;main.hidden=false},{once:true})
+launchNotice.addEventListener('close',()=>{const main=document.querySelector('main');main.inert=false;main.hidden=false;if(catalog.length)updateSearch()},{once:true})
 $('noticeContinue').onclick=()=>launchNotice.close()
 launchNotice.showModal()
 const list=(id,values)=>$(id).replaceChildren(...values.map(text=>{const el=document.createElement('li');el.textContent=text;return el}))
 function options(select,items){select.replaceChildren(...items.map(([value,label])=>new Option(label,value)))}
 function current(){return catalog.find(k=>k.id===$('kind').value)}
 function showLevels(){const k=current();options($('difficulty'),k.levels.map(v=>[v,levels[v]]));list('pickRules',k.rules);$('pickCredit').textContent=k.credit??''}
-function chooseScreen(){ $('game').hidden=true;$('pick').hidden=false;$('return').hidden=!model?.board;status('') }
-function fail(message){stale=true;status(message);for(const el of document.querySelectorAll('main button,main select'))el.disabled=true}
+// Only the visible released catalogue names; never IDs, seeds or hidden metadata.
+const searchKey=value=>value.normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/['’]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+function updateSearch(){
+ if(stale||launchNotice.open)return
+ const query=$('puzzleSearch').value,terms=searchKey(query).split(/ +/).filter(Boolean)
+ const searching=terms.length>0
+ $('searchClear').hidden=!query.length
+ $('searchResults').hidden=!searching
+ $('pickSelection').hidden=searching
+ $('pickHelp').hidden=searching
+ $('start').disabled=searching
+ const choices=$('searchChoices');choices.replaceChildren()
+ if(!searching){$('searchStatus').textContent='';return}
+ const matches=catalog.filter(k=>terms.every(term=>searchKey(k.name).includes(term)))
+ $('searchStatus').textContent=matches.length?matches.length+' matching puzzle'+(matches.length===1?'':'s'):'No matching puzzles. Try another name or clear the search.'
+ for(const family of matches){
+   const button=document.createElement('button');button.type='button';button.textContent=family.name
+   button.onclick=()=>{if(stale||launchNotice.open)return;$('kind').value=family.id;showLevels();resetSearch();$('kind').focus()}
+   choices.append(button)
+ }
+}
+function resetSearch(){ $('puzzleSearch').value='';updateSearch() }
+$('puzzleSearch').addEventListener('input',updateSearch)
+$('searchClear').onclick=()=>{resetSearch();$('puzzleSearch').focus()}
+
+function chooseScreen(){ resetSearch();$('game').hidden=true;$('pick').hidden=false;$('return').hidden=!model?.board;status('') }
+function fail(message){stale=true;status(message);for(const el of document.querySelectorAll('main button,main select,main input'))el.disabled=true}
 function apply(raw){
   const previous=saved,result=JSON.parse(raw)
   if(typeof result.save!=='string'||!result.save||!Number.isInteger(result.solved)||result.solved<0)throw Error('Invalid local save or game engine.')
@@ -94,7 +119,7 @@ board.addEventListener('pointercancel',()=>{stroke=null;render()})
 board.addEventListener('lostpointercapture',()=>{if(stroke){stroke=null;render()}})
 board.addEventListener('click',e=>{if(suppress&&e.detail>0){e.preventDefault();e.stopImmediatePropagation()}},true)
 $('kind').onchange=showLevels;$('choose').onclick=chooseScreen;$('return').onclick=render
-$('start').onclick=()=>{if(model?.board&&!model.board.completed&&!confirm('Replace the current unfinished puzzle?'))return
+$('start').onclick=()=>{if(stale||launchNotice.open||!$('searchResults').hidden)return;if(model?.board&&!model.board.completed&&!confirm('Replace the current unfinished puzzle?'))return
  const seed=crypto.getRandomValues(new BigUint64Array(1))[0].toString();resetSelection();command('start',{kind:$('kind').value,difficulty:$('difficulty').value,seed})}
 $('restart').onclick=()=>{if(confirm('Restart this puzzle and discard its current moves?')){resetSelection();command('restart')}}
 $('undo').onclick=()=>command('undo');$('erase').onclick=()=>move(null);$('notes').onclick=()=>{pencil=!pencil;render()}

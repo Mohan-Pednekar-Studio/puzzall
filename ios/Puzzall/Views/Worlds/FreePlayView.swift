@@ -5,6 +5,7 @@ import SwiftUI
 /// adds a hand's height to the page however many puzzle types there are. *All puzzles* opens the
 /// full page (`FreePlayView`). Swiping the row and opening either is navigation: no haptic.
 struct FreePlayShelf: View {
+    var search = PuzzleCatalogueSearch("")
     @Environment(ProgressStore.self) private var store
     @Environment(\.adaptiveNavigation) private var navigation
     @State private var choosing: PuzzleKind?
@@ -18,14 +19,25 @@ struct FreePlayShelf: View {
                 HStack(spacing: 12) {
                     SectionTitle(text: "Free Play").lineLimit(1).fixedSize()
                     Spacer(minLength: 0)
-                    allLink
+                    if search.isEmpty { allLink }
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     SectionTitle(text: "Free Play")
-                    allLink
+                    if search.isEmpty { allLink }
                 }
             }
-            if navigation.isSide {
+            if !search.isEmpty {
+                let matching = FreePlayView.matchingKinds(internalPreview: store.allowsInternalPuzzlePreview, search: search)
+                let plain = matching.filter { !$0.isBranded }
+                let named = matching.filter(\.isBranded)
+                if !plain.isEmpty { searchGrid(plain) }
+                if !named.isEmpty {
+                    Text("Named puzzles").font(.headline)
+                    Text("Creator and brand credits in puzzle details.")
+                        .font(.caption).foregroundStyle(.white.opacity(0.6))
+                    searchGrid(named)
+                }
+            } else if navigation.isSide {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 86), spacing: 8)], spacing: 12) {
                     ForEach(FreePlayView.plain(internalPreview: store.allowsInternalPuzzlePreview)) { kind in
                         KindCard(kind: kind, solved: store.stats(for: kind).solved, id: "free-play-shelf") { choosing = kind }
@@ -50,6 +62,14 @@ struct FreePlayShelf: View {
             }
         }
         .newGameSheet($choosing)
+    }
+
+    private func searchGrid(_ kinds: [PuzzleKind]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 86), spacing: 8)], spacing: 12) {
+            ForEach(kinds) { kind in
+                KindCard(kind: kind, solved: store.stats(for: kind).solved, id: "free-play-shelf") { choosing = kind }
+            }
+        }
     }
 
     private var allLink: some View {
@@ -78,15 +98,29 @@ struct FreePlayView: View {
     /// Types sold under a brand name sit apart, each with a credit to its creator and brand.
     static let branded = PuzzleKind.releasedKindsV1.filter(\.isBranded)
 
+    static func matchingKinds(internalPreview: Bool, search: PuzzleCatalogueSearch) -> [PuzzleKind] {
+        let candidates = plain(internalPreview: internalPreview) + branded
+        return candidates.filter { kind in
+            search.matches([kind.displayName, "Free Play"] + (kind.isBranded ? ["Named puzzles"] : []))
+        }
+    }
+
     @Environment(ProgressStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var choosing: PuzzleKind?
+    @State private var query = ""
 
     var body: some View {
+        let search = PuzzleCatalogueSearch(query)
+        let matching = Self.matchingKinds(internalPreview: store.allowsInternalPuzzlePreview, search: search)
+        let plain = matching.filter { !$0.isBranded }
+        let branded = matching.filter(\.isBranded)
         TabScreen(title: "Free Play") {
-            grid(Self.plain(internalPreview: store.allowsInternalPuzzlePreview))
-            if !Self.branded.isEmpty {
+            PuzzleSearchField(query: $query)
+            if matching.isEmpty { PuzzleSearchEmpty() }
+            if !plain.isEmpty { grid(plain) }
+            if !branded.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Named puzzles").font(.headline)
                     Text("Creator and brand credits in puzzle details.")
@@ -97,9 +131,10 @@ struct FreePlayView: View {
                 .padding(.top, 12)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
-                grid(Self.branded)
+                grid(branded)
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .newGameSheet($choosing)
     }
 
@@ -180,5 +215,68 @@ private struct KindCard: View {
         .buttonStyle(PressableStyle())
         .accessibilityLabel("\(kind.displayName), \(kind.planetName)\(solved > 0 ? ", \(solved) solved" : "")")
         .accessibilityIdentifier("\(id)-\(kind.rawValue)")
+    }
+}
+
+/// Collection search is a visible local control, never a navigation tab.
+struct PuzzleSearchField: View {
+    @Binding var query: String
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField("Search puzzles", text: $query)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+                .accessibilityLabel("Search puzzles")
+                .accessibilityIdentifier("catalogue-search")
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .focused($focused)
+                .onSubmit { focused = false }
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                    focused = false
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+                .accessibilityIdentifier("catalogue-search-clear")
+            }
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, query.isEmpty ? 12 : 0)
+        .frame(minHeight: 44)
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.panelStroke))
+    }
+}
+
+struct PuzzleSearchEmpty: View {
+    var body: some View {
+        VStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .font(.title2)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text("No matching puzzles").font(.headline)
+            Text("Try another name or clear the search.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 24)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("catalogue-search-empty")
     }
 }

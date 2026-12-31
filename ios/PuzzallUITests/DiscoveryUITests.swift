@@ -40,6 +40,94 @@ final class DiscoveryUITests: XCTestCase {
     }
 
     @MainActor
+    func testAtlasSearchFindsDiscoveredPuzzlesWithoutRevealingHiddenFamilies() {
+        continueAfterFailure = false
+        let app = XCUIApplication.onTestDay()
+        app.launchArguments += ["-discovery-preview", "-isolated-ui-test-profile",
+                                UUID().uuidString, "-test-store", "-reset-test-store"]
+        app.launch()
+        app.openTab("Atlas")
+        let field = app.textFields["catalogue-search"]
+        app.waitForPlayable(field)
+        field.tap()
+        field.typeText("SUDOKU")
+        field.typeText("\n")
+        let sudoku = app.buttons["free-play-shelf-sudoku"]
+        app.waitForPlayable(sudoku)
+        XCTAssertFalse(app.buttons["free-play-shelf-magicSquare"].exists)
+        XCTAssertFalse(app.buttons["atlas-undiscovered-takuzu"].exists,
+                       "Unrevealed silhouettes do not appear in search results")
+        attachScreenshot(app, "atlas-search-discovered")
+        sudoku.tap()
+        XCTAssertTrue(app.buttons["new-game-beginner"].waitForExistence(timeout: 10),
+                      "Search opens the existing difficulty selection")
+        app.closeSheet()
+
+        let clear = app.buttons["catalogue-search-clear"]
+        app.waitForPlayable(clear)
+        clear.tap()
+        app.waitForPlayable(field)
+        field.tap()
+        field.typeText("Binary Puzzle")
+        field.typeText("\n")
+        XCTAssertFalse(app.buttons["free-play-shelf-takuzu"].exists,
+                       "Knowing an undiscovered name never grants access")
+        XCTAssertFalse(app.buttons["atlas-undiscovered-takuzu"].exists)
+        app.waitForPlayable(clear)
+        clear.tap()
+        app.waitForPlayable(field)
+        field.tap()
+        field.typeText("zzzz-no-such-puzzle")
+        field.typeText("\n")
+        XCTAssertTrue(app.descendants(matching: .any)["catalogue-search-empty"].waitForExistence(timeout: 5))
+        app.waitForPlayable(clear)
+        clear.tap()
+        XCTAssertTrue(app.staticTexts["atlas-discovered-count"].waitForExistence(timeout: 5),
+                      "Clear restores the actual discovery page")
+        XCTAssertFalse(app.buttons["free-play-shelf-takuzu"].exists)
+    }
+
+    @MainActor
+    func testOpenAtlasSearchUsesActualFamilyAndNamedCollection() {
+        continueAfterFailure = false
+        let app = XCUIApplication.onTestDay()
+        app.launchArguments += ["-isolated-ui-test-profile", UUID().uuidString, "-test-store", "-reset-test-store"]
+        app.launch()
+        app.openTab("Atlas")
+        let field = app.textFields["catalogue-search"]
+        app.waitForPlayable(field)
+        field.tap()
+        field.typeText("binary puzzle")
+        field.typeText("\n")
+        let result = app.buttons["free-play-shelf-takuzu"]
+        app.waitForPlayable(result)
+        XCTAssertFalse(app.buttons["free-play-shelf-sudoku"].exists)
+        result.tap()
+        XCTAssertTrue(app.buttons["new-game-beginner"].waitForExistence(timeout: 10))
+        app.closeSheet()
+        let clear = app.buttons["catalogue-search-clear"]
+        app.waitForPlayable(clear)
+        clear.tap()
+        app.waitForPlayable(field)
+        field.tap()
+        field.typeText("grand tour")
+        field.typeText("\n")
+        app.waitForPlayable(app.buttons["pack-grand-tour"])
+        XCTAssertFalse(app.buttons["free-play-shelf-sudoku"].exists)
+        app.waitForPlayable(clear)
+        clear.tap()
+        app.waitForPlayable(app.buttons["worlds-free-play"])
+        app.buttons["worlds-free-play"].tap()
+        let fullSearch = app.textFields["catalogue-search"]
+        app.waitForPlayable(fullSearch)
+        fullSearch.tap()
+        fullSearch.typeText("futoshiki")
+        fullSearch.typeText("\n")
+        app.waitForPlayable(app.buttons["free-play-futoshiki"])
+        XCTAssertFalse(app.buttons["free-play-sudoku"].exists)
+    }
+
+    @MainActor
     func testReadyDiscoveriesOfferChoiceAndStartTheActualFreePuzzle() {
         continueAfterFailure = false
         let app = XCUIApplication.onTestDay()

@@ -16,6 +16,7 @@ struct AtlasView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.shoulderHUD) private var shoulderHUD
     @Environment(\.adaptiveNavigation) private var navigation
+    @State private var query = ""
     @State private var choosing: PuzzleKind?
     @State private var openPack: PuzzlePack?
     @State private var selectedRoute: GameRoute?
@@ -31,6 +32,16 @@ struct AtlasView: View {
 
     var body: some View {
         let count = store.discoveredCount
+        let search = PuzzleCatalogueSearch(query)
+        let matchingFamilies = families.filter { kind in
+            search.matches([kind.displayName, "Discovered"] + (kind.isBranded ? ["Named puzzles"] : []))
+        }
+        // Search only existing visible Resume rows, including a legitimate
+        // saved board whose family is no longer discoverable.
+        let matchingGames = store.atlasResumeGames.filter {
+            search.matches([$0.puzzle.kind.displayName, $0.puzzle.difficulty.displayName, "Resume"])
+        }
+        let hasCollections = catalog.regions.contains { !matchingPacks(in: $0, search: search).isEmpty }
         TabScreen(reservesNativeResumeAccessory: true) {
             TabHeader(title: "Atlas") {
                 RootHeaderButton.explore(openExplore)
@@ -43,20 +54,35 @@ struct AtlasView: View {
                 }
             }
 
-            progressCard(count)
-
-            AdaptivePair {
+            PuzzleSearchField(query: $query)
+            if search.isEmpty { progressCard(count) }
+            let hasPersonal = !matchingFamilies.isEmpty || !matchingGames.isEmpty
+            if !search.isEmpty && !hasPersonal && !hasCollections {
+                PuzzleSearchEmpty()
+            } else if !search.isEmpty && !hasPersonal {
+                collections(search)
+            } else if !search.isEmpty && !hasCollections {
                 VStack(alignment: .leading, spacing: 16) {
-                    resume
-                    discovered
+                    resume(matchingGames)
+                    discovered(matchingFamilies)
                 }
-            } trailing: {
-                VStack(alignment: .leading, spacing: 16) {
-                    collections
-                    undiscovered
+            } else {
+                AdaptivePair {
+                    VStack(alignment: .leading, spacing: 16) {
+                        resume(matchingGames)
+                        discovered(matchingFamilies)
+                    }
+                } trailing: {
+                    VStack(alignment: .leading, spacing: 16) {
+                        if hasCollections { collections(search) }
+                        // Uncharted content is never included in search results,
+                        // even if the player guesses a hidden family's name.
+                        if search.isEmpty { undiscovered }
+                    }
                 }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .shoulderReadout(ShoulderReadout(text: "\(count)/\(total)", symbol: "scope",
                                          label: "\(count) of \(total) puzzles discovered"))
         .sheet(item: $choosing, onDismiss: playSelected) { kind in
@@ -128,8 +154,7 @@ struct AtlasView: View {
     }
 
     @ViewBuilder
-    private var resume: some View {
-        let games = store.atlasResumeGames
+    private func resume(_ games: [GameSession]) -> some View {
         if !games.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle(text: "Resume")
@@ -157,18 +182,21 @@ struct AtlasView: View {
         }
     }
 
-    private var discovered: some View {
-        let plain = families.filter { !$0.isBranded }
-        let branded = families.filter(\.isBranded)
-        return VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(text: "Discovered")
-            familyGrid(plain)
-            if !branded.isEmpty {
-                Text("Named puzzles").font(.headline)
-                Text("Creator and brand credits in puzzle details.")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.6))
-                familyGrid(branded)
+    @ViewBuilder
+    private func discovered(_ kinds: [PuzzleKind]) -> some View {
+        if !kinds.isEmpty {
+            let plain = kinds.filter { !$0.isBranded }
+            let branded = kinds.filter(\.isBranded)
+            VStack(alignment: .leading, spacing: 8) {
+                SectionTitle(text: "Discovered")
+                if !plain.isEmpty { familyGrid(plain) }
+                if !branded.isEmpty {
+                    Text("Named puzzles").font(.headline)
+                    Text("Creator and brand credits in puzzle details.")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.6))
+                    familyGrid(branded)
+                }
             }
         }
     }
@@ -214,12 +242,20 @@ struct AtlasView: View {
         .accessibilityIdentifier("free-play-shelf-\(kind.rawValue)")
     }
 
-    private var collections: some View {
+    private func matchingPacks(in region: PackRegion, search: PuzzleCatalogueSearch) -> [PuzzlePack] {
+        catalog.packs(in: region).filter { pack in
+            // Only the displayed collection/region name, not its hidden
+            // stage kinds, undiscovered level names, seed or lock target.
+            search.matches([store.activeWorldCollection(pack, catalog: catalog).name, region.name, "Collections"])
+        }
+    }
+
+    private func collections(_ search: PuzzleCatalogueSearch) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionTitle(text: "Collections")
                 .accessibilityIdentifier("explore-worlds-heading")
             ForEach(catalog.regions) { region in
-                let packs = catalog.packs(in: region)
+                let packs = matchingPacks(in: region, search: search)
                 if !packs.isEmpty {
                     Text(region.name)
                         .font(.subheadline.weight(.bold))
