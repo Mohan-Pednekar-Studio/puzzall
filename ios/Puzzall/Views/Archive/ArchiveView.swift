@@ -10,6 +10,7 @@ struct ArchiveView: View {
     @Environment(Purchases.self) private var purchases
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.adaptiveNavigation) private var navigation
     @AppStorage("archive-browse") private var browse: ArchiveBrowse = .byDate
     @State private var showPlus = false
     /// The month on screen; nil until the player moves, which means today's month.
@@ -56,7 +57,7 @@ struct ArchiveView: View {
         let shown = Binding(get: { month.flatMap { months.contains($0) ? $0 : nil } ?? months[months.count - 1] },
                             set: { month = $0 })
         ArchiveCalendar(months: months, shown: shown,
-                        isActive: { policy.isArchiveDay($0, today: today) }) { day in
+                        isActive: { policy.isArchiveDay($0, today: today) }, spread: navigation.hasColumns) { day in
             let status = dayStatus(day, streak: streak, policy: policy)
             // Opening a day is navigation; the haptic comes when a game starts.
             if status.locked {
@@ -92,7 +93,10 @@ struct ArchiveView: View {
     }
 
     private func byPuzzle(policy: AccessPolicy) -> some View {
-        LazyVGrid(columns: tileColumns(compact: 2, regular: 3, sizeClass: sizeClass, typeSize: typeSize), spacing: 10) {
+        // A wide window fits as many cards as it can hold at a readable width.
+        let columns = navigation.hasColumns ? [GridItem(.adaptive(minimum: 220), spacing: 10)]
+            : tileColumns(compact: 2, regular: 3, sizeClass: sizeClass, typeSize: typeSize)
+        return LazyVGrid(columns: columns, spacing: 10) {
             ForEach(PuzzleKind.releasedKindsV1) { kind in
                 let progress = policy.archiveProgress(of:kind,today:today,tierForDay:{ store.dailyArchiveTier(of:kind,on:$0) }) { store.dailyCompleted($0,tier:$1) }
                 // Opening a puzzle's days is navigation; the haptic comes when a game starts.
@@ -155,6 +159,7 @@ struct ArchiveKindView: View {
     @Environment(ProgressStore.self) private var store
     @Environment(Purchases.self) private var purchases
     @Environment(\.playGame) private var play
+    @Environment(\.adaptiveNavigation) private var navigation
     @State private var month: CalendarMonth?
 
     var body: some View {
@@ -178,7 +183,7 @@ struct ArchiveKindView: View {
                 }
                 .accessibilityElement(children: .combine)
                 if !months.isEmpty {
-                    ArchiveCalendar(months: months, shown: shown, isActive: { days.contains($0) }) { day in
+                    ArchiveCalendar(months: months, shown: shown, isActive: { days.contains($0) }, spread: navigation.hasColumns) { day in
                         // The lowest level of the player's ladder that day that has this type.
                         let tier = store.dailyArchiveTier(of: kind,on:day) ?? DailyChallenge.tiers[0]
                         let solved = store.dailyCompleted(day, tier: tier).contains(kind)
@@ -197,7 +202,7 @@ struct ArchiveKindView: View {
                 }
             }
             .padding(20)
-            .frame(maxWidth: 720)
+            .frame(maxWidth: navigation.hasColumns ? CGFloat(AdaptiveDisplayLayout.widePageWidth) : 720)
             .frame(maxWidth: .infinity)
         }
         .background { StarfieldBackground() }

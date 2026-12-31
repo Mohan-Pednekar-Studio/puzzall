@@ -11,6 +11,7 @@ struct DiscoveryFrontierView: View {
     let explore: (PackLevelRef) -> Void
     @Environment(ProgressStore.self) private var store
     @Environment(\.shoulderHUD) private var shoulderHUD
+    @Environment(\.adaptiveNavigation) private var navigation
     @State private var showDetails = false
 
     var body: some View {
@@ -35,7 +36,7 @@ struct DiscoveryFrontierView: View {
                 VStack(spacing: 8) {
                     FrontierChart()
                         .aspectRatio(1, contentMode: .fit)
-                        .frame(maxWidth: 250)
+                        .frame(maxWidth: navigation.hasColumns ? 360 : 250)
                         .frame(maxWidth: .infinity)
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 15) { chartLegend(guide) }

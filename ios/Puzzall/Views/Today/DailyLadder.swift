@@ -418,7 +418,12 @@ private struct LevelOrbit: View {
     }
     /// The height of the page around the orbit.
     @Environment(\.pageRoom) private var room
+    @Environment(\.adaptiveNavigation) private var navigation
     @State private var width: CGFloat = 0
+    /// Wider on a tablet, which has room for a bigger ring.
+    private var limit: CGFloat {
+        CGFloat(AdaptiveDisplayLayout.orbitLimit(columns: navigation.hasColumns, room: Double(room)))
+    }
 
     var body: some View {
         let level = state.level
@@ -430,7 +435,7 @@ private struct LevelOrbit: View {
         } else {
             // Each place in the orbit is a fixed `ZStack`, so a change of level swaps what's in it
             // while the orbit itself stays put.
-            OrbitLayout(sun: bodySize, fit: fit) {
+            OrbitLayout(sun: bodySize, fit: fit, limit: limit) {
                 OrbitRing(colors: state.kinds.map { state.isOpen && state.completed.contains($0) ? $0.color : nil })
                     .brandLaunchFrame(.ring, enabled: reportsLaunchOrbit)
                     .accessibilityHidden(true)
@@ -468,7 +473,7 @@ private struct LevelOrbit: View {
                                value: settled)
                 }
             }
-            .frame(maxWidth: OrbitLayout.maxWidth)
+            .frame(maxWidth: limit)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .accessibilityElement(children: .contain)
         }
@@ -502,6 +507,8 @@ private extension AnyTransition {
 private struct OrbitLayout: Layout {
     let sun: CGFloat
     let fit: DailyOrbit.Fit
+    let limit: CGFloat
+    /// The widest the honeycomb of extras grows.
     static let maxWidth: CGFloat = 420
 
     /// The ring, the body in the middle and the planets.
@@ -519,7 +526,7 @@ private struct OrbitLayout: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         // An unspecified or unlimited width gets the widest orbit.
         guard subviews.count == Self.pieces else { return .zero }
-        let width = min(max(proposal.width ?? Self.maxWidth, 200), Self.maxWidth)
+        let width = min(max(proposal.width ?? limit, 200), limit)
         return CGSize(width: width, height: orbit(width, subviews).height)
     }
 

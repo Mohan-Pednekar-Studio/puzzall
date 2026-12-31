@@ -37,7 +37,7 @@ struct TodayView: View {
                 } else { store.hideFromContinue(id: last.puzzle.id) }
             }
             .id(last.puzzle.id)
-        }) {
+        }, width: .stack) {
             TabHeader(title: "Puzzall", reportsBrandTitle: true) {
                 if TutorialAvailability.isEnabled && !store.initialTutorialClaimed && store.totalSolved == 0 && store.gameToContinue == nil {
                     TutorialLessonLink(kind: .latinSquare, starter: true) {

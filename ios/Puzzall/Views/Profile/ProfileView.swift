@@ -322,54 +322,26 @@ struct KindStatsView: View {
     let kind: PuzzleKind
     @Environment(ProgressStore.self) private var store
     @Environment(Purchases.self) private var purchases
+    @Environment(\.adaptiveNavigation) private var navigation
     @State private var showPlus = false
 
     var body: some View {
         let s = store.stats(for:kind)
         let supported = Set(store.availableSoloDifficulties(for:kind))
         let levels = Difficulty.allCases.filter { supported.contains($0) || s.bestTimes[$0] != nil || (s.byDifficulty?[$0]?.solved ?? 0) > 0 }
-        List {
-            Section {
-                HStack(spacing: 14) {
-                    PlanetBadge(kind: kind, size: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(kind.planetName).font(.headline).foregroundStyle(kind.color)
-                        Text(kind.tagline).font(.footnote).foregroundStyle(.white.opacity(0.7))
-                    }
+        Group {
+            if navigation.hasColumns {
+                HStack(spacing: 0) {
+                    List { records(s, levels: levels) }
+                    List { breakdown(s, levels: levels) }
                 }
-                .listRowBackground(Color.clear)
-            }
-            Section("Progress") {
-                LabeledContent("Solved", value: "\(s.solved) of \(s.started) started")
-                LabeledContent("Average time", value: s.averageTime?.clockString ?? "—")
-            }
-            Section("Best times") {
-                ForEach(levels) { d in
-                    LabeledContent(d.displayName, value: s.bestTimes[d]?.clockString ?? "—")
+                .frame(maxWidth: CGFloat(AdaptiveDisplayLayout.widePageWidth))
+                .frame(maxWidth: .infinity)
+            } else {
+                List {
+                    records(s, levels: levels)
+                    breakdown(s, levels: levels)
                 }
-            }
-            Section {
-                if purchases.policy(for: store).access(to: .deepStats).isPlayable {
-                    ForEach(levels) { d in
-                        let level = s.byDifficulty?[d] ?? DifficultyStats()
-                        LabeledContent(d.displayName) {
-                            Text(detail(level)).font(.footnote.monospacedDigit())
-                        }
-                        .accessibilityIdentifier("stats-\(d.rawValue)")
-                    }
-                } else {
-                    // Opening the Plus page is navigation: no haptic.
-                    Button { showPlus = true } label: {
-                        Label("Solves, average times and hint-free solves for each difficulty come with Infinity.",
-                              systemImage: "chart.bar.xaxis")
-                            .font(.footnote)
-                    }
-                    .accessibilityIdentifier("stats-plus")
-                }
-            } header: {
-                Text("By difficulty")
-            } footer: {
-                Text("Counted from your first solve after this update.")
             }
         }
         .sheet(isPresented: $showPlus) {
@@ -384,6 +356,56 @@ struct KindStatsView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    @ViewBuilder
+    private func records(_ s: KindStats, levels: [Difficulty]) -> some View {
+        Section {
+            HStack(spacing: 14) {
+                PlanetBadge(kind: kind, size: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(kind.planetName).font(.headline).foregroundStyle(kind.color)
+                    Text(kind.tagline).font(.footnote).foregroundStyle(.white.opacity(0.7))
+                }
+            }
+            .listRowBackground(Color.clear)
+        }
+        Section("Progress") {
+            LabeledContent("Solved", value: "\(s.solved) of \(s.started) started")
+            LabeledContent("Average time", value: s.averageTime?.clockString ?? "—")
+        }
+        Section("Best times") {
+            ForEach(levels) { d in
+                LabeledContent(d.displayName, value: s.bestTimes[d]?.clockString ?? "—")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func breakdown(_ s: KindStats, levels: [Difficulty]) -> some View {
+        Section {
+            if purchases.policy(for: store).access(to: .deepStats).isPlayable {
+                ForEach(levels) { d in
+                    let level = s.byDifficulty?[d] ?? DifficultyStats()
+                    LabeledContent(d.displayName) {
+                        Text(detail(level)).font(.footnote.monospacedDigit())
+                    }
+                    .accessibilityIdentifier("stats-\(d.rawValue)")
+                }
+            } else {
+                // Opening the Plus page is navigation: no haptic.
+                Button { showPlus = true } label: {
+                    Label("Solves, average times and hint-free solves for each difficulty come with Infinity.",
+                          systemImage: "chart.bar.xaxis")
+                        .font(.footnote)
+                }
+                .accessibilityIdentifier("stats-plus")
+            }
+        } header: {
+            Text("By difficulty")
+        } footer: {
+            Text("Counted from your first solve after this update.")
+        }
+    }
+
     private func detail(_ level: DifficultyStats) -> String {
         guard level.solved > 0, let unaided = level.unaidedShare else { return "—" }
         let average = level.averageTime.map { " · avg \($0.clockString)" } ?? ""
@@ -395,72 +417,24 @@ struct SettingsView: View {
     @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
     @Environment(ProgressStore.self) private var store
     @Environment(Purchases.self) private var purchases
+    @Environment(\.adaptiveNavigation) private var navigation
     @State private var confirmReset = false
     @State private var storeMessage: String?
 
     var body: some View {
-        @Bindable var store = store
-        Form {
-            Section("Gameplay") {
-                Toggle("Highlight rule conflicts", isOn: $store.settings.highlightConflicts)
-                Toggle("Highlight row, column & box", isOn: $store.settings.highlightPeers)
-                GamePreferenceSwitch("Haptic feedback", isOn: $store.settings.haptics)
-                    // Turning haptics on gives a taste of them; turning them off stays silent.
-                    .onChange(of: store.settings.haptics) { _, isOn in if isOn { Haptics.shared.play(.toggle, playsSound: false) } }
-                GamePreferenceSwitch("Sound effects", isOn: $store.settings.sounds, identifier: "settings-sounds")
-                    .onChange(of: store.settings.sounds) { _, enabled in
-                        if enabled { GameSounds.shared.play(.toggle) }
-                        else { GameSounds.shared.stopAll() }
-                    }
-                GamePreferenceSwitch("Music", isOn: $store.settings.music, identifier: "settings-music")
-                HStack {
-                    Text("Music volume")
-                    Slider(value: $store.settings.ambientVolume, in: 0...1)
-                        .accessibilityLabel("Music volume")
-                        .accessibilityIdentifier("settings-music-volume")
+        Group {
+            if navigation.hasColumns {
+                HStack(spacing: 0) {
+                    Form { play }
+                    Form { account }
                 }
-                .foregroundStyle(store.settings.music ? Color.primary : Color.secondary)
-            }
-            if PuzzleReminderAvailability.isEnabled {
-                PuzzleReminderSettings()
-            }
-
-            Section {
-                SkyPicker(today: store.currentGameDay)
-            } header: {
-                Text("Sky")
-            } footer: {
-                Text("Skies are looks only. Four are earned with streaks and three come with Infinity.")
-            }
-            if authority == nil {
-            Section {
-                Button("Restore purchases") {
-                    Task { storeMessage = await purchases.restore() ?? "Purchases are up to date." }
+                .frame(maxWidth: CGFloat(AdaptiveDisplayLayout.widePageWidth))
+                .frame(maxWidth: .infinity)
+            } else {
+                Form {
+                    play
+                    account
                 }
-                .accessibilityIdentifier("settings-restore")
-                if purchases.isTestStore {
-                    Button("Reset test purchases", role: .destructive) {
-                        Haptics.shared.play(.destructive)
-                        Task { await purchases.resetTestPurchases(store: store) }
-                    }
-                }
-            } header: {
-                Text("Purchases")
-            } footer: {
-                if let storeMessage {
-                    Text(storeMessage)
-                } else if purchases.isTestStore {
-                    Text("This build uses a test store: purchases are free and stay on this device.")
-                }
-            }
-            Section {
-                Button("Reset all progress", role: .destructive) { confirmReset = true }
-            } footer: {
-                Text("Every puzzle in Puzzall is generated on your device and automatically verified to have exactly one solution.")
-            }
-            }
-            Section("About") {
-                LabeledContent("Version", value: Bundle.main.versionString)
             }
         }
         .scrollContentBackground(.hidden)
@@ -475,6 +449,75 @@ struct SettingsView: View {
                 guard authority == nil else { return }
                 store.resetAll()
             }
+        }
+    }
+
+    @ViewBuilder
+    private var play: some View {
+        @Bindable var store = store
+        Section("Gameplay") {
+            Toggle("Highlight rule conflicts", isOn: $store.settings.highlightConflicts)
+            Toggle("Highlight row, column & box", isOn: $store.settings.highlightPeers)
+            GamePreferenceSwitch("Haptic feedback", isOn: $store.settings.haptics)
+                // Turning haptics on gives a taste of them; turning them off stays silent.
+                .onChange(of: store.settings.haptics) { _, isOn in if isOn { Haptics.shared.play(.toggle, playsSound: false) } }
+            GamePreferenceSwitch("Sound effects", isOn: $store.settings.sounds, identifier: "settings-sounds")
+                .onChange(of: store.settings.sounds) { _, enabled in
+                    if enabled { GameSounds.shared.play(.toggle) }
+                    else { GameSounds.shared.stopAll() }
+                }
+            GamePreferenceSwitch("Music", isOn: $store.settings.music, identifier: "settings-music")
+            HStack {
+                Text("Music volume")
+                Slider(value: $store.settings.ambientVolume, in: 0...1)
+                    .accessibilityLabel("Music volume")
+                    .accessibilityIdentifier("settings-music-volume")
+            }
+            .foregroundStyle(store.settings.music ? Color.primary : Color.secondary)
+        }
+        if PuzzleReminderAvailability.isEnabled {
+            PuzzleReminderSettings()
+        }
+    }
+
+    @ViewBuilder
+    private var account: some View {
+        Section {
+            SkyPicker(today: store.currentGameDay)
+        } header: {
+            Text("Sky")
+        } footer: {
+            Text("Skies are looks only. Four are earned with streaks and three come with Infinity.")
+        }
+        if authority == nil {
+        Section {
+            Button("Restore purchases") {
+                Task { storeMessage = await purchases.restore() ?? "Purchases are up to date." }
+            }
+            .accessibilityIdentifier("settings-restore")
+            if purchases.isTestStore {
+                Button("Reset test purchases", role: .destructive) {
+                    Haptics.shared.play(.destructive)
+                    Task { await purchases.resetTestPurchases(store: store) }
+                }
+            }
+        } header: {
+            Text("Purchases")
+        } footer: {
+            if let storeMessage {
+                Text(storeMessage)
+            } else if purchases.isTestStore {
+                Text("This build uses a test store: purchases are free and stay on this device.")
+            }
+        }
+        Section {
+            Button("Reset all progress", role: .destructive) { confirmReset = true }
+        } footer: {
+            Text("Every puzzle in Puzzall is generated on your device and automatically verified to have exactly one solution.")
+        }
+        }
+        Section("About") {
+            LabeledContent("Version", value: Bundle.main.versionString)
         }
     }
 }
@@ -544,6 +587,7 @@ struct StreakDetailView: View {
     @Environment(ProgressStore.self) private var store
     @Environment(Purchases.self) private var purchases
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.adaptiveNavigation) private var navigation
     /// The reward whose tile opened the sky.
     @State private var opened: SkyReward?
     @State private var month: CalendarMonth?
@@ -561,7 +605,8 @@ struct StreakDetailView: View {
         let policy = purchases.policy(for: store)
         let months = policy.calendarMonths(today: today)
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            // In a wide window today's standing sits beside the calendar.
+            AdaptivePair(spacing: 14) {
                 hero(streak, milestones: rules.milestones)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 8) {
                     SummaryTile(title: "Freezes", value: "\(streak.freezes)/\(streak.freezeSlots)", symbol: "snowflake", tint: .cyan)
@@ -608,7 +653,7 @@ struct StreakDetailView: View {
                             .accessibilityLabel("\(days) day milestone, \(earned ? "earned" : "not earned")")
                     }
                 }
-
+            } trailing: {
                 if !months.isEmpty {
                     SectionTitle(text: "Calendar")
                     let shown = Binding(get: { month.flatMap { months.contains($0) ? $0 : nil } ?? months[months.count - 1] },
@@ -658,7 +703,7 @@ struct StreakDetailView: View {
                 .accessibilityIdentifier("streak-rules")
             }
             .padding(16)
-            .frame(maxWidth: 720)
+            .frame(maxWidth: navigation.hasColumns ? CGFloat(AdaptiveDisplayLayout.widePageWidth) : 720)
             .frame(maxWidth: .infinity)
         }
         .fullScreenCover(item: $opened) { SkyView(sky: sky, today: today, opening: $0) }
