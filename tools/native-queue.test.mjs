@@ -16,7 +16,7 @@ test('all native dispatch entrypoints have an exact Linux admission prerequisite
     assert.match(w,/^run-name: macq:\$\{\{ inputs\.queue_id \}\}/m);
     assert.match(w,/^  workflow_dispatch:/m);
     assert.doesNotMatch(w,/^  (pull_request|push|schedule|workflow_run):/m);
-    assert.match(w,/admission:\n    runs-on: ubuntu-latest[\s\S]*actions\/mac-admission@9b568cce8d3dbc5af970f83313abdb6c00933f05/);
+    assert.match(w,/admission:\n    runs-on: ubuntu-latest[\s\S]*actions\/mac-admission@9587ffd2899832e44c7748935378b3fcc6372eb5/);
     assert.doesNotMatch(w,/uses: mohanpednekar\/\.github\/actions\/[^@\n]+@main/);
     assert.match(w,/attempt: \$\{\{ steps\.admit\.outputs\.attempt \}\}/);
     assert.match(w,/needs\.admission\.outputs\.attempt == format\('\{0\}', github\.run_attempt\)/);
@@ -35,7 +35,7 @@ test('fast Dev waits exact Linux checks only; candidate retains full native and 
   assert.match(tf,/native-tests:\n    needs: \[admission, preflight\]\n    if: .*needs\.preflight\.outputs\.ship == 'true' && !inputs\.internal_only/);
   assert.match(tf,/swift-codeql:\n[\s\S]*needs: \[admission, native-tests\][\s\S]*!inputs\.internal_only/);
   assert.match(tf,/inputs\.internal_only \|\| \(needs\.native-tests\.result == 'success' && needs\.swift-codeql\.result == 'success'\)/);
-  assert.match(tf,/uses: mohanpednekar\/\.github\/\.github\/workflows\/ios-testflight\.yml@1ca5a3881ab2787ceb4d954626dc0db14b726741/);
+  assert.match(tf,/uses: mohanpednekar\/\.github\/\.github\/workflows\/ios-testflight\.yml@b879a5e2ec7d106497f5ea2313a54145726eb8b7/);
   assert.match(tf,/pinned-sha: \$\{\{ inputs\.expected_sha \}\}/);
   assert.match(tf,/admitted-attempt: \$\{\{ needs\.admission\.outputs\.attempt \}\}/);
   assert.match(tf,/verify-watch-companion: true/);
@@ -99,7 +99,7 @@ test('cross-owner signing reusable call maps only its four explicitly declared A
   const tf=workflow('testflight');
   const signing=tf.split('  testflight:\n')[1];
   assert.ok(signing,'actual signing caller exists');
-  assert.match(signing,/uses: mohanpednekar\/\.github\/\.github\/workflows\/ios-testflight\.yml@1ca5a3881ab2787ceb4d954626dc0db14b726741/);
+  assert.match(signing,/uses: mohanpednekar\/\.github\/\.github\/workflows\/ios-testflight\.yml@b879a5e2ec7d106497f5ea2313a54145726eb8b7/);
   assert.doesNotMatch(signing,/^    secrets:\s*inherit\s*$/m);
   const map=signing.match(/^    secrets:\n((?:      [^\n]+\n)+)/m)?.[1];
   assert.equal(map,['ASC_KEY_ID','ASC_ISSUER_ID','ASC_KEY_P8','APPLE_TEAM_ID'].map(key=>`      ${key}: `+'${{ secrets.'+key+' }}\n').join(''));
