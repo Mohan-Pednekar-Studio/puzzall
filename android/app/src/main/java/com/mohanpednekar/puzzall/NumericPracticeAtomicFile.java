@@ -9,21 +9,22 @@ import java.io.IOException;
 import java.util.Arrays;
 
 /** Real Android private no-backup AtomicFile adapter. No files/dirs are created
- * at construction. Access only through the serialized MagicPracticeStore. */
-final class MagicPracticeAtomicFile implements MagicPracticeStore.Backend {
+ * at construction. Access only through the serialized NumericPracticeStore. */
+final class NumericPracticeAtomicFile implements NumericPracticeStore.Backend {
     private final File directory;
+    private final int maxBytes;
     private final AtomicFile file;
-    static MagicPracticeStore openPrivate(File noBackupDirectory, MagicPracticeWire wire) {
-        return new MagicPracticeStore(wire,new MagicPracticeAtomicFile(noBackupDirectory));
+    static NumericPracticeStore openPrivate(File noBackupDirectory, NumericPracticeWire wire) {
+        return new NumericPracticeStore(wire,new NumericPracticeAtomicFile(noBackupDirectory,wire.family));
     }
-    private MagicPracticeAtomicFile(File noBackupDirectory) {
-        String name=MagicPracticeRecord.FILE_NAME;
+    private NumericPracticeAtomicFile(File noBackupDirectory,NumericPracticeFamily family) {
+        String name=family.fileName;maxBytes=family.maxBytes;
         directory=noBackupDirectory;
         file=directory==null?null:new AtomicFile(new File(directory,name));
     }
     private void requireDirectory(boolean write) throws IOException {
         if(file==null||!directory.isDirectory()||!directory.canRead()||(write&&!directory.canWrite()))
-            throw new IOException("Private local Magic Square practice directory unavailable");
+            throw new IOException("Private local numeric practice directory unavailable");
     }
     private boolean exists(String suffix) { return new File(file.getBaseFile().getPath()+suffix).exists(); }
     private boolean unfinished() { return exists(".bak")||exists(".new"); }
@@ -33,15 +34,15 @@ final class MagicPracticeAtomicFile implements MagicPracticeStore.Backend {
         try(FileInputStream stream=file.openRead()) {
             // API26 uses .bak, modern Android uses .new; never adopt if
             // platform recovery could not reconcile either sidecar.
-            if(unfinished()) throw new IOException("Local Magic Square practice recovery incomplete");
-            byte[] data=new byte[MagicPracticeRecord.MAX_BYTES+1]; int count=0;
+            if(unfinished()) throw new IOException("Local numeric practice recovery incomplete");
+            byte[] data=new byte[maxBytes+1]; int count=0;
             while(count<data.length) {
                 int n=stream.read(data,count,data.length-count);
                 if(n<0) break;
                 if(n==0) throw new IOException("Unexpected zero-length practice read");
                 count+=n;
             }
-            if(count>MagicPracticeRecord.MAX_BYTES) throw new IOException("Local Magic Square practice record exceeds bound");
+            if(count>maxBytes) throw new IOException("Local numeric practice record exceeds bound");
             return Arrays.copyOf(data,count);
         } catch(FileNotFoundException missing) {
             requireDirectory(false);
@@ -53,11 +54,11 @@ final class MagicPracticeAtomicFile implements MagicPracticeStore.Backend {
     }
     @Override public void write(byte[] data) throws IOException {
         requireDirectory(true);
-        if(data==null||data.length==0||data.length>MagicPracticeRecord.MAX_BYTES)
-            throw new IOException("Invalid local Magic Square practice write");
+        if(data==null||data.length==0||data.length>maxBytes)
+            throw new IOException("Invalid local numeric practice write");
         // Prevent accidental use of AtomicFile against an unresolved
         // sidecar. The caller observed a reconciled base while holding lock.
-        if(unfinished()) throw new IOException("Local Magic Square practice recovery incomplete");
+        if(unfinished()) throw new IOException("Local numeric practice recovery incomplete");
         FileOutputStream stream=file.startWrite();
         try {
             stream.write(data); stream.flush(); stream.getFD().sync();

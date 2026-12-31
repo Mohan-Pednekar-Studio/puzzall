@@ -5,7 +5,7 @@ import java.util.Set;
 
 /** Bounded validation before Android's deliberately lenient org.json parser.
  * Rejects ambiguous keys, trailing values and non-JSON syntax; typed board
- * validation remains the responsibility of MagicPracticeWire. */
+ * validation remains the responsibility of NumericPracticeWire. */
 final class StrictJson {
     private static final int MAX_LENGTH = 65536;
     private static final int MAX_DEPTH = 32;

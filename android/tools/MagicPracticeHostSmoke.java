@@ -20,9 +20,10 @@ public final class MagicPracticeHostSmoke {
         try{action.run();}catch(IOException|IllegalArgumentException|IllegalStateException|org.json.JSONException expected){return;}
         throw new AssertionError(message);
     }
-    static final class Backend implements MagicPracticeStore.Backend {
+    static final class Backend implements NumericPracticeStore.Backend {
         final Path path;boolean failBefore,failAfter,noWrite,failRead;int writes;
-        Backend(Path dir){path=dir.resolve(MagicPracticeRecord.FILE_NAME);}
+        Backend(Path dir){this(dir,NumericPracticeFamily.MAGIC);}
+        Backend(Path dir,NumericPracticeFamily family){path=dir.resolve(family.fileName);}
         @Override public byte[] read() throws IOException {
             if(failRead)throw new IOException("Injected read failure");
             return Files.exists(path)?Files.readAllBytes(path):null;
@@ -40,11 +41,11 @@ public final class MagicPracticeHostSmoke {
         }
         void put(byte[] data)throws IOException{Files.write(path,data);}
     }
-    static MagicPracticeController controller(MagicPracticeWire wire,Backend backend){
-        return new MagicPracticeController(wire,new MagicPracticeStore(wire,backend));
+    static NumericPracticeController controller(NumericPracticeWire wire,Backend backend){
+        return new NumericPracticeController(wire,new NumericPracticeStore(wire,backend));
     }
-    static void same(MagicPracticeSession a,MagicPracticeSession b){
-        check(a.sameInput(b)&&MagicPracticeRecord.from(a).equals(MagicPracticeRecord.from(b)),"Exact accepted replay mismatch");
+    static void same(NumericPracticeSession a,NumericPracticeSession b){
+        check(a.sameInput(b)&&NumericPracticeRecord.from(a).equals(NumericPracticeRecord.from(b)),"Exact accepted replay mismatch");
     }
     static byte[] changeLine(byte[] bytes,int index,String value)throws Exception{
         String[] lines=new String(bytes,StandardCharsets.US_ASCII).split("\n",-1);lines[index]=value;
@@ -70,14 +71,14 @@ public final class MagicPracticeHostSmoke {
     public static void main(String[] args)throws Exception{
         Path root=Files.createTempDirectory("puzzall-magic-host-");
         try{
-            MagicPracticeWire wire=new MagicPracticeWire();
+            NumericPracticeWire wire=new NumericPracticeWire(NumericPracticeFamily.MAGIC);
             for(String band:new String[]{"beginner","easy"}){
                 Backend backend=new Backend(Files.createDirectory(root.resolve(band)));
-                MagicPracticeController c=controller(wire,backend);
+                NumericPracticeController c=controller(wire,backend);
                 check(!c.snapshot().canStart(),"Write gate initially open");
                 reject(()->c.startNew(band,"12345",false),"Unobserved creation");
-                check(c.reload().status==MagicPracticeController.Status.MISSING,"Absence not confirmed");
-                MagicPracticeSession initial=c.startNew(band,"12345",false).session;
+                check(c.reload().status==NumericPracticeController.Status.MISSING,"Absence not confirmed");
+                NumericPracticeSession initial=c.startNew(band,"12345",false).session;
                 int size=initial.board.size,count=size*size;
                 check(initial.board.band.equals(band)&&initial.board.target==size*(count+1)/2&&!initial.board.solved,"Wrong actual initial board");
                 if("easy".equals(band))check(size>3,"No larger actual Easy fixture");
@@ -89,26 +90,26 @@ public final class MagicPracticeHostSmoke {
                 reject(()->c.edit(cell,count+1),"Unknown symbol accepted");
                 reject(()->c.startNew(band,"12346",false),"Replacement without confirmation");
                 same(initial,c.edit(cell,null).session);check(backend.writes==writes,"Rejected/no-op action wrote bytes");
-                MagicPracticeSession changed=c.edit(cell,givens[locked]).session;
+                NumericPracticeSession changed=c.edit(cell,givens[locked]).session;
                 check(changed.board.conflicts().length>0&&changed.entries()[cell].equals(givens[locked]),"Engine duplicate conflict not visible");
                 same(changed,controller(wire,backend).reload().session);
                 same(initial,c.undo().session);check(!c.snapshot().canUndo(),"Unexpected undo history");
                 c.edit(cell,givens[locked]);reject(()->c.restart(false),"Unconfirmed restart");
                 same(initial,c.restart(true).session);check(!c.snapshot().canUndo(),"Restart retained undo history");
-                byte[] clean=backend.read();MagicPracticeRecord record=MagicPracticeRecord.decode(clean);
+                byte[] clean=backend.read();NumericPracticeRecord record=NumericPracticeRecord.decode(NumericPracticeFamily.MAGIC,clean);
                 same(initial,record.restore(wire));check(record.seed.equals(initial.board.seed),"Record did not preserve accepted seed");
                 Integer[] copy=record.entries();copy[locked]=null;check(record.entries()[locked]!=null,"Record leaked mutable entries");
-                reject(()->MagicPracticeRecord.decode(changeLine(clean,0,"EXTRA-PRACTICE/2")),"Other app record namespace admitted");
-                reject(()->MagicPracticeRecord.decode(changeLine(clean,2,"1")),"Wrong recipe admitted");
-                reject(()->MagicPracticeRecord.decode(changeLine(clean,4,"01")),"Noncanonical seed admitted");
+                reject(()->NumericPracticeRecord.decode(NumericPracticeFamily.MAGIC,changeLine(clean,0,"EXTRA-PRACTICE/2")),"Other app record namespace admitted");
+                reject(()->NumericPracticeRecord.decode(NumericPracticeFamily.MAGIC,changeLine(clean,2,"1")),"Wrong recipe admitted");
+                reject(()->NumericPracticeRecord.decode(NumericPracticeFamily.MAGIC,changeLine(clean,4,"01")),"Noncanonical seed admitted");
                 byte[] corrupt=clean.clone();corrupt[corrupt.length-2]^=1;
-                reject(()->MagicPracticeRecord.decode(corrupt),"Checksum corruption admitted");
+                reject(()->NumericPracticeRecord.decode(NumericPracticeFamily.MAGIC,corrupt),"Checksum corruption admitted");
                 String[] tokens=new String(clean,StandardCharsets.US_ASCII).split("\n",-1)[5].split(",");
                 tokens[locked]="-";byte[] changedClue=changeLine(clean,5,String.join(",",tokens));
                 backend.put(changedClue);reject(c::reload,"Checksummed changed clue replayed");
                 check(!c.snapshot().canStart()&&Arrays.equals(changedClue,backend.read()),"Engine refusal considered replaceable");
                 backend.put(clean);same(initial,c.reload().session);
-                MagicPracticeController stale=controller(wire,backend);same(initial,stale.reload().session);
+                NumericPracticeController stale=controller(wire,backend);same(initial,stale.reload().session);
                 c.edit(cell,givens[locked]);reject(()->stale.edit(cell,1),"Stale writer accepted");
                 check(!stale.snapshot().canStart()&&stale.snapshot().session==null,"Stale writer not fenced");
                 same(changed,stale.reload().session);same(initial,c.edit(cell,null).session);
@@ -127,26 +128,26 @@ public final class MagicPracticeHostSmoke {
                     same(c.snapshot().session,controller(wire,backend).reload().session);
                     same(initial,c.restart(true).session);
                 }
-                MagicPracticeSession next=c.startNew(band,"12346",true).session;
+                NumericPracticeSession next=c.startNew(band,"12346",true).session;
                 check(!next.board.seed.equals(initial.board.seed),"Explicit new puzzle did not change accepted seed");
-                byte[] valid=backend.read(),oversized=new byte[MagicPracticeRecord.MAX_BYTES+1];
+                byte[] valid=backend.read(),oversized=new byte[NumericPracticeFamily.MAGIC.maxBytes+1];
                 backend.put(oversized);reject(c::reload,"Oversize treated as absent/malformed");
                 check(!c.snapshot().canStart()&&Arrays.equals(oversized,backend.read()),"Oversize replaceable");
                 backend.put(valid);backend.failRead=true;reject(c::reload,"Unavailable storage adopted");backend.failRead=false;
                 check(!c.snapshot().canStart(),"Unreadable state enabled write");
-                backend.put(new byte[]{1,2,3});check(c.reload().status==MagicPracticeController.Status.MALFORMED,"Malformed recovery missing");
+                backend.put(new byte[]{1,2,3});check(c.reload().status==NumericPracticeController.Status.MALFORMED,"Malformed recovery missing");
                 reject(()->c.startNew(band,"12345",false),"Malformed silently replaced");check(Arrays.equals(new byte[]{1,2,3},backend.read()),"Malformed bytes changed");
                 same(initial,c.startNew(band,"12345",true).session);
-                MagicPracticeController unavailable=controller(new MagicPracticeWire(request->null),backend);
+                NumericPracticeController unavailable=controller(new NumericPracticeWire(NumericPracticeFamily.MAGIC,request->null),backend);
                 byte[] intact=backend.read();reject(unavailable::reload,"Unavailable engine adopted");
                 check(!unavailable.snapshot().canStart()&&Arrays.equals(intact,backend.read()),"Unavailable engine overwrote practice");
-                MagicPracticeWire wrongSchema=new MagicPracticeWire(request->new String(PuzzleMechanicsNative.handlePracticeV2(request),StandardCharsets.UTF_8)
+                NumericPracticeWire wrongSchema=new NumericPracticeWire(NumericPracticeFamily.MAGIC,request->new String(PuzzleMechanicsNative.handlePracticeV2(request),StandardCharsets.UTF_8)
                     .replace("\"schemaVersion\":2","\"schemaVersion\":\"2\"").getBytes(StandardCharsets.UTF_8));
                 reject(()->wrongSchema.generate(band,"12345"),"Coerced schema admitted");
-                MagicPracticeWire leaked=new MagicPracticeWire(request->("{\"solution\":[1],"+
+                NumericPracticeWire leaked=new NumericPracticeWire(NumericPracticeFamily.MAGIC,request->("{\"solution\":[1],"+
                     new String(PuzzleMechanicsNative.handlePracticeV2(request),StandardCharsets.UTF_8).substring(1)).getBytes(StandardCharsets.UTF_8));
                 reject(()->leaked.generate(band,"12345"),"Answer-bearing response admitted");
-                MagicPracticeWire duplicate=new MagicPracticeWire(request->new String(PuzzleMechanicsNative.handlePracticeV2(request),StandardCharsets.UTF_8)
+                NumericPracticeWire duplicate=new NumericPracticeWire(NumericPracticeFamily.MAGIC,request->new String(PuzzleMechanicsNative.handlePracticeV2(request),StandardCharsets.UTF_8)
                     .replace("\"schemaVersion\":2","\"schemaVersion\":2,\"schemaVersion\":2").getBytes(StandardCharsets.UTF_8));
                 reject(()->duplicate.generate(band,"12345"),"Duplicate JSON key admitted");
                 System.out.println("Puzzall Magic Square "+band+" "+size+"x"+size+": actual JNI, committed conflict/edit/undo/restart, exact recovery/CAS passed"+(size==3?", terminal board":""));

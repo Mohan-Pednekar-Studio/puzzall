@@ -11,39 +11,39 @@ import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Exact input-only V2 Magic Square consumer. No other puzzle families or legacy solution-bearing API. */
-final class MagicPracticeWire {
-    static final String FAMILY="magicSquare";
+/** Exact input-only V2 numeric consumer. No legacy solution-bearing API. */
+final class NumericPracticeWire {
     static final int RECIPE=2;
     interface NativeCall { byte[] handle(byte[] request); }
+    final NumericPracticeFamily family;
     private final NativeCall nativeCall;
-    MagicPracticeWire() { this(PuzzleMechanicsNative::handlePracticeV2); }
-    MagicPracticeWire(NativeCall nativeCall) {
-        if(nativeCall==null) throw new IllegalArgumentException("Missing mechanics");
-        this.nativeCall=nativeCall;
+    NumericPracticeWire(NumericPracticeFamily family) { this(family,PuzzleMechanicsNative::handlePracticeV2); }
+    NumericPracticeWire(NumericPracticeFamily family,NativeCall nativeCall) {
+        if(family==null||nativeCall==null) throw new IllegalArgumentException("Missing mechanics");
+        this.family=family;this.nativeCall=nativeCall;
     }
-    static boolean supports(String band) { return "beginner".equals(band)||"easy".equals(band); }
     static void requireSeed(String seed) {
         if(seed==null||!seed.matches("0|[1-9][0-9]{0,19}")||
             !Long.toUnsignedString(Long.parseUnsignedLong(seed)).equals(seed))
             throw new IllegalArgumentException("Invalid canonical seed");
     }
-    static boolean validCount(int count) { return count==9||count==16||count==25; }
     static boolean contains(int[] values,int v) { for(int n:values) if(n==v) return true;return false; }
 
     static final class Board {
-        final String band,seed; final int size,target; final boolean solved;
-        private final int[] symbols,conflicts;
+        final NumericPracticeFamily family; final String band,seed; final int size; final Integer target; final boolean solved;
+        private final int[] symbols,conflicts,regions;
         private final Integer[] givens;
-        private Board(String band,String seed,int size,int target,boolean solved,int[] symbols,Integer[] givens,int[] conflicts) {
-            this.band=band;this.seed=seed;this.size=size;this.target=target;this.solved=solved;
-            this.symbols=symbols.clone();this.givens=givens.clone();this.conflicts=conflicts.clone();
+        private Board(NumericPracticeFamily family,String band,String seed,int size,Integer target,boolean solved,int[] symbols,Integer[] givens,int[] conflicts,int[] regions) {
+            this.family=family;this.band=band;this.seed=seed;this.size=size;this.target=target;this.solved=solved;
+            this.symbols=symbols.clone();this.givens=givens.clone();this.conflicts=conflicts.clone();this.regions=regions==null?null:regions.clone();
         }
         int[] symbols() { return symbols.clone(); }
         Integer[] givens() { return givens.clone(); }
         int[] conflicts() { return conflicts.clone(); }
+        int[] regions() { return regions==null?null:regions.clone(); }
         void requireSamePuzzle(Board other) {
-            if(other==null||!band.equals(other.band)||!seed.equals(other.seed)||size!=other.size||target!=other.target||
+            if(other==null||family!=other.family||!band.equals(other.band)||!seed.equals(other.seed)||size!=other.size||!java.util.Objects.equals(target,other.target)||
+                !Arrays.equals(regions,other.regions)||
                 !Arrays.equals(symbols,other.symbols)||!Arrays.equals(givens,other.givens))
                 throw new IllegalStateException("Replay changed puzzle identity");
         }
@@ -53,16 +53,16 @@ final class MagicPracticeWire {
     }
     Board generate(String band,String rootSeed) throws Exception { return request(band,rootSeed,null); }
     Board evaluate(String band,String seed,Integer[] entries) throws Exception {
-        if(entries==null||!validCount(entries.length)) throw new IllegalArgumentException("Invalid entries count");
+        if(entries==null||!family.validCount(entries.length)) throw new IllegalArgumentException("Invalid entries count");
         entries=entries.clone();
-        for(Integer entry:entries) if(entry!=null&&(entry<1||entry>entries.length))
+        for(Integer entry:entries) if(entry!=null&&(entry<1||entry>family.maxSymbol(entries.length)))
             throw new IllegalArgumentException("Invalid cell value");
         return request(band,seed,entries);
     }
     private Board request(String band,String seed,Integer[] entries) throws Exception {
-        if(!supports(band)) throw new IllegalArgumentException("Unsupported practice band");
+        if(!family.supports(band)) throw new IllegalArgumentException("Unsupported practice band");
         requireSeed(seed);
-        String body="{\"schemaVersion\":2,\"family\":\"magicSquare\",\"recipeVersion\":2,\"operation\":\""+
+        String body="{\"schemaVersion\":2,\"family\":\""+family.wireName+"\",\"recipeVersion\":2,\"operation\":\""+
             (entries==null?"generate":"evaluate")+"\",\"difficulty\":\""+band+"\",\"seed\":\""+seed+"\""+
             (entries==null?"":",\"entries\":"+Arrays.toString(entries))+"}";
         byte[] input=body.getBytes(StandardCharsets.UTF_8);
@@ -73,7 +73,7 @@ final class MagicPracticeWire {
             .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(result)).toString();
         return parse(raw,band,seed,entries==null);
     }
-    private static Board parse(String raw,String band,String requestedSeed,boolean generate) throws Exception {
+    private Board parse(String raw,String band,String requestedSeed,boolean generate) throws Exception {
         StrictJson.requireObject(raw);JSONObject r=new JSONObject(raw);
         if(!raw.equals(r.toString())) throw new IllegalStateException("Noncanonical mechanics response");
         exactInt(r.get("schemaVersion"),2,2);
@@ -86,24 +86,39 @@ final class MagicPracticeWire {
             throw new IllegalArgumentException("Mechanics rejected request: "+reason);
         }
         keys(r,"schemaVersion","family","recipeVersion","difficulty","seed","numeric");
-        if(!FAMILY.equals(string(r.get("family")))||exactInt(r.get("recipeVersion"),RECIPE,RECIPE)!=RECIPE||
+        if(!family.wireName.equals(string(r.get("family")))||exactInt(r.get("recipeVersion"),RECIPE,RECIPE)!=RECIPE||
             !band.equals(string(r.get("difficulty")))) throw new IllegalStateException("Wrong mechanics identity");
         String seed=string(r.get("seed"));requireSeed(seed);
         if(!generate&&!requestedSeed.equals(seed)) throw new IllegalStateException("Wrong accepted seed");
-        JSONObject b=r.getJSONObject("numeric");keys(b,"size","symbols","target","givens","conflicts","solved");
-        int size=exactInt(b.get("size"),3,5),count=size*size;
-        int[] symbols=ints(b.getJSONArray("symbols"),count,count,1,count);
+        JSONObject b=r.getJSONObject("numeric");
+        boolean sudoku=family==NumericPracticeFamily.SUDOKU;
+        if(sudoku) keys(b,"size","symbols","regions","givens","conflicts","solved");
+        else keys(b,"size","symbols","target","givens","conflicts","solved");
+        int size=exactInt(b.get("size"),sudoku?9:3,sudoku?9:5),count=size*size;
+        int max=family.maxSymbol(count);
+        int[] symbols=ints(b.getJSONArray("symbols"),max,max,1,max);
+        // Sudoku's classic boxes are explicit engine geometry, not inferred at display time.
+        int[] regions=null;
+        if(sudoku) {
+            JSONArray map=b.getJSONArray("regions");
+            if(map.length()!=count)throw new IllegalStateException("Wrong region count");
+            regions=new int[count];
+            for(int i=0;i<count;i++) {
+                regions[i]=exactInt(map.get(i),0,8);
+                if(regions[i]!=(i/size/3)*3+(i%size/3))throw new IllegalStateException("Nonclassic region geometry");
+            }
+        }
         JSONArray values=b.getJSONArray("givens");
         if(values.length()!=count) throw new IllegalStateException("Wrong givens count");
         Integer[] givens=new Integer[count];
         for(int i=0;i<count;i++) if(!values.isNull(i)) {
-            int value=exactInt(values.get(i),1,count);
+            int value=exactInt(values.get(i),1,max);
             if(!contains(symbols,value)) throw new IllegalStateException("Unknown given");givens[i]=value;
         }
         int[] conflicts=ints(b.getJSONArray("conflicts"),0,count,0,count-1);
         Object solved=b.get("solved");
         if(!(solved instanceof Boolean)||((Boolean)solved&&conflicts.length>0)) throw new IllegalStateException("Invalid solved state");
-        return new Board(band,seed,size,exactInt(b.get("target"),1,1000),(Boolean)solved,symbols,givens,conflicts);
+        return new Board(family,band,seed,size,sudoku?null:exactInt(b.get("target"),1,1000),(Boolean)solved,symbols,givens,conflicts,regions);
     }
     private static void keys(JSONObject obj,String... names) {
         Set<String> expected=new HashSet<>(Arrays.asList(names));Iterator<String> i=obj.keys();
