@@ -143,7 +143,7 @@ enum MineLogic {
     }
 
     /// A cell where one of the two marks runs into a contradiction.
-    private static func tried(_ b: Board, _ st: [Int]) -> (cell: Int, value: Int)? {
+    static func tried(_ b: Board, _ st: [Int]) -> (cell: Int, value: Int)? {
         for i in st.indices where st[i] == -1 {
             for v in [1, 0] {
                 var trial = st

@@ -766,14 +766,10 @@ public enum Hints {
                             rule: "Count the mines their shared cells can hold: only one mark fits the highlighted cell.")
             }
         }
-        // Nothing a number or a pair forces: the open cell beside the most numbers.
-        let undecided = st.indices.filter { st[$0] == -1 }
-        guard let cell = undecided.max(by: { a, c in
-            (MineLogic.neighbours(a, n: n).filter { b.layout[$0] >= 0 }.count, c)
-                < (MineLogic.neighbours(c, n: n).filter { b.layout[$0] >= 0 }.count, a)
-        }) else { return nil }
-        return Hint(step: .tryBoth, area: around(cell), focus: [cell],
-                    look: "Look around \(place(cell)).",
+        // Nothing a number or a pair forces: a cell where one mark is proven to fail.
+        guard let forced = MineLogic.tried(b, st) else { return nil }
+        return Hint(step: .tryBoth, area: around(forced.cell), focus: [forced.cell],
+                    look: "Look around \(place(forced.cell)).",
                     rule: "Try a mine and then a cross here: one of them breaks a number.")
     }
 
