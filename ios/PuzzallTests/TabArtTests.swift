@@ -3,8 +3,8 @@ import XCTest
 @testable import Puzzall
 
 final class TabArtTests: XCTestCase {
-    /// The real compiled asset catalogue supplies both state variants; no
-    /// bespoke navigation renderer or multicolour image overrides system tint.
+    /// The real compiled asset catalogue supplies both accessible fallback
+    /// state variants; the system still owns the native navigation control.
     func testEveryPrimaryTabHasDistinctNativeTemplateAssets() {
         var names = Set<String>()
         for tab in AppTab.nativeOrder {
