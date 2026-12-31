@@ -23,6 +23,7 @@ struct TakuzuBoard: View {
                     cellView(i, size: cell)
                         .frame(width: cell, height: cell)
                         .hintGlow(hintCells.contains(i), cornerRadius: cell * 0.2)
+                        .boardHover(cornerRadius: cell * 0.2)
                         .offset(x: CGFloat(i % n) * (cell + gap), y: CGFloat(i / n) * (cell + gap))
                 }
             }

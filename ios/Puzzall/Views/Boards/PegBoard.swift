@@ -25,6 +25,7 @@ struct PegBoard: View {
                         hole(i, size: cell, isTarget: targets.contains(i))
                             .frame(width: cell, height: cell)
                             .hintGlow(hintCells.contains(i), cornerRadius: cell * 0.5)
+                            .boardHover(cornerRadius: cell * 0.5)
                             .offset(x: CGFloat(i % n) * cell, y: CGFloat(i / n) * cell)
                     }
                 }

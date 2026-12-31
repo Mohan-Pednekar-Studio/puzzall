@@ -24,6 +24,7 @@ struct LightUpBoard: View {
                     square(i, size: cell, lit: lit.contains(i))
                         .frame(width: cell, height: cell)
                         .hintGlow(hintCells.contains(i), cornerRadius: 2)
+                        .boardHover(cornerRadius: 2)
                         .offset(x: CGFloat(i % n) * cell, y: CGFloat(i / n) * cell)
                 }
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
