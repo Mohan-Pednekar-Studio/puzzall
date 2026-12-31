@@ -45,6 +45,11 @@ test('scratch contains Swift state, verified staged JNI headers and all nested J
  assert.match(harness,/compile=\(javac "-J\$\{java_opts\[0\]\}" "-J\$\{java_opts\[1\]\}" "-J\$\{java_opts\[2\]\}"\)/);
  assert.match(harness,/compile=\(java "\$\{java_opts\[@\]\}" -m jdk\.compiler/);
  const launches=harness.split("\n").filter(line=>line.startsWith("java "));
- assert.ok(launches.length>=3&&launches.every(line=>line.startsWith('java "${java_opts[@]}" -Xcheck:jni')));
+ assert.equal(launches.length,4);
+ for (const family of ['Magic','Sudoku','Knight','Latin']) {
+   assert.ok(launches.some(line=>line.endsWith('com.mohanpednekar.puzzall.'+family+'PracticeHostSmoke')));
+   assert.ok(harness.includes('"$android/tools/'+family+'PracticeHostSmoke.java"'));
+ }
+ assert.ok(launches.every(line=>line.startsWith('java "${java_opts[@]}" -Xcheck:jni')));
  assert.match(harness,/-proc:none -classpath "\$out" -sourcepath "\$out"/);
 });
