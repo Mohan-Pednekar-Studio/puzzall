@@ -343,7 +343,7 @@ struct TutorialCatalogView: View {
         // One lesson per line on a phone; several across where there is room.
         let columns = navigation.hasColumns ? [GridItem(.adaptive(minimum: 260), spacing: 12)]
             : [GridItem(.flexible())]
-        return TabScreen {
+        return TabScreen(width: .pushed) {
             TabHeader(title: "Tutorials") { EmptyView() }
             TutorialLessonLink(kind: .latinSquare, starter: true) {
                 HStack {

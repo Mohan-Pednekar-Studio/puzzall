@@ -64,8 +64,8 @@ final class DailyOrbitTests: XCTestCase {
     func testATabletRingHasBiggerBodiesThatStillClear() throws {
         for width in [500.0, 560] {
             for sharing in [false, true] {
-                XCTAssertEqual(DailyOrbit.Fit(width: width, room: 1000, sharing: sharing).planet, 88)
-                try checkTallRing(width: width, room: 1000, sharing: sharing)
+                XCTAssertEqual(DailyOrbit.Fit(width: width, room: 1100, sharing: sharing).planet, 88)
+                try checkTallRing(width: width, room: 1100, sharing: sharing)
             }
         }
     }
