@@ -108,7 +108,7 @@ public enum PuzzleGenerator {
 public enum PuzzleValidator {
     /// Sliding tile saves must be valid permutations reachable from the ordered goal.
     public static func isReachableSlidingTilesPosition(_ entries: [Int?]) -> Bool {
-        SlidingTiles.distance(entries) != nil
+        PuzzleMechanics.PuzzleValidator.isReachableSlidingTilesPosition(entries)
     }
 
     public enum Issue: Equatable, Sendable {
@@ -128,6 +128,20 @@ public enum PuzzleValidator {
     /// Independently checks that a puzzle is well-formed, that its stored solution
     /// obeys the rules, and that the clues admit exactly that one solution.
     public static func validate(_ p: Puzzle) -> Report {
+        if let shared = SharedGeneration.neutralBoard(p) {
+            return Report(issues: PuzzleMechanics.PuzzleValidator.validate(shared).issues.map { issue in
+                switch issue {
+                case .malformed(let text): .malformed(text)
+                case .solutionBreaksRules: .solutionBreaksRules
+                case .givensContradictSolution: .givensContradictSolution
+                case .noSolution: .noSolution
+                case .multipleSolutions: .multipleSolutions
+                case .requiresGuessing: .requiresGuessing
+                }
+            })
+        }
+        // The only private preview not yet present in the shared repo retains
+        // the historic validator until its mechanical source is migrated.
         if let recipe = p.calibratedRecipe {
             guard recipe.version == 2, recipe.proofVersion == LogicalDifficultyCalibration.version else {
                 return Report(issues: [.malformed("calibration version")])
@@ -324,100 +338,28 @@ public enum PuzzleValidator {
 }
 
 public enum Rules {
-    /// Lengths of consecutive filled runs in a nonogram line (unknown/crossed count as empty).
     public static func runs(_ line: [Int?]) -> [Int] {
-        Nonogram.clue(for: line.map { $0 ?? 0 })
+        PuzzleMechanics.Rules.runs(line)
     }
-
-    /// True when a nonogram line's current marks can no longer satisfy its clue.
     public static func lineIsContradictory(clue: [Int], line: [Int?]) -> Bool {
-        Nonogram.solveLine(clue, line.map { $0 ?? -1 }) == nil
+        PuzzleMechanics.Rules.lineIsContradictory(clue: clue, line: line)
     }
-
-    /// Light up only: white cells lit by a bulb on the board.
     public static func litCells(in p: Puzzle, entries: [Int?]) -> Set<Int> {
-        p.kind == .lightUp ? LightUp.litCells(in: p, entries: entries) : []
+        guard let shared = SharedGeneration.neutralBoard(p) else { return [] }
+        return PuzzleMechanics.Rules.litCells(in: shared, entries: entries)
     }
-
-    /// Cells that currently break a rule, for highlighting in the UI.
     public static func conflicts(in p: Puzzle, entries: [Int?]) -> Set<Int> {
-        switch p.kind {
-        case .sudoku:
-            p.size == 9 ? Sudoku.conflicts(entries) :
-                TinySudoku.matches(p) && entries.count == 16 ? JigsawSudoku.conflicts(in: p, entries: entries) : []
-        case .futoshiki: Futoshiki.conflicts(n: p.size, entries, inequalities: p.inequalities)
-        case .takuzu: Takuzu.conflicts(n: p.size, entries)
-        case .nonogram: Nonogram.conflicts(n: p.size, entries, rows: p.rowClues, cols: p.columnClues)
-        case .latinSquare: Futoshiki.conflicts(n: p.size, entries, inequalities: [])
-        case .magicSquare: MagicSquare.conflicts(n: p.size, entries)
-        case .maze: Maze.conflicts(n: p.size, entries, layout: p.layout ?? [])
-        case .shapeFit: ShapeFit.conflicts(in: p, entries: entries)
-        case .queens: Queens.conflicts(n: p.size, entries)
-        case .mapColouring: MapColouring.conflicts(in: p, entries: entries)
-        case .knightsTour: KnightsTour.conflicts(n: p.size, entries)
-        case .skyscrapers: Skyscrapers.conflicts(in: p, entries: entries)
-        case .kropki: Kropki.conflicts(in: p, entries: entries)
-        case .jigsawSudoku: JigsawSudoku.conflicts(in: p, entries: entries)
-        case .sumCages: SumCages.conflicts(in: p, entries: entries)
-        case .cageMath: CageMath.conflicts(in: p, entries: entries)
-        case .lightUp: LightUp.conflicts(in: p, entries: entries)
-        case .mineLogic: MineLogic.conflicts(in: p, entries: entries)
-        case .loneNumbers: LoneNumbers.conflicts(in: p, entries: entries)
-        // Every move the board accepts is legal, so a move-based position never breaks a rule.
-        case .pegSolitaire, .sowing, .storehouseSowing, .towerOfHanoi, .waterJugs, .slidingTiles: []
+        guard let shared = SharedGeneration.neutralBoard(p) else {
+            return MineLogic.conflicts(in: p, entries: entries)
         }
+        return PuzzleMechanics.Rules.conflicts(in: shared, entries: entries)
     }
-
-    /// The rule groups of a puzzle, as cell lists: rows, then columns, then (Sudoku only) boxes,
-    /// (jigsaw sudoku) regions, (sum cages) boxes and then cages, or (magic squares only) the two
-    /// long diagonals.
     public static func groups(of p: Puzzle) -> [[Int]] {
-        let n = p.size
-        // Mazes, move puzzles, shape fitting, maps, tours, light up and lone numbers have no lines to complete.
-        switch p.kind {
-        case .maze, .pegSolitaire, .shapeFit, .sowing, .mapColouring, .knightsTour, .storehouseSowing, .towerOfHanoi, .waterJugs,
-             .lightUp, .loneNumbers, .slidingTiles, .mineLogic: return []
-        default: break
-        }
-        var groups = (0..<n).map { r in (0..<n).map { r * n + $0 } }
-        groups += (0..<n).map { c in (0..<n).map { $0 * n + c } }
-        if p.kind == .sudoku {
-            if n == 9 { groups += Array(Sudoku.units.suffix(9)) }
-            else if TinySudoku.matches(p) { groups += TinySudoku.boxes }
-        }
-        if p.kind == .jigsawSudoku { groups += Regions.groups(p.layout ?? []) }
-        if p.kind == .sumCages { groups += SumCages.boxes(n) + (p.cages ?? []).map(\.cells) }
-        if p.kind == .magicSquare {
-            groups.append((0..<n).map { $0 * n + $0 })
-            groups.append((0..<n).map { $0 * n + (n - 1 - $0) })
-        }
-        return groups
+        guard let shared = SharedGeneration.neutralBoard(p) else { return [] }
+        return PuzzleMechanics.Rules.groups(of: shared)
     }
-
-    /// Indices into `groups(of:)` of the groups that are finished as far as the rules can
-    /// tell: full and conflict-free, or for nonograms, a line whose filled runs match its clue.
-    /// This never compares against the solution, so it reveals nothing that conflict
-    /// highlighting doesn't already show.
     public static func completedGroups(in p: Puzzle, entries: [Int?]) -> Set<Int> {
-        // Shape fitting completes pieces rather than lines: index k is piece k + 1.
-        if p.kind == .shapeFit { return ShapeFit.placedPieces(in: p, entries: entries) }
-        // Queens complete a row or column by holding one queen that nothing attacks.
-        if p.kind == .queens { return Queens.completedLines(n: p.size, entries) }
-        let all = groups(of: p)
-        var done = Set<Int>()
-        if p.kind == .nonogram {
-            let clues = p.rowClues + p.columnClues
-            for (i, cells) in all.enumerated() where i < clues.count {
-                let line = cells.map { entries[$0] }
-                if runs(line) == clues[i] { done.insert(i) }
-            }
-            return done
-        }
-        let bad = conflicts(in: p, entries: entries)
-        for (i, cells) in all.enumerated()
-        where cells.allSatisfy({ entries[$0] != nil }) && cells.allSatisfy({ !bad.contains($0) }) {
-            done.insert(i)
-        }
-        return done
+        guard let shared = SharedGeneration.neutralBoard(p) else { return [] }
+        return PuzzleMechanics.Rules.completedGroups(in: shared, entries: entries)
     }
 }
