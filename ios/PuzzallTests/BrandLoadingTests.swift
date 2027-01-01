@@ -52,7 +52,9 @@ final class BrandLoadingTests: XCTestCase {
         let canvas = CGRect(x: 40, y: 80, width: 300, height: 157.25)
         let roman = BrandTitleScript.roman.sourceFrame(in: canvas)
         XCTAssertEqual(BrandTitleScript.allCases, [.roman])
-        XCTAssertEqual(roman, CGRect(x: 54.5, y: 135.75, width: 271, height: 33.5))
+        // The current Roman raster has alpha bounds (200,146)…(1000,427).
+        // Its authored three-pixel padding gives the 806×287 crop, scaled 1:4.
+        XCTAssertEqual(roman, CGRect(x: 89.25, y: 115.75, width: 201.5, height: 71.75))
         XCTAssertEqual(BrandTitleScript.roman.target, .title)
         XCTAssertEqual(roman.width / roman.height, BrandTitleScript.roman.aspect, accuracy: 1e-10)
     }
