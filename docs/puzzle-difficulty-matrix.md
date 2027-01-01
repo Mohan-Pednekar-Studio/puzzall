@@ -54,6 +54,7 @@ The current qualification and methodology are documented in [logical difficulty 
 | Latin Square, 5×5–8×8 | ✓ | ✓ | — | — | — | — |
 | Binary Puzzle, 6×6–12×12 | ✓ | — | ✓ | — | — | — |
 | Futoshiki, 4×4–7×7 | ✓ | ✓ | — | — | — | — |
+| Skyscrapers, 4×4/6×6/7×7 | ✓ | ✓ | — | — | — | — |
 
 This is the separate calibrated input-only PuzzleCore Android development
 boundary, not iOS/web seed or save parity. All other families/bands remain

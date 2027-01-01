@@ -383,10 +383,13 @@ final class NavigationTourTests: XCTestCase {
         app.launchArguments += ["-sample-dailies", "0", "-test-store", "-reset-test-store"]
         app.launch()
         app.waitForGameLanding()
-        let bank = app.descendants(matching: .any)["token-bank"]
+        // UIKit exposes the shoulder button and its label with the same ID.
+        // Query the actual tappable balance, not the ambiguous AX descendants.
+        let bank = app.photonBalance()
         XCTAssertTrue(bank.waitForExistence(timeout: 10))
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "10 of 10"), object: bank)], timeout: 10)
-        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "token-bank").count, 1)
+        XCTAssertTrue(bank.isHittable)
+        XCTAssertEqual(app.buttons.matching(identifier: "token-bank").allElementsBoundByIndex.filter(\.isHittable).count, 1)
         attachScreenshot(app, "ui-compact-today")
         let streak = app.buttons["today-streak"]
         XCTAssertTrue(streak.isHittable)
@@ -406,7 +409,8 @@ final class NavigationTourTests: XCTestCase {
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "9 of 10"), object: bank)], timeout: 5)
         let restart = app.buttons["game-tool-restart"]
         XCTAssertTrue(restart.isHittable)
-        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "token-bank").count, 1)
+        XCTAssertTrue(bank.isHittable)
+        XCTAssertEqual(app.buttons.matching(identifier: "token-bank").allElementsBoundByIndex.filter(\.isHittable).count, 1)
         attachScreenshot(app, "ui-compact-game")
         restart.tap()
         let alert = app.scrollViews["game-restart-dialog"]
@@ -520,7 +524,9 @@ final class NavigationTourTests: XCTestCase {
         let lunar = app.buttons["daily-level-beginner"]
         let solar = app.buttons["daily-level-easy"]
         let sudoku = app.buttons["daily-sudoku"]
-        let bank = app.descendants(matching: .any)["token-bank"]
+        // UIKit exposes the shoulder button and its label with the same ID.
+        // Query the actual tappable balance, not the ambiguous AX descendants.
+        let bank = app.photonBalance()
         XCTAssertTrue(sudoku.waitForExistence(timeout: 10) && sudoku.isHittable)
         XCTAssertTrue(lunar.isSelected)
         // All five labels remain actual visible controls, including the locked
@@ -532,6 +538,9 @@ final class NavigationTourTests: XCTestCase {
             XCTAssertEqual(app.buttons.matching(identifier: "daily-level-\(rank)").count, 1)
         }
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "10 of 10"), object: bank)], timeout: 10)
+
+        XCTAssertTrue(bank.isHittable)
+        XCTAssertEqual(app.buttons.matching(identifier: "token-bank").allElementsBoundByIndex.filter(\.isHittable).count, 1)
 
         func drag(_ element: XCUIElement, dx: CGFloat, dy: CGFloat = 0) {
             XCTAssertTrue(element.isHittable)

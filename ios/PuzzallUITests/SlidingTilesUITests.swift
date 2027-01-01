@@ -42,7 +42,8 @@ final class SlidingTilesUITests: XCTestCase {
         app.openTab("Atlas")
         let shelf = app.buttons["worlds-free-play"]
         XCTAssertTrue(shelf.waitForExistence(timeout: 10) && shelf.isHittable)
-        XCTAssertTrue(shelf.label.contains("24"))
+        // The internal catalogue now contains both Sliding Tiles and Mine Logic.
+        XCTAssertTrue(shelf.label.contains("25"))
         shelf.tap()
         let tiles = app.buttons["free-play-slidingTiles"]
         app.assertReachable(tiles, "Internal Sliding Tiles")
