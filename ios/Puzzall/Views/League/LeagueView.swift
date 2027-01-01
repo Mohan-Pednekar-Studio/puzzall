@@ -828,7 +828,7 @@ private struct LadderStrip: View {
                     let scene = LeagueOrbitScene(focus: position, pull: pull, state: state, inspect: inspectSphere)
                         .contentShape(Rectangle())
                     if #available(iOS 18.0, *) {
-                        scene.simultaneousGesture(LeagueOrbitPan { phase, dx, projected in
+                        scene.gesture(LeagueOrbitPan { phase, dx, projected in
                             switch phase {
                             case .began:
                                 nativePanActive = true
