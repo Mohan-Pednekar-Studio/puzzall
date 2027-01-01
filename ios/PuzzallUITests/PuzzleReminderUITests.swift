@@ -3,6 +3,7 @@ import XCTest
 final class PuzzleReminderUITests: XCTestCase {
     @MainActor
     func testOrdinarySaveShowsContextButNotificationsAreOptIn() {
+        continueAfterFailure = false
         let app = XCUIApplication.onTestDay()
         app.launchArguments += ["-isolated-ui-test-profile", UUID().uuidString, "-test-store", "-reset-test-store"]
         app.launch()
@@ -22,7 +23,13 @@ final class PuzzleReminderUITests: XCTestCase {
         app.enterOneNumber()
         let undo = app.buttons["game-tool-undo"]
         XCTAssertTrue(undo.waitForExistence(timeout: 15))
+        // Existence alone does not establish a move: the Undo button is
+        // present but disabled before the first real entry.
+        app.waitForPlayable(undo)
         app.open(URL(string: "puzzall://today")!)
+        // A system deep link may reopen the app through the brand intro.
+        // Wait for the actual visible landing, not merely the early tab AX.
+        app.waitForGameLanding()
         XCTAssertTrue(today.waitForExistence(timeout: 10) && today.isHittable)
         XCTAssertTrue(daily.waitForExistence(timeout: 10) && daily.isHittable)
         XCTAssertFalse(undo.exists)

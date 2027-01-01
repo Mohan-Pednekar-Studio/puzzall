@@ -1783,18 +1783,20 @@ final class NavigationTourTests: XCTestCase {
     /// opens: pictures along the way, then a flight that waits on its arrival until tapped.
     @MainActor
     func testAPromotionFliesToTheNextLeague() throws {
+        // Use the already isolated sample save. The ordinary weekly-practice
+        // save intentionally does not play simulated legacy promotion flights.
         continueAfterFailure = true
         for (name, at) in [("takeoff", "0.24"), ("passing", "0.45"), ("arriving", "0.72")] {
-            let app = launchLeague(["-replay-promotion", "moon", "-flight-at", at])
+            let app = launchLeague(["-sample-dailies", "0", "-replay-promotion", "moon", "-flight-at", at])
             XCTAssertTrue(app.descendants(matching: .any)["space-flight"].waitForExistence(timeout: 8), name)
             attachScreenshot(app, "40-promotion-\(name)")
         }
         for (name, league) in [("repeat-waiting", "moon"), ("grand-waiting", "quasar")] {
-            let app = launchLeague(["-replay-promotion", league, "-repeat-flights", "-flight-at", "0.74"])
+            let app = launchLeague(["-sample-dailies", "0", "-replay-promotion", league, "-repeat-flights", "-flight-at", "0.74"])
             XCTAssertTrue(app.descendants(matching: .any)["space-flight"].waitForExistence(timeout: 8), name)
             attachScreenshot(app, "42-promotion-\(name)")
         }
-        let app = launchLeague(["-replay-promotion", "quasar"])
+        let app = launchLeague(["-sample-dailies", "0", "-replay-promotion", "quasar"])
         let flight = app.descendants(matching: .any)["space-flight"]
         XCTAssertTrue(flight.waitForExistence(timeout: 8))
         Thread.sleep(forTimeInterval: FlightPathTiming.journey + 1)
