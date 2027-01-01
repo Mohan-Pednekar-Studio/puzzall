@@ -125,6 +125,10 @@ Internal TestFlight builds have Dev Tools (`ios/Puzzall/DevMode/`), compiled in 
 
 `PuzzallMessages` (the iMessage app) compiles the app's board views, `FriendBoard`, the theme and the system haptic player from the list in `ios/project.yml`. A board that starts using another app file needs that file listed there too, and nothing in the list may use `UIApplication`, the save or the store: a PR's Linux checks won't notice, the archive will fail.
 
+### Apple TV
+
+`PuzzallTV` (`ios/PuzzallTV/`) is a small practice app for the Siri Remote: the starter puzzles that are played by picking a square (`TVCatalogue`), at Lunar to Stellar, with its own save. It has no streak, Photons, hints, ranking or haptics, its clock starts with the first move, and an interruption hides the board until Resume. It shares the iPhone's bundle identifier. Its icon and Top Shelf art come from `tools/make_tv_assets.py`. PR checks don't compile it: the TestFlight upload job does, in its *Archive and upload Apple TV* step after the iPhone upload (shared workflow input `tvos-scheme`, build number 100000 above iPhone's). A failure there only warns and leaves the run green, so read that step.
+
 ### Shipping
 
 Merging to `main` ships to internal TestFlight only. Nothing in this repository submits to the App Store; production releases are a manual decision by the owner.

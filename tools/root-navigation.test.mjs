@@ -106,7 +106,8 @@ test('iPhone/iPad deployment floor is 26.0 in full and public projects while Wat
   for (const target of ['PuzzallWatch', 'PuzzallWatchWidgets', 'PuzzallWatchUITests']) {
     assert.match(full, new RegExp('  '+target+':\\n    type: [^\\n]+\\n    platform: watchOS\\n'));
   }
-  assert.match(read('PuzzleCore/Package.swift'), /platforms: \[\.iOS\(\.v17\), \.watchOS\(\.v10\), \.macOS\(\.v14\)\]/);
+  assert.match(full, /  PuzzallTV:\n    type: application\n    platform: tvOS\n/);
+  assert.match(read('PuzzleCore/Package.swift'), /platforms: \[\.iOS\(\.v17\), \.watchOS\(\.v10\), \.tvOS\(\.v17\), \.macOS\(\.v14\)\]/);
   assert.match(root, /if #available\(iOS 26\.1, \*\)/);
   assert.match(bar, /if #available\(iOS 26\.1, \*\) \{ return true \}/);
 });
