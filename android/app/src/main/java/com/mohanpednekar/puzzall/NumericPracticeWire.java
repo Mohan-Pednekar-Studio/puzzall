@@ -52,15 +52,16 @@ final class NumericPracticeWire {
 
     static final class Board {
         final NumericPracticeFamily family; final String band,seed; final int size; final Integer target; final boolean solved;
-        private final int[] symbols,conflicts,regions;
+        private final int[] symbols,conflicts,regions,dotLayout;
         private final Integer[] givens;
         private final Inequality[] inequalities;
         private final int[][] rowClues,columnClues;
-        private Board(NumericPracticeFamily family,String band,String seed,int size,Integer target,boolean solved,int[] symbols,Integer[] givens,int[] conflicts,int[] regions,Inequality[] inequalities,int[][] rowClues,int[][] columnClues) {
+        private Board(NumericPracticeFamily family,String band,String seed,int size,Integer target,boolean solved,int[] symbols,Integer[] givens,int[] conflicts,int[] regions,Inequality[] inequalities,int[][] rowClues,int[][] columnClues,int[] dotLayout) {
             this.family=family;this.band=band;this.seed=seed;this.size=size;this.target=target;this.solved=solved;
             this.symbols=symbols.clone();this.givens=givens.clone();this.conflicts=conflicts.clone();this.regions=regions==null?null:regions.clone();
             this.inequalities=inequalities==null?null:inequalities.clone();
             this.rowClues=copyClues(rowClues);this.columnClues=copyClues(columnClues);
+            this.dotLayout=dotLayout==null?null:dotLayout.clone();
         }
         int[] symbols() { return symbols.clone(); }
         Integer[] givens() { return givens.clone(); }
@@ -72,6 +73,20 @@ final class NumericPracticeWire {
             int[][] copy=new int[clues.length][];
             for(int i=0;i<clues.length;i++)copy[i]=clues[i].clone();
             return copy;
+        }
+        int[] dotLayout(){return dotLayout==null?null:dotLayout.clone();}
+        String dotRelations(int cell){
+            if(dotLayout==null)return "";
+            StringBuilder s=new StringBuilder();
+            int row=cell/size,col=cell%size;
+            if(col>0)appendDotRelation(s,"left",dotLayout[cell-1]%3);
+            if(col<size-1)appendDotRelation(s,"right",dotLayout[cell]%3);
+            if(row>0)appendDotRelation(s,"above",dotLayout[cell-size]/3);
+            if(row<size-1)appendDotRelation(s,"below",dotLayout[cell]/3);
+            return s.toString();
+        }
+        private static void appendDotRelation(StringBuilder s,String side,int code){
+            s.append(", ").append(side).append(": ").append(code==1?"white dot, consecutive":code==2?"black dot, double":"no dot, neither consecutive nor double");
         }
         int[][] rowClues(){return copyClues(rowClues);}
         int[][] columnClues(){return copyClues(columnClues);}
@@ -95,7 +110,7 @@ final class NumericPracticeWire {
         void requireSamePuzzle(Board other) {
             if(other==null||family!=other.family||!band.equals(other.band)||!seed.equals(other.seed)||size!=other.size||!java.util.Objects.equals(target,other.target)||
                 !Arrays.equals(regions,other.regions)||!Arrays.equals(inequalities,other.inequalities)||
-                !Arrays.deepEquals(rowClues,other.rowClues)||!Arrays.deepEquals(columnClues,other.columnClues)||
+                !Arrays.equals(dotLayout,other.dotLayout)||!Arrays.deepEquals(rowClues,other.rowClues)||!Arrays.deepEquals(columnClues,other.columnClues)||
                 !Arrays.equals(symbols,other.symbols)||!Arrays.equals(givens,other.givens))
                 throw new IllegalStateException("Replay changed puzzle identity");
         }
@@ -143,13 +158,15 @@ final class NumericPracticeWire {
         String seed=string(r.get("seed"));requireSeed(seed);
         if(!generate&&!requestedSeed.equals(seed)) throw new IllegalStateException("Wrong accepted seed");
         JSONObject b=r.getJSONObject("numeric");
-        boolean sudoku=family==NumericPracticeFamily.SUDOKU,knight=family==NumericPracticeFamily.KNIGHT,latin=family==NumericPracticeFamily.LATIN,binary=family==NumericPracticeFamily.BINARY,futoshiki=family==NumericPracticeFamily.FUTOSHIKI,skyscrapers=family==NumericPracticeFamily.SKYSCRAPERS;
+        boolean sudoku=family==NumericPracticeFamily.SUDOKU,knight=family==NumericPracticeFamily.KNIGHT,latin=family==NumericPracticeFamily.LATIN,binary=family==NumericPracticeFamily.BINARY,futoshiki=family==NumericPracticeFamily.FUTOSHIKI,skyscrapers=family==NumericPracticeFamily.SKYSCRAPERS,dots=family==NumericPracticeFamily.DOTS;
         if(sudoku) keys(b,"size","symbols","regions","givens","conflicts","solved");
+        else if(dots)keys(b,"size","symbols","dotLayout","givens","conflicts","solved");
         else if(skyscrapers)keys(b,"size","symbols","rowClues","columnClues","givens","conflicts","solved");
         else if(futoshiki)keys(b,"size","symbols","inequalities","givens","conflicts","solved");
         else if(knight||latin||binary)keys(b,"size","symbols","givens","conflicts","solved");
         else keys(b,"size","symbols","target","givens","conflicts","solved");
-        int size=skyscrapers?exactInt(b.get("size"),4,7):futoshiki?exactInt(b.get("size"),4,7):binary?exactInt(b.get("size"),6,12):exactInt(b.get("size"),sudoku?9:knight||latin?5:3,sudoku?9:knight?6:latin?8:5),count=size*size;
+        int size=(skyscrapers||dots)?exactInt(b.get("size"),4,7):futoshiki?exactInt(b.get("size"),4,7):binary?exactInt(b.get("size"),6,12):exactInt(b.get("size"),sudoku?9:knight||latin?5:3,sudoku?9:knight?6:latin?8:5),count=size*size;
+        if(dots&&!family.validCount(band,count))throw new IllegalStateException("Wrong Dots geometry");
         if(skyscrapers&&!family.validCount(band,count))throw new IllegalStateException("Wrong Skyscrapers geometry");
         if(binary&&!family.validCount(band,count))throw new IllegalStateException("Wrong Binary Puzzle geometry");
         if(futoshiki&&!family.validCount(band,count))throw new IllegalStateException("Wrong Futoshiki geometry");
@@ -162,6 +179,19 @@ final class NumericPracticeWire {
             throw new IllegalStateException("Wrong Futoshiki palette");
         if(skyscrapers)for(int i=0;i<max;i++)if(symbols[i]!=i+1)
             throw new IllegalStateException("Wrong Skyscrapers palette");
+        int[] dotLayout=null;
+        if(dots){
+            for(int i=0;i<max;i++)if(symbols[i]!=i+1)throw new IllegalStateException("Wrong Dots palette");
+            JSONArray layout=b.getJSONArray("dotLayout");
+            if(layout.length()!=count)throw new IllegalStateException("Wrong Dots layout count");
+            dotLayout=new int[count];
+            for(int i=0;i<count;i++){
+                int code=exactInt(layout.get(i),0,8);
+                if((i%size==size-1&&code%3!=0)||(i/size==size-1&&code/3!=0))
+                    throw new IllegalStateException("Outward Dots edge");
+                dotLayout[i]=code;
+            }
+        }
         int[][] rowClues=null,columnClues=null;
         if(skyscrapers){
             rowClues=clues(b.getJSONArray("rowClues"),size);
@@ -207,7 +237,7 @@ final class NumericPracticeWire {
         int[] conflicts=ints(b.getJSONArray("conflicts"),0,count,0,count-1);
         Object solved=b.get("solved");
         if(!(solved instanceof Boolean)||((Boolean)solved&&conflicts.length>0)) throw new IllegalStateException("Invalid solved state");
-        return new Board(family,band,seed,size,(sudoku||knight||latin||binary||futoshiki||skyscrapers)?null:exactInt(b.get("target"),1,1000),(Boolean)solved,symbols,givens,conflicts,regions,inequalities,rowClues,columnClues);
+        return new Board(family,band,seed,size,(sudoku||knight||latin||binary||futoshiki||skyscrapers||dots)?null:exactInt(b.get("target"),1,1000),(Boolean)solved,symbols,givens,conflicts,regions,inequalities,rowClues,columnClues,dotLayout);
     }
     private static int[][] clues(JSONArray a,int size)throws Exception{
         if(a.length()!=size)throw new IllegalStateException("Wrong sightline count");

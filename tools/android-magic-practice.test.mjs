@@ -9,7 +9,7 @@ test('Puzzall Android has a separate simple launcher and no providers or permiss
   assert.equal((manifest.match(/<activity /g)||[]).length,1);
   assert.doesNotMatch(manifest,/uses-permission|<provider|<service|<receiver|pancha/i);
   assert.match(gradle,/applicationId = "com.mohanpednekar.puzzall"/);
-  assert.match(gradle,/enginePin = "f40bc07e0b72b01f1f774cd8d1652042e2a1f792"/);
+  assert.match(gradle,/enginePin = "87cc266bcee53d2e1a08df0b6c0e9c15a77c2028"/);
   assert.match(gradle,/preBuild.*dependsOn\(verifyPuzzleCore\)/);
 });
 test('only actual shared input-only numeric mechanics and independent local records are admitted',()=>{
@@ -80,8 +80,8 @@ test('Latin Square uses only the existing two calibrated bands and true 5–8 ro
  assert.match(wire,/if\(latin\)for\(int i=0;i<max;i\+\+\)if\(symbols\[i\]!=i\+1\)/);
  assert.match(record,/family\.maxSymbol\(entries\.length\)/);
  assert.match(main,/button\(name\(NumericPracticeFamily\.LATIN\),\(\)->open\(NumericPracticeFamily\.LATIN\)\)/);
- assert.match(main,/setScrollbarFadingEnabled\(family!=NumericPracticeFamily\.LATIN&&family!=NumericPracticeFamily\.BINARY&&family!=NumericPracticeFamily\.FUTOSHIKI&&family!=NumericPracticeFamily\.SKYSCRAPERS\)/);
- assert.match(main,/boardHint\.setVisibility\(hasBoard&&\(family==NumericPracticeFamily\.LATIN\|\|family==NumericPracticeFamily\.BINARY\|\|family==NumericPracticeFamily\.FUTOSHIKI\|\|family==NumericPracticeFamily\.SKYSCRAPERS\)\?View\.VISIBLE:View\.GONE\)/);
+ assert.match(main,/setScrollbarFadingEnabled\(family!=NumericPracticeFamily\.LATIN&&family!=NumericPracticeFamily\.BINARY&&family!=NumericPracticeFamily\.FUTOSHIKI&&family!=NumericPracticeFamily\.SKYSCRAPERS&&family!=NumericPracticeFamily\.DOTS\)/);
+ assert.match(main,/boardHint\.setVisibility\(hasBoard&&\(family==NumericPracticeFamily\.LATIN\|\|family==NumericPracticeFamily\.BINARY\|\|family==NumericPracticeFamily\.FUTOSHIKI\|\|family==NumericPracticeFamily\.SKYSCRAPERS\|\|family==NumericPracticeFamily\.DOTS\)\?View\.VISIBLE:View\.GONE\)/);
  assert.match(main,/keyCount=model\.symbols\(\)\.length/);
  assert.match(main,/p\.width=fixedWidth\?dp\(52\):0;p\.height=dp\(56\)/);
  assert.match(main,/Latin Square|Fill every row and column/);
@@ -123,10 +123,10 @@ test('Futoshiki is genuine directed adjacent clues with visible and spoken geome
  assert.match(wire,/horizontal\(size\)\?\(lesserFirst\?"<":">"\):\(lesserFirst\?"∧":"∨"\)/);
  assert.match(record,/family\.validCount\(band,values\.length\)/);
  assert.match(main,/button\(name\(NumericPracticeFamily\.FUTOSHIKI\),\(\)->open\(NumericPracticeFamily\.FUTOSHIKI\)\)/);
- assert.match(main,/board\.setColumnCount\(inequalities\?2\*size-1:sightlines\?size\+2:size\);board\.setRowCount\(inequalities\?2\*size-1:sightlines\?size\+2:size\)/);
+ assert.match(main,/board\.setColumnCount\(adjacent\?2\*size-1:sightlines\?size\+2:size\);board\.setRowCount\(adjacent\?2\*size-1:sightlines\?size\+2:size\)/);
  assert.match(main,/p\.width=dp\(52\);p\.height=dp\(56\)/);
- assert.match(main,/addFutoshikiSign\(2\*\(i\/size\),2\*\(i%size\)\+1,true\)/);
- assert.match(main,/addFutoshikiSign\(2\*\(i\/size\)\+1,2\*\(i%size\),false\)/);
+ assert.match(main,/addAdjacentSign\(2\*\(i\/size\),2\*\(i%size\)\+1,true\)/);
+ assert.match(main,/addAdjacentSign\(2\*\(i\/size\)\+1,2\*\(i%size\),false\)/);
  assert.match(main,/sign\.setTextDirection\(View\.TEXT_DIRECTION_LTR\)/);
  assert.match(main,/sign\.setImportantForAccessibility\(View\.IMPORTANT_FOR_ACCESSIBILITY_NO\)/);
  assert.match(main,/p\.width=dp\(horizontal\?24:52\);p\.height=dp\(horizontal\?56:24\);p\.setGravity\(Gravity\.CENTER\);board\.addView\(sign,p\)/);
@@ -154,7 +154,22 @@ test('Futoshiki is genuine directed adjacent clues with visible and spoken geome
 
  test('family picker leaves every other family reachable once loading finishes',()=>{
  const main=read(src+'MainActivity.java');
- for(const [control,family] of [['magic','MAGIC'],['sudoku','SUDOKU'],['knight','KNIGHT'],['latin','LATIN'],['binary','BINARY'],['futoshiki','FUTOSHIKI'],['skyscrapers','SKYSCRAPERS']]){
+ for(const [control,family] of [['magic','MAGIC'],['sudoku','SUDOKU'],['knight','KNIGHT'],['latin','LATIN'],['binary','BINARY'],['futoshiki','FUTOSHIKI'],['skyscrapers','SKYSCRAPERS'],['dots','DOTS']]){
    assert.ok(main.includes(control+'.setEnabled(!busy&&family!=NumericPracticeFamily.'+family+');'),control+' must only disable itself or a busy operation');
  }
  });
+
+test('Dots displays exact visible and spoken adjacency including absent edges',()=>{
+ const main=read(src+'MainActivity.java'),wire=read(src+'NumericPracticeWire.java'),family=read(src+'NumericPracticeFamily.java');
+ assert.ok(family.includes('DOTS("dots","PUZZALL-DOTS/1","puzzall-dots-practice-v1",320)'));
+ assert.ok(family.includes('if(this==DOTS)return "beginner".equals(band)?count==16||count==25:"easy".equals(band)&&validCount(count)'));
+ assert.ok(wire.includes('keys(b,"size","symbols","dotLayout","givens","conflicts","solved")'));
+ assert.ok(wire.includes('!Arrays.equals(dotLayout,other.dotLayout)'));
+ assert.ok(wire.includes('i%size==size-1&&code%3!=0')&&wire.includes('i/size==size-1&&code/3!=0'));
+ assert.ok(main.includes('button(name(NumericPracticeFamily.DOTS),()->open(NumericPracticeFamily.DOTS))'));
+ assert.ok(main.includes('horizontalSigns[i].setText(dotGlyph(layout[i]%3))'));
+ assert.ok(main.includes('verticalSigns[i].setText(dotGlyph(layout[i]/3))'));
+ assert.ok(main.includes('code==1?"○":code==2?"●":""'));
+ assert.ok(main.includes('visible.session.board.dotRelations(i)')&&main.includes('session.board.dotRelations(i)'));
+ assert.ok(main.includes('The pair 1 and 2 always uses a hollow dot'));
+});
