@@ -327,8 +327,7 @@ struct KindStatsView: View {
 
     var body: some View {
         let s = store.stats(for:kind)
-        let supported = Set(store.availableSoloDifficulties(for:kind))
-        let levels = Difficulty.allCases.filter { supported.contains($0) || s.bestTimes[$0] != nil || (s.byDifficulty?[$0]?.solved ?? 0) > 0 }
+        let levels = Difficulty.allCases
         Group {
             if navigation.hasColumns {
                 HStack(spacing: 0) {

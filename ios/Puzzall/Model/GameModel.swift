@@ -374,14 +374,14 @@ final class GameModel: SaveWriter {
             let calibrated = store.calibratedSoloEnabled
             let generated = await Task.detached(priority: .userInitiated) { () -> Puzzle? in
                 if calibrated {
-                    return CalibratedPuzzleGenerator.generate(kind: kind,difficulty: difficulty,
+                    return SoloLevels.generate(kind: kind,difficulty: difficulty,
                         seed: UInt64.random(in: 1...UInt64.max))
                 }
                 return PuzzleGenerator.random(kind: kind, difficulty: difficulty)
             }.value
             guard ownsSave, !Task.isCancelled else { return }
             // No charge, attempt record or a mislabeled substitute when the
-            // bounded generation recipe cannot certify this requested band.
+            // bounded generation recipe cannot certify this certified band.
             guard let puzzle = generated else { attemptRejected = true; return }
             begin(GameSession(puzzle: puzzle), isNew: true)
         case .daily(let kind, let day, let tier):

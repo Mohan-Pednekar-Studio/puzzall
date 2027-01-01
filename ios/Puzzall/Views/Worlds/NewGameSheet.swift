@@ -33,7 +33,7 @@ struct NewGameSheet: View {
                 UnfinishedGames(games: store.unfinishedGames(of: kind), resume: resume)
 
                 VStack(spacing: 10) {
-                    ForEach(store.availableSoloDifficulties(for: kind)) { difficulty in
+                    ForEach(Difficulty.allCases) { difficulty in
                         let prior = store.soloPrerequisite(for: kind, difficulty: difficulty)
                         let locked = prior != nil
                         let cost = purchases.policy(for: store).attemptCost(difficulty)
@@ -126,7 +126,8 @@ struct NewGameSheet: View {
     }
 
     private func detail(for difficulty: Difficulty) -> String {
-        if store.calibratedSoloEnabled {
+        // Reasoning wording only where the level is certified; the others describe the board.
+        if store.calibratedSoloEnabled && CalibratedPuzzleGenerator.supports(difficulty, for: kind) {
             switch difficulty {
             case .beginner: return "Direct rule application"
             case .easy: return "Combine clues or plan local moves"
