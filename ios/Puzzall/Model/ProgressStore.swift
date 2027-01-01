@@ -1181,13 +1181,9 @@ final class ProgressStore {
         CalibratedDifficultyRollout.localModesEnabled && DevMode.calibratedDifficultyAvailable && !isCanonicalCandidate
     }
 
-    func availableSoloDifficulties(for kind: PuzzleKind) -> [Difficulty] {
-        calibratedSoloEnabled ? CalibratedPuzzleGenerator.availableDifficulties(for: kind) : Difficulty.allCases
-    }
-
     func soloPrerequisite(for kind: PuzzleKind, difficulty: Difficulty) -> Difficulty? {
         guard calibratedSoloEnabled else { return prerequisite(for: kind, difficulty: difficulty) }
-        return calibratedPrerequisite(for:kind,difficulty:difficulty)
+        return SoloLevels.prerequisite(kind:kind,difficulty:difficulty,mastered:clearedDifficulties[kind] ?? [])
     }
 
     func calibratedPrerequisite(for kind:PuzzleKind,difficulty:Difficulty) -> Difficulty? {

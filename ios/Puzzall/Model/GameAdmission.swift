@@ -29,7 +29,6 @@ enum GameAdmission {
         switch route {
         case .new(let kind, let difficulty, _):
             guard PuzzleKind.releasedKindsV1.contains(kind) || (store.allowsInternalPuzzlePreview) else { return .locked(.unavailable) }
-            guard store.availableSoloDifficulties(for: kind).contains(difficulty) else { return .locked(.unavailable) }
             guard store.isDiscovered(kind) else { return .locked(.undiscovered(kind)) }
             if let prior = store.soloPrerequisite(for: kind, difficulty: difficulty) { return .locked(.prerequisite(prior)) }
             return .free

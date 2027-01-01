@@ -209,7 +209,7 @@ struct AtlasView: View {
     /// A discovered family with its mastery: a filled dot for each difficulty cleared and a ring
     /// for each still to clear, with the count in words.
     private func familyCard(_ kind: PuzzleKind) -> some View {
-        let bands = store.availableSoloDifficulties(for: kind)
+        let bands = Difficulty.allCases
         let cleared = store.clearedDifficulties[kind] ?? []
         let done = bands.filter(cleared.contains).count
         return Button { choosing = kind } label: {

@@ -2,7 +2,7 @@
 
 **Catalogue:** proof-calibrated V2. This is the qualified recipe used for Puzzall’s internal native rollout; public/authoritative competition remains on its existing recipe until separately enabled. The table describes actual reasoning bands, not board size or solve duration.
 
-✓ = supported and independently qualified; — = not offered at that difficulty. Singular is an exclusive sixth League challenge, not ordinary Cosmic or a selectable solo difficulty.
+✓ = supported and independently qualified; — = not certified at that difficulty. Solo play still offers a — level as an extra board from the historic generator (`SoloLevels`: bigger, sparser or tighter, not harder reasoning); certified selection (Today, League V5, Worlds, Expedition) never uses it. Singular is an exclusive sixth League challenge, not ordinary Cosmic or a selectable solo difficulty.
 
 | Puzzle | Lunar | Solar | Stellar | Galactic | Cosmic | Singular¹ |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
@@ -37,7 +37,7 @@
 
 ² Sliding Tiles is currently internal solo-only; it does not enter Today or League. Ordinary band counts include it.
 
-³ Mine Logic is internal solo-only, like Sliding Tiles; its deeper generator tiers are not offered until they are calibrated. Ordinary band counts include it.
+³ Mine Logic is internal solo-only, like Sliding Tiles; its deeper generator tiers are solo extras until they are calibrated. Ordinary band counts include it.
 
 **Maintenance rule:** This table must mirror [CalibratedPuzzleGenerator.swift](../PuzzleCore/Sources/PuzzleCore/CalibratedPuzzleGenerator.swift) and [CalibratedSingularGenerator.swift](../PuzzleCore/Sources/PuzzleCore/CalibratedSingularGenerator.swift). Update this document in the same change that adds, removes, or requalifies a puzzle family or difficulty band. Never infer support from nominal legacy difficulty labels. A family needs at least two genuine bands unless an exceptional one-band case is documented and approved. Purely documentary edits must not cause a game build.
 
