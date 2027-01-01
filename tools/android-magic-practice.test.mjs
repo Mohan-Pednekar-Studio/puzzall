@@ -201,7 +201,11 @@ test('Cage Math presents independent arithmetic practice and explicit count-only
  const main=read(src+'MainActivity.java'), wire=read(src+'NumericPracticeCheckWire.java'), ctl=read(src+'NumericPracticeController.java'), store=read(src+'NumericPracticeStore.java');
  assert.ok(main.includes('page.addView(familyTitle)')&&main.includes('page.addView(cageTitleActions)'));
  assert.ok(main.includes('button("How to play",this::rules)')&&main.includes('button("Restart",this::confirmRestart)'));
- assert.ok(main.includes('check=button("Check",this::previewCheck)')&&main.includes('playControls.addView(check)'));
+ assert.ok(main.includes('check=button("Check",this::previewCheck)')&&main.includes('cageTitleActions.addView(check,new LinearLayout.LayoutParams(0,-2,1f))'));
+ assert.ok(!main.includes('playControls.addView(check)'));
+ assert.ok(main.indexOf('cageTitleActions.addView(check')<main.indexOf('page.addView(cageTitleActions)'));
+ assert.ok(main.indexOf('page.addView(cageTitleActions)')<main.indexOf('page.addView(boardScroll'));
+ assert.ok(main.includes('check.setVisibility(hasBoard&&cageRoute?View.VISIBLE:View.GONE);check.setEnabled(hasBoard&&cageRoute&&!busy)'));
  assert.ok(main.includes('Cost: 0 seconds (untimed practice)')&&main.includes('dialog.setNegativeButton("Keep",null)'));
  assert.ok(main.includes('dialog.setPositiveButton("Remove"')&&main.includes('captured.removeChecked(preview,true)'));
  assert.ok(wire.includes('PuzzleMechanicsNative::handlePracticeCheckV1')&&wire.includes('result.length()!=2||!result.has("wrongCount")'));

@@ -73,6 +73,8 @@ public final class MainActivity extends Activity {
         cageCredit.setVisibility(View.GONE);
         cageTitleActions=new LinearLayout(this);cageTitleActions.setVisibility(View.GONE);
         cageTitleActions.addView(button("How to play",this::rules),new LinearLayout.LayoutParams(0,-2,1f));
+        check=button("Check",this::previewCheck);check.setVisibility(View.GONE);
+        cageTitleActions.addView(check,new LinearLayout.LayoutParams(0,-2,1f));
         cageRestart=button("Restart",this::confirmRestart);
         cageTitleActions.addView(cageRestart,new LinearLayout.LayoutParams(0,-2,1f));page.addView(cageTitleActions);
         practiceMode=label("Local solo practice",14);page.addView(practiceMode);
@@ -104,7 +106,6 @@ public final class MainActivity extends Activity {
         actions.addView(clear,new LinearLayout.LayoutParams(0,-2,1f));
         actions.addView(undo,new LinearLayout.LayoutParams(0,-2,1f));playControls.addView(actions);
         restart=button("Restart this puzzle",this::confirmRestart);playControls.addView(restart);
-        check=button("Check",this::previewCheck);check.setVisibility(View.GONE);playControls.addView(check);
         page.addView(cageCredit);
         NumericPracticeFamily initial=NumericPracticeFamily.MAGIC;
         if(state!=null&&"SUDOKU".equals(state.getString("practiceFamily")))initial=NumericPracticeFamily.SUDOKU;
