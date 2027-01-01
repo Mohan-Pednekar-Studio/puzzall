@@ -289,7 +289,7 @@ struct HelpAnswerScreen: View {
                 StarfieldBackground(accent: match.puzzle.kind.color)
                 if !canView {
                     Button("Close") { dismiss() }.buttonStyle(.bordered)
-                } else if let puzzle, let session = board(puzzle) {
+                } else if let puzzle, let session = match.askerSession(puzzle) {
                     VStack(spacing: 14) {
                         PuzzleBoard(session: session, conflicts: session.conflicts,
                                     hintCells: Set(choice?.cells(for: puzzle) ?? []))
@@ -326,16 +326,6 @@ struct HelpAnswerScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
-    }
-
-    /// The asker's board as they left it, built by replaying their entries on the puzzle.
-    private func board(_ puzzle: Puzzle) -> GameSession? {
-        var session = GameSession(puzzle: puzzle)
-        guard !puzzle.kind.isMoveBased, let entries = match.board, entries.count == puzzle.cellCount else { return nil }
-        for (cell, value) in entries.enumerated() where !session.isGiven(cell) && value != session.entries[cell] {
-            session.set(cell, to: value.flatMap { puzzle.symbols.contains($0) ? $0 : nil })
-        }
-        return session
     }
 
     private func send() {

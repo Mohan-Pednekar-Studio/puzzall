@@ -91,6 +91,9 @@ The owner's rule: "anything that is allowed in competition should be at the bott
 - **How to play is beside the title**, one tap away on every puzzle, and opens by itself the first time a player meets a puzzle type (`ProgressStore.isFirstMeeting`). Restart is a directly accessible solo button next to it, with destructive confirmation and the current retry cost; it never appears in competitive modes.
 - **Every new control picks its side by this rule** in the same PR that adds it. Keep tool identifiers (`game-tool-…`) stable when a control moves, so UI tests and VoiceOver still find it.
 
+### Watch friend hints
+The alert on the wrist is Game Center's own notification, mirrored by the system; the app posts none. The Watch app lists friends waiting for a hint by asking the iPhone with a live `sendMessage` (`WatchHint.swift` in PuzzleCore, `WatchFriendHints` on both sides). Only the iPhone talks to Game Center: it sends the request, a picture of the board and the hint choices, and sends the picked hint through `TurnMatches.finish`. Nothing is stored on the Watch. The message may launch the app with no screen, so `WCSession` is activated at app launch.
+
 ### Watch complications
 
 The iPhone sends the Watch a `GlanceSnapshot` (PuzzleCore) through the application context (`WatchSync`); the Watch keeps it in the keychain group it shares with `PuzzallWatchWidgets` (`ios/Shared/GlanceShare.swift`). The snapshot also carries the reward sky's days, which the Watch draws with the same `SkyMap` (the Digital Crown turns it). Display only: nothing on the Watch writes it back, offers a purchase or plays a haptic, and a simulated league is always labelled *Practice*. `WCSession` has one delegate per app: take it only when nobody has, and have any other delegate pass the application context on.
