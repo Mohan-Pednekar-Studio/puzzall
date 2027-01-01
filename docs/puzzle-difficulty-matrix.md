@@ -68,3 +68,23 @@ This is the separate calibrated input-only PuzzleCore Android development
 boundary. The four mark-grid families use the same qualified neutral recipes as the Apple/web generation path. Cross-device save parity is not claimed. All other families/bands remain
 unrouted. The native catalogue matrix above is unchanged; Android device
 proof and a full public Android profile remain pending.
+
+### Apple TV remote practice renderer
+
+| Family | Lunar | Solar | Stellar | Galactic | Cosmic |
+| --- | :-: | :-: | :-: | :-: | :-: |
+| Sudoku | ✓ | ✓ | ✓ | — | — |
+| Binary Puzzle | ✓ | — | ✓ | ✓ | ✓ |
+| Nonogram | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Latin Square | ✓ | ✓ | — | — | — |
+| Magic Square | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Queens | ✓ | ✓ | ✓ | — | — |
+| Knight's Tour | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Light Up | — | ✓ | ✓ | — | — |
+| Lone Numbers | — | ✓ | ✓ | — | — |
+
+The TV picker obtains these bands from the same qualified generator as other
+Puzzall consumers. This table describes implemented source renderer routes
+(31 family-band pairs), not a physical Apple TV or signed build result.
+Other released families remain pending suitable remote controls. Prior
+validated legacy local TV boards may resume without changing their seeds.
