@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
 const root=fileURLToPath(new URL('..',import.meta.url))
-const paths={manifest:resolve(root,'config/puzzle-catalogue.json'), model:resolve(root,'PuzzallKit/Sources/PuzzallKit/Model.swift'), swift:resolve(root,'PuzzallKit/Sources/PuzzallKit/PuzzleProductCatalogue.generated.swift')}
+const paths={manifest:resolve(root,'config/puzzle-catalogue.json'), model:resolve(root,'PuzzallKit/Sources/PuzzallKit/Model.swift'), swift:resolve(root,'PuzzallKit/Sources/PuzzallKit/PuzzleProductCatalogue.generated.swift'),java:resolve(root,'android/app/src/main/java/com/mohanpednekar/puzzall/PuzzleProductCatalogue.java')}
 const targets=['ios','ipados','android','macos','watchos','tvos','visionos','web']
 const fields=(value,keys)=>value && typeof value==='object' && !Array.isArray(value) && Object.keys(value).sort().join(',')===keys.sort().join(',')
 export function validateCatalogue(manifest,model) {
@@ -34,12 +34,20 @@ export function renderCatalogue(manifest,model) {
   +'    static let releasedKindsV1: [PuzzleKind] = '+raw(released)+'\n'
   +'    static let internalSoloKindsV1: [PuzzleKind] = releasedKindsV1 + '+raw(preview)+'\n}\n'
 }
+export function renderAndroidCatalogue(manifest,model) {
+ const {released}=validateCatalogue(manifest,model)
+ return '// Generated from config/puzzle-catalogue.json; do not hand-edit.\n'
+  +'package com.mohanpednekar.puzzall;\n'
+  +'final class PuzzleProductCatalogue {\n'
+  +'    private static final java.util.Set<String> RELEASED=java.util.Collections.unmodifiableSet(new java.util.HashSet<>(java.util.Arrays.asList('+released.map(id=>JSON.stringify(id)).join(',')+')));\n'
+  +'    static boolean isReleased(String id){return RELEASED.contains(id);}\n}\n'
+}
 export function checkCatalogue() {
  const expected=renderCatalogue(JSON.parse(readFileSync(paths.manifest,'utf8')),readFileSync(paths.model,'utf8'))
- if(readFileSync(paths.swift,'utf8')!==expected)throw Error('Generated puzzle catalogue stale; regenerate from the manifest')
+ if(readFileSync(paths.swift,'utf8')!==expected||readFileSync(paths.java,'utf8')!==renderAndroidCatalogue(JSON.parse(readFileSync(paths.manifest,'utf8')),readFileSync(paths.model,'utf8')))throw Error('Generated puzzle catalogue stale; regenerate from the manifest')
  return expected
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  if(process.argv.includes('--check'))checkCatalogue()
- else writeFileSync(paths.swift,renderCatalogue(JSON.parse(readFileSync(paths.manifest,'utf8')),readFileSync(paths.model,'utf8')))
+ else { const manifest=JSON.parse(readFileSync(paths.manifest,'utf8')),model=readFileSync(paths.model,'utf8');writeFileSync(paths.swift,renderCatalogue(manifest,model));writeFileSync(paths.java,renderAndroidCatalogue(manifest,model)) }
 }

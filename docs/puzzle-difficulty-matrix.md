@@ -88,3 +88,14 @@ Puzzall consumers. This table describes implemented source renderer routes
 (31 family-band pairs), not a physical Apple TV or signed build result.
 Other released families remain pending suitable remote controls. Prior
 validated legacy local TV boards may resume without changing their seeds.
+
+### Shared Android numeric bands
+
+The existing 15 numeric/mark-grid renderers gain all 18 remaining qualified
+numeric bands when linked to the protected expanded neutral engine: Magic
+Square M/H/X, Knight X, Binary H/X, Futoshiki M/H, Skyscrapers M/H/X, Cage Math
+M/H, Sum Cages M/H, Jigsaw Sudoku M/H and Dots M. Total 55 qualified
+family/band routes; remaining move and spatial renderer routes are separate.
+Actual engine/host replay, persistence and edit/undo/restart witnesses cover
+each new band; Android device installation and visible UI verification remain
+separate. No change to public profiles or old record formats.

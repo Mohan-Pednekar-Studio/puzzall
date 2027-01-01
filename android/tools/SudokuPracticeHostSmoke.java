@@ -26,7 +26,7 @@ public final class SudokuPracticeHostSmoke {
     }
     public static void main(String[] args)throws Exception{
         check("Number Place".equals(S.displayName(Locale.JAPAN))&&"Sudoku".equals(S.displayName(Locale.US)),"Market naming");
-        check(!M.supports("medium")&&S.supports("medium")&&!S.supports("hard"),"Band admission");
+        check(M.supports("medium")&&S.supports("medium")&&!S.supports("hard"),"Band admission");
         Path root=Files.createTempDirectory("puzzall-sudoku-host-");
         try{
             NumericPracticeWire wire=new NumericPracticeWire(S),magicWire=new NumericPracticeWire(M);

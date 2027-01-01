@@ -28,7 +28,7 @@ public final class JigsawSudokuPracticeHostSmoke {
         return false;
     }
     public static void main(String[] args)throws Exception{
-        check(F.supports("beginner")&&F.supports("easy")&&!F.supports("medium")&&!F.supports("hard")&&!F.supports("expert"),"Exact bands");
+        check(F.supports("beginner")&&F.supports("easy")&&F.supports("medium")&&F.supports("hard")&&!F.supports("expert"),"Exact bands");
         check("Jigsaw Number Place".equals(F.displayName(Locale.JAPAN))&&"Jigsaw Sudoku".equals(F.displayName(Locale.US)),"Market naming");
         Path root=Files.createTempDirectory("puzzall-jigsaw-host-");
         try {
