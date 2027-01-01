@@ -99,7 +99,8 @@ struct MembershipComparisonView: View {
         .scrollBounceBehavior(.basedOnSize)
         .overlay(alignment: .topTrailing) { SheetCloseButton() }
         .task { await purchases.loadItems() }
-        .accessibilityIdentifier("membership-comparison")
+        // Keep the actual SheetCloseButton and purchase controls
+        // independently identifiable in the native accessibility tree.
     }
 
     private var tierHeaders: some View {
