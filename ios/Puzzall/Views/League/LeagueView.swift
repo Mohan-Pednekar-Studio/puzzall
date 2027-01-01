@@ -828,7 +828,7 @@ private struct LadderStrip: View {
                     let scene = LeagueOrbitScene(focus: position, pull: pull, state: state, inspect: inspectSphere)
                         .contentShape(Rectangle())
                     if #available(iOS 18.0, *) {
-                        scene.gesture(LeagueOrbitPan { phase, dx, projected in
+                        scene.simultaneousGesture(LeagueOrbitPan { phase, dx, projected in
                             switch phase {
                             case .began:
                                 nativePanActive = true
@@ -1085,10 +1085,11 @@ private struct LeagueOrbitPan: UIGestureRecognizerRepresentable {
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
-                               shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer) -> Bool {
-            // The actual enclosing native scrolling pan waits for our
-            // directional decision. Vertical motion fails immediately,
-            // horizontal motion owns the orbit, including at its endpoints.
+                               shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+            // Do not make the enclosing scroll wait on a bridged SwiftUI
+            // recognizer. The vertical ScrollView can own its own pan even
+            // when a drag begins on a sphere. The orbit still begins only
+            // for horizontal intent; tap independently waits for both pans.
             guard let scroll = otherGestureRecognizer.view as? UIScrollView else { return false }
             return scroll.panGestureRecognizer === otherGestureRecognizer
         }
