@@ -45,7 +45,7 @@ final class NumericPracticeRecord {
         String[] tokens=lines[5].split(",",-1);Integer[] values=new Integer[tokens.length];
         for(int i=0;i<tokens.length;i++) {
             if("-".equals(tokens[i]))continue;
-            if(!tokens[i].matches(family==NumericPracticeFamily.BINARY?"[01]":"[1-9]|[1-3][0-9]"))throw new IllegalArgumentException("Noncanonical cell value");
+            if(!tokens[i].matches(family.usesZero()?"[01]":"[1-9]|[1-3][0-9]"))throw new IllegalArgumentException("Noncanonical cell value");
             values[i]=Integer.parseInt(tokens[i]);
         }
         NumericPracticeRecord r=new NumericPracticeRecord(family,lines[3],lines[4],values);

@@ -14,19 +14,19 @@ case "$out/" in
   "$engine/"*|"$consumer/"*|"$json/"*|"$host/"*) echo "Choose separate scratch outside source and host trees" >&2; exit 2 ;;
 esac
 export GIT_OPTIONAL_LOCKS=0
-test "$(git -C "$engine" rev-parse HEAD)" = 8a336c405527f547eb068cfd2cfa4239c3dac1e8
+test "$(git -C "$engine" rev-parse HEAD)" = 7f2561c9fe7868439ba7b9dc1936a32eb8eac5ca
 engine_status="$(git -C "$engine" -c core.fsmonitor=false status --porcelain --untracked-files=all)"
 test -z "$engine_status"
 out_entry="$(find "$out" -mindepth 1 -maxdepth 1 -print -quit)"
 test -z "$out_entry"
 # Bind actual reviewed engine and native boundary bytes, not a mutable tag.
 test "$(git -C "$engine" hash-object Sources/PuzzleMechanics/PracticeCheckV1.swift)" = 1e7d73562b566ae557f018b2eeaf080d9efe3d36
-test "$(git -C "$engine" hash-object Sources/PuzzleMechanics/PracticeWireV2.swift)" = 525cd6ec9c1b91206824e9d3f6fa24165560b21a
+test "$(git -C "$engine" hash-object Sources/PuzzleMechanics/PracticeWireV2.swift)" = 88bf9317d9dae067bb1ad71a77309d4eb2373135
 test "$(git -C "$engine" hash-object Sources/PuzzleMechanicsC/WireABI.swift)" = e4058c49e3048eaf9094fc11be242ec8dd9e2a9d
 test "$(git -C "$engine" hash-object interop/jni/puzzle_mechanics_jni.c)" = 78a5a66599ec8fcabd5877fcaae1d7c50587825a
 test "$(git -C "$engine" hash-object interop/jni/java/com/mohanpednekar/puzzlemechanics/PuzzleMechanicsNative.java)" = 994e97f053164c0a7ee88b7b71193bf284f074ae
-test "$(git -C "$engine" hash-object interop/practice_wire_smoke.c)" = 25621736657cb0f7330c8c898b4f7505c544f632
-test "$(git -C "$engine" hash-object interop/jni/test/com/mohanpednekar/puzzlemechanics/NativePracticeSmoke.java)" = 7524fd8fe38fe78893633b1e342f3de34d9de40f
+test "$(git -C "$engine" hash-object interop/practice_wire_smoke.c)" = 99c6df35d45a766034b35d353fc83cc62be7a3ba
+test "$(git -C "$engine" hash-object interop/jni/test/com/mohanpednekar/puzzlemechanics/NativePracticeSmoke.java)" = cb4159618aa5eec2f225943d83409d834af12d6e
 (
   cd "$json"
   sha256sum --strict -c <<'CHECKSUMS'

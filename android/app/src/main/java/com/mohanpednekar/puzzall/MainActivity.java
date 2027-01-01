@@ -24,7 +24,9 @@ public final class MainActivity extends Activity {
     private Button[] cells=new Button[0],numbers=new Button[0];
     private TextView[] horizontalSigns=new TextView[0],verticalSigns=new TextView[0];
     private TextView[][] skyClues=new TextView[0][];
-    private Button lunar,solar,stellar,galactic,magic,sudoku,knight,latin,binary,futoshiki,skyscrapers,dots,jigsaw,sumCages,cageMath,clear,undo,restart,reload,chooseSquare,help,cageRestart,check;
+    private Button lunar,solar,stellar,galactic,cosmic,magic,sudoku,knight,latin,binary,futoshiki,skyscrapers,dots,jigsaw,sumCages,cageMath,clear,undo,restart,reload,chooseSquare,help,cageRestart,check;
+    private final java.util.EnumMap<NumericPracticeFamily,Button> markFamilies=new java.util.EnumMap<>(NumericPracticeFamily.class);
+    private TextView[] markRows=new TextView[0],markColumns=new TextView[0];
     private GridLayout board,keypad;
     private LinearLayout page,playControls,cageTitleActions;
     private HorizontalScrollView boardScroll;
@@ -68,6 +70,16 @@ public final class MainActivity extends Activity {
         cageFamilies.addView(sumCages,new LinearLayout.LayoutParams(0,-2,1f));page.addView(cageFamilies);
         cageMath=button(name(NumericPracticeFamily.CAGE_MATH),()->open(NumericPracticeFamily.CAGE_MATH));
         page.addView(cageMath,new LinearLayout.LayoutParams(-1,-2));
+        NumericPracticeFamily[] marked={NumericPracticeFamily.NONOGRAM,NumericPracticeFamily.QUEENS,NumericPracticeFamily.LIGHT_UP,NumericPracticeFamily.LONE_NUMBERS};
+        for(int i=0;i<marked.length;i+=2){
+            LinearLayout row=new LinearLayout(this);
+            for(int j=i;j<i+2;j++){
+                NumericPracticeFamily route=marked[j];
+                Button b=button(name(route),()->open(route));
+                markFamilies.put(route,b);row.addView(b,new LinearLayout.LayoutParams(0,-2,1f));
+            }
+            page.addView(row);
+        }
         familyTitle=label("",24);page.addView(familyTitle);
         cageCredit=label("Based on the puzzle known as KenKen, created by Tetsuya Miyamoto. KenKen is a trademark of KenKen Puzzle LLC. Puzzall is not affiliated with or endorsed by KenKen Puzzle LLC.",12);
         cageCredit.setVisibility(View.GONE);
@@ -85,6 +97,7 @@ public final class MainActivity extends Activity {
         levels.addView(solar,new LinearLayout.LayoutParams(0,-2,1f));page.addView(levels);
         stellar=button("Stellar · Medium",()->propose("medium"));page.addView(stellar);
         galactic=button("Galactic · Hard",()->propose("hard"));page.addView(galactic);
+        cosmic=button("Cosmic · Expert",()->propose("expert"));page.addView(cosmic);
         status=label("Restoring saved practice…",16);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);page.addView(status);
         reload=button("Reload saved practice",this::restore);page.addView(reload);
@@ -118,6 +131,10 @@ public final class MainActivity extends Activity {
         else if(state!=null&&"JIGSAW_SUDOKU".equals(state.getString("practiceFamily")))initial=NumericPracticeFamily.JIGSAW_SUDOKU;
         else if(state!=null&&"SUM_CAGES".equals(state.getString("practiceFamily")))initial=NumericPracticeFamily.SUM_CAGES;
         else if(state!=null&&"CAGE_MATH".equals(state.getString("practiceFamily")))initial=NumericPracticeFamily.CAGE_MATH;
+        else if(state!=null){
+            String saved=state.getString("practiceFamily");
+            for(NumericPracticeFamily route:markFamilies.keySet())if(route.name().equals(saved)){initial=route;break;}
+        }
         open(initial);
     }
     @Override protected void onSaveInstanceState(Bundle state){
@@ -140,12 +157,12 @@ public final class MainActivity extends Activity {
         // Keep the actual horizontal scrollbar visible when a Latin board
         // extends past the viewport. No miniature, clipped touch targets or
         // alternate hidden board are introduced.
-        boardScroll.setScrollbarFadingEnabled(family!=NumericPracticeFamily.LATIN&&family!=NumericPracticeFamily.BINARY&&family!=NumericPracticeFamily.FUTOSHIKI&&family!=NumericPracticeFamily.SKYSCRAPERS&&family!=NumericPracticeFamily.DOTS&&family!=NumericPracticeFamily.JIGSAW_SUDOKU&&family!=NumericPracticeFamily.SUM_CAGES&&family!=NumericPracticeFamily.CAGE_MATH);
+        boardScroll.setScrollbarFadingEnabled(family!=NumericPracticeFamily.LATIN&&family!=NumericPracticeFamily.BINARY&&family!=NumericPracticeFamily.FUTOSHIKI&&family!=NumericPracticeFamily.SKYSCRAPERS&&family!=NumericPracticeFamily.DOTS&&family!=NumericPracticeFamily.JIGSAW_SUDOKU&&family!=NumericPracticeFamily.SUM_CAGES&&family!=NumericPracticeFamily.CAGE_MATH&&!family.usesMarkGrid());
         // Keep the everyday inputs reachable before a tall Binary or Futoshiki
         // board. The actual board remains normally scrollable in both axes.
         page.removeView(playControls);page.removeView(boardHint);
         int boardIndex=page.indexOfChild(boardScroll);
-        boolean tallBoard=family==NumericPracticeFamily.BINARY||family==NumericPracticeFamily.FUTOSHIKI||family==NumericPracticeFamily.SKYSCRAPERS||family==NumericPracticeFamily.DOTS||family==NumericPracticeFamily.JIGSAW_SUDOKU||family==NumericPracticeFamily.SUM_CAGES;
+        boolean tallBoard=family==NumericPracticeFamily.BINARY||family==NumericPracticeFamily.FUTOSHIKI||family==NumericPracticeFamily.SKYSCRAPERS||family==NumericPracticeFamily.DOTS||family==NumericPracticeFamily.JIGSAW_SUDOKU||family==NumericPracticeFamily.SUM_CAGES||family.usesMarkGrid();
         page.addView(boardHint,boardIndex+(tallBoard?0:1));
         page.addView(playControls,boardIndex+(tallBoard?1:2));
         boardHint.setText(cageRoute?"Scroll sideways and down to see the entire board, or use Select square below.":tallBoard?"Scroll sideways and down to see the entire board, or use Select square above it.":
@@ -169,7 +186,15 @@ public final class MainActivity extends Activity {
     }
     private void rules(){
         new AlertDialog.Builder(this).setTitle("How to play")
-            .setMessage(family==NumericPracticeFamily.SUDOKU?
+            .setMessage(family==NumericPracticeFamily.NONOGRAM?
+                "Each row and column has run clues: contiguous filled squares in the shown order, separated by at least one empty square. Select a square, then Fill or Cross. Clear removes your mark. A cross is optional for a solved board. Scroll both ways to see all clues.":
+                family==NumericPracticeFamily.QUEENS?
+                "Place queens so that exactly one is in every row and column, with no queens attacking diagonally. Fixed queens cannot move. Select a square, then Queen or Cross. The engine checks conflicts and completion.":
+                family==NumericPracticeFamily.LIGHT_UP?
+                "Place lamps in white squares to light every white square. Lamps shine in straight lines until a wall and may not light one another. Numbered walls require that many adjacent lamps. Select a white square, then Lamp or Cross. Lit squares and conflicts come from the puzzle engine.":
+                family==NumericPracticeFamily.LONE_NUMBERS?
+                "Shade squares so no number repeats among unshaded squares in any row or column. Shaded squares cannot touch side by side, and unshaded squares must remain connected. Select a square, then Shade or Keep; Clear removes a mark.":
+                family==NumericPracticeFamily.SUDOKU?
                 "Fill each row, column and 3×3 box with the numbers 1 through 9 exactly once. Scroll across the board if needed, or use Select square. Select a square, then a number. Clues cannot be changed. A marked cell means a rule conflict, not a comparison with a hidden answer.":
                 family==NumericPracticeFamily.CAGE_MATH?
                 "Fill every row and column with each number from 1 through the board size. Use the indicated arithmetic operation in each dashed cage to reach its target; subtraction and division use the larger number first. A single-cell clue gives that digit. Select a square, then a number. Locked clues stay fixed. This is untimed practice. Check reports the number of wrong entries, not their positions. You may keep them or confirm removal (zero seconds). Marked cells are actual rule conflicts. Scroll both ways or use Select square.":
@@ -250,13 +275,54 @@ public final class MainActivity extends Activity {
             for(int side=0;side<4;side++)skyClues[side][i].setText(values[side]==0?"":Integer.toString(values[side]));
         }
     }
+    private TextView addRunClue(int row,int column,boolean rowClue,int size){
+        TextView clue=new TextView(this);clue.setGravity(Gravity.CENTER);
+        clue.setTextColor(ACCENT);clue.setTextSize(13);clue.setIncludeFontPadding(false);
+        clue.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        GridLayout.LayoutParams p=new GridLayout.LayoutParams(GridLayout.spec(row,1),GridLayout.spec(column,1));
+        p.width=dp(rowClue?Math.max(80,16+size*8):52);p.height=dp(rowClue?56:Math.max(56,16+((size+1)/2)*20));
+        board.addView(clue,p);return clue;
+    }
+    private String visibleRuns(int[] runs,String separator){
+        if(runs.length==0)return "—";
+        StringBuilder text=new StringBuilder();
+        for(int n:runs){if(text.length()>0)text.append(separator);text.append(n);}
+        return text.toString();
+    }
+    private void updateMarkClues(NumericPracticeWire.Board model){
+        if(family!=NumericPracticeFamily.NONOGRAM)return;
+        int[][] rows=model.rowClues(),cols=model.columnClues();
+        for(int i=0;i<model.size;i++){
+            markRows[i].setText(visibleRuns(rows[i]," "));
+            markColumns[i].setText(visibleRuns(cols[i],"\n"));
+        }
+    }
+    private String markAction(int value){
+        if(family==NumericPracticeFamily.QUEENS)return value==1?"Queen":"Cross";
+        if(family==NumericPracticeFamily.LIGHT_UP)return value==1?"Lamp":"Cross";
+        if(family==NumericPracticeFamily.LONE_NUMBERS)return value==1?"Shade":"Keep";
+        return value==1?"Fill":"Cross";
+    }
+    private String markValue(NumericPracticeWire.Board model,int cell,Integer input){
+        int[] layout=model.markLayout();
+        if(family==NumericPracticeFamily.LIGHT_UP&&layout[cell]!=-1)return layout[cell]==-2?"■":String.valueOf(layout[cell]);
+        if(family==NumericPracticeFamily.LONE_NUMBERS)return layout[cell]+(input==null?"":input==1?" ▪":" ○");
+        if(input==null)return family==NumericPracticeFamily.LIGHT_UP&&NumericPracticeWire.contains(model.litCells(),cell)?"☼":"·";
+        if(input==0)return "×";
+        if(family==NumericPracticeFamily.QUEENS)return "♛";
+        if(family==NumericPracticeFamily.LIGHT_UP)return "●";
+        return "■";
+    }
     private void ensureGeometry(NumericPracticeWire.Board model){
         int size=model.size;
         if(boardSize==size)return;
         boardSize=size;selected=-1;board.removeAllViews();keypad.removeAllViews();
         boolean adjacent=family==NumericPracticeFamily.FUTOSHIKI||family==NumericPracticeFamily.DOTS;
         boolean sightlines=family==NumericPracticeFamily.SKYSCRAPERS;
-        board.setColumnCount(adjacent?2*size-1:sightlines?size+2:size);board.setRowCount(adjacent?2*size-1:sightlines?size+2:size);
+        boolean runs=family==NumericPracticeFamily.NONOGRAM;
+        board.setColumnCount(adjacent?2*size-1:sightlines?size+2:runs?size+1:size);board.setRowCount(adjacent?2*size-1:sightlines?size+2:runs?size+1:size);
+        markRows=new TextView[runs?size:0];markColumns=new TextView[runs?size:0];
+        if(runs)for(int i=0;i<size;i++){markRows[i]=addRunClue(i+1,0,true,size);markColumns[i]=addRunClue(0,i+1,false,size);}
         skyClues=new TextView[sightlines?4:0][size];
         if(sightlines)for(int i=0;i<size;i++){
             skyClues[0][i]=addSightlineClue(i+1,0,true);
@@ -265,7 +331,7 @@ public final class MainActivity extends Activity {
             skyClues[3][i]=addSightlineClue(size+1,i+1,false);
         }
         horizontalSigns=new TextView[adjacent?size*size:0];verticalSigns=new TextView[adjacent?size*size:0];
-        int keyColumns=family==NumericPracticeFamily.BINARY?2:family==NumericPracticeFamily.SUDOKU?3:4,keyCount=model.symbols().length;
+        int keyColumns=family.usesZero()?2:family==NumericPracticeFamily.SUDOKU?3:4,keyCount=model.symbols().length;
         keypad.setColumnCount(keyColumns);keypad.setRowCount((keyCount+keyColumns-1)/keyColumns);
         cells=new Button[size*size];numbers=new Button[keyCount];int[] regions=model.regions();
         for(int i=0;i<cells.length;i++){
@@ -275,7 +341,7 @@ public final class MainActivity extends Activity {
                 addAdjacentCell(cells[i],i,size);
                 if(i%size<size-1)horizontalSigns[i]=addAdjacentSign(2*(i/size),2*(i%size)+1,true);
                 if(i/size<size-1)verticalSigns[i]=addAdjacentSign(2*(i/size)+1,2*(i%size),false);
-            }else if(sightlines){
+            }else if(sightlines||runs){
                 GridLayout.LayoutParams p=new GridLayout.LayoutParams(GridLayout.spec(i/size+1,1),GridLayout.spec(i%size+1,1));
                 p.width=dp(52);p.height=dp(56);p.setMargins(dp(2),dp(2),dp(2),dp(2));
                 cells[i].setPadding(dp(1),0,dp(1),0);cells[i].setTextSize(14);board.addView(cells[i],p);
@@ -298,7 +364,7 @@ public final class MainActivity extends Activity {
         Integer[] entries=visible.session.entries();int[] regions=visible.session.board.regions();
         for(int i=0;i<entries.length;i++)if(visible.canEdit(i)){
             editable.add(i);labels.add("Row "+(i/boardSize+1)+", column "+(i%boardSize+1)+", "+
-                (entries[i]==null?"blank":entries[i])+regionLabel(regions,i)+visible.session.board.inequalityRelations(i)+visible.session.board.sightlineRelations(i)+visible.session.board.dotRelations(i)+visible.session.board.cageRelations(i));
+                (entries[i]==null?"blank":family.usesMarkGrid()?markAction(entries[i]):entries[i])+regionLabel(regions,i)+visible.session.board.inequalityRelations(i)+visible.session.board.sightlineRelations(i)+visible.session.board.dotRelations(i)+visible.session.board.cageRelations(i)+visible.session.board.markRelations(i));
         }
         if(editable.isEmpty())return;
         new AlertDialog.Builder(this).setTitle("Select a square")
@@ -406,7 +472,7 @@ public final class MainActivity extends Activity {
             case MALFORMED:return "Saved practice is damaged. Choose a difficulty to replace it, or reload.";
             case NEEDS_RELOAD:return "Reload saved practice before editing.";
             case PLAYABLE:return visible.session.board.solved?"Solved!":
-                (visible.session.board.conflicts().length>0?"Rule conflict in cells marked !. ":"")+"Select a square, then a number.";
+                (visible.session.board.conflicts().length>0?"Rule conflict in cells marked !. ":"")+(family.usesMarkGrid()?"Select a square, then a mark.":"Select a square, then a number.");
             default:return "";
         }
     }
@@ -484,9 +550,14 @@ public final class MainActivity extends Activity {
     }
     private void render(){
         boolean enabled=!busy&&visible!=null&&visible.canStart();
-        lunar.setEnabled(enabled);solar.setVisibility(family.supports("easy")?View.VISIBLE:View.GONE);solar.setEnabled(enabled);
+        lunar.setVisibility(family.supports("beginner")?View.VISIBLE:View.GONE);lunar.setEnabled(enabled);solar.setVisibility(family.supports("easy")?View.VISIBLE:View.GONE);solar.setEnabled(enabled);
         stellar.setVisibility(family.supports("medium")?View.VISIBLE:View.GONE);stellar.setEnabled(enabled);
         galactic.setVisibility(family.supports("hard")?View.VISIBLE:View.GONE);galactic.setEnabled(enabled);
+        cosmic.setVisibility(family.supports("expert")?View.VISIBLE:View.GONE);cosmic.setEnabled(enabled);
+        for(java.util.Map.Entry<NumericPracticeFamily,Button> item:markFamilies.entrySet()){
+            boolean chosen=item.getKey()==family;item.getValue().setEnabled(!busy&&!chosen);item.getValue().setSelected(chosen);
+            item.getValue().setContentDescription(name(item.getKey())+(chosen?", selected":""));
+        }
         magic.setEnabled(!busy&&family!=NumericPracticeFamily.MAGIC);sudoku.setEnabled(!busy&&family!=NumericPracticeFamily.SUDOKU);
         magic.setSelected(family==NumericPracticeFamily.MAGIC);sudoku.setSelected(family==NumericPracticeFamily.SUDOKU);
         knight.setEnabled(!busy&&family!=NumericPracticeFamily.KNIGHT);knight.setSelected(family==NumericPracticeFamily.KNIGHT);
@@ -513,7 +584,7 @@ public final class MainActivity extends Activity {
         reload.setEnabled(!busy);
         boolean hasBoard=visible!=null&&visible.session!=null;
         boardScroll.setVisibility(hasBoard?View.VISIBLE:View.GONE);keypad.setVisibility(hasBoard?View.VISIBLE:View.GONE);
-        boardHint.setVisibility(hasBoard&&(family==NumericPracticeFamily.LATIN||family==NumericPracticeFamily.BINARY||family==NumericPracticeFamily.FUTOSHIKI||family==NumericPracticeFamily.SKYSCRAPERS||family==NumericPracticeFamily.DOTS||family==NumericPracticeFamily.JIGSAW_SUDOKU||family==NumericPracticeFamily.SUM_CAGES||family==NumericPracticeFamily.CAGE_MATH)?View.VISIBLE:View.GONE);
+        boardHint.setVisibility(hasBoard&&(family==NumericPracticeFamily.LATIN||family==NumericPracticeFamily.BINARY||family==NumericPracticeFamily.FUTOSHIKI||family==NumericPracticeFamily.SKYSCRAPERS||family==NumericPracticeFamily.DOTS||family==NumericPracticeFamily.JIGSAW_SUDOKU||family==NumericPracticeFamily.SUM_CAGES||family==NumericPracticeFamily.CAGE_MATH||family.usesMarkGrid())?View.VISIBLE:View.GONE);
         target.setVisibility(hasBoard?View.VISIBLE:View.GONE);selection.setVisibility(hasBoard?View.VISIBLE:View.GONE);chooseSquare.setVisibility(hasBoard?View.VISIBLE:View.GONE);
         clear.setVisibility(hasBoard?View.VISIBLE:View.GONE);undo.setVisibility(hasBoard?View.VISIBLE:View.GONE);
         boolean cageRoute=family==NumericPracticeFamily.CAGE_MATH;
@@ -521,30 +592,41 @@ public final class MainActivity extends Activity {
         cageRestart.setEnabled(hasBoard&&!busy&&visible.canRestart());
         check.setVisibility(hasBoard&&cageRoute?View.VISIBLE:View.GONE);check.setEnabled(hasBoard&&cageRoute&&!busy);
         if(!hasBoard)return;
-        NumericPracticeSession session=visible.session;ensureGeometry(session.board);updateFutoshikiSigns(session.board);updateSightlineClues(session.board);updateDots(session.board);
-        target.setText((session.board.target==null?boardSize+" × "+boardSize+" · ":("Target "+session.board.target+" · "))+visible.filled()+"/"+(boardSize*boardSize)+" filled · "+
-            ("beginner".equals(session.board.band)?"Lunar":"easy".equals(session.board.band)?"Solar":"medium".equals(session.board.band)?"Stellar":"Galactic"));
-        selection.setText(session.board.solved?"Puzzle complete":selected<0?((family==NumericPracticeFamily.BINARY||family==NumericPracticeFamily.FUTOSHIKI||family==NumericPracticeFamily.SKYSCRAPERS||family==NumericPracticeFamily.DOTS||family==NumericPracticeFamily.JIGSAW_SUDOKU||family==NumericPracticeFamily.SUM_CAGES)?"Select a square below, or use Select square.":"Select a square above."):
+        NumericPracticeSession session=visible.session;ensureGeometry(session.board);updateFutoshikiSigns(session.board);updateSightlineClues(session.board);updateDots(session.board);updateMarkClues(session.board);
+        target.setText((session.board.target==null?boardSize+" × "+boardSize+" · ":("Target "+session.board.target+" · "))+(family.usesMarkGrid()?"":visible.filled()+"/"+(boardSize*boardSize)+" filled · ")+
+            ("beginner".equals(session.board.band)?"Lunar":"easy".equals(session.board.band)?"Solar":"medium".equals(session.board.band)?"Stellar":"hard".equals(session.board.band)?"Galactic":"Cosmic"));
+        selection.setText(session.board.solved?"Puzzle complete":selected<0?((family==NumericPracticeFamily.BINARY||family==NumericPracticeFamily.FUTOSHIKI||family==NumericPracticeFamily.SKYSCRAPERS||family==NumericPracticeFamily.DOTS||family==NumericPracticeFamily.JIGSAW_SUDOKU||family==NumericPracticeFamily.SUM_CAGES||family.usesMarkGrid())?"Select a square below, or use Select square.":"Select a square above."):
             "Selected: row "+(selected/boardSize+1)+", column "+(selected%boardSize+1));
         Integer[] givens=session.board.givens(),entries=session.entries();
         int[] conflicts=session.board.conflicts(),symbols=session.board.symbols(),regions=session.board.regions(),cageAt=session.board.cageAt();
         NumericPracticeWire.SumCage[] cages=session.board.cages();
         for(int i=0;i<cells.length;i++){
             boolean given=givens[i]!=null,conflict=NumericPracticeWire.contains(conflicts,i),chosen=selected==i;
-            String value=entries[i]==null?"·":entries[i].toString();
+            String value=family.usesMarkGrid()?markValue(session.board,i,entries[i]):entries[i]==null?"·":entries[i].toString();
             cells[i].setText((chosen?"["+value+"]":value)+(conflict?" !":"")+(given?"\nClue":""));
             cells[i].setSelected(chosen);cells[i].setEnabled(enabled&&visible.canEdit(i));
             cells[i].setTextColor(conflict?CONFLICT:chosen?ACCENT:LIGHT);
+            if(family.usesMarkGrid()){
+                int color=0xff324259;
+                if(family==NumericPracticeFamily.LIGHT_UP){
+                    int[] layout=session.board.markLayout();
+                    if(layout[i]!=-1)color=0xff20232a;
+                    else if(NumericPracticeWire.contains(session.board.litCells(),i))color=0xff7b6236;
+                }else if(entries[i]!=null&&entries[i]==1)color=0xff536d91;
+                android.graphics.drawable.GradientDrawable background=new android.graphics.drawable.GradientDrawable();
+                background.setColor(color);background.setCornerRadius(dp(4));background.setStroke(dp(chosen||conflict?3:1),conflict?CONFLICT:chosen?ACCENT:0xff7386a0);
+                cells[i].setBackground(background);
+            }
             if(family==NumericPracticeFamily.JIGSAW_SUDOKU)
                 cells[i].setBackground(new JigsawCellDrawable(regions,boardSize,i,chosen,dp(1),dp(3)));
             if(family==NumericPracticeFamily.SUM_CAGES||family==NumericPracticeFamily.CAGE_MATH)
                 cells[i].setBackground(new SumCageCellDrawable(regions,cageAt,cages,boardSize,i,chosen,dp(1),dp(3),dp(4),dp(3),dp(11)));
             cells[i].setContentDescription("Row "+(i/boardSize+1)+", column "+(i%boardSize+1)+", "+
-                (entries[i]==null?"blank":value)+regionLabel(regions,i)+(given?", locked clue":"")+(conflict?", conflict":"")+(chosen?", selected":"")+session.board.inequalityRelations(i)+session.board.sightlineRelations(i)+session.board.dotRelations(i)+session.board.cageRelations(i));
+                (given&&family==NumericPracticeFamily.LIGHT_UP?"wall":entries[i]==null?"blank":family.usesMarkGrid()?markAction(entries[i]):value)+regionLabel(regions,i)+(given?", locked clue":"")+(conflict?", conflict":"")+(chosen?", selected":"")+session.board.inequalityRelations(i)+session.board.sightlineRelations(i)+session.board.dotRelations(i)+session.board.cageRelations(i)+session.board.markRelations(i));
         }
         for(int i=0;i<numbers.length;i++){
             boolean used=family==NumericPracticeFamily.KNIGHT&&java.util.Arrays.asList(entries).contains(symbols[i]);
-            numbers[i].setText(Integer.toString(symbols[i])+(used?"\nUsed":""));numbers[i].setContentDescription("Enter "+symbols[i]+(used?", already placed":""));
+            numbers[i].setText(family.usesMarkGrid()?markAction(symbols[i]):Integer.toString(symbols[i])+(used?"\nUsed":""));numbers[i].setContentDescription(family.usesMarkGrid()?markAction(symbols[i]):"Enter "+symbols[i]+(used?", already placed":""));
             numbers[i].setEnabled(enabled&&visible.canEdit(selected));
         }
         chooseSquare.setEnabled(enabled&&!session.board.solved);
