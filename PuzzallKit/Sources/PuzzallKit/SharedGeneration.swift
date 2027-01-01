@@ -20,6 +20,29 @@ enum SharedGeneration {
         return shared
     }
 
+    /// Rebuild the neutral immutable shape directly. Only the small recipe
+    /// provenance is decoded to preserve even malformed historical versions;
+    /// arrays share Swift's copy-on-write storage. No per-cell JSON roundtrip.
+    static func neutralBoard(_ board: Puzzle) -> PuzzleMechanics.Puzzle? {
+        guard let sharedKind = kind(board.kind) else { return nil }
+        let recipe: PuzzleMechanics.CalibratedPuzzleRecipe?
+        if let localRecipe = board.calibratedRecipe {
+            do {
+                recipe = try JSONDecoder().decode(PuzzleMechanics.CalibratedPuzzleRecipe.self, from: JSONEncoder().encode(localRecipe))
+            } catch { preconditionFailure("Incompatible neutral recipe: \(error)") }
+        } else { recipe = nil }
+        return PuzzleMechanics.Puzzle(kind:sharedKind,difficulty:band(board.difficulty),seed:board.seed,size:board.size,
+            givens:board.givens,solution:board.solution,
+            inequalities:board.inequalities.map { .init(less:$0.less,greater:$0.greater) },
+            rowClues:board.rowClues,columnClues:board.columnClues,layout:board.layout,
+            cages:board.cages.map { cages in cages.map { cage in
+                guard let op = PuzzleMechanics.Cage.Operation(rawValue:cage.operation.rawValue) else {
+                    preconditionFailure("Unknown neutral cage operation")
+                }
+                return .init(cells:cage.cells,target:cage.target,operation:op)
+            }},calibratedRecipe:recipe)
+    }
+
     static func materialize(_ board: PuzzleMechanics.Puzzle) -> Puzzle {
         do {
             return try JSONDecoder().decode(Puzzle.self, from: JSONEncoder().encode(board))
