@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {execFileSync} from 'node:child_process';
+import {execFileSync,spawnSync} from 'node:child_process';
 const root=new URL('../.github/workflows/',import.meta.url);
 const workflow=name=>fs.readFileSync(new URL(name+'.yml',root),'utf8');
 const direct=['testflight','native-validation','swift-review','screenshots'];
@@ -17,7 +17,10 @@ test('all native dispatch entrypoints have an exact Linux admission prerequisite
     assert.match(w,/^run-name: macq:\$\{\{ inputs\.queue_id \}\}/m);
     assert.match(w,/^  workflow_dispatch:/m);
     assert.doesNotMatch(w,/^  (pull_request|push|schedule|workflow_run):/m);
-    assert.match(w,/admission:\n    runs-on: ubuntu-latest[\s\S]*actions\/mac-admission@9587ffd2899832e44c7748935378b3fcc6372eb5/);
+    const admissionPin=name==='native-validation'
+      ? '44d97c70d265361d8777d3a5ec769bdf1d21ad29'
+      : '9587ffd2899832e44c7748935378b3fcc6372eb5';
+    assert.match(w,new RegExp('admission:\n    runs-on: ubuntu-latest[\\s\\S]*actions/mac-admission@'+admissionPin+'$','m'));
     assert.doesNotMatch(w,/uses: mohanpednekar\/\.github\/actions\/[^@\n]+@main/);
     assert.match(w,/attempt: \$\{\{ steps\.admit\.outputs\.attempt \}\}/);
     assert.match(w,/needs\.admission\.outputs\.attempt == format\('\{0\}', github\.run_attempt\)/);
@@ -87,7 +90,9 @@ test('Watch diagnostic is opt-in, centrally admitted, receipt-pinned and can nev
   assert.match(watchPin,/workflow: testflight\.yml/);
   assert.doesNotMatch(watchPin,/validation-workflow:/);
   assert.match(d,/Require a confirmed build for Watch diagnostic\n        if: inputs\.watch_only && steps\.watch_pin\.outputs\.sha == ''[\s\S]*exit 1/);
-  assert.match(d,/id: pin\n        if: \$\{\{ !inputs\.capture_watch && !inputs\.watch_only \}\}/);
+  const primaryPin=d.split('      - id: pin\n')[1].split('      - name: Require exact admitted recovery Dev receipt before any Mac')[0];
+  assert.match(primaryPin,/^        if: \$\{\{ !inputs\.capture_watch && !inputs\.watch_only \}\}$/m);
+  assert.match(primaryPin,/^        uses: mohanpednekar\/\.github\/actions\/pin-dev-receipt@44d97c70d265361d8777d3a5ec769bdf1d21ad29$/m);
   assert.match(d,/id: capture\n        if: inputs\.capture_watch && !inputs\.watch_only/);
   assert.match(d,/source_sha: \$\{\{ needs\.pin\.outputs\.sha \}\}/);
   assert.match(d,/watch_only: \$\{\{ inputs\.watch_only \}\}/);
@@ -128,4 +133,52 @@ test('native simulator selection accepts actual iOS27 device and refuses older-o
   const devices={'com.apple.CoreSimulator.SimRuntime.iOS-26-5':[phone('old')],'com.apple.CoreSimulator.SimRuntime.iOS-27-0':[phone('new')],'com.apple.CoreSimulator.SimRuntime.iOS-27-1':[{...phone('unavailable'),isAvailable:false}]};
   assert.equal(execFileSync('python3',['-c',script],{input:JSON.stringify({devices}),encoding:'utf8'}).trim(),'new');
   assert.throws(()=>execFileSync('python3',['-c',script],{input:JSON.stringify({devices:{'com.apple.CoreSimulator.SimRuntime.iOS-26-5':[phone('old')]}}),stdio:['pipe','pipe','pipe']}));
+});
+
+test('optional Nightly recovery binds both exact Linux proofs before a native job, never a diagnostic',()=>{
+  const daily=workflow('native-validation');
+  assert.match(daily,/recovery_dev_receipt:\n        description: [^\n]+\n        type: string\n        default: ''/);
+  const pin='44d97c70d265361d8777d3a5ec769bdf1d21ad29';
+  assert.match(daily,new RegExp('actions/mac-admission@'+pin+'$','m'));
+  assert.match(daily,/^      recovery_dev_receipt: \$\{\{ steps\.admit\.outputs\.recovery-dev-receipt \}\}$/m);
+  const admission=daily.split('      - id: admit\n')[1].split('\n  pin:')[0];
+  assert.match(admission,/^          recovery-dev-receipt: \$\{\{ inputs\.recovery_dev_receipt \}\}$/m);
+  const pinJob=daily.split('\n  pin:\n')[1].split('\n  native-tests:')[0];
+  assert.match(pinJob,/^    needs: admission\n    if: needs\.admission\.outputs\.attempt == format\('\{0\}', github\.run_attempt\)\n    runs-on: ubuntu-latest$/m);
+  const marker='      - name: Require exact admitted recovery Dev receipt before any Mac\n';
+  const [primary,after]=pinJob.split(marker);
+  assert.ok(primary&&after,'Recovery guard follows pin in the Linux job');
+  assert.match(primary,new RegExp('actions/pin-dev-receipt@'+pin+'$','m'));
+  assert.match(primary,/^          recovery-dev-receipt: \$\{\{ inputs\.recovery_dev_receipt \}\}$/m);
+  assert.match(primary,/^          recovery-expected-sha: \$\{\{ inputs\.expected_sha \}\}$/m);
+  const guard=after.split('\n      # A diagnostic')[0];
+  assert.match(guard,/^        if: inputs\.recovery_dev_receipt != ''$/m);
+  assert.doesNotMatch(guard,/continue-on-error:|always\(\)/);
+  const bindings={RECOVERY_TOKEN:'inputs.recovery_dev_receipt',ADMITTED_RECOVERY_TOKEN:'needs.admission.outputs.recovery_dev_receipt',
+    PIN_TOKEN:'steps.pin.outputs.recovery-dev-receipt',EXPECTED_SHA:'inputs.expected_sha',PIN_SHA:'steps.pin.outputs.sha',
+    PIN_RUN:'steps.pin.outputs.run-id',CAPTURE_WATCH:'inputs.capture_watch',WATCH_ONLY:'inputs.watch_only'};
+  for(const [key,path] of Object.entries(bindings))assert.ok(guard.includes('          '+key+': ${{ '+path+' }}'),key);
+  const native=daily.split('\n  native-tests:\n')[1].split('\n  promote:')[0];
+  assert.match(native,/^    needs: \[admission, pin\]\n    if: needs\.admission\.outputs\.attempt == format\('\{0\}', github\.run_attempt\) && needs\.pin\.outputs\.sha != ''$/m);
+  assert.doesNotMatch(native,/always\(\)|continue-on-error:/);
+  const script=guard.split('        run: |\n')[1].split('\n').map(line=>line.slice(10)).join('\n');
+  const token='12:2:50:'+'c'.repeat(64)+':1798810000000';
+  const sha='a'.repeat(40);
+  const env={...process.env,RECOVERY_TOKEN:token,ADMITTED_RECOVERY_TOKEN:token,PIN_TOKEN:token,
+    EXPECTED_SHA:sha,PIN_SHA:sha,PIN_RUN:'12',CAPTURE_WATCH:'false',WATCH_ONLY:'false'};
+  const run=changes=>spawnSync('bash',['-c',script],{env:{...env,...changes},encoding:'utf8'});
+  assert.equal(run({}).status,0);
+  for(const [key,value] of [
+    ['ADMITTED_RECOVERY_TOKEN',''],['ADMITTED_RECOVERY_TOKEN','13'],['PIN_TOKEN',''],
+    ['PIN_TOKEN','12:1:50:'+'c'.repeat(64)+':1798810000000'],
+    ['PIN_TOKEN','12:2:51:'+'c'.repeat(64)+':1798810000000'],
+    ['PIN_TOKEN','12:2:50:'+'d'.repeat(64)+':1798810000000'],
+    ['PIN_TOKEN','12:2:50:'+'c'.repeat(64)+':1798809999999'],
+    ['PIN_RUN',''],['PIN_RUN','13'],['PIN_SHA',''],['PIN_SHA','b'.repeat(40)],
+    ['EXPECTED_SHA',''],['EXPECTED_SHA','short'],['CAPTURE_WATCH','true'],['WATCH_ONLY','true']
+  ])assert.notEqual(run({[key]:value}).status,0,key);
+  // Even if two proofs contain the same malformed token, the format fails closed.
+  for(const malformed of ['12:2:50:'+'c'.repeat(64),'12:0:50:'+'c'.repeat(64)+':1798810000000',
+    '12:2:0:'+'c'.repeat(64)+':1798810000000','12:2:50:'+'C'.repeat(64)+':1798810000000','12:2:50:'+'c'.repeat(64)+':0'])
+    assert.notEqual(run({RECOVERY_TOKEN:malformed,ADMITTED_RECOVERY_TOKEN:malformed,PIN_TOKEN:malformed}).status,0,malformed);
 });
