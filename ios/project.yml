@@ -5,6 +5,8 @@ options:
     iOS: "26.0"
     watchOS: "10.0"
     tvOS: "18.0"
+    macOS: "26.0"
+    visionOS: "26.0"
   createIntermediateGroups: true
   developmentLanguage: en
 
@@ -33,6 +35,35 @@ settings:
     CODE_SIGN_STYLE: Automatic
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 
+# Native windowed practice reuses the released solo boards and local durable store;
+# it never links phone-only SDKs or extensions. Only the full internal project has these targets.
+targetTemplates:
+  WindowedPractice:
+    type: application
+    sources:
+      - path: PuzzallWindowed
+        excludes: [MacSandbox.entitlements, VisionInfo.plist]
+      - path: PuzzallPublic/PublicSoloRoot.swift
+      - path: PuzzallPublic/PublicSoloStore.swift
+      - path: Puzzall/Views/Boards
+      - path: Puzzall/Views/Game/NumberPad.swift
+      - path: Puzzall/Views/Shared/BoardControls.swift
+      - path: Puzzall/Theme/Theme.swift
+      - path: Puzzall/Theme/Skies.swift
+      - path: Shared/PuzzleProgressGlyph.swift
+      - path: Shared/PuzzleCatalogueSearch.swift
+      - path: PuzzallWindowedAssets.xcassets
+    dependencies:
+      - package: PuzzleCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(PUZZALL_BUNDLE_ID)
+        PRODUCT_NAME: Puzzall
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Puzzall
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        PUZZALL_DEV_MODE: "NO"
+        PUZZALL_CANONICAL_SIGNING: "NO"
 targets:
   Puzzall:
     type: application
@@ -293,7 +324,75 @@ targets:
         ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME: ""
         TARGETED_DEVICE_FAMILY: "3"
 
+  PuzzallMac:
+    templates: [WindowedPractice]
+    platform: macOS
+    sources:
+      - path: PuzzallMacAssets.xcassets
+    settings:
+      base:
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.puzzle-games
+        CODE_SIGN_ENTITLEMENTS: PuzzallWindowed/MacSandbox.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: PuzzallMacIcon
+  PuzzallVision:
+    templates: [WindowedPractice]
+    platform: visionOS
+    sources:
+      - path: PuzzallVisionAssets.xcassets
+    info:
+      path: PuzzallWindowed/VisionInfo.plist
+      properties:
+        CFBundleDisplayName: Puzzall
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "7"
+        ASSETCATALOG_COMPILER_APPICON_NAME: PuzzallVisionIcon
+
+  PuzzallMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: PuzzallWindowedUITests
+    dependencies:
+      - target: PuzzallMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(PUZZALL_BUNDLE_ID).mac-practice.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: PuzzallMac
+  PuzzallVisionUITests:
+    type: bundle.ui-testing
+    platform: visionOS
+    sources:
+      - path: PuzzallWindowedUITests
+    dependencies:
+      - target: PuzzallVision
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(PUZZALL_BUNDLE_ID).vision-practice.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: PuzzallVision
+        TARGETED_DEVICE_FAMILY: "7"
+
 schemes:
+  PuzzallMac:
+    build:
+      targets:
+        PuzzallMac: all
+    test:
+      targets: [PuzzallMacUITests]
+  PuzzallVision:
+    build:
+      targets:
+        PuzzallVision: all
+    test:
+      targets: [PuzzallVisionUITests]
   PuzzallTV:
     build:
       targets:

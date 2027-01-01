@@ -6,7 +6,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const ios = fileURLToPath(new URL('../ios/', import.meta.url));
-const spec = readFileSync(ios + 'project.yml', 'utf8').split('\n  PuzzallMessages:\n')[1].split('\nschemes:')[0];
+const spec = readFileSync(ios + 'project.yml', 'utf8').split('\n  PuzzallMessages:\n')[1].split(/\n  [A-Za-z][A-Za-z0-9]*:\n|\nschemes:/)[0];
 const sources = [...spec.matchAll(/^ {6}- path: (\S+)$/gm)].map((m) => m[1]);
 const swift = (path) => statSync(path).isDirectory()
   ? readdirSync(path).flatMap((name) => swift(`${path}/${name}`))

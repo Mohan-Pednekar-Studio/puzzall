@@ -216,3 +216,11 @@ Presentation or cancellation is silent. A successful explicit Vault refill retai
 Guided practice uses the same select/place/clear/paint/move/undo/hint/toggle feedback as real boards, with checkClean only on a clean Check. Practice completion or navigation is silent. An acknowledged one-time starter Core refill plays the existing reward cue once; replay, failed claim, dismissal, and a dev-only receipt reset are silent. Never play a competitive celebration for practice.
 
 Optional Daily/League reminders: passive status and notification delivery use no sound or haptic, except the explicitly opted-in, eligible daily reminder when a streak exists and today has no star. With a paired/installed Watch, authorized sound and bundled silent file, the request is active; otherwise it stays passive. The OS determines delivery: the iPhone may vibrate and a Watch may chime unless in Silent Mode. Never use an app haptic API for delivery or imply streak loss; seven-day free repair is unchanged. Physical delivery is unverified. The intentional Settings enable action reuses the existing `toggle` event; navigation and silencing reminders remain silent.
+
+### Mac and Vision internal windowed practice
+
+The provider-free Mac and Vision windowed practice uses the existing local
+solo controls. Selection, placing values, notes, undo, restart, puzzle solve,
+search, pointer hover and looking/pinching produce no application-initiated
+haptic or sound. Ordinary system feedback and accessibility remain available.
+This does not change the iPhone, Watch or existing TV feedback decisions.

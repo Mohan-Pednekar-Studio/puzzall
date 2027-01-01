@@ -106,16 +106,17 @@ def shelf(w, h):
     return img.convert("RGB")
 
 
-root = sys.argv[1]
-write(os.path.join(root, "Contents.json"), {"info": INFO})
-brand = os.path.join(root, "App Icon & Top Shelf Image.brandassets")
-imagestack(os.path.join(brand, "App Icon - App Store.imagestack"), (1280, 768), [1])
-imagestack(os.path.join(brand, "App Icon.imagestack"), (400, 240), [1, 2])
-imageset(os.path.join(brand, "Top Shelf Image.imageset"), "shelf", (1920, 720), [1, 2], shelf)
-imageset(os.path.join(brand, "Top Shelf Image Wide.imageset"), "shelf-wide", (2320, 720), [1, 2], shelf)
-write(os.path.join(brand, "Contents.json"), {"info": INFO, "assets": [
-    {"filename": "App Icon - App Store.imagestack", "idiom": "tv", "role": "primary-app-icon", "size": "1280x768"},
-    {"filename": "App Icon.imagestack", "idiom": "tv", "role": "primary-app-icon", "size": "400x240"},
-    {"filename": "Top Shelf Image Wide.imageset", "idiom": "tv", "role": "top-shelf-image-wide", "size": "2320x720"},
-    {"filename": "Top Shelf Image.imageset", "idiom": "tv", "role": "top-shelf-image", "size": "1920x720"},
-]})
+if __name__ == "__main__":
+    root = sys.argv[1]
+    write(os.path.join(root, "Contents.json"), {"info": INFO})
+    brand = os.path.join(root, "App Icon & Top Shelf Image.brandassets")
+    imagestack(os.path.join(brand, "App Icon - App Store.imagestack"), (1280, 768), [1])
+    imagestack(os.path.join(brand, "App Icon.imagestack"), (400, 240), [1, 2])
+    imageset(os.path.join(brand, "Top Shelf Image.imageset"), "shelf", (1920, 720), [1, 2], shelf)
+    imageset(os.path.join(brand, "Top Shelf Image Wide.imageset"), "shelf-wide", (2320, 720), [1, 2], shelf)
+    write(os.path.join(brand, "Contents.json"), {"info": INFO, "assets": [
+        {"filename": "App Icon - App Store.imagestack", "idiom": "tv", "role": "primary-app-icon", "size": "1280x768"},
+        {"filename": "App Icon.imagestack", "idiom": "tv", "role": "primary-app-icon", "size": "400x240"},
+        {"filename": "Top Shelf Image Wide.imageset", "idiom": "tv", "role": "top-shelf-image-wide", "size": "2320x720"},
+        {"filename": "Top Shelf Image.imageset", "idiom": "tv", "role": "top-shelf-image", "size": "1920x720"},
+    ]})

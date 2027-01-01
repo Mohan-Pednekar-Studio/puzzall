@@ -11,7 +11,7 @@ test('public iOS spec is independent of full Dev target/package/delegates, exist
  assert.match(target,/path: \.\.\/release-features\.json\n        buildPhase: resources/);assert.match(target,/CODE_SIGN_ENTITLEMENTS: ""/);assert.match(target,/PUZZALL_DEV_MODE: "NO"/);assert.match(target,/PUZZALL_CANONICAL_SIGNING: "NO"/)
  assert.match(spec,/type: bundle\.ui-testing/);assert.match(spec,/TEST_TARGET_NAME: PuzzallPublic/);assert.match(spec,/test:\n      targets:\n        - PuzzallPublicUITests/)
  const ui=read('ios/PuzzallPublicUITests/PublicSoloVisibleTests.swift');assert.match(ui,/isHittable/);assert.match(ui,/app\.terminate\(\); app\.launch\(\)/);assert.doesNotMatch(ui,/launchArguments|launchEnvironment|forceTap|screenshot\(/)
- assert.match(full,/package: GoogleMobileAds/);assert.match(full,/target: PuzzallWatch/);assert.doesNotMatch(full,/PuzzallPublic/)
+ assert.match(full,/package: GoogleMobileAds/);assert.match(full,/target: PuzzallWatch/);assert.deepEqual([...full.matchAll(/PuzzallPublic[^\n]*/g)].map(m=>m[0]),['PuzzallPublic/PublicSoloRoot.swift','PuzzallPublic/PublicSoloStore.swift'], 'Only reviewed provider-free view and store are shared; public startup/target remain separate')
  for(const name of readdirSync(new URL('../.github/workflows',import.meta.url)).filter(n=>/\.ya?ml$/.test(n) && !['ci.yml','native-tests.yml'].includes(n))) assert.doesNotMatch(read('.github/workflows/'+name),/PuzzallPublic|project-public\.yml/,'No active release archive path: '+name)
 })
 test('same release manifest enforced at native startup; no provider routes or prior save deletion',()=>{

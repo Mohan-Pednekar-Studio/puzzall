@@ -4,6 +4,7 @@ import SwiftUI
 /// One public solo screen family; no full tabs, wallet, ranking or provider routes.
 struct PublicSoloRoot: View {
     let store: PublicSoloStore
+    let windowedPractice: Bool
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var choosing: Bool
     @State private var kind: PuzzleKind = .sudoku
@@ -21,8 +22,9 @@ struct PublicSoloRoot: View {
     @State private var paintValue: Int?
     @State private var mazeGesture: UUID?
 
-    init(store: PublicSoloStore) {
+    init(store: PublicSoloStore, windowedPractice: Bool = false) {
         self.store = store
+        self.windowedPractice = windowedPractice
         _choosing = State(initialValue: store.session == nil)
         _kind = State(initialValue: store.session?.puzzle.kind ?? .sudoku)
         _level = State(initialValue: store.session?.puzzle.difficulty ?? .beginner)
@@ -41,14 +43,17 @@ struct PublicSoloRoot: View {
                     }
                     if let error = store.error { Text(error).font(.footnote).foregroundStyle(.orange).accessibilityIdentifier("public-solo-error") }
                     if choosing || store.session == nil { picker }
-                    else if let session = store.session { game(session, wide: geometry.size.width >= 700 && !textSize.isAccessibilitySize) }
-                    Text("Solo play. Progress stays on this device.").font(.caption).foregroundStyle(.secondary)
+                    else if let session = store.session { game(session, wide: geometry.size.width >= (windowedPractice ? 860 : 700) && !textSize.isAccessibilitySize) }
+                    Text(windowedPractice ? "Internal practice. Progress stays on this device; no rewards or rankings." : "Solo play. Progress stays on this device.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 14).padding(.vertical, 12)
-                .frame(maxWidth: 1080)
+                .frame(maxWidth: windowedPractice ? 1280 : 1080)
                 .frame(maxWidth: .infinity)
             }
+            #if !os(macOS)
             .scrollDismissesKeyboard(.interactively)
+            #endif
         }
         .background(LinearGradient(colors: [Theme.spaceTop, Theme.space], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
         .tint(Theme.difficultyTint)
@@ -71,9 +76,11 @@ struct PublicSoloRoot: View {
                     .contentShape(Rectangle())
                     .accessibilityLabel("Search puzzles")
                     .accessibilityIdentifier("public-solo-search")
+                    #if !os(macOS)
                     .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
                     .submitLabel(.search)
+                    #endif
+                    .autocorrectionDisabled()
                     .focused($searchFocused)
                     .onSubmit { searchFocused = false }
                 if !query.isEmpty {
@@ -169,7 +176,7 @@ struct PublicSoloRoot: View {
             }, onMazeCancel: { id in if mazeGesture == id { mazeGesture = nil } }, onMaze: { action, _, id in
                 guard mazeGesture == id, !controlsLocked else { return }; mazeGesture = nil; store.perform(action)
             })
-            .aspectRatio(1, contentMode: .fit).frame(maxWidth: 540)
+            .aspectRatio(1, contentMode: .fit).frame(maxWidth: windowedPractice ? 720 : 540)
             .allowsHitTesting(!controlsLocked).accessibilityIdentifier("public-solo-board")
     }
     private func controls(_ session: GameSession) -> some View {

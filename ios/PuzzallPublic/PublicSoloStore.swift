@@ -2,11 +2,13 @@ import Foundation
 import Observation
 import PuzzleCore
 
-/// Owns only the public local solo file. A corrupt/foreign file is preserved,
-/// never interpreted as a full Dev profile or silently replaced.
+/// Owns only one local solo file (public or windowed internal practice).
+/// Foreign/corrupt bytes are preserved, never interpreted as a full Dev save.
 @MainActor @Observable
 final class PublicSoloStore {
     static let namespace = "puzzall.native.solo.v1"
+    static let windowedNamespace = "puzzall.windowed.practice.v1"
+    private let storageNamespace: String
     private var progress: LocalSoloProgress?
     private let file: URL?
     private var lastSaved: Data?
@@ -17,16 +19,19 @@ final class PublicSoloStore {
     var session: GameSession? { progress?.session }
     var solved: Int { progress?.solved ?? 0 }
 
-    init(file: URL? = nil) {
+    init(file: URL? = nil, windowedPractice: Bool = false) {
+        let namespace = windowedPractice ? Self.windowedNamespace : Self.namespace
+        self.storageNamespace = namespace
         self.file = file ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("PuzzallPublicSolo", isDirectory: true).appendingPathComponent("save-v1.json")
+            .appendingPathComponent(windowedPractice ? "PuzzallWindowedPractice" : "PuzzallPublicSolo", isDirectory: true)
+            .appendingPathComponent("save-v1.json")
         guard let file = self.file else { blocked = true; error = "Local storage is unavailable."; return }
         do {
             if FileManager.default.fileExists(atPath: file.path) {
                 let bytes = try Data(contentsOf: file, options: .mappedIfSafe)
-                let restored = try LocalSoloProgress.restore(bytes, namespace: Self.namespace)
+                let restored = try LocalSoloProgress.restore(bytes, namespace: storageNamespace)
                 lastSaved = bytes; progress = restored
-            } else { progress = try LocalSoloProgress(namespace: Self.namespace) }
+            } else { progress = try LocalSoloProgress(namespace: storageNamespace) }
         } catch { blocked = true; self.error = "Local progress could not be opened. Its existing file is unchanged." }
     }
 
