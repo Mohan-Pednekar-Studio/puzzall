@@ -9,7 +9,7 @@ test('Puzzall Android has a separate simple launcher and no providers or permiss
   assert.equal((manifest.match(/<activity /g)||[]).length,1);
   assert.doesNotMatch(manifest,/uses-permission|<provider|<service|<receiver|pancha/i);
   assert.match(gradle,/applicationId = "com.mohanpednekar.puzzall"/);
-  assert.match(gradle,/enginePin = "8a336c405527f547eb068cfd2cfa4239c3dac1e8"/);
+  assert.match(gradle,/enginePin = "7f2561c9fe7868439ba7b9dc1936a32eb8eac5ca"/);
   assert.match(gradle,/preBuild.*dependsOn\(verifyPuzzleCore\)/);
 });
 test('only actual shared input-only numeric mechanics and independent local records are admitted',()=>{
@@ -80,8 +80,8 @@ test('Latin Square uses only the existing two calibrated bands and true 5–8 ro
  assert.match(wire,/if\(latin\)for\(int i=0;i<max;i\+\+\)if\(symbols\[i\]!=i\+1\)/);
  assert.match(record,/family\.maxSymbol\(entries\.length\)/);
  assert.match(main,/button\(name\(NumericPracticeFamily\.LATIN\),\(\)->open\(NumericPracticeFamily\.LATIN\)\)/);
- assert.match(main,/setScrollbarFadingEnabled\(family!=NumericPracticeFamily\.LATIN&&family!=NumericPracticeFamily\.BINARY&&family!=NumericPracticeFamily\.FUTOSHIKI&&family!=NumericPracticeFamily\.SKYSCRAPERS&&family!=NumericPracticeFamily\.DOTS&&family!=NumericPracticeFamily\.JIGSAW_SUDOKU&&family!=NumericPracticeFamily\.SUM_CAGES&&family!=NumericPracticeFamily\.CAGE_MATH\)/);
- assert.match(main,/boardHint\.setVisibility\(hasBoard&&\(family==NumericPracticeFamily\.LATIN\|\|family==NumericPracticeFamily\.BINARY\|\|family==NumericPracticeFamily\.FUTOSHIKI\|\|family==NumericPracticeFamily\.SKYSCRAPERS\|\|family==NumericPracticeFamily\.DOTS\|\|family==NumericPracticeFamily\.JIGSAW_SUDOKU\|\|family==NumericPracticeFamily\.SUM_CAGES\|\|family==NumericPracticeFamily\.CAGE_MATH\)\?View\.VISIBLE:View\.GONE\)/);
+ assert.match(main,/setScrollbarFadingEnabled\(family!=NumericPracticeFamily\.LATIN&&family!=NumericPracticeFamily\.BINARY&&family!=NumericPracticeFamily\.FUTOSHIKI&&family!=NumericPracticeFamily\.SKYSCRAPERS&&family!=NumericPracticeFamily\.DOTS&&family!=NumericPracticeFamily\.JIGSAW_SUDOKU&&family!=NumericPracticeFamily\.SUM_CAGES&&family!=NumericPracticeFamily\.CAGE_MATH&&!family\.usesMarkGrid\(\)\)/);
+ assert.match(main,/boardHint\.setVisibility\(hasBoard&&\(family==NumericPracticeFamily\.LATIN\|\|family==NumericPracticeFamily\.BINARY\|\|family==NumericPracticeFamily\.FUTOSHIKI\|\|family==NumericPracticeFamily\.SKYSCRAPERS\|\|family==NumericPracticeFamily\.DOTS\|\|family==NumericPracticeFamily\.JIGSAW_SUDOKU\|\|family==NumericPracticeFamily\.SUM_CAGES\|\|family==NumericPracticeFamily\.CAGE_MATH\|\|family\.usesMarkGrid\(\)\)\?View\.VISIBLE:View\.GONE\)/);
  assert.match(main,/keyCount=model\.symbols\(\)\.length/);
  assert.match(main,/p\.width=fixedWidth\?dp\(52\):0;p\.height=dp\(56\)/);
  assert.match(main,/Latin Square|Fill every row and column/);
@@ -92,20 +92,20 @@ test('Binary Puzzle preserves zero as a symbol, null as blank and independent bo
  assert.match(family,/BINARY\("binaryPuzzle","PUZZALL-BINARY\/1","puzzall-binary-practice-v1",512\)/);
  assert.match(family,/if\(this==BINARY\)return "beginner"\.equals\(band\)\|\|"medium"\.equals\(band\)/);
  assert.match(family,/"beginner"\.equals\(band\)\?count==36\|\|count==64:"medium"\.equals\(band\)&&\(count==100\|\|count==144\)/);
- assert.match(family,/return this==BINARY\?0:1/);
+ assert.match(family,/return usesZero\(\)\?0:1/);assert.match(family,/return this==BINARY\|\|usesMarkGrid\(\)/);
  assert.match(wire,/!family\.validCount\(band,entries\.length\)/);
  assert.match(wire,/if\(binary&&!family\.validCount\(band,count\)\)/);
  assert.match(wire,/binary\?ints\(b\.getJSONArray\("symbols"\),2,2,0,1\)/);
  assert.match(wire,/if\(binary&&\(symbols\[0\]!=0\|\|symbols\[1\]!=1\)\)/);
  assert.match(wire,/exactInt\(values\.get\(i\),family\.minSymbol\(\),max\)/);
- assert.match(record,/family==NumericPracticeFamily\.BINARY\?"\[01\]":"\[1-9\]\|\[1-3\]\[0-9\]"/);
+ assert.match(record,/family\.usesZero\(\)\?"\[01\]":"\[1-9\]\|\[1-3\]\[0-9\]"/);
  assert.match(record,/entries\[i\]==null\?"-":entries\[i\]\.toString\(\)/);
  assert.match(main,/button\(name\(NumericPracticeFamily\.BINARY\),\(\)->open\(NumericPracticeFamily\.BINARY\)\)/);
  assert.match(main,/solar\.setVisibility\(family\.supports\("easy"\)/);
- assert.match(main,/family==NumericPracticeFamily\.BINARY\?2:family==NumericPracticeFamily\.SUDOKU\?3:4/);
+ assert.match(main,/family\.usesZero\(\)\?2:family==NumericPracticeFamily\.SUDOKU\?3:4/);
  assert.match(main,/page\.addView\(playControls,boardIndex\+\(tallBoard\?1:2\)\)/);
  assert.match(main,/clear=button\("Clear",\(\)->edit\(null\)\)/);
- assert.match(main,/String value=entries\[i\]==null\?"·":entries\[i\]\.toString\(\)/);
+ assert.match(main,/String value=family\.usesMarkGrid\(\)\?markValue\(session\.board,i,entries\[i\]\):entries\[i\]==null\?"·":entries\[i\]\.toString\(\)/);
  assert.match(main,/page\.addView\(boardScroll,new LinearLayout\.LayoutParams\(-1,-2\)\)/);
  assert.match(main,/Zero is a symbol; Clear makes a square empty/);
 });
@@ -123,7 +123,7 @@ test('Futoshiki is genuine directed adjacent clues with visible and spoken geome
  assert.match(wire,/horizontal\(size\)\?\(lesserFirst\?"<":">"\):\(lesserFirst\?"∧":"∨"\)/);
  assert.match(record,/family\.validCount\(band,values\.length\)/);
  assert.match(main,/button\(name\(NumericPracticeFamily\.FUTOSHIKI\),\(\)->open\(NumericPracticeFamily\.FUTOSHIKI\)\)/);
- assert.match(main,/board\.setColumnCount\(adjacent\?2\*size-1:sightlines\?size\+2:size\);board\.setRowCount\(adjacent\?2\*size-1:sightlines\?size\+2:size\)/);
+ assert.match(main,/board\.setColumnCount\(adjacent\?2\*size-1:sightlines\?size\+2:runs\?size\+1:size\);board\.setRowCount\(adjacent\?2\*size-1:sightlines\?size\+2:runs\?size\+1:size\)/);
  assert.match(main,/p\.width=dp\(52\);p\.height=dp\(56\)/);
  assert.match(main,/addAdjacentSign\(2\*\(i\/size\),2\*\(i%size\)\+1,true\)/);
  assert.match(main,/addAdjacentSign\(2\*\(i\/size\)\+1,2\*\(i%size\),false\)/);
@@ -212,4 +212,24 @@ test('Cage Math presents independent arithmetic practice and explicit count-only
  assert.ok(wire.includes('preview.original!=current')&&wire.includes('removed!=preview.wrongCount'));
  assert.ok(ctl.includes('committed!=report.expected')&&ctl.includes('new Edit(previous,sanitized)'));
  assert.ok(store.includes('checkIdentity(Observation expected)')&&store.includes('SHA-256'));
+});
+
+test('Four mark-grid families share the existing engine controller and bounded player records',()=>{
+ const main=read(src+'MainActivity.java'),wire=read(src+'NumericPracticeWire.java'),family=read(src+'NumericPracticeFamily.java'),record=read(src+'NumericPracticeRecord.java');
+ for(const [value,id] of [['NONOGRAM','nonogram'],['QUEENS','queens'],['LIGHT_UP','lightUp'],['LONE_NUMBERS','loneNumbers']]){
+  assert.ok(family.includes(value+'("'+id+'"'));
+  assert.ok(main.includes('NumericPracticeFamily.'+value));
+ }
+ assert.ok(wire.includes('family.usesMarkGrid()?"markGrid":"numeric"'));
+ assert.ok(wire.includes('parseMarkGrid(r.getJSONObject("markGrid")'));
+ assert.ok(wire.includes('Arrays.equals(markLayout,other.markLayout)'));
+ assert.ok(wire.includes('Arrays.equals(litCells,other.litCells)'));
+ assert.ok(record.includes('family.usesZero()?"[01]"'));
+ assert.ok(main.includes('cosmic.setVisibility(family.supports("expert")'));
+ assert.ok(main.includes('lunar.setVisibility(family.supports("beginner")'));
+ assert.ok(main.includes('markRows[i].setText(visibleRuns(rows[i]'));
+ assert.ok(main.includes('markColumns[i].setText(visibleRuns(cols[i]'));
+ assert.ok(main.includes('session.board.markRelations(i)'));
+ assert.ok(main.includes('controller.edit(index,value)'));
+ assert.doesNotMatch(wire,/get\("solution"\)|getJSONArray\("solution"\)/);
 });

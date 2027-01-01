@@ -59,8 +59,12 @@ The current qualification and methodology are documented in [logical difficulty 
 | Jigsaw Sudoku, 6×6–8×8 | ✓ | ✓ | — | — | — | — |
 | Sum Cages, 6×6/9×9 | ✓ | ✓ | — | — | — | — |
 | Cage Math, 4×4–6×6 | ✓ | ✓ | — | — | — | — |
+| Nonogram | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| Queens | ✓ | ✓ | ✓ | — | — | — |
+| Light Up | — | ✓ | ✓ | — | — | — |
+| Lone Numbers | — | ✓ | ✓ | — | — | — |
 
 This is the separate calibrated input-only PuzzleCore Android development
-boundary, not iOS/web seed or save parity. All other families/bands remain
+boundary. The four mark-grid families use the same qualified neutral recipes as the Apple/web generation path. Cross-device save parity is not claimed. All other families/bands remain
 unrouted. The native catalogue matrix above is unchanged; Android device
 proof and a full public Android profile remain pending.

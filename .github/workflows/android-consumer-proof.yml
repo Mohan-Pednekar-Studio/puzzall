@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 30
     env:
       # Same independently verified public revision as the Android application.
-      ENGINE_PIN: 8a336c405527f547eb068cfd2cfa4239c3dac1e8
+      ENGINE_PIN: 7f2561c9fe7868439ba7b9dc1936a32eb8eac5ca
       SWIFT_IMAGE: swift:6.4.4-noble@sha256:bebbd782deedca01bba833c13bc9c59fdedfe021d6ef297d257e2ea316998a64
       PYTHONDONTWRITEBYTECODE: '1'
       GIT_TERMINAL_PROMPT: '0'

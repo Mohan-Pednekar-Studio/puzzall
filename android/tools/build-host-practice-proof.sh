@@ -11,7 +11,7 @@ scratch="$(realpath -e "$4")"
 android="$(cd "$(dirname "$0")/.." && pwd)"
 consumer="$(cd "$android/.." && pwd)"
 test "$(uname -s)" = Linux || { echo "Linux host required" >&2; exit 2; }
-for command in git swift cc java sha256sum ldd; do command -v "$command" >/dev/null; done
+for command in git swift swiftc cc java sha256sum ldd; do command -v "$command" >/dev/null; done
 test -d "$engine" && test -d "$json" && test -d "$headers" && test -d "$scratch"
 test -r "$scratch" && test -w "$scratch" && test -x "$scratch"
 # Do not mix build output with engine source or this consumer's source.
@@ -77,3 +77,21 @@ sha256sum "$host/libPuzzleMechanicsC.so" "$host/libpuzzle_mechanics_jni.so"
 # Existing real input-only route tests verify source hashes, JSON inputs,
 # exact native responses, and durable CAS/recovery. No hidden app controls.
 bash "$android/tools/host-magic-practice-smoke.sh" "$engine" "$json" "$host" "$scratch/classes"
+
+# Exactly the same freshly compiled neutral module and native closure power
+# the marked routes. Temporary typed fixtures are host-only, never APK input.
+test -d "$host/Modules" && test -d "$host/PuzzleMechanics.build"
+fixture="$scratch/mark-grid-fixture"
+swiftc -O -I "$host/Modules" "$android/tools/MarkGridPracticeFixtures.swift" \
+  "$host/PuzzleMechanics.build/"*.o -o "$fixture"
+"$fixture" > "$scratch/mark-grid-fixtures.tsv"
+java_opts=(-Djava.io.tmpdir="$scratch/tmp" -Duser.home="$scratch/home" -XX:-UsePerfData)
+if command -v javac >/dev/null; then
+  compile=(javac "-J${java_opts[0]}" "-J${java_opts[1]}" "-J${java_opts[2]}")
+else
+  compile=(java "${java_opts[@]}" -m jdk.compiler/com.sun.tools.javac.Main)
+fi
+"${compile[@]}" -proc:none -classpath "$scratch/classes" -sourcepath "$scratch/classes" -d "$scratch/classes" \
+  "$android/tools/MarkGridPracticeHostSmoke.java"
+java "${java_opts[@]}" -Xcheck:jni -Djava.library.path="$host" -cp "$scratch/classes" \
+  com.mohanpednekar.puzzall.MarkGridPracticeHostSmoke "$scratch/mark-grid-fixtures.tsv"
