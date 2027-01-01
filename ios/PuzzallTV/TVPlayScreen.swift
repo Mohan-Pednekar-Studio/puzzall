@@ -22,6 +22,12 @@ struct TVPlayScreen: View {
             Array(kind.rules.dropLast()) + [kind == .queens
                 ? "Press a square for a queen, again to cross it out, and once more to clear it. Crosses are only notes."
                 : "Press a square to fill it, again to cross it out, and once more to clear it. Crosses are only notes."]
+        case .takuzu:
+            kind.rules + ["Press a square to cycle sun, moon and blank."]
+        case .lightUp:
+            kind.rules + ["Press a white square to cycle lamp, cross and blank. The numbered walls cannot be changed."]
+        case .loneNumbers:
+            kind.rules + ["Press a square to cycle shade, keep and blank."]
         default:
             kind.rules
         }
@@ -55,11 +61,14 @@ struct TVPlayScreen: View {
                 VStack(spacing: 8) {
                     Text(kind.displayName).font(.title3.bold()).foregroundStyle(kind.color)
                     Text(session.puzzle.difficulty.displayName).font(.callout).foregroundStyle(.secondary)
+                    if kind == .magicSquare, let total=session.puzzle.magicConstant {
+                        Text("Line total \(total)").font(.callout).accessibilityLabel("Each line totals \(total)")
+                    }
                     Text(session.completed ? "Solved in \(timeText)" : timeText)
                         .font(.title2.monospacedDigit())
                         .foregroundStyle(session.completed ? Color.green : Color.white)
                 }
-                if kind.usesNumberPad { keypad }
+                if kind.usesNumberPad { ScrollView { keypad }.frame(maxHeight:420) }
                 if !session.completed {
                     Button {
                         var next = session
