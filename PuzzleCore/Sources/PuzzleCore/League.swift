@@ -956,16 +956,21 @@ extension LeagueState {
     /// Ordinary local practice shares the weekly score rules, but has no ranked
     /// receipt, rewards, promotion, or fabricated opponents. Only this explicit
     /// local path may roll a played practice week without provider evidence.
-    public mutating func prepareLocalWeeklyPractice(today: DayKey, playerKey: UInt64, legacyToday: DayKey? = nil) -> Bool {
+    /// `certified` picks proof-certified boards (V5) for each week created from
+    /// now on; a week already under way keeps the version it started with.
+    public mutating func prepareLocalWeeklyPractice(today: DayKey, playerKey: UInt64, legacyToday: DayKey? = nil,
+                                                    certified: Bool = false) -> Bool {
         guard playerKey != 0 else { return false }
         let current = LeagueWeek(containing: today)
+        let version = certified ? WeeklyLeaguePolicyV5.version : WeeklyLeaguePolicy.version
         if let ledger = weeklyLedger {
             guard !ledger.isRanked, ledger.allowsFirstEntryGrace, ledger.playerKey == playerKey, weeklyEntry?.playerKey == playerKey,
                   rulesVersion == .weeklyScored, ledger.week <= current,
                   latestDay.map({ today >= $0 }) ?? true else { return false }
             if ledger.week < current {
                 week = current
-                weeklyLedger = .init(week: current, league: league, playerKey: playerKey, ranked: false, nativePractice: true)
+                weeklyLedger = .init(week: current, league: league, playerKey: playerKey, ranked: false,
+                                     policyVersion: version, nativePractice: true)
             }
             see(today)
             return true
@@ -978,7 +983,8 @@ extension LeagueState {
         league = joined ? league : .asteroid
         week = current; rulesVersion = .weeklyScored; member = joined
         weeklyEntry = .init(playerKey: playerKey)
-        weeklyLedger = .init(week: current, league: league, playerKey: playerKey, ranked: false, nativePractice: true)
+        weeklyLedger = .init(week: current, league: league, playerKey: playerKey, ranked: false,
+                             policyVersion: version, nativePractice: true)
         latestDay = today
         return true
     }

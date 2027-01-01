@@ -214,11 +214,16 @@ final class ProgressStore {
             && !league.rulesVersion.isScoreBased && league.weeklyLedger == nil && league.weeklyEntry == nil
             && league.openAttempt(today: currentGameDay) == nil
     }
+    /// Internal builds only, like the rest of the certified recipe.
+    private var certifiedPracticeLeagueEnabled: Bool {
+        CalibratedDifficultyRollout.leaguePreviewEnabled && DevMode.calibratedDifficultyAvailable
+    }
     func prepareLocalWeeklyPractice() {
         guard allowsLocalWeeklyPractice || needsLocalWeeklyPracticePreparation, playerSeed != 0 else { return }
         var next = league
         let day = CanonicalCalendar.globalLeague.day(at: now())
-        guard next.prepareLocalWeeklyPractice(today: day, playerKey: playerSeed, legacyToday: currentGameDay) else { return }
+        guard next.prepareLocalWeeklyPractice(today: day, playerKey: playerSeed, legacyToday: currentGameDay,
+                                              certified: certifiedPracticeLeagueEnabled) else { return }
         applyLeagueSettlement(next, results: [])
     }
     /// The clock, replaceable in tests. Set it with `setClock` where the screens should follow.
@@ -229,6 +234,7 @@ final class ProgressStore {
     /// an earlier generation stop writing, and the tabs start afresh.
     private(set) var saveGeneration = 0
     @ObservationIgnored private var writers: [WeakWriter] = []
+    @ObservationIgnored private var certifiedPreparations: [String: Task<Void, Never>] = [:]
     private struct WeakWriter { weak var writer: (any SaveWriter)? }
     @ObservationIgnored private var saveTask: Task<Void, Never>?
 
@@ -2385,14 +2391,35 @@ final class ProgressStore {
 
     /// The try that tapping Start would spend on today's league puzzle, or nil when none are
     /// left. Opening its board spends nothing.
-    /// Local dev V5 preparations happen on a worker, never on the League
-    /// view's main actor, and merging one slot preserves other valid slots.
-    /// Canonical ranked boards still require their own authoritative provider.
+    /// V5 preparations happen on a worker, never on the League view's main
+    /// actor, and merging one slot preserves other valid slots. A practice week
+    /// already on V5 can always be finished. Canonical ranked boards still
+    /// require their own authoritative provider.
     func prepareCalibratedWeeklySlot(_ slot: WeeklyLeaguePolicy.Slot) async {
-        guard CalibratedDifficultyRollout.leaguePreviewEnabled, DevMode.calibratedDifficultyAvailable, allowsInternalPuzzlePreview,
+        guard allowsLocalWeeklyPractice || (allowsInternalPuzzlePreview && certifiedPracticeLeagueEnabled),
               let snapshot = league.weeklyLedger, snapshot.version == WeeklyLeaguePolicyV5.version,
               let entry = league.weeklyEntry else { return }
         let generation = saveGeneration
+        // The screen and the selected card can ask for one board at once: build it once.
+        let key = "\(generation)|\(snapshot.week.monday)|\(snapshot.league.rawValue)|\(slot.number)|\(snapshot.attempts[slot.number] ?? 0)"
+        if let running = certifiedPreparations[key] { return await running.value }
+        let task = Task { await buildCalibratedWeeklySlot(slot, snapshot: snapshot, entry: entry, generation: generation) }
+        certifiedPreparations[key] = task
+        await task.value
+        certifiedPreparations[key] = nil
+    }
+
+    /// Readies the week's boards one after another, so each is there before it's picked.
+    func prepareCalibratedWeek() async {
+        guard let ledger = league.weeklyLedger, ledger.version == WeeklyLeaguePolicyV5.version else { return }
+        for slot in ledger.announced {
+            if Task.isCancelled { return }
+            await prepareCalibratedWeeklySlot(slot)
+        }
+    }
+
+    private func buildCalibratedWeeklySlot(_ slot: WeeklyLeaguePolicy.Slot, snapshot: WeeklyLeagueLedger,
+                                           entry: WeeklyLeagueEntry, generation: Int) async {
         let prepared = await Task.detached(priority:.utility) { () -> WeeklyLeagueLedger? in
             var copy = snapshot
             guard copy.prepare(slot,entry:entry) else { return nil }

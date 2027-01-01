@@ -35,6 +35,48 @@ final class WeeklyLeaguePolicyV5Tests: XCTestCase {
         XCTAssertEqual(historical.weeklyLedger?.version,WeeklyLeaguePolicy.version)
     }
 
+    func testPracticeSwitchesToCertifiedBoardsFromTheNextWeek() throws {
+        var state = LeagueState()
+        XCTAssertTrue(state.prepareLocalWeeklyPractice(today:week.monday,playerKey:7))
+        XCTAssertEqual(state.weeklyLedger?.version,WeeklyLeaguePolicy.version)
+        // The week under way keeps its version.
+        XCTAssertTrue(state.prepareLocalWeeklyPractice(today:week.monday.offset(by:3),playerKey:7,certified:true))
+        XCTAssertEqual(state.weeklyLedger?.version,WeeklyLeaguePolicy.version)
+        XCTAssertTrue(state.prepareLocalWeeklyPractice(today:week.next.monday,playerKey:7,certified:true))
+        XCTAssertEqual(state.weeklyLedger?.version,WeeklyLeaguePolicyV5.version)
+        XCTAssertEqual(state.weeklyLedger?.week,week.next)
+        XCTAssertEqual(state.weeklyLedger?.isRanked,false)
+        XCTAssertEqual(state.weeklyLedger?.isValid,true)
+        XCTAssertEqual(state.weeklyLedger?.allowsFirstEntryGrace,true)
+        // A prepared certified board can be started from the practice state.
+        let today = week.next.monday
+        var ledger = try XCTUnwrap(state.weeklyLedger)
+        let entry = try XCTUnwrap(state.weeklyEntry)
+        let slot = try XCTUnwrap(ledger.announced.first)
+        XCTAssertTrue(ledger.prepare(slot,entry:entry))
+        XCTAssertTrue(state.mergeCalibratedPreparation(from:ledger,slot:slot))
+        let attempt = try XCTUnwrap(state.nextAttempt(today:today))
+        XCTAssertNotNil(LeagueRound.puzzle(for:attempt).calibratedRecipe)
+        state.join(today:today)
+        XCTAssertTrue(state.startScoredAttempt(attempt,today:today,at:Double(today.dayNumber)*86_400+1))
+        XCTAssertEqual(state.weeklyLedger?.openAttempt?.slot,slot)
+        XCTAssertEqual(state.weeklyLedger?.version,WeeklyLeaguePolicyV5.version)
+        // A first-ever practice week starts on certified boards.
+        var fresh = LeagueState()
+        XCTAssertTrue(fresh.prepareLocalWeeklyPractice(today:week.monday,playerKey:7,certified:true))
+        XCTAssertEqual(fresh.weeklyLedger?.version,WeeklyLeaguePolicyV5.version)
+    }
+
+    func testEveryLeagueHasASlateForTwoYears() throws {
+        var week = week
+        for _ in 0..<104 {
+            for league in League.allCases {
+                XCTAssertEqual(WeeklyLeaguePolicyV5.announced(week:week,league:league)?.count,5,"\(week.monday) \(league)")
+            }
+            week = week.next
+        }
+    }
+
     func testSixthDescriptorRemainsHiddenUntilAllFirstFiveAreComplete() {
         XCTAssertNil(WeeklyLeaguePolicyV5.singularSlot(week:week,league:.singularity,completed:[1,2,3,4],ranked:true))
         XCTAssertNil(WeeklyLeaguePolicyV5.singularSlot(week:week,league:.singularity,completed:Set(1...5),ranked:false))
