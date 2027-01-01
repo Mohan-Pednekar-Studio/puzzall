@@ -15,7 +15,7 @@ jobs:
   sample:
     if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'measure-logical-difficulty' || github.event.label.name == 'measure-logical-difficulty-deep')
     runs-on: ubuntu-latest
-    container: swift:6.0-noble
+    container: swift:6.4-noble
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -67,7 +67,7 @@ jobs:
   qualification:
     if: github.event_name == 'pull_request' && github.event.label.name == 'measure-logical-difficulty-qualification'
     runs-on: ubuntu-latest
-    container: swift:6.0-noble
+    container: swift:6.4-noble
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -100,7 +100,7 @@ jobs:
   guided:
     if: github.event_name == 'pull_request' && (github.event.label.name == 'measure-logical-difficulty-guided' || github.event.label.name == 'measure-logical-difficulty-rare')
     runs-on: ubuntu-latest
-    container: swift:6.0-noble
+    container: swift:6.4-noble
     timeout-minutes: 35
     strategy:
       fail-fast: false
@@ -142,7 +142,7 @@ jobs:
   singular-prepare:
     if: github.event_name == 'pull_request' && github.event.label.name == 'measure-logical-difficulty-singular-prepare'
     runs-on: ubuntu-latest
-    container: swift:6.0-noble
+    container: swift:6.4-noble
     timeout-minutes: 40
     strategy:
       fail-fast: false
