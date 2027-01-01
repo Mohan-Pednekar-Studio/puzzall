@@ -66,6 +66,19 @@ final class WatchGlanceSender: NSObject, WCSessionDelegate {
         }
     }
 
+    /// A friend's hint request, asked about or answered from the Watch. The message may have woken
+    /// the app, so the system is asked for the time to reach Game Center.
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any],
+                             replyHandler: @escaping ([String: Any]) -> Void) {
+        let ask = WatchHintLink.value(WatchHintAsk.self, in: message)
+        Task { @MainActor in
+            guard let ask else { replyHandler([:]); return }
+            let time = UIApplication.shared.beginBackgroundTask(withName: "Watch friend hint")
+            replyHandler(WatchHintLink.message(await WatchFriendHints.reply(to: ask)))
+            UIApplication.shared.endBackgroundTask(time)
+        }
+    }
+
     /// The Watch app was just installed, or another Watch was paired.
     nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
         Task { @MainActor in flush() }

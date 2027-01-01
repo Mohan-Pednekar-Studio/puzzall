@@ -229,6 +229,8 @@ final class PuzzleReminderService: NSObject, UNUserNotificationCenterDelegate {
 final class PuzzleReminderAppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = PuzzleReminderService.shared
+        // A Watch message can launch the app with no screen, so it listens from the start.
+        if !CanonicalCloudRollout.isEnabled { WatchGlanceSender.shared.activate() }
         return true
     }
 }

@@ -56,6 +56,13 @@ public struct FriendHint: Codable, Hashable, Sendable {
         }
     }
 
+    /// The place alone, for a button.
+    public func label(for puzzle: Puzzle) -> String {
+        let place = text(for: puzzle).dropFirst("Look at ".count).dropLast()
+        let bare = place.hasPrefix("the ") ? place.dropFirst(4) : place
+        return bare.prefix(1).uppercased() + bare.dropFirst()
+    }
+
     /// The board cells to light up.
     public func cells(for puzzle: Puzzle) -> [Int] {
         guard isValid(for: puzzle) else { return [] }
