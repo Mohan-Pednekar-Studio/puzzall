@@ -104,6 +104,8 @@ final class ExpeditionUITests: XCTestCase {
         attachScreenshot(app, "14-odyssey")
         buy.tap()
         XCTAssertTrue(app.descendants(matching: .any)["odyssey-active"].waitForExistence(timeout: 10), "Eternity is owned")
+        let close = app.buttons["sheet-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5) && close.isHittable, "The visible Close control is reachable")
         app.closeSheet()
 
         // Owned, but the route still has to be charted from Lumen.
