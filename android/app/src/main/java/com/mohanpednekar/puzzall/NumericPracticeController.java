@@ -3,6 +3,7 @@ package com.mohanpednekar.puzzall;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Objects;
+import java.util.Arrays;
 
 /** Worker-only state boundary: the UI sees only durable, re-evaluated snapshots. */
 final class NumericPracticeController {
@@ -10,7 +11,9 @@ final class NumericPracticeController {
     private static final int UNDO_LIMIT=128;
     private static final class Edit {
         final int index;final Integer before,after;
-        Edit(int index,Integer before,Integer after){this.index=index;this.before=before;this.after=after;}
+        final Integer[] batchBefore,batchAfter;
+        Edit(int index,Integer before,Integer after){this.index=index;this.before=before;this.after=after;batchBefore=batchAfter=null;}
+        Edit(Integer[] before,Integer[] after){index=-1;this.before=this.after=null;batchBefore=before.clone();batchAfter=after.clone();}
     }
     static final class ViewState {
         final Status status;final NumericPracticeSession session;private final boolean undoAvailable;
@@ -28,10 +31,22 @@ final class NumericPracticeController {
     private final NumericPracticeWire wire;
     private final NumericPracticeStore store;
     private final Deque<Edit> edits=new ArrayDeque<>();
+    private final NumericPracticeCheckWire checkWire;
+    static final class CheckReport {
+        final int wrongCount;
+        private final NumericPracticeStore.Observation expected;
+        private final NumericPracticeCheckWire.Preview preview;
+        private CheckReport(NumericPracticeStore.Observation expected,NumericPracticeCheckWire.Preview preview){
+            this.expected=expected;this.preview=preview;wrongCount=preview.wrongCount;
+        }
+    }
     private NumericPracticeStore.Observation committed;
     NumericPracticeController(NumericPracticeWire wire,NumericPracticeStore store){
-        if(wire==null||store==null)throw new IllegalArgumentException("Missing practice boundary");
-        this.wire=wire;this.store=store;
+        this(wire,store,wire!=null&&wire.family==NumericPracticeFamily.CAGE_MATH?new NumericPracticeCheckWire():null);
+    }
+    NumericPracticeController(NumericPracticeWire wire,NumericPracticeStore store,NumericPracticeCheckWire checkWire){
+        if(wire==null||store==null||(wire.family==NumericPracticeFamily.CAGE_MATH&&checkWire==null))throw new IllegalArgumentException("Missing practice boundary");
+        this.wire=wire;this.store=store;this.checkWire=checkWire;
     }
     ViewState snapshot(){
         if(committed==null)return new ViewState(Status.NEEDS_RELOAD,null,false);
@@ -65,14 +80,42 @@ final class NumericPracticeController {
     ViewState undo() throws Exception {
         ViewState before=snapshot();if(!before.canUndo())throw new IllegalArgumentException("Nothing to undo");
         Edit last=edits.peekLast();
-        if(!before.canEdit(last.index)||!Objects.equals(before.session.entries()[last.index],last.after))
-            throw new IllegalStateException("Undo differs from committed input");
-        commit(before.session.edit(last.index,last.before));edits.removeLast();return snapshot();
+        if(last.batchBefore!=null){
+            if(!Arrays.equals(before.session.entries(),last.batchAfter))throw new IllegalStateException("Undo differs from committed input");
+            commit(before.session.replaceCageEntries(last.batchBefore));
+        }else{
+            if(!before.canEdit(last.index)||!Objects.equals(before.session.entries()[last.index],last.after))
+                throw new IllegalStateException("Undo differs from committed input");
+            commit(before.session.edit(last.index,last.before));
+        }
+        edits.removeLast();return snapshot();
     }
     ViewState restart(boolean confirmed) throws Exception {
         ViewState before=snapshot();
         if(!confirmed||!before.canRestart())throw new IllegalArgumentException("Explicit restart required");
         commit(before.session.restart());edits.clear();return snapshot();
+    }
+    CheckReport previewCheck()throws Exception {
+        ViewState before=snapshot();if(checkWire==null||wire.family!=NumericPracticeFamily.CAGE_MATH||before.status!=Status.PLAYABLE)
+            throw new IllegalArgumentException("Check unavailable");
+        NumericPracticeStore.Observation expected=committed;
+        String identity=checkIdentity(expected);
+        NumericPracticeCheckWire.Preview preview=checkWire.check(before.session,identity);
+        return new CheckReport(expected,preview);
+    }
+    ViewState removeChecked(CheckReport report,boolean confirmed)throws Exception {
+        ViewState before=snapshot();if(!confirmed||report==null||checkWire==null||wire.family!=NumericPracticeFamily.CAGE_MATH||
+            before.status!=Status.PLAYABLE||committed!=report.expected)throw new IllegalArgumentException("Stale or unconfirmed Check");
+        String identity=checkIdentity(report.expected);
+        if(report.wrongCount==0)return before;
+        Integer[] previous=before.session.entries();
+        Integer[] sanitized=checkWire.removeWrong(before.session,identity,report.preview,true);
+        commit(before.session.replaceCageEntries(sanitized));
+        edits.addLast(new Edit(previous,sanitized));if(edits.size()>UNDO_LIMIT)edits.removeFirst();return snapshot();
+    }
+    private String checkIdentity(NumericPracticeStore.Observation expected)throws Exception {
+        try{return store.checkIdentity(expected);}
+        catch(java.io.IOException changed){committed=null;edits.clear();throw changed;}
     }
     private void commit(NumericPracticeSession next) throws Exception {
         NumericPracticeStore.Observation expected=committed;committed=null;

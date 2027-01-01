@@ -50,17 +50,21 @@ final class NumericPracticeWire {
         @Override public int hashCode(){return 31*less+greater;}
     }
 
-    /** Immutable public cage clue; the only admitted operation is sum. */
+    /** Immutable public cage clue. Sum Cages still admits only add. */
     static final class SumCage {
         private final int[] cells;
         final int target;
-        private SumCage(int[] cells,int target){this.cells=cells.clone();this.target=target;}
+        final String operation;
+        private SumCage(int[] cells,int target,String operation){this.cells=cells.clone();this.target=target;this.operation=operation;}
+        String glyph(){if(cells.length==1)return Integer.toString(target);
+            return target+(operation.equals("add")?"+":operation.equals("subtract")?"−":operation.equals("multiply")?"×":"÷");}
+        String spoken(){return operation.equals("add")?"sum":operation.equals("subtract")?"difference":operation.equals("multiply")?"product":"quotient";}
         int[] cells(){return cells.clone();}
         int anchor(){return Arrays.stream(cells).min().orElseThrow();}
         @Override public boolean equals(Object other){
-            return other instanceof SumCage&&target==((SumCage)other).target&&Arrays.equals(cells,((SumCage)other).cells);
+            return other instanceof SumCage&&target==((SumCage)other).target&&operation.equals(((SumCage)other).operation)&&Arrays.equals(cells,((SumCage)other).cells);
         }
-        @Override public int hashCode(){return 31*target+Arrays.hashCode(cells);}
+        @Override public int hashCode(){return 31*(31*target+Arrays.hashCode(cells))+operation.hashCode();}
     }
 
     static final class Board {
@@ -97,7 +101,7 @@ final class NumericPracticeWire {
         String cageRelations(int cell){
             if(cageAt==null)return "";
             int id=cageAt[cell];SumCage cage=cages[id];
-            StringBuilder label=new StringBuilder(", cage ").append(id+1).append(", sum ").append(cage.target).append(", cells ");
+            StringBuilder label=new StringBuilder(", cage ").append(id+1).append(", ").append(cage.spoken()).append(" ").append(cage.target).append(", cells ");
             for(int i=0;i<cage.cells.length;i++){
                 if(i>0)label.append("; ");
                 int member=cage.cells[i];label.append("row ").append(member/size+1).append(" column ").append(member%size+1);
@@ -188,15 +192,17 @@ final class NumericPracticeWire {
         String seed=string(r.get("seed"));requireSeed(seed);
         if(!generate&&!requestedSeed.equals(seed)) throw new IllegalStateException("Wrong accepted seed");
         JSONObject b=r.getJSONObject("numeric");
-        boolean sudoku=family==NumericPracticeFamily.SUDOKU,knight=family==NumericPracticeFamily.KNIGHT,latin=family==NumericPracticeFamily.LATIN,binary=family==NumericPracticeFamily.BINARY,futoshiki=family==NumericPracticeFamily.FUTOSHIKI,skyscrapers=family==NumericPracticeFamily.SKYSCRAPERS,dots=family==NumericPracticeFamily.DOTS,jigsaw=family==NumericPracticeFamily.JIGSAW_SUDOKU,sumCages=family==NumericPracticeFamily.SUM_CAGES;
+        boolean sudoku=family==NumericPracticeFamily.SUDOKU,knight=family==NumericPracticeFamily.KNIGHT,latin=family==NumericPracticeFamily.LATIN,binary=family==NumericPracticeFamily.BINARY,futoshiki=family==NumericPracticeFamily.FUTOSHIKI,skyscrapers=family==NumericPracticeFamily.SKYSCRAPERS,dots=family==NumericPracticeFamily.DOTS,jigsaw=family==NumericPracticeFamily.JIGSAW_SUDOKU,sumCages=family==NumericPracticeFamily.SUM_CAGES,cageMath=family==NumericPracticeFamily.CAGE_MATH;
         if(sumCages)keys(b,"size","symbols","regions","cages","givens","conflicts","solved");
+        else if(cageMath)keys(b,"size","symbols","cages","givens","conflicts","solved");
         else if(sudoku||jigsaw) keys(b,"size","symbols","regions","givens","conflicts","solved");
         else if(dots)keys(b,"size","symbols","dotLayout","givens","conflicts","solved");
         else if(skyscrapers)keys(b,"size","symbols","rowClues","columnClues","givens","conflicts","solved");
         else if(futoshiki)keys(b,"size","symbols","inequalities","givens","conflicts","solved");
         else if(knight||latin||binary)keys(b,"size","symbols","givens","conflicts","solved");
         else keys(b,"size","symbols","target","givens","conflicts","solved");
-        int size=sumCages?exactInt(b.get("size"),6,9):jigsaw?exactInt(b.get("size"),6,8):(skyscrapers||dots)?exactInt(b.get("size"),4,7):futoshiki?exactInt(b.get("size"),4,7):binary?exactInt(b.get("size"),6,12):exactInt(b.get("size"),sudoku?9:knight||latin?5:3,sudoku?9:knight?6:latin?8:5),count=size*size;
+        int size=cageMath?exactInt(b.get("size"),4,6):sumCages?exactInt(b.get("size"),6,9):jigsaw?exactInt(b.get("size"),6,8):(skyscrapers||dots)?exactInt(b.get("size"),4,7):futoshiki?exactInt(b.get("size"),4,7):binary?exactInt(b.get("size"),6,12):exactInt(b.get("size"),sudoku?9:knight||latin?5:3,sudoku?9:knight?6:latin?8:5),count=size*size;
+        if(cageMath&&!family.validCount(band,count))throw new IllegalStateException("Wrong Cage Math geometry");
         if(sumCages&&!family.validCount(band,count))throw new IllegalStateException("Wrong Sum Cages geometry");
         if(jigsaw&&!family.validCount(band,count))throw new IllegalStateException("Wrong Jigsaw Sudoku geometry");
         if(dots&&!family.validCount(band,count))throw new IllegalStateException("Wrong Dots geometry");
@@ -234,7 +240,7 @@ final class NumericPracticeWire {
                 if(pair[0]>0||pair[1]>0)any=true;
             if(!any)throw new IllegalStateException("Missing all sightline clues");
         }
-        if(sumCages)for(int i=0;i<max;i++)if(symbols[i]!=i+1)
+        if(sumCages||cageMath)for(int i=0;i<max;i++)if(symbols[i]!=i+1)
             throw new IllegalStateException("Wrong Sum Cages palette");
         if(jigsaw)for(int i=0;i<max;i++)if(symbols[i]!=i+1)
             throw new IllegalStateException("Wrong Jigsaw Sudoku palette");
@@ -266,8 +272,9 @@ final class NumericPracticeWire {
                 regions[i]=exactInt(map.get(i),0,size-1);
                 if(regions[i]!=(i/size/h)*(size/w)+(i%size/w))throw new IllegalStateException("Wrong Sum Cages box geometry");
             }
-            cages=parseSumCages(b.getJSONArray("cages"),size);
+            cages=parseCages(b.getJSONArray("cages"),size,false);
         }
+        if(cageMath)cages=parseCages(b.getJSONArray("cages"),size,true);
         Inequality[] inequalities=null;
         if(futoshiki){
             JSONArray signs=b.getJSONArray("inequalities");
@@ -293,23 +300,35 @@ final class NumericPracticeWire {
         int[] conflicts=ints(b.getJSONArray("conflicts"),0,count,0,count-1);
         Object solved=b.get("solved");
         if(!(solved instanceof Boolean)||((Boolean)solved&&conflicts.length>0)) throw new IllegalStateException("Invalid solved state");
-        return new Board(family,band,seed,size,(sudoku||knight||latin||binary||futoshiki||skyscrapers||dots||jigsaw||sumCages)?null:exactInt(b.get("target"),1,1000),(Boolean)solved,symbols,givens,conflicts,regions,inequalities,rowClues,columnClues,dotLayout,cages);
+        return new Board(family,band,seed,size,(sudoku||knight||latin||binary||futoshiki||skyscrapers||dots||jigsaw||sumCages||cageMath)?null:exactInt(b.get("target"),1,1000),(Boolean)solved,symbols,givens,conflicts,regions,inequalities,rowClues,columnClues,dotLayout,cages);
     }
-    private static SumCage[] parseSumCages(JSONArray raw,int size)throws Exception{
+    private static SumCage[] parseCages(JSONArray raw,int size,boolean arithmetic)throws Exception{
         int count=size*size;if(raw.length()==0||raw.length()>count)throw new IllegalStateException("Wrong Sum Cages count");
         SumCage[] cages=new SumCage[raw.length()];
         boolean[] assigned=new boolean[count];
         for(int i=0;i<cages.length;i++){
             JSONObject clue=raw.getJSONObject(i);keys(clue,"cells","target","operation");
-            if(!"add".equals(string(clue.get("operation"))))throw new IllegalStateException("Wrong Sum Cages operation");
-            int[] cells=ints(clue.getJSONArray("cells"),1,size,0,count-1);
+            String op=string(clue.get("operation"));
+            if(!arithmetic&&!"add".equals(op))throw new IllegalStateException("Wrong Sum Cages operation");
+            int[] cells=ints(clue.getJSONArray("cells"),1,arithmetic?3:size,0,count-1);
             // ints() enforces unique cells. Include cross-cage uniqueness and full partition.
             boolean[] member=new boolean[count];
             for(int cell:cells){
                 if(assigned[cell])throw new IllegalStateException("Overlapping Sum Cages");
                 assigned[cell]=true;member[cell]=true;
             }
-            int k=cells.length,target=exactInt(clue.get("target"),k*(k+1)/2,k*(2*size-k+1)/2);
+            int k=cells.length,target;
+            if(!arithmetic)target=exactInt(clue.get("target"),k*(k+1)/2,k*(2*size-k+1)/2);
+            else switch(op){
+                case "add":target=exactInt(clue.get("target"),k,k*size);break;
+                case "subtract":if(k!=2)throw new IllegalStateException("Subtraction needs two cells");
+                    target=exactInt(clue.get("target"),1,size-1);break;
+                case "divide":if(k!=2)throw new IllegalStateException("Division needs two cells");
+                    target=exactInt(clue.get("target"),2,size);break;
+                case "multiply":if(k<2)throw new IllegalStateException("Multiplication needs at least two cells");
+                    target=exactInt(clue.get("target"),1,k==2?size*size:size*size*size);break;
+                default:throw new IllegalStateException("Unsupported arithmetic cage operation");
+            }
             boolean[] visited=new boolean[count];java.util.ArrayDeque<Integer> queue=new java.util.ArrayDeque<>();
             queue.add(cells[0]);visited[cells[0]]=true;int connected=0;
             while(!queue.isEmpty()){
@@ -318,7 +337,7 @@ final class NumericPracticeWire {
                 for(int next:neighbours)if(next>=0&&member[next]&&!visited[next]){visited[next]=true;queue.addLast(next);}
             }
             if(connected!=k)throw new IllegalStateException("Disconnected Sum Cages");
-            cages[i]=new SumCage(cells,target);
+            cages[i]=new SumCage(cells,target,op);
         }
         for(boolean cell:assigned)if(!cell)throw new IllegalStateException("Incomplete Sum Cages partition");
         return cages;

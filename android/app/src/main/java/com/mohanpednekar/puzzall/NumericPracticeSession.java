@@ -29,6 +29,10 @@ final class NumericPracticeSession {
         Integer[] next=entries.clone();next[index]=value;return replace(next);
     }
     NumericPracticeSession restart() throws Exception { return replace(root.givens()); }
+    NumericPracticeSession replaceCageEntries(Integer[] next)throws Exception {
+        if(board.family!=NumericPracticeFamily.CAGE_MATH)throw new IllegalArgumentException("Wrong Check family");
+        return replace(next);
+    }
     private NumericPracticeSession replace(Integer[] next) throws Exception {
         if(next==null||next.length!=entries.length) throw new IllegalArgumentException("Wrong entry count");
         next=next.clone();Integer[] givens=root.givens();
