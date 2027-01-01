@@ -76,7 +76,7 @@ final class WatchGlanceSender: NSObject, WCSessionDelegate {
             var time = UIBackgroundTaskIdentifier.invalid
             var replied = false
             // One reply, and the time handed back, whether the work or the expiry comes first.
-            func finish(_ reply: WatchHintReply) {
+            @MainActor func finish(_ reply: WatchHintReply) {
                 if !replied {
                     replied = true
                     replyHandler(WatchHintLink.message(reply))
