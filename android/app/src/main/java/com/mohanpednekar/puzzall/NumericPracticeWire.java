@@ -158,14 +158,15 @@ final class NumericPracticeWire {
         String seed=string(r.get("seed"));requireSeed(seed);
         if(!generate&&!requestedSeed.equals(seed)) throw new IllegalStateException("Wrong accepted seed");
         JSONObject b=r.getJSONObject("numeric");
-        boolean sudoku=family==NumericPracticeFamily.SUDOKU,knight=family==NumericPracticeFamily.KNIGHT,latin=family==NumericPracticeFamily.LATIN,binary=family==NumericPracticeFamily.BINARY,futoshiki=family==NumericPracticeFamily.FUTOSHIKI,skyscrapers=family==NumericPracticeFamily.SKYSCRAPERS,dots=family==NumericPracticeFamily.DOTS;
-        if(sudoku) keys(b,"size","symbols","regions","givens","conflicts","solved");
+        boolean sudoku=family==NumericPracticeFamily.SUDOKU,knight=family==NumericPracticeFamily.KNIGHT,latin=family==NumericPracticeFamily.LATIN,binary=family==NumericPracticeFamily.BINARY,futoshiki=family==NumericPracticeFamily.FUTOSHIKI,skyscrapers=family==NumericPracticeFamily.SKYSCRAPERS,dots=family==NumericPracticeFamily.DOTS,jigsaw=family==NumericPracticeFamily.JIGSAW_SUDOKU;
+        if(sudoku||jigsaw) keys(b,"size","symbols","regions","givens","conflicts","solved");
         else if(dots)keys(b,"size","symbols","dotLayout","givens","conflicts","solved");
         else if(skyscrapers)keys(b,"size","symbols","rowClues","columnClues","givens","conflicts","solved");
         else if(futoshiki)keys(b,"size","symbols","inequalities","givens","conflicts","solved");
         else if(knight||latin||binary)keys(b,"size","symbols","givens","conflicts","solved");
         else keys(b,"size","symbols","target","givens","conflicts","solved");
-        int size=(skyscrapers||dots)?exactInt(b.get("size"),4,7):futoshiki?exactInt(b.get("size"),4,7):binary?exactInt(b.get("size"),6,12):exactInt(b.get("size"),sudoku?9:knight||latin?5:3,sudoku?9:knight?6:latin?8:5),count=size*size;
+        int size=jigsaw?exactInt(b.get("size"),6,8):(skyscrapers||dots)?exactInt(b.get("size"),4,7):futoshiki?exactInt(b.get("size"),4,7):binary?exactInt(b.get("size"),6,12):exactInt(b.get("size"),sudoku?9:knight||latin?5:3,sudoku?9:knight?6:latin?8:5),count=size*size;
+        if(jigsaw&&!family.validCount(band,count))throw new IllegalStateException("Wrong Jigsaw Sudoku geometry");
         if(dots&&!family.validCount(band,count))throw new IllegalStateException("Wrong Dots geometry");
         if(skyscrapers&&!family.validCount(band,count))throw new IllegalStateException("Wrong Skyscrapers geometry");
         if(binary&&!family.validCount(band,count))throw new IllegalStateException("Wrong Binary Puzzle geometry");
@@ -201,6 +202,8 @@ final class NumericPracticeWire {
                 if(pair[0]>0||pair[1]>0)any=true;
             if(!any)throw new IllegalStateException("Missing all sightline clues");
         }
+        if(jigsaw)for(int i=0;i<max;i++)if(symbols[i]!=i+1)
+            throw new IllegalStateException("Wrong Jigsaw Sudoku palette");
         // Sudoku's classic boxes are explicit engine geometry, not inferred at display time.
         int[] regions=null;
         if(sudoku) {
@@ -211,6 +214,13 @@ final class NumericPracticeWire {
                 regions[i]=exactInt(map.get(i),0,8);
                 if(regions[i]!=(i/size/3)*3+(i%size/3))throw new IllegalStateException("Nonclassic region geometry");
             }
+        }
+        if(jigsaw){
+            JSONArray map=b.getJSONArray("regions");
+            if(map.length()!=count)throw new IllegalStateException("Wrong Jigsaw region count");
+            regions=new int[count];
+            for(int i=0;i<count;i++)regions[i]=exactInt(map.get(i),0,size-1);
+            validateJigsawRegions(regions,size);
         }
         Inequality[] inequalities=null;
         if(futoshiki){
@@ -237,7 +247,25 @@ final class NumericPracticeWire {
         int[] conflicts=ints(b.getJSONArray("conflicts"),0,count,0,count-1);
         Object solved=b.get("solved");
         if(!(solved instanceof Boolean)||((Boolean)solved&&conflicts.length>0)) throw new IllegalStateException("Invalid solved state");
-        return new Board(family,band,seed,size,(sudoku||knight||latin||binary||futoshiki||skyscrapers||dots)?null:exactInt(b.get("target"),1,1000),(Boolean)solved,symbols,givens,conflicts,regions,inequalities,rowClues,columnClues,dotLayout);
+        return new Board(family,band,seed,size,(sudoku||knight||latin||binary||futoshiki||skyscrapers||dots||jigsaw)?null:exactInt(b.get("target"),1,1000),(Boolean)solved,symbols,givens,conflicts,regions,inequalities,rowClues,columnClues,dotLayout);
+    }
+    private static void validateJigsawRegions(int[] regions,int size){
+        for(int region=0;region<size;region++){
+            int first=-1,total=0;
+            for(int i=0;i<regions.length;i++)if(regions[i]==region){if(first<0)first=i;total++;}
+            if(total!=size)throw new IllegalStateException("Wrong Jigsaw region cardinality");
+            boolean[] visited=new boolean[regions.length];
+            java.util.ArrayDeque<Integer> queue=new java.util.ArrayDeque<>();
+            queue.add(first);visited[first]=true;int connected=0;
+            while(!queue.isEmpty()){
+                int cell=queue.removeFirst();connected++;int row=cell/size,col=cell%size;
+                int[] neighbours={col>0?cell-1:-1,col<size-1?cell+1:-1,row>0?cell-size:-1,row<size-1?cell+size:-1};
+                for(int next:neighbours)if(next>=0&&!visited[next]&&regions[next]==region){
+                    visited[next]=true;queue.addLast(next);
+                }
+            }
+            if(connected!=size)throw new IllegalStateException("Disconnected Jigsaw region");
+        }
     }
     private static int[][] clues(JSONArray a,int size)throws Exception{
         if(a.length()!=size)throw new IllegalStateException("Wrong sightline count");

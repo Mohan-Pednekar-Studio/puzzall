@@ -9,7 +9,7 @@ test('Puzzall Android has a separate simple launcher and no providers or permiss
   assert.equal((manifest.match(/<activity /g)||[]).length,1);
   assert.doesNotMatch(manifest,/uses-permission|<provider|<service|<receiver|pancha/i);
   assert.match(gradle,/applicationId = "com.mohanpednekar.puzzall"/);
-  assert.match(gradle,/enginePin = "87cc266bcee53d2e1a08df0b6c0e9c15a77c2028"/);
+  assert.match(gradle,/enginePin = "d2d2792fa0e4c61820390a479d3a051bee8abfc4"/);
   assert.match(gradle,/preBuild.*dependsOn\(verifyPuzzleCore\)/);
 });
 test('only actual shared input-only numeric mechanics and independent local records are admitted',()=>{
@@ -52,7 +52,7 @@ test('Sudoku uses exact region geometry and nine symbols, independent of the 81 
  assert.match(main,/numbers=new Button\[keyCount\]/);
  assert.match(main,/regions\[index\]!=regions\[index-1\]/);
  assert.match(main,/regions\[index\]!=regions\[index-columns\]/);
- assert.match(main,/box "\+\(regions\[i\]\+1\)/);
+ assert.match(main,/regionLabel\(regions,i\)/);assert.match(main,/\", box \"\)\+\(regions\[cell\]\+1\)/);
 });
 
 test('Knight’s Tour is separate, bounded and follows the actual neutral four-band admission',()=>{
@@ -80,8 +80,8 @@ test('Latin Square uses only the existing two calibrated bands and true 5–8 ro
  assert.match(wire,/if\(latin\)for\(int i=0;i<max;i\+\+\)if\(symbols\[i\]!=i\+1\)/);
  assert.match(record,/family\.maxSymbol\(entries\.length\)/);
  assert.match(main,/button\(name\(NumericPracticeFamily\.LATIN\),\(\)->open\(NumericPracticeFamily\.LATIN\)\)/);
- assert.match(main,/setScrollbarFadingEnabled\(family!=NumericPracticeFamily\.LATIN&&family!=NumericPracticeFamily\.BINARY&&family!=NumericPracticeFamily\.FUTOSHIKI&&family!=NumericPracticeFamily\.SKYSCRAPERS&&family!=NumericPracticeFamily\.DOTS\)/);
- assert.match(main,/boardHint\.setVisibility\(hasBoard&&\(family==NumericPracticeFamily\.LATIN\|\|family==NumericPracticeFamily\.BINARY\|\|family==NumericPracticeFamily\.FUTOSHIKI\|\|family==NumericPracticeFamily\.SKYSCRAPERS\|\|family==NumericPracticeFamily\.DOTS\)\?View\.VISIBLE:View\.GONE\)/);
+ assert.match(main,/setScrollbarFadingEnabled\(family!=NumericPracticeFamily\.LATIN&&family!=NumericPracticeFamily\.BINARY&&family!=NumericPracticeFamily\.FUTOSHIKI&&family!=NumericPracticeFamily\.SKYSCRAPERS&&family!=NumericPracticeFamily\.DOTS&&family!=NumericPracticeFamily\.JIGSAW_SUDOKU\)/);
+ assert.match(main,/boardHint\.setVisibility\(hasBoard&&\(family==NumericPracticeFamily\.LATIN\|\|family==NumericPracticeFamily\.BINARY\|\|family==NumericPracticeFamily\.FUTOSHIKI\|\|family==NumericPracticeFamily\.SKYSCRAPERS\|\|family==NumericPracticeFamily\.DOTS\|\|family==NumericPracticeFamily\.JIGSAW_SUDOKU\)\?View\.VISIBLE:View\.GONE\)/);
  assert.match(main,/keyCount=model\.symbols\(\)\.length/);
  assert.match(main,/p\.width=fixedWidth\?dp\(52\):0;p\.height=dp\(56\)/);
  assert.match(main,/Latin Square|Fill every row and column/);
@@ -154,7 +154,7 @@ test('Futoshiki is genuine directed adjacent clues with visible and spoken geome
 
  test('family picker leaves every other family reachable once loading finishes',()=>{
  const main=read(src+'MainActivity.java');
- for(const [control,family] of [['magic','MAGIC'],['sudoku','SUDOKU'],['knight','KNIGHT'],['latin','LATIN'],['binary','BINARY'],['futoshiki','FUTOSHIKI'],['skyscrapers','SKYSCRAPERS'],['dots','DOTS']]){
+ for(const [control,family] of [['magic','MAGIC'],['sudoku','SUDOKU'],['knight','KNIGHT'],['latin','LATIN'],['binary','BINARY'],['futoshiki','FUTOSHIKI'],['skyscrapers','SKYSCRAPERS'],['dots','DOTS'],['jigsaw','JIGSAW_SUDOKU']]){
    assert.ok(main.includes(control+'.setEnabled(!busy&&family!=NumericPracticeFamily.'+family+');'),control+' must only disable itself or a busy operation');
  }
  });
@@ -172,4 +172,15 @@ test('Dots displays exact visible and spoken adjacency including absent edges',(
  assert.ok(main.includes('code==1?"○":code==2?"●":""'));
  assert.ok(main.includes('visible.session.board.dotRelations(i)')&&main.includes('session.board.dotRelations(i)'));
  assert.ok(main.includes('The pair 1 and 2 always uses a hollow dot'));
+});
+
+test('Jigsaw Sudoku exposes connected irregular regions, visible independent borders and local records',()=>{
+ const main=read(src+'MainActivity.java'),wire=read(src+'NumericPracticeWire.java'),family=read(src+'NumericPracticeFamily.java');
+ assert.ok(family.includes('JIGSAW_SUDOKU("jigsawSudoku","PUZZALL-JIGSAW-SUDOKU/1","puzzall-jigsaw-sudoku-practice-v1",320)'));
+ assert.ok(family.includes('if(this==JIGSAW_SUDOKU)return "beginner".equals(band)?count==36:"easy".equals(band)&&validCount(count)'));
+ assert.ok(wire.includes('validateJigsawRegions(regions,size)')&&wire.includes('Disconnected Jigsaw region'));
+ assert.ok(main.includes('button(name(NumericPracticeFamily.JIGSAW_SUDOKU),()->open(NumericPracticeFamily.JIGSAW_SUDOKU))'));
+ assert.ok(main.includes('p.setMargins(0,0,0,0)')&&main.includes('new JigsawCellDrawable(regions,boardSize,i,chosen,dp(1),dp(3))'));
+ assert.ok(main.includes('regions[index-1]!=region')&&main.includes('regions[index+1]!=region')&&main.includes('regions[index-size]!=region')&&main.includes('regions[index+size]!=region'));
+ assert.ok(main.includes('Region boundaries are visible even without their colours'));
 });
