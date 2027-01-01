@@ -205,7 +205,7 @@ Cosmos browsing are silent. A skipped flight stops its departure; an obsolete
 flight or inactive app stops the associated departure or arrival immediately.
 Reduce Motion keeps the original reduced haptic and a short cross-fade.
 
-Friend play reuses the game's events: a board command plays the input event it would in a solo game, a live race counts down with `countdownTick` and `countdownGo` and ticks with `clockTick`, a turn race plays `countdownGo` on Start and `solved` at the end, sending a puzzle or a hint plays `confirm` (in the Messages app, putting a puzzle or a time into the conversation), and a SharePlay group solve plays the input events and `solved`. Nothing plays when another player's move arrives.
+Friend play reuses the game's events: a board command plays the input event it would in a solo game, a live race counts down with `countdownTick` and `countdownGo` and ticks with `clockTick`, a turn race plays `countdownGo` on Start and `solved` at the end, sending a puzzle or a hint plays `confirm` (in the Messages app, putting a puzzle or a time into the conversation; from the Watch, once the iPhone reports the hint sent, and nothing on a failure or while opening a request), and a SharePlay group solve plays the input events and `solved`. Nothing plays when another player's move arrives.
 
 League carousel user-drag tier crossings and the owned departure use the orbit haptics above; tier-rule inspection, selecting a weekly orbit planet and viewing the local deadline remain navigation only: no haptic. Opening/starting, resuming, abandoning and real settlement retain their existing semantic events.
 

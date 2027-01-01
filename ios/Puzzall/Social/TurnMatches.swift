@@ -139,6 +139,8 @@ final class TurnMatches {
                 participant.matchOutcome = .tied
             }
         }
+        // Replaces the question, so the asker isn't shown their own words back.
+        if match.mode == .help { game.message = "Sent you a hint." }
         do {
             try await game.endMatchInTurn(withMatch: try match.encoded())
             if GameCenter.isCurrent(scope) { await refresh() }

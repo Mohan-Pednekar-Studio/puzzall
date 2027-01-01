@@ -73,9 +73,22 @@ final class WatchGlanceSender: NSObject, WCSessionDelegate {
         let ask = WatchHintLink.value(WatchHintAsk.self, in: message)
         Task { @MainActor in
             guard let ask else { replyHandler([:]); return }
-            let time = UIApplication.shared.beginBackgroundTask(withName: "Watch friend hint")
-            replyHandler(WatchHintLink.message(await WatchFriendHints.reply(to: ask)))
-            UIApplication.shared.endBackgroundTask(time)
+            var time = UIBackgroundTaskIdentifier.invalid
+            var replied = false
+            // One reply, and the time handed back, whether the work or the expiry comes first.
+            func finish(_ reply: WatchHintReply) {
+                if !replied {
+                    replied = true
+                    replyHandler(WatchHintLink.message(reply))
+                }
+                guard time != .invalid else { return }
+                UIApplication.shared.endBackgroundTask(time)
+                time = .invalid
+            }
+            time = UIApplication.shared.beginBackgroundTask(withName: "Watch friend hint") {
+                MainActor.assumeIsolated { finish(.failed) }
+            }
+            finish(await WatchFriendHints.reply(to: ask))
         }
     }
 

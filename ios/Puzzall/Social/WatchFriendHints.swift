@@ -9,6 +9,7 @@ enum WatchFriendHints {
     static func reply(to ask: WatchHintAsk) async -> WatchHintReply {
         guard await signedIn() else { return .signedOut }
         guard await load() else { return .failed }
+        guard let scope = TurnMatches.shared.confirmedScope else { return .failed }
         switch ask {
         case .list:
             var requests: [WatchHintRequest] = []
@@ -18,6 +19,8 @@ enum WatchFriendHints {
                     id: item.id, friend: item.opponentName,
                     title: "\(item.match.puzzle.difficulty.displayName) \(item.match.puzzle.kind.displayName)", puzzle: puzzle))
             }
+            // An account switch while puzzles were built leaves nothing to send.
+            guard GameCenter.isCurrent(scope) else { return .failed }
             return .requests(requests)
         case .board(let id):
             guard let item = waiting.first(where: { $0.id == id }), let puzzle = await puzzle(of: item),
@@ -50,7 +53,6 @@ enum WatchFriendHints {
         for _ in 0..<3 {
             await TurnMatches.shared.refresh()
             if let scope = TurnMatches.shared.confirmedScope, GameCenter.isCurrent(scope) { return true }
-            if TurnMatches.shared.failed { return false }
             try? await Task.sleep(for: .seconds(1))
         }
         return false
@@ -71,8 +73,12 @@ enum WatchFriendHints {
             .environment(\.colorScheme, .dark)
         let renderer = ImageRenderer(content: board)
         renderer.scale = 1
-        guard let data = renderer.uiImage?.jpegData(compressionQuality: 0.7),
-              data.count <= WatchHintLink.maxBytes / 2 else { return nil }
-        return data
+        guard let image = renderer.uiImage else { return nil }
+        // Base64 adds a third on the way. A dense board is sent rougher rather than not at all.
+        for quality in [0.7, 0.5, 0.35, 0.2] {
+            if let data = image.jpegData(compressionQuality: quality),
+               data.count <= WatchHintLink.maxBytes * 7 / 10 { return data }
+        }
+        return nil
     }
 }

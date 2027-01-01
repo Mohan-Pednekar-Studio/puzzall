@@ -11,8 +11,14 @@ final class WatchFriendHints {
     private(set) var requests: [WatchHintRequest] = []
 
     func refresh() async {
-        if case .requests(let waiting) = await ask(.list) { requests = waiting }
-        else { requests = [] }
+        let reply = await ask(.list)
+        // Opening a request cancels this read: the rows stay as they were.
+        guard !Task.isCancelled else { return }
+        switch reply {
+        case .requests(let waiting): requests = waiting
+        case .signedOut: requests = []
+        default: break  // Not reached or not read: keep what was shown.
+        }
     }
 
     func remove(_ id: String) { requests.removeAll { $0.id == id } }
@@ -24,6 +30,7 @@ final class WatchFriendHints {
         let session = WCSession.default
         // The first open can get here before the session is up.
         for _ in 0..<20 where session.activationState != .activated || !session.isReachable {
+            if Task.isCancelled { return nil }
             try? await Task.sleep(for: .milliseconds(250))
         }
         guard session.activationState == .activated, session.isReachable else { return nil }
@@ -74,6 +81,8 @@ struct WatchHintView: View {
     @State private var picked: WatchHintRequest.Choice?
     @State private var sending = false
     @State private var problem: String?
+    /// Closed or signed out: there is nothing to send to.
+    @State private var closed = false
 
     var body: some View {
         ScrollView {
@@ -89,7 +98,7 @@ struct WatchHintView: View {
                 if sending { ProgressView() }
                 ForEach(request.choices, id: \.hint) { choice in
                     Button(choice.label) { picked = choice }
-                        .disabled(sending)
+                        .disabled(sending || closed)
                 }
             }
         }
@@ -100,7 +109,10 @@ struct WatchHintView: View {
             Button("Send \(choice.label)") { send(choice) }
         }
         .task {
-            if case .board(let data) = await hints.ask(.board(id: request.id)) { board = UIImage(data: data) }
+            let reply = await hints.ask(.board(id: request.id))
+            guard !Task.isCancelled else { return }
+            if case .board(let data) = reply { board = UIImage(data: data) }
+            else { show(reply, otherwise: "Couldn't load their board.") }
             loading = false
         }
     }
@@ -118,12 +130,17 @@ struct WatchHintView: View {
                 dismiss()
                 hints.remove(request.id)
                 return
-            case .gone: problem = "This request is closed."
-            case .signedOut: problem = "Open Puzzall on your iPhone and sign in to Game Center."
-            case nil: problem = "Your iPhone isn't in reach."
-            default: problem = "Couldn't send. Try again."
+            default: show(reply, otherwise: "Couldn't send. Try again.")
             }
-            if hapticsEnabled { haptics.play(.conflict) }
+        }
+    }
+
+    private func show(_ reply: WatchHintReply?, otherwise: String) {
+        switch reply {
+        case .gone: problem = "This request is closed."; closed = true
+        case .signedOut: problem = "Open Puzzall on your iPhone and sign in to Game Center."; closed = true
+        case nil: problem = "Your iPhone isn't in reach."
+        default: problem = otherwise
         }
     }
 }
