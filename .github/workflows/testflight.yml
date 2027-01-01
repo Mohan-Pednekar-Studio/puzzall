@@ -108,10 +108,12 @@ jobs:
   testflight:
     needs: [admission, preflight, native-tests, swift-codeql]
     if: ${{ !cancelled() && needs.admission.outputs.attempt == format('{0}', github.run_attempt) && needs.preflight.outputs.ship == 'true' && (inputs.internal_only || (needs.native-tests.result == 'success' && needs.swift-codeql.result == 'success')) }}
-    uses: mohanpednekar/.github/.github/workflows/ios-testflight.yml@b879a5e2ec7d106497f5ea2313a54145726eb8b7
+    uses: mohanpednekar/.github/.github/workflows/ios-testflight.yml@8a960685e20ec20358dff07f82a9f45440fea5e9
     with:
       project: ios/Puzzall.xcodeproj
       scheme: Puzzall
+      # Internal builds also upload Apple TV, in the same Mac job; its failure only warns.
+      tvos-scheme: PuzzallTV
       xcodegen-dir: ios
       version-file: ios/project.yml
       bundle-id: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.puzzall' }}
@@ -143,4 +145,3 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-

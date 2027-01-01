@@ -1,0 +1,168 @@
+import PuzzleCore
+import SwiftUI
+
+/// The board on the left, the remote's tools on the right.
+struct TVPlayScreen: View {
+    @Binding var session: GameSession
+    let leave: () -> Void
+    let newPuzzle: () -> Void
+    @Environment(\.scenePhase) private var scenePhase
+    /// The number a press puts in a square.
+    @State private var armed = 1
+    /// An interrupted clock waits for Resume, with the board hidden.
+    @State private var paused = false
+    @State private var showRules = false
+
+    private var kind: PuzzleKind { session.puzzle.kind }
+
+    /// The shared rules speak of tapping and of a cross mode; here the remote presses squares.
+    private var rules: [String] {
+        switch kind {
+        case .nonogram, .queens:
+            Array(kind.rules.dropLast()) + [kind == .queens
+                ? "Press a square for a queen, again to cross it out, and once more to clear it. Crosses are only notes."
+                : "Press a square to fill it, again to cross it out, and once more to clear it. Crosses are only notes."]
+        default:
+            kind.rules
+        }
+    }
+
+    /// A running clock stops and hides the board until Resume.
+    private func pauseIfRunning() {
+        if !session.completed && ClockStart.isRunning(session) { paused = true }
+    }
+
+    private var ticking: Bool {
+        scenePhase == .active && !paused && !showRules && !session.completed && ClockStart.isRunning(session)
+    }
+
+    var body: some View {
+        HStack(spacing: 80) {
+            Group {
+                if paused {
+                    VStack(spacing: 30) {
+                        Text("Paused").font(.title2.bold())
+                        Button("Resume") { paused = false }
+                    }
+                } else {
+                    TVBoard(session: session, press: press)
+                }
+            }
+            .frame(width: 900, height: 900)
+            .focusSection()
+
+            VStack(spacing: 30) {
+                VStack(spacing: 8) {
+                    Text(kind.displayName).font(.title3.bold()).foregroundStyle(kind.color)
+                    Text(session.puzzle.difficulty.displayName).font(.callout).foregroundStyle(.secondary)
+                    Text(session.completed ? "Solved in \(timeText)" : timeText)
+                        .font(.title2.monospacedDigit())
+                        .foregroundStyle(session.completed ? Color.green : Color.white)
+                }
+                if kind.usesNumberPad { keypad }
+                if !session.completed {
+                    Button {
+                        var next = session
+                        _ = next.undo()
+                        session = next
+                    } label: {
+                        Label(session.nextUndoPenaltySeconds > 0 ? "Undo, adds \(session.nextUndoPenaltySeconds)s" : "Undo",
+                              systemImage: "arrow.uturn.backward")
+                    }
+                    .disabled(!session.canUndo || paused)
+                }
+                Button("How to play") {
+                    pauseIfRunning()
+                    showRules = true
+                }
+                Button("New puzzle") {
+                    // The question about replacing it must not cost time.
+                    pauseIfRunning()
+                    newPuzzle()
+                }
+                Button("All puzzles", action: leave)
+            }
+            .frame(width: 560)
+            .focusSection()
+        }
+        // The remote's Play/Pause steps to the next number without leaving the board.
+        .onPlayPauseCommand {
+            guard kind.usesNumberPad else { return }
+            let symbols = session.puzzle.symbols
+            if let index = symbols.firstIndex(of: armed) { armed = symbols[(index + 1) % symbols.count] }
+        }
+        .onExitCommand(perform: leave)
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { pauseIfRunning() }
+        }
+        .task(id: ticking) {
+            guard ticking else { return }
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                guard !Task.isCancelled, ticking else { return }
+                var next = session
+                next.elapsed += 1
+                session = next
+            }
+        }
+        .fullScreenCover(isPresented: $showRules) {
+            VStack(alignment: .leading, spacing: 30) {
+                Text("How to play \(kind.displayName)").font(.title2.bold())
+                ForEach(rules, id: \.self) { line in
+                    Text(line).font(.body).fixedSize(horizontal: false, vertical: true)
+                }
+                Button("Got it") { showRules = false }
+                    .frame(maxWidth: .infinity)
+            }
+            .frame(maxWidth: 1200)
+            .padding(80)
+        }
+    }
+
+    private var keypad: some View {
+        VStack(spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                ForEach(session.puzzle.symbols, id: \.self) { value in
+                    Button {
+                        armed = value
+                    } label: {
+                        // The label keeps the button's own colour, readable focused or not.
+                        Label("\(value)", systemImage: value == armed ? "checkmark" : "circle.fill")
+                            .labelStyle(TVDigitStyle(selected: value == armed))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .accessibilityValue(value == armed ? "Selected" : "")
+                }
+            }
+            Text("Play/Pause changes the number").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var timeText: String {
+        let total = Int(min(max(0, session.effectiveElapsed), 359_999))
+        return "\(total / 60):\(String(format: "%02d", total % 60))"
+    }
+
+    private func press(_ cell: Int) {
+        var next = session
+        if kind.usesNumberPad {
+            _ = next.set(cell, to: next.entries[cell] == armed ? nil : armed)
+        } else {
+            // A press marks, a second press crosses out, a third clears, as on iPhone.
+            _ = next.cycle(cell, order: [nil, 1, 0])
+        }
+        session = next
+    }
+}
+
+/// A digit with a tick under it when it is the one a press places.
+private struct TVDigitStyle: LabelStyle {
+    let selected: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(spacing: 2) {
+            configuration.title.font(.title3.bold().monospacedDigit())
+            configuration.icon.font(.caption2).opacity(selected ? 1 : 0)
+        }
+    }
+}
