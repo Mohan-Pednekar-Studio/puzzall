@@ -12,7 +12,8 @@ enum NumericPracticeFamily {
     FUTOSHIKI("futoshiki","PUZZALL-FUTOSHIKI/1","puzzall-futoshiki-practice-v1",320),
     SKYSCRAPERS("skyscrapers","PUZZALL-SKYSCRAPERS/1","puzzall-skyscrapers-practice-v1",320),
     DOTS("dots","PUZZALL-DOTS/1","puzzall-dots-practice-v1",320),
-    JIGSAW_SUDOKU("jigsawSudoku","PUZZALL-JIGSAW-SUDOKU/1","puzzall-jigsaw-sudoku-practice-v1",320);
+    JIGSAW_SUDOKU("jigsawSudoku","PUZZALL-JIGSAW-SUDOKU/1","puzzall-jigsaw-sudoku-practice-v1",320),
+    SUM_CAGES("sumCages","PUZZALL-SUM-CAGES/1","puzzall-sum-cages-practice-v1",320);
     final String wireName,recordHeader,fileName;
     final int maxBytes;
     NumericPracticeFamily(String wireName,String recordHeader,String fileName,int maxBytes) {
@@ -23,8 +24,9 @@ enum NumericPracticeFamily {
         return "beginner".equals(band)||"easy".equals(band)||(this==SUDOKU&&"medium".equals(band))||
             (this==KNIGHT&&("medium".equals(band)||"hard".equals(band)));
     }
-    boolean validCount(int count) { if(this==JIGSAW_SUDOKU)return count==36||count==49||count==64;if(this==DOTS)return count==16||count==25||count==36||count==49;if(this==SKYSCRAPERS)return count==16||count==36||count==49;if(this==FUTOSHIKI)return count==16||count==25||count==36||count==49;if(this==BINARY)return count==36||count==64||count==100||count==144;return this==SUDOKU?count==81:this==KNIGHT?count==25||count==36:this==LATIN?count==25||count==36||count==49||count==64:count==9||count==16||count==25; }
+    boolean validCount(int count) { if(this==SUM_CAGES)return count==36||count==81;if(this==JIGSAW_SUDOKU)return count==36||count==49||count==64;if(this==DOTS)return count==16||count==25||count==36||count==49;if(this==SKYSCRAPERS)return count==16||count==36||count==49;if(this==FUTOSHIKI)return count==16||count==25||count==36||count==49;if(this==BINARY)return count==36||count==64||count==100||count==144;return this==SUDOKU?count==81:this==KNIGHT?count==25||count==36:this==LATIN?count==25||count==36||count==49||count==64:count==9||count==16||count==25; }
     boolean validCount(String band,int count) {
+        if(this==SUM_CAGES)return "beginner".equals(band)?count==36:"easy".equals(band)&&validCount(count);
         if(this==JIGSAW_SUDOKU)return "beginner".equals(band)?count==36:"easy".equals(band)&&validCount(count);
         if(this==DOTS)return "beginner".equals(band)?count==16||count==25:"easy".equals(band)&&validCount(count);
         if(this==FUTOSHIKI)return "beginner".equals(band)?count==16||count==25:"easy".equals(band)&&(count==25||count==36||count==49);
@@ -42,6 +44,10 @@ enum NumericPracticeFamily {
             if(count==16)return 4;if(count==25)return 5;if(count==36)return 6;if(count==49)return 7;
             throw new IllegalArgumentException("Invalid adjacent-clue cardinality");
         }
+        if(this==SUM_CAGES){
+            if(count==36)return 6;if(count==81)return 9;
+            throw new IllegalArgumentException("Invalid Sum Cages cardinality");
+        }
         if(this==JIGSAW_SUDOKU){
             if(count==36)return 6;if(count==49)return 7;if(count==64)return 8;
             throw new IllegalArgumentException("Invalid Jigsaw Sudoku cardinality");
@@ -53,6 +59,6 @@ enum NumericPracticeFamily {
         return this==SUDOKU?9:count;
     }
     String displayName(Locale locale) {
-        return this==JIGSAW_SUDOKU?(locale!=null&&"JP".equalsIgnoreCase(locale.getCountry())?"Jigsaw Number Place":"Jigsaw Sudoku"):this==MAGIC?"Magic Square":this==SKYSCRAPERS?"Skyscrapers":this==DOTS?"Dots":this==FUTOSHIKI?"Futoshiki":this==BINARY?"Binary Puzzle":this==LATIN?"Latin Square":this==KNIGHT?"Knight\'s Tour":locale!=null&&"JP".equalsIgnoreCase(locale.getCountry())?"Number Place":"Sudoku";
+        return this==SUM_CAGES?"Sum Cages":this==JIGSAW_SUDOKU?(locale!=null&&"JP".equalsIgnoreCase(locale.getCountry())?"Jigsaw Number Place":"Jigsaw Sudoku"):this==MAGIC?"Magic Square":this==SKYSCRAPERS?"Skyscrapers":this==DOTS?"Dots":this==FUTOSHIKI?"Futoshiki":this==BINARY?"Binary Puzzle":this==LATIN?"Latin Square":this==KNIGHT?"Knight\'s Tour":locale!=null&&"JP".equalsIgnoreCase(locale.getCountry())?"Number Place":"Sudoku";
     }
 }

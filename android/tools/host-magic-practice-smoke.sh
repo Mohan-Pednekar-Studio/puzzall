@@ -14,18 +14,18 @@ case "$out/" in
   "$engine/"*|"$consumer/"*|"$json/"*|"$host/"*) echo "Choose separate scratch outside source and host trees" >&2; exit 2 ;;
 esac
 export GIT_OPTIONAL_LOCKS=0
-test "$(git -C "$engine" rev-parse HEAD)" = d2d2792fa0e4c61820390a479d3a051bee8abfc4
+test "$(git -C "$engine" rev-parse HEAD)" = bdd1b84343655e4f9fe45ad18ff8f589501743b7
 engine_status="$(git -C "$engine" -c core.fsmonitor=false status --porcelain --untracked-files=all)"
 test -z "$engine_status"
 out_entry="$(find "$out" -mindepth 1 -maxdepth 1 -print -quit)"
 test -z "$out_entry"
 # Bind actual reviewed engine and native boundary bytes, not a mutable tag.
-test "$(git -C "$engine" hash-object Sources/PuzzleMechanics/PracticeWireV2.swift)" = 0a1157b2f6ecc7fb4c048a861dcbbda6ee2f1d8e
+test "$(git -C "$engine" hash-object Sources/PuzzleMechanics/PracticeWireV2.swift)" = 501581c94a4cac7881eba24a71f8b232b5d0268f
 test "$(git -C "$engine" hash-object Sources/PuzzleMechanicsC/WireABI.swift)" = 62d1c37fb62a547dd9430abc884ff55dcdaa7872
 test "$(git -C "$engine" hash-object interop/jni/puzzle_mechanics_jni.c)" = 75f777d9c098d50a4d4c7bfe2c84d26d3294b0e7
 test "$(git -C "$engine" hash-object interop/jni/java/com/mohanpednekar/puzzlemechanics/PuzzleMechanicsNative.java)" = 04d863790e9aefaf2377a1869dd37dc6f12f35b2
-test "$(git -C "$engine" hash-object interop/practice_wire_smoke.c)" = 1875d7fed234ead3a8f7f9d535b78f2196866136
-test "$(git -C "$engine" hash-object interop/jni/test/com/mohanpednekar/puzzlemechanics/NativePracticeSmoke.java)" = 5775477b62798c31657d75ff7e3a2e97aaf61d9d
+test "$(git -C "$engine" hash-object interop/practice_wire_smoke.c)" = 89c53f33cb73ecdcef1aeb9863adf2383383c4b6
+test "$(git -C "$engine" hash-object interop/jni/test/com/mohanpednekar/puzzlemechanics/NativePracticeSmoke.java)" = e6a1b74c5dfb1bdcd15a4609ca08a4b004e09d7d
 (
   cd "$json"
   sha256sum --strict -c <<'CHECKSUMS'
@@ -58,7 +58,7 @@ fi
   "$engine/interop/jni/java/com/mohanpednekar/puzzlemechanics/PuzzleMechanicsNative.java" \
   "$src/StrictJson.java" "$src/NumericPracticeFamily.java" "$src/NumericPracticeWire.java" "$src/NumericPracticeSession.java" \
   "$src/NumericPracticeRecord.java" "$src/NumericPracticeStore.java" "$src/NumericPracticeController.java" \
-  "$android/tools/MagicPracticeHostSmoke.java" "$android/tools/SudokuPracticeHostSmoke.java" "$android/tools/KnightPracticeHostSmoke.java" "$android/tools/LatinPracticeHostSmoke.java" "$android/tools/BinaryPracticeHostSmoke.java" "$android/tools/FutoshikiPracticeHostSmoke.java" "$android/tools/SkyscrapersPracticeHostSmoke.java" "$android/tools/DotsPracticeHostSmoke.java" "$android/tools/JigsawSudokuPracticeHostSmoke.java"
+  "$android/tools/MagicPracticeHostSmoke.java" "$android/tools/SudokuPracticeHostSmoke.java" "$android/tools/KnightPracticeHostSmoke.java" "$android/tools/LatinPracticeHostSmoke.java" "$android/tools/BinaryPracticeHostSmoke.java" "$android/tools/FutoshikiPracticeHostSmoke.java" "$android/tools/SkyscrapersPracticeHostSmoke.java" "$android/tools/DotsPracticeHostSmoke.java" "$android/tools/JigsawSudokuPracticeHostSmoke.java" "$android/tools/SumCagesPracticeHostSmoke.java"
 java "${java_opts[@]}" -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mohanpednekar.puzzall.MagicPracticeHostSmoke
 
 java "${java_opts[@]}" -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mohanpednekar.puzzall.SudokuPracticeHostSmoke
@@ -76,3 +76,5 @@ java "${java_opts[@]}" -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mo
 java "${java_opts[@]}" -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mohanpednekar.puzzall.DotsPracticeHostSmoke
 
 java "${java_opts[@]}" -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mohanpednekar.puzzall.JigsawSudokuPracticeHostSmoke
+
+java "${java_opts[@]}" -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mohanpednekar.puzzall.SumCagesPracticeHostSmoke

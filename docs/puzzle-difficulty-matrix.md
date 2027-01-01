@@ -57,6 +57,7 @@ The current qualification and methodology are documented in [logical difficulty 
 | Skyscrapers, 4×4/6×6/7×7 | ✓ | ✓ | — | — | — | — |
 | Dots, 4×4–7×7 | ✓ | ✓ | — | — | — | — |
 | Jigsaw Sudoku, 6×6–8×8 | ✓ | ✓ | — | — | — | — |
+| Sum Cages, 6×6/9×9 | ✓ | ✓ | — | — | — | — |
 
 This is the separate calibrated input-only PuzzleCore Android development
 boundary, not iOS/web seed or save parity. All other families/bands remain
