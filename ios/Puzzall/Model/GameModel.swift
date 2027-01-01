@@ -1254,7 +1254,18 @@ final class GameModel: SaveWriter {
 
     /// Solo games start the clock with the first move, whatever kind of move it is.
     private func startClockOnFirstMove(_ s: GameSession) {
-        if !clockRunning, countdown == nil, ClockStart.isRunning(s) { startClock() }
+        if !clockRunning, countdown == nil, ClockStart.isRunning(s) {
+            startClock()
+            // A real first timed solo move makes Continue available immediately.
+            // The OS can relaunch the app for a widget/reminder URL before the
+            // five-second timer save or scene-disappearance checkpoint runs.
+            if !isCanonical, isTimed, !clockStart.isCompetitive, s.leagueAttempt == nil, !s.completed, ownsSave {
+                var checkpoint = s
+                checkpoint.endBatch() // Persist a restorable board, never an open stroke.
+                store.save(checkpoint)
+                store.flush()
+            }
+        }
     }
 
     private func commit(_ s: GameSession) {
