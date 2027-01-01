@@ -16,6 +16,7 @@ final class PublicSoloStore {
     private(set) var busy = false
     private(set) var error: String?
     private(set) var gestureVersion = UUID()
+    private var pendingStart: UUID?
     var session: GameSession? { progress?.session }
     var solved: Int { progress?.solved ?? 0 }
 
@@ -48,19 +49,34 @@ final class PublicSoloStore {
         } catch { blocked = true; self.error = "Progress could not be saved. Reopen the app; previous progress was not replaced."; return false }
     }
     func start(kind: PuzzleKind, difficulty: Difficulty) async -> Bool {
-        guard !blocked, !busy, let previous = progress else { return false }
-        busy = true; error = nil
-        defer { busy = false }
+        guard !Task.isCancelled, !blocked, !busy, let previous = progress else { return false }
+        let token = UUID()
+        pendingStart = token; busy = true; error = nil
+        defer { if pendingStart == token { pendingStart = nil; busy = false } }
         let seed = UInt64.random(in: UInt64.min...UInt64.max)
         // Calibration can examine many candidates. Do not block UI while generating.
-        let next = await Task.detached(priority: .userInitiated) { () -> LocalSoloProgress? in
+        let worker = Task.detached(priority: .userInitiated) { () -> LocalSoloProgress? in
+            guard !Task.isCancelled else { return nil }
             var candidate = previous
-            do { try candidate.start(kind: kind, difficulty: difficulty, seed: seed); return candidate }
-            catch { return nil }
-        }.value
-        guard !Task.isCancelled else { return false }
+            do {
+                try candidate.start(kind: kind, difficulty: difficulty, seed: seed)
+                return Task.isCancelled ? nil : candidate
+            } catch { return nil }
+        }
+        let next = await withTaskCancellationHandler {
+            await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
+        guard pendingStart == token, !Task.isCancelled else { return false }
         guard let next else { error = "No puzzle available at this level. Try again."; return false }
         return commit(next)
+    }
+    /// Invalidate an uncommitted generation; a late result cannot overwrite a
+    /// restored or subsequently selected board. The detached CPU work may finish.
+    func cancelPendingStart() {
+        guard storageNamespace == Self.windowedNamespace else { return }
+        pendingStart = nil; busy = false; gestureVersion = UUID()
     }
     @discardableResult func perform(_ action: CanonicalBoardAction) -> Bool {
         guard !blocked, !busy, var next = progress else { return false }

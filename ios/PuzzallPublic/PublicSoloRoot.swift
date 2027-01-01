@@ -6,6 +6,11 @@ struct PublicSoloRoot: View {
     let store: PublicSoloStore
     let windowedPractice: Bool
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("puzzall.windowed.practice.seenRules.v1") private var seenRules = ""
+    @State private var presentedRules: PuzzleKind?
+    @State private var generationTask: Task<Void, Never>?
+    @State private var generationID: UUID?
     @State private var choosing: Bool
     @State private var kind: PuzzleKind = .sudoku
     @State private var query = ""
@@ -30,7 +35,7 @@ struct PublicSoloRoot: View {
         _level = State(initialValue: store.session?.puzzle.difficulty ?? .beginner)
     }
     private var levels: [Difficulty] { CalibratedPuzzleGenerator.availableDifficulties(for: kind) }
-    private var controlsLocked: Bool { store.blocked || store.busy || store.session?.completed != false }
+    private var controlsLocked: Bool { store.blocked || store.busy || store.session?.completed != false || (windowedPractice && scenePhase == .background) }
     var body: some View {
         GeometryReader { geometry in
             ScrollView {
@@ -43,8 +48,8 @@ struct PublicSoloRoot: View {
                     }
                     if let error = store.error { Text(error).font(.footnote).foregroundStyle(.orange).accessibilityIdentifier("public-solo-error") }
                     if choosing || store.session == nil { picker }
-                    else if let session = store.session { game(session, wide: geometry.size.width >= (windowedPractice ? 860 : 700) && !textSize.isAccessibilitySize) }
-                    Text(windowedPractice ? "Internal practice. Progress stays on this device; no rewards or rankings." : "Solo play. Progress stays on this device.")
+                    else if let session = store.session { game(session, wide: geometry.size.width >= (windowedPractice ? 860 : 700) && (!windowedPractice || geometry.size.width > geometry.size.height) && !textSize.isAccessibilitySize) }
+                    Text(windowedPractice ? "Untimed internal practice. Progress stays on this device; no rewards or rankings." : "Solo play. Progress stays on this device.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 14).padding(.vertical, 12)
@@ -57,6 +62,27 @@ struct PublicSoloRoot: View {
         }
         .background(LinearGradient(colors: [Theme.spaceTop, Theme.space], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
         .tint(Theme.difficultyTint)
+        .onAppear { if windowedPractice { presentFirstRulesIfNeeded() } }
+        .onChange(of: choosing) { _, _ in if windowedPractice { presentFirstRulesIfNeeded() } }
+        .onChange(of: scenePhase) { _, phase in
+            guard windowedPractice else { return }
+            if phase == .background { suspendPractice() }
+            if phase == .active { presentFirstRulesIfNeeded() }
+        }
+        .onDisappear { if windowedPractice { suspendPractice() } }
+        .sheet(item: $presentedRules) { puzzle in
+            VStack(alignment: .leading, spacing: 16) {
+                Text("How to play · \(puzzle.displayName)").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                ScrollView { ruleContent(puzzle) }
+                Button("Done") {
+                    var seen = Set(seenRules.split(separator: "|").map(String.init))
+                    seen.insert(puzzle.rawValue)
+                    seenRules = seen.sorted().joined(separator: "|")
+                    presentedRules = nil
+                }.buttonStyle(.borderedProminent).accessibilityIdentifier("windowed-rules-done")
+            }.padding(24).frame(minWidth: 320, idealWidth: 440, minHeight: 260, idealHeight: 380)
+            .interactiveDismissDisabled()
+        }
         .confirmationDialog("Replace the current unfinished puzzle?", isPresented: $replacement, titleVisibility: .visible) {
             Button("Replace puzzle", role: .destructive) { begin() }
         }
@@ -131,32 +157,70 @@ struct PublicSoloRoot: View {
             }
             if store.busy { ProgressView("Preparing puzzle…") }
             if store.session != nil { Button("Return to puzzle") { choosing = false; query = ""; clearTools() }.disabled(store.busy) }
-            if search.isEmpty { rules(kind) }
+            if search.isEmpty && !windowedPractice { rules(kind) }
         }
         .onChange(of: kind) { _, _ in if !levels.contains(level) { level = levels.first ?? .beginner } }
         .frame(maxWidth: 460).padding(14).background(Theme.panel, in: RoundedRectangle(cornerRadius: 18))
     }
     private func begin() {
         let requestedKind = kind, requestedLevel = level
-        Task { if await store.start(kind: requestedKind, difficulty: requestedLevel) { clearTools(); choosing = false } }
+        guard windowedPractice else {
+            Task { if await store.start(kind: requestedKind, difficulty: requestedLevel) { clearTools(); choosing = false } }
+            return
+        }
+        guard generationID == nil else { return }
+        let id = UUID()
+        generationID = id
+        generationTask = Task {
+            let started = await store.start(kind: requestedKind, difficulty: requestedLevel)
+            guard generationID == id, !Task.isCancelled else { return }
+            generationID = nil; generationTask = nil
+            if started {
+                clearTools(); choosing = false
+                presentFirstRulesIfNeeded()
+            }
+        }
+    }
+    private func suspendPractice() {
+        generationTask?.cancel()
+        generationTask = nil; generationID = nil
+        store.cancelPendingStart()
+        replacement = false; restarting = false
+        clearTools()
+    }
+    private func presentFirstRulesIfNeeded() {
+        guard !choosing, scenePhase != .background, presentedRules == nil,
+              let puzzle = store.session?.puzzle.kind,
+              !seenRules.split(separator: "|").contains(Substring(puzzle.rawValue)) else { return }
+        presentedRules = puzzle
+    }
+    private func ruleContent(_ puzzle: PuzzleKind) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(puzzle.rules, id: \.self) { rule in Text(rule).font(.footnote).frame(maxWidth: .infinity, alignment: .leading) }
+            if let credit = puzzle.credit { Text(credit).font(.caption).foregroundStyle(.secondary) }
+        }
     }
     private func rules(_ puzzle: PuzzleKind) -> some View {
         DisclosureGroup("How to play") {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(puzzle.rules, id: \.self) { rule in Text(rule).font(.footnote).frame(maxWidth: .infinity, alignment: .leading) }
-                if let credit = puzzle.credit { Text(credit).font(.caption).foregroundStyle(.secondary) }
-            }
+            ruleContent(puzzle)
         }
     }
     private func game(_ session: GameSession, wide: Bool) -> some View {
         VStack(spacing: 8) {
-            let titleLayout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+            let stackedTitle = textSize.isAccessibilitySize || (windowedPractice && !wide)
+            let titleLayout = stackedTitle ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
             titleLayout {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(session.puzzle.kind.displayName).font(.headline)
                     Text(session.puzzle.difficulty.displayName).font(.caption).foregroundStyle(.secondary)
                 }
-                if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
+                if windowedPractice {
+                    Button("How to play") { presentedRules = session.puzzle.kind }
+                        .buttonStyle(.bordered).accessibilityIdentifier("windowed-rules")
+                    Button("Restart") { restarting = true }
+                        .buttonStyle(.bordered).disabled(controlsLocked).accessibilityIdentifier("windowed-restart")
+                }
+                if !stackedTitle { Spacer(minLength: 0) }
                 Button("Choose puzzle") { choosing = true; clearTools() }.buttonStyle(.bordered).disabled(store.busy)
             }
             if session.completed { Text("Puzzle solved!").font(.title3.weight(.bold)).foregroundStyle(Theme.lineDone).accessibilityIdentifier("public-solo-complete") }
@@ -206,9 +270,9 @@ struct PublicSoloRoot: View {
                     Button(notes ? "Notes on" : "Notes") { notes.toggle() }.accessibilityAddTraits(notes ? .isSelected : []).disabled(controlsLocked)
                 }
                 if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
-                Button("Restart") { restarting = true }.disabled(controlsLocked)
+                if !windowedPractice { Button("Restart") { restarting = true }.disabled(controlsLocked) }
             }.buttonStyle(.bordered)
-            rules(session.puzzle.kind)
+            if !windowedPractice { rules(session.puzzle.kind) }
         }
     }
     private func displayedPieces(_ pieces: [[GridPoint]]) -> [[GridPoint]] {

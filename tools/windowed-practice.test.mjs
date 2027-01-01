@@ -76,3 +76,32 @@ test('Mac size-specific icon, genuine layered Vision artwork and exact shared br
     }
     assert.deepEqual(readFileSync(url('ios/PuzzallWindowedAssets.xcassets/BrandWordmarkRoman.imageset/Roman.png')),readFileSync(url('ios/Puzzall/Resources/Assets.xcassets/BrandWordmarkRoman.imageset/Roman.png')));
 });
+
+
+test('windowed rules and restart are title controls; first meeting uses isolated family history', () => {
+    const root = read('ios/PuzzallPublic/PublicSoloRoot.swift');
+    const title = root.split('private func game(')[1].split('private func board(')[0];
+    assert.match(title, /if windowedPractice \{[\s\S]*Button\("How to play"\)[\s\S]*Button\("Restart"\)/);
+    assert.match(root, /puzzall\.windowed\.practice\.seenRules\.v1/);
+    assert.match(root, /!seenRules\.split\(separator: "\|"\)\.contains\(Substring\(puzzle\.rawValue\)\)/);
+    assert.match(root, /seen\.insert\(puzzle\.rawValue\)/);
+    assert.match(root, /onAppear \{ if windowedPractice \{ presentFirstRulesIfNeeded\(\)/);
+    assert.match(root, /if started \{[\s\S]*presentFirstRulesIfNeeded\(\)/);
+    assert.match(root, /confirm.*Restart this puzzle[\s\S]*Button\("Restart puzzle", role: \.destructive\)/i);
+    assert.match(root, /!windowedPractice \{ Button\("Restart"\)/);
+    assert.match(root, /geometry\.size\.width > geometry\.size\.height/);
+    assert.match(root, /Untimed internal practice/);
+});
+
+test('background and disappearance invalidate only the windowed pending generation and transient tools', () => {
+    const root = read('ios/PuzzallPublic/PublicSoloRoot.swift');
+    const store = read('ios/PuzzallPublic/PublicSoloStore.swift');
+    assert.match(root, /if phase == \.background \{ suspendPractice\(\) \}/);
+    assert.match(root, /onDisappear \{ if windowedPractice \{ suspendPractice\(\) \}/);
+    assert.match(root, /generationTask\?\.cancel\(\)[\s\S]*generationID = nil[\s\S]*store\.cancelPendingStart\(\)[\s\S]*clearTools\(\)/);
+    assert.match(root, /guard generationID == id, !Task\.isCancelled else \{ return \}/);
+    assert.match(store, /withTaskCancellationHandler[\s\S]*worker\.cancel\(\)/);
+    assert.match(store, /guard pendingStart == token, !Task\.isCancelled else \{ return false \}/);
+    assert.match(store, /defer \{ if pendingStart == token \{ pendingStart = nil; busy = false \} \}/);
+    assert.match(store, /guard storageNamespace == Self\.windowedNamespace else \{ return \}[\s\S]*pendingStart = nil; busy = false/);
+});
