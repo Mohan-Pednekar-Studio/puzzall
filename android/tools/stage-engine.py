@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 
-PIN = "040781d4902eef12d3d9a5cac717b7297e383cc1"
+PIN = "f40bc07e0b72b01f1f774cd8d1652042e2a1f792"
 SDK = "swift-6.4.4-RELEASE_android.artifactbundle"
 
 def run(*args):

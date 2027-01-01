@@ -9,7 +9,8 @@ enum NumericPracticeFamily {
     KNIGHT("knightsTour","PUZZALL-KNIGHT/1","puzzall-knight-practice-v1",320),
     LATIN("latinSquare","PUZZALL-LATIN/1","puzzall-latin-practice-v1",320),
     BINARY("binaryPuzzle","PUZZALL-BINARY/1","puzzall-binary-practice-v1",512),
-    FUTOSHIKI("futoshiki","PUZZALL-FUTOSHIKI/1","puzzall-futoshiki-practice-v1",320);
+    FUTOSHIKI("futoshiki","PUZZALL-FUTOSHIKI/1","puzzall-futoshiki-practice-v1",320),
+    SKYSCRAPERS("skyscrapers","PUZZALL-SKYSCRAPERS/1","puzzall-skyscrapers-practice-v1",320);
     final String wireName,recordHeader,fileName;
     final int maxBytes;
     NumericPracticeFamily(String wireName,String recordHeader,String fileName,int maxBytes) {
@@ -20,7 +21,7 @@ enum NumericPracticeFamily {
         return "beginner".equals(band)||"easy".equals(band)||(this==SUDOKU&&"medium".equals(band))||
             (this==KNIGHT&&("medium".equals(band)||"hard".equals(band)));
     }
-    boolean validCount(int count) { if(this==FUTOSHIKI)return count==16||count==25||count==36||count==49;if(this==BINARY)return count==36||count==64||count==100||count==144;return this==SUDOKU?count==81:this==KNIGHT?count==25||count==36:this==LATIN?count==25||count==36||count==49||count==64:count==9||count==16||count==25; }
+    boolean validCount(int count) { if(this==SKYSCRAPERS)return count==16||count==36||count==49;if(this==FUTOSHIKI)return count==16||count==25||count==36||count==49;if(this==BINARY)return count==36||count==64||count==100||count==144;return this==SUDOKU?count==81:this==KNIGHT?count==25||count==36:this==LATIN?count==25||count==36||count==49||count==64:count==9||count==16||count==25; }
     boolean validCount(String band,int count) {
         if(this==FUTOSHIKI)return "beginner".equals(band)?count==16||count==25:"easy".equals(band)&&(count==25||count==36||count==49);
         if(this!=BINARY)return validCount(count);
@@ -29,6 +30,10 @@ enum NumericPracticeFamily {
     int minSymbol(){return this==BINARY?0:1;}
     int maxSymbol(int count) {
         if(this==BINARY){if(!validCount(count))throw new IllegalArgumentException("Invalid Binary Puzzle cardinality");return 1;}
+        if(this==SKYSCRAPERS){
+            if(count==16)return 4;if(count==36)return 6;if(count==49)return 7;
+            throw new IllegalArgumentException("Invalid Skyscrapers cardinality");
+        }
         if(this==FUTOSHIKI){
             if(count==16)return 4;if(count==25)return 5;if(count==36)return 6;if(count==49)return 7;
             throw new IllegalArgumentException("Invalid Futoshiki cardinality");
@@ -40,6 +45,6 @@ enum NumericPracticeFamily {
         return this==SUDOKU?9:count;
     }
     String displayName(Locale locale) {
-        return this==MAGIC?"Magic Square":this==FUTOSHIKI?"Futoshiki":this==BINARY?"Binary Puzzle":this==LATIN?"Latin Square":this==KNIGHT?"Knight\'s Tour":locale!=null&&"JP".equalsIgnoreCase(locale.getCountry())?"Number Place":"Sudoku";
+        return this==MAGIC?"Magic Square":this==SKYSCRAPERS?"Skyscrapers":this==FUTOSHIKI?"Futoshiki":this==BINARY?"Binary Puzzle":this==LATIN?"Latin Square":this==KNIGHT?"Knight\'s Tour":locale!=null&&"JP".equalsIgnoreCase(locale.getCountry())?"Number Place":"Sudoku";
     }
 }

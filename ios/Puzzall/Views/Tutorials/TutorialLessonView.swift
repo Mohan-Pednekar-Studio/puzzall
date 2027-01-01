@@ -75,7 +75,8 @@ struct TutorialLessonView: View {
         .interactiveDismissDisabled(pending)
         .task { await prepare() }
         .onChange(of: store.saveGeneration) { _, _ in dismiss() }
-        .accessibilityIdentifier("tutorial-lesson")
+        // Do not attach a container identifier to this view: SwiftUI can
+        // propagate it to the close button and visible Photon readout.
     }
 
     private var header: some View {
@@ -97,6 +98,7 @@ struct TutorialLessonView: View {
                 .font(.subheadline.weight(.semibold).monospacedDigit())
                 .foregroundStyle(.cyan)
                 .padding(10).background(.cyan.opacity(0.15), in: Capsule())
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(lesson?.freePhotons ?? 2) free tutorial Photons; your wallet is unchanged")
                 .accessibilityIdentifier("tutorial-practice-photons")
         }
@@ -141,7 +143,7 @@ struct TutorialLessonView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .cosmicCard(kind.color, radius: 16)
-        .accessibilityIdentifier("tutorial-instruction")
+        // Keep the individual instruction and hint accessibility elements.
     }
 
     private var controlInstruction: String {
@@ -207,7 +209,8 @@ struct TutorialLessonView: View {
                         apply(action)
                     })
         .allowsHitTesting(!lesson.isComplete)
-        .accessibilityIdentifier("tutorial-board")
+        // PuzzleBoard owns the per-cell accessibility identifiers; a parent
+        // identifier can replace them in the native accessibility tree.
     }
 
     private func controls(_ lesson: TutorialPractice) -> some View {
@@ -251,6 +254,8 @@ struct TutorialLessonView: View {
                 Label(result, systemImage: claimed ? "sparkles" : "checkmark.circle")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(claimed ? .cyan : .white)
                     .multilineTextAlignment(.center)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(result)
                     .accessibilityIdentifier("tutorial-result")
                 Button("Done") { dismiss() }.buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("tutorial-done")
