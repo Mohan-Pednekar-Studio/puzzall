@@ -151,3 +151,10 @@ test('Futoshiki is genuine directed adjacent clues with visible and spoken geome
  assert.match(main,/values\[side\]==0\?"":Integer\.toString\(values\[side\]\)/);
  assert.match(main,/session\.board\.sightlineRelations\(i\)/);
  });
+
+ test('family picker leaves every other family reachable once loading finishes',()=>{
+ const main=read(src+'MainActivity.java');
+ for(const [control,family] of [['magic','MAGIC'],['sudoku','SUDOKU'],['knight','KNIGHT'],['latin','LATIN'],['binary','BINARY'],['futoshiki','FUTOSHIKI'],['skyscrapers','SKYSCRAPERS']]){
+   assert.ok(main.includes(control+'.setEnabled(!busy&&family!=NumericPracticeFamily.'+family+');'),control+' must only disable itself or a busy operation');
+ }
+ });

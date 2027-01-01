@@ -332,7 +332,7 @@ public final class MainActivity extends Activity {
         knight.setEnabled(!busy&&family!=NumericPracticeFamily.KNIGHT);knight.setSelected(family==NumericPracticeFamily.KNIGHT);
         latin.setEnabled(!busy&&family!=NumericPracticeFamily.LATIN);latin.setSelected(family==NumericPracticeFamily.LATIN);
         binary.setEnabled(!busy&&family!=NumericPracticeFamily.BINARY);binary.setSelected(family==NumericPracticeFamily.BINARY);
-        futoshiki.setEnabled(!busy&&family!=NumericPracticeFamily.FUTOSHIKI&&family!=NumericPracticeFamily.SKYSCRAPERS);futoshiki.setSelected(family==NumericPracticeFamily.FUTOSHIKI);
+        futoshiki.setEnabled(!busy&&family!=NumericPracticeFamily.FUTOSHIKI);futoshiki.setSelected(family==NumericPracticeFamily.FUTOSHIKI);
         skyscrapers.setEnabled(!busy&&family!=NumericPracticeFamily.SKYSCRAPERS);skyscrapers.setSelected(family==NumericPracticeFamily.SKYSCRAPERS);
         skyscrapers.setContentDescription(name(NumericPracticeFamily.SKYSCRAPERS)+(family==NumericPracticeFamily.SKYSCRAPERS?", selected":""));
         futoshiki.setContentDescription(name(NumericPracticeFamily.FUTOSHIKI)+(family==NumericPracticeFamily.FUTOSHIKI?", selected":""));
