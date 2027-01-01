@@ -7,9 +7,14 @@ enum TVCatalogue {
     static let kinds: [PuzzleKind] = PuzzleKind.releasedKindsV1.filter {
         switch $0 {
         case .sudoku, .latinSquare, .magicSquare, .knightsTour, .nonogram,
-             .queens, .takuzu, .lightUp, .loneNumbers: true
+             .queens, .takuzu, .lightUp, .loneNumbers, .futoshiki, .skyscrapers, .kropki,
+             .jigsawSudoku, .sumCages, .cageMath: true
         default: false
         }
+    }
+
+    static func usesSharedNumberBoard(_ kind: PuzzleKind) -> Bool {
+        [.futoshiki,.skyscrapers,.kropki,.jigsawSudoku,.sumCages,.cageMath].contains(kind)
     }
 
     static func levels(for kind: PuzzleKind) -> [Difficulty] {

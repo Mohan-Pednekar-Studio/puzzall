@@ -156,7 +156,7 @@ struct TVBoard: View {
 }
 
 /// A focused square gets a bright frame and lifts a little, without pushing its neighbours.
-private struct TVCellStyle: ButtonStyle {
+struct TVCellStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         Cell(configuration: configuration)
     }

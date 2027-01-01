@@ -88,3 +88,11 @@ Puzzall consumers. This table describes implemented source renderer routes
 (31 family-band pairs), not a physical Apple TV or signed build result.
 Other released families remain pending suitable remote controls. Prior
 validated legacy local TV boards may resume without changing their seeds.
+
+Apple TV now has source-backed renderer coverage for the six further numeric
+families by compiling the same NumberGridBoard that iPhone, iPad, Mac and
+Vision use. The tvOS branch uses real focusable buttons rather than a touch
+gesture; shared clues, region borders, cage labels and accessibility geometry
+are reused. This expands TV's source catalog to 15/55 qualified pairs.
+Actual Xcode tvOS compilation, signing and remote/device interaction remain
+separate checks. No new competitive or paid eligibility.

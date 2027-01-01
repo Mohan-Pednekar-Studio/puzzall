@@ -73,10 +73,7 @@ struct NumberGridBoard: View {
                         .fill(Theme.boardBackground)
                 }
                 ForEach(0..<(n * n), id: \.self) { i in
-                    cellView(i, size: cell)
-                        .frame(width: cell, height: cell)
-                        .hintGlow(hintCells.contains(i), cornerRadius: isBlockGrid ? 2 : cell * 0.18)
-                        .boardHover(cornerRadius: isBlockGrid ? 2 : cell * 0.18)
+                    interactiveCell(i, size: cell)
                         .offset(x: inset + CGFloat(i % n) * (cell + gap), y: inset + CGFloat(i / n) * (cell + gap))
                 }
                 if puzzle.kind == .kropki {
@@ -102,6 +99,7 @@ struct NumberGridBoard: View {
             }
             .frame(width: side, height: side, alignment: .topLeading)
             .contentShape(Rectangle())
+            #if !os(tvOS)
             .gesture(
                 SpatialTapGesture().onEnded { value in
                     // Taps on the totals or clues around the grid select nothing.
@@ -112,9 +110,30 @@ struct NumberGridBoard: View {
                     onTap(row * n + col)
                 }
             )
+            #endif
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .aspectRatio(1, contentMode: .fit)
+    }
+
+    /// One actual visual board on touch, window and TV. The TV remote
+    /// focuses native buttons; touch platforms retain the existing spatial tap.
+    @ViewBuilder
+    private func interactiveCell(_ i: Int, size: CGFloat) -> some View {
+        #if os(tvOS)
+        Button { onTap(i) } label: {
+            cellView(i, size:size)
+                .frame(width:size,height:size)
+        }
+        .buttonStyle(TVCellStyle())
+        .accessibilityLabel(NumberGridAccessibility.label(for:i,in:session,conflicts:conflicts))
+        .accessibilityIdentifier("number-grid-cell-\(i)")
+        #else
+        cellView(i, size:size)
+            .frame(width:size,height:size)
+            .hintGlow(hintCells.contains(i), cornerRadius:isBlockGrid ? 2 : size * 0.18)
+            .boardHover(cornerRadius:isBlockGrid ? 2 : size * 0.18)
+        #endif
     }
 
     // MARK: Dots (Kropki)
@@ -286,6 +305,7 @@ struct NumberGridBoard: View {
         }
         .animation(.spring(response: 0.25, dampingFraction: 0.7), value: session.entries[i])
         // An empty cell of a block grid draws nothing; VoiceOver still needs its whole square.
+        #if !os(tvOS)
         .contentShape(.accessibility, Rectangle())
         .accessibilityElement()
         .accessibilityLabel(NumberGridAccessibility.label(for: i, in: session, conflicts: conflicts))
@@ -293,6 +313,7 @@ struct NumberGridBoard: View {
         .accessibilityAddTraits(given ? [] : .isButton)
         .accessibilityAddTraits(i == selected ? .isSelected : [])
         .accessibilityAction { onTap(i) }
+        #endif
     }
 
     private func inequalitySign(_ q: Inequality, cell: CGFloat, gap: CGFloat) -> some View {

@@ -308,6 +308,9 @@ targets:
     platform: tvOS
     sources:
       - path: PuzzallTV
+      - path: Puzzall/Views/Boards/NumberGridBoard.swift
+      - path: Puzzall/Theme/Theme.swift
+      - path: Puzzall/Theme/Skies.swift
       - path: Shared/PuzzleProgressGlyph.swift
     dependencies:
       - package: PuzzallKit
