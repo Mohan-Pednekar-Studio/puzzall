@@ -4,19 +4,19 @@ This independent Android development subset is not the public Puzzall app
 or its 23-family catalogue. The visible family picker opens Magic Square
 (Lunar/Beginner and Solar/Easy) and classic 9×9 Sudoku (Lunar/Beginner,
 Solar/Easy and Stellar/Medium) and Knight’s Tour (Lunar/Beginner,
-Solar/Easy, Stellar/Medium and Galactic/Hard) and Latin Square (Lunar/Beginner and Solar/Easy) and Binary Puzzle (Lunar/Beginner and Stellar/Medium) and Futoshiki (Lunar/Beginner and Solar/Easy) and Skyscrapers (Lunar/Beginner and Solar/Easy) and Dots, Jigsaw Sudoku and Sum Cages (all Lunar/Beginner and Solar/Easy). These twenty-three family/band routes use actual
+Solar/Easy, Stellar/Medium and Galactic/Hard) and Latin Square (Lunar/Beginner and Solar/Easy) and Binary Puzzle (Lunar/Beginner and Stellar/Medium) and Futoshiki (Lunar/Beginner and Solar/Easy) and Skyscrapers (Lunar/Beginner and Solar/Easy) and Dots, Jigsaw Sudoku and Sum Cages (all Lunar/Beginner and Solar/Easy). Cage Math adds Lunar/Beginner and Solar/Easy. These twenty-five family/band routes use actual
 calibrated neutral input-only V2 practice, not progression unlocks. Existing
 clearance applies, including Number Place on devices set to Japan. The current Puzzall native
 and web catalogue, identities, public release profile, and saves are
 unchanged. No accounts, syncing, advertising, commerce, rewards, timers,
 competitive actions or provider credentials exist here. No notes or full
-profile parity are claimed. No legacy answer-bearing API, Expert Knight’s Tour, jigsaw Sudoku, tiny Watch Sudoku or
+profile parity are claimed. No legacy answer-bearing API, Expert Knight’s Tour, image-piece jigsaw, tiny Watch Sudoku or
 unqualified fourth/fifth Sudoku band is admitted.
 
 The app-owned namespace and application ID are `com.mohanpednekar.puzzall`,
 consistent with the current owner prefix; not a Play Store registration.
 Branding is English Puzzall and a dark native practice surface. The board
-uses actual engine geometry (3×3–5×5 Magic, 9×9 Sudoku, 5×5–6×6 Knight, 5×5–8×8 Latin, 6×6–12×12 Binary, 4×4–7×7 Futoshiki, 4×4/6×6/7×7 Skyscrapers, 4×4–7×7 Dots, 6×6–8×8 Jigsaw Sudoku, 6×6/9×9 Sum Cages), 52dp-wide/56dp-high touch cells on
+uses actual engine geometry (3×3–5×5 Magic, 9×9 Sudoku, 5×5–6×6 Knight, 5×5–8×8 Latin, 6×6–12×12 Binary, 4×4–7×7 Futoshiki, 4×4/6×6/7×7 Skyscrapers, 4×4–7×7 Dots, 6×6–8×8 Jigsaw Sudoku, 6×6/9×9 Sum Cages, 4×4–6×6 Cage Math), 52dp-wide/56dp-high touch cells on
 a horizontally scrollable surface with four-column Magic or three-column
 nine-digit Sudoku keypad. Knight’s Tour has the real 25/36-number keypad,
 marks already placed numbers as Used (visually and spoken), and uses the
@@ -40,10 +40,10 @@ No new vocabulary, native API call, permission or shared preference copy.
 ## Reviewed native engine inputs
 
 The Android consumer independently pins public neutral PuzzleCore
-`bdd1b84343655e4f9fe45ad18ff8f589501743b7`. It calls only
-`PuzzleMechanicsNative.handlePracticeV2(byte[])` for numeric recipe 2 (Magic Square, Sudoku, Knight’s Tour, Latin Square, Binary Puzzle, Futoshiki, Skyscrapers, Dots, Jigsaw Sudoku and Sum Cages),
+`7735be61726ae421d4f4bdef89db268c35e91584`. It calls
+`PuzzleMechanicsNative.handlePracticeV2(byte[])` for numeric recipe 2 (Magic Square, Sudoku, Knight’s Tour, Latin Square, Binary Puzzle, Futoshiki, Skyscrapers, Dots, Jigsaw Sudoku, Sum Cages and Cage Math),
 using bounded typed canonical identity, accepted unsigned seed and actual
-entry vector. Sudoku includes only nine symbols and the actual 81-cell
+entry vector, plus the separate `handlePracticeCheckV1(byte[])` for confirmed Cage Math Check as described below. Sudoku includes only nine symbols and the actual 81-cell
 classic region map, with no target. Knight’s Tour carries the complete
 actual symbol set, no target or region metadata, and no solver output. Latin Square carries 1...size symbols and no target or region metadata. Binary Puzzle carries exactly [0,1] symbols and no target or region metadata. Futoshiki carries 1...size symbols and only its actual directed adjacent inequality clues; no target or region metadata. Skyscrapers carries only 1...size symbols and the actual paired row/column sightline clues; no target, region, or inequality metadata. Dots uses the existing two calibrated bands (Beginner 4×4/5×5; Easy 4×4 through 7×7) and the actual edge layout, with no target, region, inequality or sightline metadata. Jigsaw Sudoku exposes the existing region layout, not an image-piece jigsaw, Beginner 6×6 and Easy 6×6–8×8; its regions must be connected with exactly size cells each. Sum Cages carries 6×6 or 9×9 engine box IDs and connected, non-overlapping public cages with distinct feasible totals, always addition. Strict bounded JSON rejects duplicate/unknown/trailing fields,
 including answer-bearing fields. Matching replay and authoritative
@@ -189,3 +189,16 @@ Dots host witnesses use Beginner roots 1, 3, 23 and Easy roots 1, 10, 23, 66; al
 Jigsaw Sudoku host witnesses use Beginner roots 1 and 3 and Easy roots 1, 3, 9, 37: actual 6×6–8×8 irregular geometry, advanced accepted seed, connected-region rejection, region-only conflict, visible-rule solve, storage replay, and eight earlier records. Host proof only.
 
 Sum Cages host witnesses use Beginner roots 1 and 3 and Easy roots 1, 3, 25: actual 6×6 or 9×9 box/cage geometry, advanced accepted seed, wrong-operation rejection, real sum conflict, visible-rule solve, storage replay and nine earlier records. Host proof only.
+
+
+### Cage Math practice
+Cage Math uses the neutral engine's calibrated Beginner and Easy boards (4×4,
+5×5, 6×6), with real arithmetic cages and row/column uniqueness. The title
+offers repeatable How to play and confirmed Restart; tools follow the board.
+The separate practice Check V1 endpoint previews only a count of wrong player
+entries. Check and Keep do not write a record or charge time in untimed local
+practice. Remove requires explicit confirmation and the same accepted replay
+tuple and exact current record bytes, preserves givens and correct entries, and
+is one undoable edit batch. Other families and existing record formats are
+unchanged. The Android source pins the protected neutral Check engine. Actual Android APK
+packaging and device testing remain independent validation, not implied by host proof.

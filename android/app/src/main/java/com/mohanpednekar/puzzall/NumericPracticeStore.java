@@ -56,6 +56,19 @@ final class NumericPracticeStore {
         }
     }
 
+    /** Preview only, using the exact observed durable bytes. No write or spent observation. */
+    String checkIdentity(Observation expected)throws Exception {
+        synchronized(PROCESS_LOCK){
+            if(expected==null||expected.owner!=this||expected.spent||expected.status!=Status.RESTORED||
+                wire.family!=NumericPracticeFamily.CAGE_MATH||!Arrays.equals(expected.bytes,readBounded()))
+                throw new IOException("Stale local Check observation");
+            byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(expected.bytes);
+            StringBuilder identity=new StringBuilder(64);
+            for(byte b:hash){identity.append(Character.forDigit((b&255)>>>4,16));identity.append(Character.forDigit(b&15,16));}
+            return identity.toString();
+        }
+    }
+
     Observation commitProgress(Observation expected, NumericPracticeSession candidate) throws Exception {
         return commit(expected,candidate,Status.RESTORED,false);
     }

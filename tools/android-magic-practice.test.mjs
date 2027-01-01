@@ -9,7 +9,7 @@ test('Puzzall Android has a separate simple launcher and no providers or permiss
   assert.equal((manifest.match(/<activity /g)||[]).length,1);
   assert.doesNotMatch(manifest,/uses-permission|<provider|<service|<receiver|pancha/i);
   assert.match(gradle,/applicationId = "com.mohanpednekar.puzzall"/);
-  assert.match(gradle,/enginePin = "bdd1b84343655e4f9fe45ad18ff8f589501743b7"/);
+  assert.match(gradle,/enginePin = "7735be61726ae421d4f4bdef89db268c35e91584"/);
   assert.match(gradle,/preBuild.*dependsOn\(verifyPuzzleCore\)/);
 });
 test('only actual shared input-only numeric mechanics and independent local records are admitted',()=>{
@@ -80,8 +80,8 @@ test('Latin Square uses only the existing two calibrated bands and true 5–8 ro
  assert.match(wire,/if\(latin\)for\(int i=0;i<max;i\+\+\)if\(symbols\[i\]!=i\+1\)/);
  assert.match(record,/family\.maxSymbol\(entries\.length\)/);
  assert.match(main,/button\(name\(NumericPracticeFamily\.LATIN\),\(\)->open\(NumericPracticeFamily\.LATIN\)\)/);
- assert.match(main,/setScrollbarFadingEnabled\(family!=NumericPracticeFamily\.LATIN&&family!=NumericPracticeFamily\.BINARY&&family!=NumericPracticeFamily\.FUTOSHIKI&&family!=NumericPracticeFamily\.SKYSCRAPERS&&family!=NumericPracticeFamily\.DOTS&&family!=NumericPracticeFamily\.JIGSAW_SUDOKU&&family!=NumericPracticeFamily\.SUM_CAGES\)/);
- assert.match(main,/boardHint\.setVisibility\(hasBoard&&\(family==NumericPracticeFamily\.LATIN\|\|family==NumericPracticeFamily\.BINARY\|\|family==NumericPracticeFamily\.FUTOSHIKI\|\|family==NumericPracticeFamily\.SKYSCRAPERS\|\|family==NumericPracticeFamily\.DOTS\|\|family==NumericPracticeFamily\.JIGSAW_SUDOKU\|\|family==NumericPracticeFamily\.SUM_CAGES\)\?View\.VISIBLE:View\.GONE\)/);
+ assert.match(main,/setScrollbarFadingEnabled\(family!=NumericPracticeFamily\.LATIN&&family!=NumericPracticeFamily\.BINARY&&family!=NumericPracticeFamily\.FUTOSHIKI&&family!=NumericPracticeFamily\.SKYSCRAPERS&&family!=NumericPracticeFamily\.DOTS&&family!=NumericPracticeFamily\.JIGSAW_SUDOKU&&family!=NumericPracticeFamily\.SUM_CAGES&&family!=NumericPracticeFamily\.CAGE_MATH\)/);
+ assert.match(main,/boardHint\.setVisibility\(hasBoard&&\(family==NumericPracticeFamily\.LATIN\|\|family==NumericPracticeFamily\.BINARY\|\|family==NumericPracticeFamily\.FUTOSHIKI\|\|family==NumericPracticeFamily\.SKYSCRAPERS\|\|family==NumericPracticeFamily\.DOTS\|\|family==NumericPracticeFamily\.JIGSAW_SUDOKU\|\|family==NumericPracticeFamily\.SUM_CAGES\|\|family==NumericPracticeFamily\.CAGE_MATH\)\?View\.VISIBLE:View\.GONE\)/);
  assert.match(main,/keyCount=model\.symbols\(\)\.length/);
  assert.match(main,/p\.width=fixedWidth\?dp\(52\):0;p\.height=dp\(56\)/);
  assert.match(main,/Latin Square|Fill every row and column/);
@@ -189,10 +189,23 @@ test('Sum Cages has separate true box and sum-cage geometry and spoken clues',()
  const main=read(src+'MainActivity.java'),wire=read(src+'NumericPracticeWire.java'),family=read(src+'NumericPracticeFamily.java');
  assert.ok(family.includes('SUM_CAGES("sumCages","PUZZALL-SUM-CAGES/1","puzzall-sum-cages-practice-v1",320)'));
  assert.ok(family.includes('if(this==SUM_CAGES)return "beginner".equals(band)?count==36:"easy".equals(band)&&validCount(count)'));
- assert.ok(wire.includes('parseSumCages(b.getJSONArray("cages"),size)')&&wire.includes('Disconnected Sum Cages')&&wire.includes('Overlapping Sum Cages')&&wire.includes('Incomplete Sum Cages partition'));
+ assert.ok(wire.includes('parseCages(b.getJSONArray("cages"),size,false)')&&wire.includes('Disconnected Sum Cages')&&wire.includes('Overlapping Sum Cages')&&wire.includes('Incomplete Sum Cages partition'));
  assert.ok(wire.includes('!Arrays.equals(cages,other.cages)'));
  assert.ok(main.includes('button(name(NumericPracticeFamily.SUM_CAGES),()->open(NumericPracticeFamily.SUM_CAGES))'));
  assert.ok(main.includes('new SumCageCellDrawable(regions,cageAt,cages,boardSize,i,chosen'));
  assert.ok(main.includes('DashPathEffect')&&main.includes('if(!clue.isEmpty())canvas.drawText(clue'));
  assert.ok(main.includes('visible.session.board.cageRelations(i)')&&main.includes('session.board.cageRelations(i)'));
+});
+
+test('Cage Math presents independent arithmetic practice and explicit count-only Check',()=>{
+ const main=read(src+'MainActivity.java'), wire=read(src+'NumericPracticeCheckWire.java'), ctl=read(src+'NumericPracticeController.java'), store=read(src+'NumericPracticeStore.java');
+ assert.ok(main.includes('page.addView(familyTitle)')&&main.includes('page.addView(cageTitleActions)'));
+ assert.ok(main.includes('button("How to play",this::rules)')&&main.includes('button("Restart",this::confirmRestart)'));
+ assert.ok(main.includes('check=button("Check",this::previewCheck)')&&main.includes('playControls.addView(check)'));
+ assert.ok(main.includes('Cost: 0 seconds (untimed practice)')&&main.includes('dialog.setNegativeButton("Keep",null)'));
+ assert.ok(main.includes('dialog.setPositiveButton("Remove"')&&main.includes('captured.removeChecked(preview,true)'));
+ assert.ok(wire.includes('PuzzleMechanicsNative::handlePracticeCheckV1')&&wire.includes('result.length()!=2||!result.has("wrongCount")'));
+ assert.ok(wire.includes('preview.original!=current')&&wire.includes('removed!=preview.wrongCount'));
+ assert.ok(ctl.includes('committed!=report.expected')&&ctl.includes('new Edit(previous,sanitized)'));
+ assert.ok(store.includes('checkIdentity(Observation expected)')&&store.includes('SHA-256'));
 });
