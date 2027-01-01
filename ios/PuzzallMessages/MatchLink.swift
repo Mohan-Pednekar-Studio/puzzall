@@ -1,5 +1,5 @@
 import Foundation
-import PuzzleCore
+import PuzzallKit
 
 /// How a match travels in a bubble, and what the bubble says. The words are read by both
 /// players, so they never say "you".

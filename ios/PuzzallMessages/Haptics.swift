@@ -1,5 +1,5 @@
 import Foundation
-import PuzzleCore
+import PuzzallKit
 import UIKit
 
 /// The Messages app's door to the shared haptic vocabulary. The app's own service also plays

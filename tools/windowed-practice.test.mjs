@@ -15,7 +15,7 @@ test('Mac and Vision are distinct native app targets with shared real solo sourc
     assert.match(template,/PRODUCT_BUNDLE_IDENTIFIER: \$\(PUZZALL_BUNDLE_ID\)/);
     assert.match(template,/PUZZALL_DEV_MODE: "NO"/);
     assert.match(template,/PUZZALL_CANONICAL_SIGNING: "NO"/);
-    assert.deepEqual([...template.matchAll(/- package: (.*)$/gm)].map(m=>m[1]),['PuzzleCore']);
+    assert.deepEqual([...template.matchAll(/- package: (.*)$/gm)].map(m=>m[1]),['PuzzallKit']);
     assert.doesNotMatch(template,/GoogleMobileAds|PuzzallWatch|PuzzallMessages|PuzzallWidgets|PublicReleaseProfile|PuzzallPublicApp/);
     for (const path of ['PuzzallPublic/PublicSoloRoot.swift','PuzzallPublic/PublicSoloStore.swift','Shared/PuzzleProgressGlyph.swift','Shared/PuzzleCatalogueSearch.swift','Puzzall/Views/Boards','Puzzall/Views/Game/NumberPad.swift']) {
         assert.ok(template.includes(path), path);

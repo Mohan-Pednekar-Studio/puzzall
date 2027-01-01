@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Sowing: pits run clockwise around the edge of the board, starting from the store in the

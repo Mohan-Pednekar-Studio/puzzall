@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// The short ad a free player watches when they're out of tokens: it brings `TokenBank.perAd`

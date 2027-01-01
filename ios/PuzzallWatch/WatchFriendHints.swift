@@ -1,5 +1,5 @@
 import Observation
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 import WatchConnectivity
 import WatchKit

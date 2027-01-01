@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import PuzzleCore
+import PuzzallKit
 
 struct KindStats: Codable, Hashable {
     var started = 0

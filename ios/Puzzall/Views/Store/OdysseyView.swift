@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Odyssey's colour, shared with Expedition.

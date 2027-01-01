@@ -1,5 +1,5 @@
 import Foundation
-import PuzzleCore
+import PuzzallKit
 
 // Independent local practice; never a ranking, trophy or Photon reward source.
 struct WebLeaguePractice: Codable {

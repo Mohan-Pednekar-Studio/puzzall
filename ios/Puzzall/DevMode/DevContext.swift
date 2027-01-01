@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 
 /// Where the player is when they open dev mode: a tab, or a game opened from one.
 enum DevScreen: Hashable, CaseIterable {

@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// The Archive's month calendar, shared by the By date view and one puzzle's days: weekday

@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import PuzzleCore
+import PuzzallKit
 
 /// Commands are built from visible UI intent. No supplied balance, arbitrary session or
 /// chosen elapsed time can be accepted from a view. The coordinator generates the seed/ID.

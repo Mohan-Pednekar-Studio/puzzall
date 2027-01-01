@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Water jugs: three jugs of known sizes. Tap a jug, then another to pour into it. Each jug

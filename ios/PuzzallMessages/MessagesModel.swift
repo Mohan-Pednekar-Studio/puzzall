@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import PuzzleCore
+import PuzzallKit
 import UIKit
 
 /// What the Messages app is showing, and the one puzzle being played.

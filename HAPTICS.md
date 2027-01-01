@@ -4,7 +4,7 @@ Sound effects accompany the same semantic events through an independently enable
 
 The reference for every vibration in Puzzall: what happened, what it feels like, and why. Code names a **semantic event** (`.place`, `.lineComplete`, `.solved`), never a vibration, so the design lives in one place and new features pick from it rather than inventing their own buzz.
 
-- **Vocabulary and design:** `PuzzleCore/Sources/PuzzleCore/Haptics.swift` (`HapticEvent`, `HapticSpec`, `HapticGate`). It is platform-neutral, so the Android port maps the same events.
+- **Vocabulary and design:** `PuzzallKit/Sources/PuzzallKit/Haptics.swift` (`HapticEvent`, `HapticSpec`, `HapticGate`). It is platform-neutral, so the Android port maps the same events.
 - **iOS service:** `ios/Puzzall/Haptics/`. `Haptics.shared.play(.event)` is the only way app code asks for a vibration, and `stop(.event)` ends a long one early. `SystemHapticPlayer` is the only file that touches UIKit feedback generators or Core Haptics.
 - **watchOS service:** `ios/PuzzallWatch/Haptics/`, see *Apple Watch*.
 - **Guard:** `tools/haptics.test.mjs` (runs in CI) fails if any other file calls a platform haptic API, if an event is missing from this document, or if this document's *Status* column is out of date.

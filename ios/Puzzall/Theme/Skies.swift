@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// The sky behind every screen. A cosmetic only: it changes nothing about play.

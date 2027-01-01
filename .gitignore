@@ -12,7 +12,7 @@ ios/PuzzallWatchWidgets/Info.plist
 ios/PuzzallMessages/Info.plist
 
 # Generated from native resources by web/embed-resources.mjs
-/PuzzleCore/Sources/PuzzleCore/WasiBundledResources.generated.swift
+/PuzzallKit/Sources/PuzzallKit/WasiBundledResources.generated.swift
 
 # Generated for isolated public target
 ios/PuzzallPublic/Info.plist

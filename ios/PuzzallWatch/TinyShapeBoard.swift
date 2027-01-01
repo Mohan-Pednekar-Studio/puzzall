@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// A miniature tangram-like board with actual whole-piece placement. The compact

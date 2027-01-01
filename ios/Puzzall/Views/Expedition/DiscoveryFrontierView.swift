@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Odyssey's landing page: orient the player, identify one useful next action,

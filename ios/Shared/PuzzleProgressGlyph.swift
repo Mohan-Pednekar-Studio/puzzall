@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 // Same established family palette and glyphs used by the app, widgets and Watch.

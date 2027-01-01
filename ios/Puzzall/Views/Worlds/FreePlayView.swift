@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Free play at the top of Worlds: one row of planets to swipe along, strung on an orbit, so it

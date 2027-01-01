@@ -1,5 +1,5 @@
 import Foundation
-import PuzzleCore
+import PuzzallKit
 import Security
 
 /// The snapshot the app leaves for its widgets: one keychain item in the access group both are

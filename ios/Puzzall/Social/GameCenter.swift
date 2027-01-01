@@ -1,5 +1,5 @@
 import GameKit
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Where a Game Center activity (from Apple's Games app, a challenge or an invite) takes the player.

@@ -1,5 +1,5 @@
 import CoreHaptics
-import PuzzleCore
+import PuzzallKit
 import UIKit
 
 /// Plays a vibration. The app has exactly one real implementation (`SystemHapticPlayer`);

@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Atlas as the player's own collection: what's unfinished, what they've discovered, the themed

@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// The Expedition tab: the puzzle planets as one cosmos to cross. Five star systems sit on a map that

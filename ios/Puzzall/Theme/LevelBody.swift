@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// The body in the sky that stands for a level: a moon for Lunar, a sun for Solar, a blue-white

@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Picks a sky in Settings. Locked skies say how to get them; Plus skies open the Plus page.

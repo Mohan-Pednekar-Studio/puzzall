@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// A day's daily ladder, one level at a time: five levels to choose from, and the chosen level's

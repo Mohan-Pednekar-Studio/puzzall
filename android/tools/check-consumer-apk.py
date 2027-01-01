@@ -8,7 +8,7 @@ import sys
 import tempfile
 import zipfile
 
-PIN = "7735be61726ae421d4f4bdef89db268c35e91584"
+PIN = "8a336c405527f547eb068cfd2cfa4239c3dac1e8"
 ABIS = {"arm64-v8a": "aarch64", "x86_64": "x86_64"}
 LIBRARY = re.compile(r"lib/(arm64-v8a|x86_64)/(lib[A-Za-z0-9_.+-]+\.so)\Z")
 V1_SIGNATURE = re.compile(r"META-INF/(?:[^/]+\.(?:SF|RSA|DSA|EC)|SIG-[^/]+)\Z", re.I)

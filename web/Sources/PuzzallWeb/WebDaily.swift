@@ -1,5 +1,5 @@
 import Foundation
-import PuzzleCore
+import PuzzallKit
 
 // Browser-only daily progress. The actual puzzle schedule, admission policy and
 // streak math are shared with native PuzzleCore, but nothing is sent to Game Center.

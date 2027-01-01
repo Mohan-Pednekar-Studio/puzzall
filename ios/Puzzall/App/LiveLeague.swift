@@ -2,7 +2,7 @@ import ActivityKit
 import Combine
 import Foundation
 import CryptoKit
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 import UIKit
 

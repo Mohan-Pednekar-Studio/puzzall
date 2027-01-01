@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 private let earnedGold = Color(red: 1.0, green: 0.80, blue: 0.36)

@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// One public solo screen family; no full tabs, wallet, ranking or provider routes.

@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 import Observation
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 import UIKit
 import UserNotifications

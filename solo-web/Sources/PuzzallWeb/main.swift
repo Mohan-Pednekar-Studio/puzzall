@@ -1,5 +1,5 @@
 import Foundation
-import PuzzleCore
+import PuzzallKit
 import JavaScriptKit
 
 // A deliberately independent, local-only bridge. No wallet, accounts, daily/league,

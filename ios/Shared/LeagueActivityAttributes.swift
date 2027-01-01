@@ -1,6 +1,6 @@
 import ActivityKit
 import Foundation
-import PuzzleCore
+import PuzzallKit
 
 /// No player name, rank, puzzle contents, private account key or board seed is
 /// displayed or shared. The opaque token only routes this specific attempt.

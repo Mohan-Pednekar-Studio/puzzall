@@ -6,7 +6,7 @@ import { checkCatalogue, validateCatalogue,renderCatalogue } from './generate-pu
 // a test witness, not a second runtime catalogue.
 const oldReleased=['sudoku','futoshiki','takuzu','nonogram','latinSquare','magicSquare','maze','pegSolitaire','shapeFit','sowing','queens','mapColouring','knightsTour','storehouseSowing','towerOfHanoi','waterJugs','skyscrapers','kropki','jigsawSudoku','sumCages','cageMath','lightUp','loneNumbers']
 const manifest=JSON.parse(readFileSync(new URL('../config/puzzle-catalogue.json',import.meta.url),'utf8'))
-const model=readFileSync(new URL('../PuzzleCore/Sources/PuzzleCore/Model.swift',import.meta.url),'utf8')
+const model=readFileSync(new URL('../PuzzallKit/Sources/PuzzallKit/Model.swift',import.meta.url),'utf8')
 test('generated Swift uses the exact one product manifest and existing catalog order',()=>{
  const {released,preview}=validateCatalogue(manifest,model)
  assert.deepEqual(released,oldReleased)

@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Eight queens: a chequered board. Tap a square for a queen, again for a cross, again to clear.

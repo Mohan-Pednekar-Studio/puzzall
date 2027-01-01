@@ -1,5 +1,5 @@
 import GameKit
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Friends and everything played with them. Opened from Profile, or by an invitation.

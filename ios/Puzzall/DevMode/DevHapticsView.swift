@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Dev mode's list of every haptic in the game, to feel each one on a real iPhone without

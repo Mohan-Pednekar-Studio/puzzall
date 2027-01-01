@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 
 /// A single route gate for both legacy views and the canonical transaction reducer.
 @MainActor

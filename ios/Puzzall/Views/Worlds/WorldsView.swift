@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Atlas combines individual Free Play with Worlds, the themed collections.

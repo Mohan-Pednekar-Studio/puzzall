@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Map colouring: regions of a grid, outlined by thick borders. Choose a colour in the tray,

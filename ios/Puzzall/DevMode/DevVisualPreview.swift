@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Presentation-only constructors. No store, authority, real deck, purchases,

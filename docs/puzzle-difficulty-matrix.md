@@ -39,7 +39,7 @@
 
 ³ Mine Logic is internal solo-only, like Sliding Tiles; its deeper generator tiers are solo extras until they are calibrated. Ordinary band counts include it.
 
-**Maintenance rule:** This table must mirror [CalibratedPuzzleGenerator.swift](../PuzzleCore/Sources/PuzzleCore/CalibratedPuzzleGenerator.swift) and [CalibratedSingularGenerator.swift](../PuzzleCore/Sources/PuzzleCore/CalibratedSingularGenerator.swift). Update this document in the same change that adds, removes, or requalifies a puzzle family or difficulty band. Never infer support from nominal legacy difficulty labels. A family needs at least two genuine bands unless an exceptional one-band case is documented and approved. Purely documentary edits must not cause a game build.
+**Maintenance rule:** This table must mirror [CalibratedPuzzleGenerator.swift](../PuzzallKit/Sources/PuzzallKit/CalibratedPuzzleGenerator.swift) and [CalibratedSingularGenerator.swift](../PuzzallKit/Sources/PuzzallKit/CalibratedSingularGenerator.swift). Update this document in the same change that adds, removes, or requalifies a puzzle family or difficulty band. Never infer support from nominal legacy difficulty labels. A family needs at least two genuine bands unless an exceptional one-band case is documented and approved. Purely documentary edits must not cause a game build.
 
 The current qualification and methodology are documented in [logical difficulty calibration](logical-difficulty-calibration.md).
 

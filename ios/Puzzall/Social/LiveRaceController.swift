@@ -1,5 +1,5 @@
 import GameKit
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Runs one live race over a Game Center match: the shared countdown, this player's board and

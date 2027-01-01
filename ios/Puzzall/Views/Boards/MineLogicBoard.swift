@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Mine logic: numbered cells and open cells. Tap an open cell for a mine, again for a cross,

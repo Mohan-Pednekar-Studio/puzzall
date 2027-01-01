@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// A meteor shower: bright streaks falling across the completion screen for a few seconds,

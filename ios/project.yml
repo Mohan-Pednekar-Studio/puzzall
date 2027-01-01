@@ -11,8 +11,8 @@ options:
   developmentLanguage: en
 
 packages:
-  PuzzleCore:
-    path: ../PuzzleCore
+  PuzzallKit:
+    path: ../PuzzallKit
   GoogleMobileAds:
     url: https://github.com/googleads/swift-package-manager-google-mobile-ads.git
     majorVersion: 12.0.0
@@ -54,7 +54,7 @@ targetTemplates:
       - path: Shared/PuzzleCatalogueSearch.swift
       - path: PuzzallWindowedAssets.xcassets
     dependencies:
-      - package: PuzzleCore
+      - package: PuzzallKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(PUZZALL_BUNDLE_ID)
@@ -72,7 +72,7 @@ targets:
       - path: Puzzall
       - path: Shared
     dependencies:
-      - package: PuzzleCore
+      - package: PuzzallKit
       - package: GoogleMobileAds
       # Google's OMID JS executor references JSContext in simulator builds.
       - sdk: JavaScriptCore.framework
@@ -156,7 +156,7 @@ targets:
       - path: Shared/PuzzleProgressGlyph.swift
       - path: Shared/GlanceShare.swift
     dependencies:
-      - package: PuzzleCore
+      - package: PuzzallKit
       - target: PuzzallWatchWidgets
         embed: true
     settings:
@@ -195,7 +195,7 @@ targets:
       - path: PuzzallTests
     dependencies:
       - target: Puzzall
-      - package: PuzzleCore
+      - package: PuzzallKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mohanpednekar.puzzall.tests
@@ -226,7 +226,7 @@ targets:
       - path: Puzzall/Theme/LevelBody.swift
       - path: Puzzall/Theme/LeagueBody.swift
     dependencies:
-      - package: PuzzleCore
+      - package: PuzzallKit
     info:
       path: PuzzallWidgets/Info.plist
       properties:
@@ -250,7 +250,7 @@ targets:
       - path: PuzzallWatchWidgets
       - path: Shared/GlanceShare.swift
     dependencies:
-      - package: PuzzleCore
+      - package: PuzzallKit
     info:
       path: PuzzallWatchWidgets/Info.plist
       properties:
@@ -282,7 +282,7 @@ targets:
       - path: Puzzall/Haptics/SystemHapticPlayer.swift
       - path: Shared/PuzzleProgressGlyph.swift
     dependencies:
-      - package: PuzzleCore
+      - package: PuzzallKit
     info:
       path: PuzzallMessages/Info.plist
       properties:
@@ -310,7 +310,7 @@ targets:
       - path: PuzzallTV
       - path: Shared/PuzzleProgressGlyph.swift
     dependencies:
-      - package: PuzzleCore
+      - package: PuzzallKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(PUZZALL_BUNDLE_ID)

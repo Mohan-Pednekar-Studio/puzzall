@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Paints one frame of the sky: what `SkyLens` shows of a `SkyMap`. Light adds up, so nothing

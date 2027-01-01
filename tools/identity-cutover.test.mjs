@@ -28,7 +28,7 @@ test('fresh phone, Watch, widgets, link and hosted PWA identities are consistent
 test('fresh storefront and Game Center catalogs do not target prior app',()=>{
   const products=parse('tools/store-products.json')
   for(const item of [...products.purchases,...products.subscriptions])assert.ok(item.productId.startsWith(bundle+'.'))
-  const gamecenter=parse('PuzzleCore/Sources/PuzzleCore/Resources/gamecenter.json')
+  const gamecenter=parse('PuzzallKit/Sources/PuzzallKit/Resources/gamecenter.json')
   for(const items of Object.values(gamecenter))for(const item of items)assert.ok(item.id.startsWith('puzzall.'),item.id)
   for(const script of ['store-setup','game-center-setup'])for(const oldBundle of priorBundles){
     const result=spawnSync(process.execPath,[new URL('../tools/'+script+'.mjs',import.meta.url).pathname],{

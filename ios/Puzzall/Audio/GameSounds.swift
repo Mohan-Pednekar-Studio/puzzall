@@ -1,5 +1,5 @@
 import AVFoundation
-import PuzzleCore
+import PuzzallKit
 import UIKit
 
 /// The one device audio implementation; tests can record data without playing it.

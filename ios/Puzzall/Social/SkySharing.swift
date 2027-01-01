@@ -2,7 +2,7 @@ import CloudKit
 import CryptoKit
 import Foundation
 import GameKit
-import PuzzleCore
+import PuzzallKit
 
 /// Account-scoped sharing preferences. Legacy single-account choices are adopted only by
 /// the exact account that originally made them; other accounts cannot erase those choices.

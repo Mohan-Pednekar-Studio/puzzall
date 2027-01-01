@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import PuzzleCore
+import PuzzallKit
 
 enum GameRoute: Hashable {
     /// The nonce makes every "new puzzle" route distinct, so "Next puzzle" always pushes a fresh game.

@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Build-level feature, not the selected Dev save. Internal testers use the normal save.

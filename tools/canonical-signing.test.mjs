@@ -29,7 +29,7 @@ test('canonical signing and map are selected by both explicit internal flags; pu
   assert.equal(setting(phone, 'PuzzallCanonicalContainer'), '$(PUZZALL_CANONICAL_CONTAINER_EFFECTIVE)');
   assert.match(setting(phone, 'SWIFT_ACTIVE_COMPILATION_CONDITIONS'), /\$\(PUZZALL_CANONICAL_INTERNAL_CONDITION_\$\(PUZZALL_DEV_MODE\)_\$\(PUZZALL_CANONICAL_SIGNING\)\)/);
   assert.doesNotMatch(project, /PuzzallCanonicalLeagueLeaderboards|PuzzallCanonicalLeagueAscendingBestVerified/);
-  assert.match(read('PuzzleCore/Sources/PuzzleCore/CanonicalOnlineRollout.swift'), /public static let isEnabled = false/);
+  assert.match(read('PuzzallKit/Sources/PuzzallKit/CanonicalOnlineRollout.swift'), /public static let isEnabled = false/);
   for (const name of fs.readdirSync(new URL('.github/workflows/', repo))) {
     if (name === 'testflight.yml') continue;
     assert.doesNotMatch(read('.github/workflows/' + name), /PUZZALL_CANONICAL_SIGNING|verify-internal-cloudkit-container/);

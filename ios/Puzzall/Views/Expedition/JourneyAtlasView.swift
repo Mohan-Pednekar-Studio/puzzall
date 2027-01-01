@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// A zoomed-out view of the real saved hierarchy. Selecting a galaxy returns to its

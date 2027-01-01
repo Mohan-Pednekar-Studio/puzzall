@@ -14,7 +14,7 @@ Read the owner's [Game Constitution](https://github.com/mohanpednekar/.github/bl
 
 Haptics are designed once, in a shared vocabulary, and must keep up as gameplay changes. [HAPTICS.md](HAPTICS.md) is the reference: every event, its pattern and why, and where nothing plays. Read it before touching any interaction.
 
-- **Every new or changed interaction gets a haptic decision.** Pick an event from `HapticEvent` (`PuzzleCore/Sources/PuzzleCore/Haptics.swift`), or extend the vocabulary when nothing fits. "No haptic" is a valid decision for navigation, scrolling and anything the player didn't touch, but it should be deliberate.
+- **Every new or changed interaction gets a haptic decision.** Pick an event from `HapticEvent` (`PuzzallKit/Sources/PuzzallKit/Haptics.swift`), or extend the vocabulary when nothing fits. "No haptic" is a valid decision for navigation, scrolling and anything the player didn't touch, but it should be deliberate.
 - **Never call a platform haptic API directly.** No `UIFeedbackGenerator`, Core Haptics or `.sensoryFeedback` outside `ios/Puzzall/Haptics/`. Call `haptics.play(.event)` from `GameModel` or `Haptics.shared.play(.event)` from a view action. When one action produces several events, use `play(strongestOf:)`.
 - **Revisit the vocabulary when gameplay changes.** New puzzle types, modes, rewards, unlocks, shops or streak mechanics: check that each moment's tier still fits how often it happens, reuse an event rather than inventing a near-duplicate, and keep the *Status* column in HAPTICS.md accurate.
 - **One solve, one celebration, sized to how rare it is.** A new reward takes its place in `HapticEvent.celebrationOrder` and in `GameModel.commit`; it never plays beside another.
@@ -52,7 +52,7 @@ New puzzle types and packs are legal decisions as much as design ones. Read [doc
 
 ### Achievements are earned, never bought, and keep up with the game
 
-Achievements live in `PuzzleCore/Sources/PuzzleCore/Achievements.swift` (`AchievementProgress`), and every mode reports to them through one seam, `ProgressStore.recordAchievement(_:)`.
+Achievements live in `PuzzallKit/Sources/PuzzallKit/Achievements.swift` (`AchievementProgress`), and every mode reports to them through one seam, `ProgressStore.recordAchievement(_:)`.
 
 - **Every achievement can be earned for free.** The existing achievement eligibility engine remains independent of payment status; premium-only progression cannot be required. Expedition achievements must be earnable in the free star systems alone (`AchievementTests` checks this).
 - **New modes report their moments.** A new mode, reward or ladder sends the matching `AchievementEvent` (the open hooks are listed on `recordAchievement`). Solves are reported for you by `recordSolve`.
@@ -62,7 +62,7 @@ Achievements live in `PuzzleCore/Sources/PuzzleCore/Achievements.swift` (`Achiev
 
 ### Game Center and friend play
 
-Every Game Center item (leaderboard, achievement, activity, challenge) lives in `PuzzleCore/Sources/PuzzleCore/Resources/gamecenter.json`; `tools/game-center-setup.mjs` (workflow *Game Center setup*, run by hand) creates what is missing in App Store Connect. Sign-in and listeners go through `GameCenter` alone, so there is only one authentication handler. Never publish ordinary Daily/streak scores or legacy League results until entitlement-neutral admission and provider evidence are verified. No Dev controls may write real Game Center achievements. Eligible genuine non-competitive achievements may mirror; legacy League honors may not. Competitive modes offer no Hint or Check.
+Every Game Center item (leaderboard, achievement, activity, challenge) lives in `PuzzallKit/Sources/PuzzallKit/Resources/gamecenter.json`; `tools/game-center-setup.mjs` (workflow *Game Center setup*, run by hand) creates what is missing in App Store Connect. Sign-in and listeners go through `GameCenter` alone, so there is only one authentication handler. Never publish ordinary Daily/streak scores or legacy League results until entitlement-neutral admission and provider evidence are verified. No Dev controls may write real Game Center achievements. Eligible genuine non-competitive achievements may mirror; legacy League honors may not. Competitive modes offer no Hint or Check.
 
 Friend play (turn-based races, hint requests, live races, SharePlay group solve) uses `SharedPuzzle`, `FriendMatch`, `LiveRace`, `GroupSolve` and `FriendBoard`: free levels only, no Hint, Check or Restart, no progress or rewards, and everything received from another device is validated in PuzzleCore. Hints between friends are a picked direction (`FriendHint`), never free text.
 

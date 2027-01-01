@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// A square grid of focusable cells. Nonograms carry their clues above and to the left.

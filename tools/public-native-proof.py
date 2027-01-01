@@ -22,7 +22,7 @@ INPUTS = (
     'ios/Puzzall/Views/Boards', 'ios/Puzzall/Views/Game/NumberPad.swift',
     'ios/Puzzall/Views/Shared/BoardControls.swift', 'ios/Puzzall/Theme/Theme.swift',
     'ios/Puzzall/Theme/Skies.swift', 'ios/Shared/PuzzleProgressGlyph.swift',
-    'ios/Puzzall/Resources/Assets.xcassets', 'release-features.json', 'PuzzleCore/Package.swift', 'PuzzleCore/Sources',
+    'ios/Puzzall/Resources/Assets.xcassets', 'release-features.json', 'PuzzallKit/Package.swift', 'PuzzallKit/Sources',
 )
 HEX = re.compile(r'^[0-9a-f]{40}$')
 DIGEST = re.compile(r'^[0-9a-f]{64}$')
@@ -180,7 +180,7 @@ if __name__ == '__main__':
     value = fingerprint(source, workflow_sha, p)
     run_id, attempt = int(os.environ['GITHUB_RUN_ID']), int(os.environ['GITHUB_RUN_ATTEMPT'])
     cacheable = (command('git', 'rev-parse', source + ':ios/project-public.yml').decode().strip() == REVIEWED_SPEC_BLOB
-                 and command('git', 'rev-parse', source + ':PuzzleCore/Package.swift').decode().strip() == REVIEWED_PACKAGE_BLOB)
+                 and command('git', 'rev-parse', source + ':PuzzallKit/Package.swift').decode().strip() == REVIEWED_PACKAGE_BLOB)
 
     def verify_source(receipt, run):
         prior_source, prior_workflow = receipt['source'], run.get('head_sha', '')

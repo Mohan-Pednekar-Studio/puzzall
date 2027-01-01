@@ -1,5 +1,5 @@
 import Accessibility
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// A body to fly from or to, drawn at any size: `FlightBody { LevelBody(level: .easy, size: $0) }`.

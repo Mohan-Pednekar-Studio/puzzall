@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import XCTest
 @testable import Puzzall
 

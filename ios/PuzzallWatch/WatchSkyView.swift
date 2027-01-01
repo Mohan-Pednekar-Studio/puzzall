@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// The reward sky the iPhone sent, on the wrist: the Digital Crown turns it, a drag looks

@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Today's daily ladder (`DailyLadder`): five Lunar puzzles picked at random for the player;
