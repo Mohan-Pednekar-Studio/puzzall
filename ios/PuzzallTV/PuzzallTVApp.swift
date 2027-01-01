@@ -8,14 +8,6 @@ struct PuzzallTVApp: App {
     }
 }
 
-/// What Apple TV plays: the starter puzzles that work with a Siri Remote (move to a square,
-/// press to fill it), at the levels that are free on every device. Practice only: it has its
-/// own save, and no streak, Photons, hints or ranking, so nothing here gives an edge.
-enum TVCatalogue {
-    static let kinds: [PuzzleKind] = [.sudoku, .latinSquare, .queens, .nonogram]
-    static let levels: [Difficulty] = [.beginner, .easy, .medium]
-}
-
 struct TVRootView: View {
     @AppStorage("tv-game-v1") private var saved = Data()
     @AppStorage("tv-level-v1") private var levelName = Difficulty.beginner.rawValue
@@ -23,8 +15,17 @@ struct TVRootView: View {
     @State private var onBoard = false
     @State private var loaded = false
     @State private var pending: PuzzleKind?
+    @State private var selection: PuzzleKind = .sudoku
+    @State private var generating = false
+    @State private var generationID: UUID?
+    @State private var generationTask: Task<Void,Never>?
+    @State private var error: String?
 
-    private var level: Difficulty { Difficulty(rawValue: levelName) ?? .beginner }
+    private var level: Difficulty {
+        let allowed = TVCatalogue.levels(for: selection)
+        let stored = Difficulty(rawValue: levelName) ?? .beginner
+        return allowed.contains(stored) ? stored : (allowed.first ?? .beginner)
+    }
 
     var body: some View {
         ZStack {
@@ -45,6 +46,7 @@ struct TVRootView: View {
         // Dark always; no forced text colour, so a focused button's label stays readable.
         .preferredColorScheme(.dark)
         .onAppear(perform: load)
+        .onDisappear { generationID = nil; generationTask?.cancel(); generationTask = nil; generating = false }
         .confirmationDialog("Replace unfinished puzzle?", isPresented: Binding(
             get: { pending != nil }, set: { if !$0 { pending = nil } }), titleVisibility: .visible) {
             Button("Start new", role: .destructive) {
@@ -56,55 +58,84 @@ struct TVRootView: View {
     }
 
     private var menu: some View {
-        VStack(spacing: 44) {
-            Text("Puzzall").font(.largeTitle.bold())
-            if let game, !game.completed {
-                Button("Resume \(game.puzzle.kind.displayName)") { onBoard = true }
-            }
-            HStack(spacing: 30) {
-                ForEach(TVCatalogue.levels) { option in
-                    Button {
-                        levelName = option.rawValue
-                    } label: {
-                        Label(option.displayName, systemImage: option == level ? "checkmark.circle.fill" : "circle")
-                    }
-                    .accessibilityValue(option == level ? "Selected" : "")
+        ScrollView {
+            VStack(spacing: 24) {
+                Text("Puzzall").font(.largeTitle.bold())
+                if let game, !game.completed {
+                    Button("Resume \(game.puzzle.kind.displayName)") { onBoard = true }
+                        .disabled(generating)
                 }
-            }
-            .focusSection()
-            HStack(spacing: 40) {
-                ForEach(TVCatalogue.kinds) { kind in
-                    Button { choose(kind) } label: {
-                        VStack(spacing: 18) {
-                            Image(systemName: kind.symbol)
-                                .font(.system(size: 80))
-                                .foregroundStyle(kind.color)
-                            Text(kind.displayName).font(.headline)
-                            Text(kind.tagline)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
-                                .lineLimit(3, reservesSpace: true)
+                HStack(spacing: 24) {
+                    ForEach(TVCatalogue.levels(for: selection)) { option in
+                        Button {
+                            levelName = option.rawValue
+                        } label: {
+                            Label(option.displayName, systemImage: option == level ? "checkmark.circle.fill" : "circle")
                         }
-                        .frame(width: 320)
-                        .padding(30)
+                        .accessibilityValue(option == level ? "Selected" : "")
                     }
-                    .buttonStyle(.card)
                 }
+                .focusSection()
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 24), count: 3), spacing: 22) {
+                    ForEach(TVCatalogue.kinds) { kind in
+                        Button {
+                            selection = kind
+                            levelName = level.rawValue
+                        } label: {
+                            HStack(spacing: 18) {
+                                Image(systemName: kind.symbol)
+                                    .font(.system(size: 46))
+                                    .foregroundStyle(kind.color)
+                                Text(kind.displayName).font(.headline)
+                                Spacer(minLength: 0)
+                                if kind == selection { Image(systemName: "checkmark.circle.fill") }
+                            }
+                            .padding(18)
+                        }
+                        .buttonStyle(.card)
+                        .accessibilityValue(kind == selection ? "Selected" : "")
+                    }
+                }
+                .focusSection()
+                Button("Start \(selection.displayName)") { choose(selection) }
+                    .disabled(generating)
+                if generating { ProgressView("Preparing your puzzle…") }
+                if let error { Text(error).foregroundStyle(.orange) }
             }
-            .focusSection()
+            .padding(38)
+            .disabled(generating)
         }
     }
 
     private func choose(_ kind: PuzzleKind) {
+        guard !generating else { return }
+        selection = kind
         if let game, !game.completed { pending = kind }
         else { start(kind) }
     }
 
     private func start(_ kind: PuzzleKind) {
-        game = GameSession(puzzle: PuzzleGenerator.random(kind: kind, difficulty: level))
-        persist()
-        onBoard = true
+        guard !generating, TVCatalogue.kinds.contains(kind) else { return }
+        selection = kind
+        let chosenLevel = level
+        let seed = UInt64.random(in:1...UInt64.max)
+        let id=UUID()
+        generationID=id; generating=true; error=nil; onBoard=false
+        generationTask=Task {
+            let puzzle = await Task.detached(priority:.userInitiated) {
+                CalibratedPuzzleGenerator.generate(kind:kind,difficulty:chosenLevel,seed:seed)
+            }.value
+            guard !Task.isCancelled, generationID==id else { return }
+            generationID=nil; generationTask=nil; generating=false
+            guard let puzzle else {
+                error="Could not prepare this difficulty. Your previous puzzle is unchanged."
+                onBoard=false
+                return
+            }
+            game=GameSession(puzzle:puzzle)
+            persist()
+            onBoard=true
+        }
     }
 
     /// The save is read once, and only a puzzle that still checks out is offered again.
@@ -117,6 +148,8 @@ struct TVRootView: View {
               session.entries.count == session.puzzle.cellCount,
               PuzzleValidator.validate(session.puzzle).isValid else { return }
         game = session
+        selection = session.puzzle.kind
+        levelName = level.rawValue
     }
 
     private func persist() {
