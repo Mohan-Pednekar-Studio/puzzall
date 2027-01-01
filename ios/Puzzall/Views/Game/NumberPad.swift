@@ -38,6 +38,11 @@ struct NumberPad: View {
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(noteMode ? tint.opacity(0.6) : Theme.panelStroke))
                 }
                 .buttonStyle(PressableStyle())
+                #if os(macOS)
+                // In this native window the number shortcuts are attached to the visible
+                // controls, so disabled controls cannot enter hidden or invalid moves.
+                .modifier(NativePracticeNumberShortcut(value: v))
+                #endif
                 .opacity(remaining > 0 || noteMode ? 1 : 0.4)
                 .accessibilityLabel(noteMode ? "Note \(v)" : "\(v), \(remaining) remaining")
                 .accessibilityIdentifier("number-pad-\(v)")
@@ -45,3 +50,18 @@ struct NumberPad: View {
         }
     }
 }
+
+
+// The shared NumberPad never applies shortcuts in the phone/watch/TV targets.
+#if os(macOS)
+private struct NativePracticeNumberShortcut: ViewModifier {
+    let value: Int
+    @ViewBuilder func body(content: Content) -> some View {
+        if (1...9).contains(value), let digit = String(value).first {
+            content.keyboardShortcut(KeyEquivalent(digit), modifiers: [])
+        } else {
+            content
+        }
+    }
+}
+#endif
