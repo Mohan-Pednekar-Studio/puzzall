@@ -1318,6 +1318,8 @@ private struct ScoredLeagueScreen: View {
         let _ = store.clockRevision
         let state = store.league
         let today = store.currentLeagueDay
+        // A new week, league or board policy means a new set of boards to ready.
+        let boards = "\(state.weeklyLedger?.week.monday.description ?? "")|\(state.weeklyLedger?.league.rawValue ?? 0)|\(state.weeklyLedger?.version ?? 0)"
         TabScreen {
             VStack(spacing: 4) {
                 TabHeader(title: "League", subtitle: store.allowsLocalWeeklyPractice ? "Weekly score · Practice" : authority == nil ? "Weekly score · Internal preview" : "Weekly score") {
@@ -1379,6 +1381,9 @@ private struct ScoredLeagueScreen: View {
         }
         .leagueCountdown(week: state.weeklyLedger?.week ?? LeagueWeek(containing: today), store: store)
         .onChange(of: state.weeklyLedger?.week) { _, _ in selectedSlot = nil }
+        .task(id: boards) {
+            await store.prepareCalibratedWeek()
+        }
         .sheet(item: $inspected) { league in
             LeagueRulesSheet(league: league, version: .weeklyScored, canonical: true, practiceOnly: store.allowsLocalWeeklyPractice, current: state.hasJoined && state.league == league, reached: state.hasReached(league))
                 .presentationDragIndicator(.visible)
@@ -1567,6 +1572,8 @@ private struct WeeklySlotCard: View {
     let abandon: (LeagueAttempt) -> Void
     @State private var reference: LeagueScoring.Reference?
     @State private var candidate: WeeklyLeagueAttempt?
+    /// The lookup finished and found no board: say so rather than "Preparing" for ever.
+    @State private var unavailable = false
 
     var body: some View {
         let remaining = ledger.remaining(for: slot, entry: entry)
@@ -1633,7 +1640,8 @@ private struct WeeklySlotCard: View {
                     if ledger.openAttempt != nil {
                         Text("Another weekly puzzle has an open attempt.").font(.caption).foregroundStyle(.secondary)
                     } else if candidate == nil && reference == nil {
-                        Text("Preparing a valid board…").font(.caption).foregroundStyle(.secondary)
+                        Text(unavailable ? "No board could be made for this puzzle this week." : "Preparing a valid board…")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                 } else {
                     Text("No attempts left").font(.caption).foregroundStyle(.secondary)
@@ -1641,7 +1649,7 @@ private struct WeeklySlotCard: View {
             }
         }
         .task(id: "\(ledger.week.monday)|\(ledger.league.rawValue)|\(today)|\(remaining)|\(ledger.openAttempt?.identity ?? "")") {
-            candidate = nil; reference = nil
+            candidate = nil; reference = nil; unavailable = false
             if ledger.version == WeeklyLeaguePolicyV5.version && CalibratedDifficultyRollout.leaguePreviewEnabled {
                 await store.prepareCalibratedWeeklySlot(slot)
             }
@@ -1655,6 +1663,7 @@ private struct WeeklySlotCard: View {
             }.value
             guard !Task.isCancelled else { return }
             candidate = values.0; reference = values.1
+            unavailable = values.0 == nil && values.1 == nil
         }
     }
 }
