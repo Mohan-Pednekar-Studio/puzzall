@@ -1,5 +1,5 @@
 import Foundation
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 import UserNotifications
 import XCTest

@@ -6,6 +6,6 @@
 version: 2
 updates:
   - package-ecosystem: "swift" # See documentation for possible values
-    directory: "/PuzzleCore" # the engine package; the app has no Swift package dependencies
+    directory: "/PuzzallKit" # the engine package; the app has no Swift package dependencies
     schedule:
       interval: "weekly"

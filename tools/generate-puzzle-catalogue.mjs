@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
 const root=fileURLToPath(new URL('..',import.meta.url))
-const paths={manifest:resolve(root,'config/puzzle-catalogue.json'), model:resolve(root,'PuzzleCore/Sources/PuzzleCore/Model.swift'), swift:resolve(root,'PuzzleCore/Sources/PuzzleCore/PuzzleProductCatalogue.generated.swift')}
+const paths={manifest:resolve(root,'config/puzzle-catalogue.json'), model:resolve(root,'PuzzallKit/Sources/PuzzallKit/Model.swift'), swift:resolve(root,'PuzzallKit/Sources/PuzzallKit/PuzzleProductCatalogue.generated.swift')}
 const targets=['ios','ipados','android','macos','watchos','tvos','visionos','web']
 const fields=(value,keys)=>value && typeof value==='object' && !Array.isArray(value) && Object.keys(value).sort().join(',')===keys.sort().join(',')
 export function validateCatalogue(manifest,model) {

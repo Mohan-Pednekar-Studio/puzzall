@@ -181,7 +181,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   if (process.env.BUNDLE_ID && process.env.BUNDLE_ID !== 'com.mohanpednekar.puzzall') throw new Error('Refusing a different app identity');
   const expectedAppId = requireFreshAppId();
   if (!keyId || !issuerId || !key) throw new Error('Set ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8');
-  const catalog = JSON.parse(readFileSync(new URL('../PuzzleCore/Sources/PuzzleCore/Resources/gamecenter.json', import.meta.url), 'utf8'));
+  const catalog = JSON.parse(readFileSync(new URL('../PuzzallKit/Sources/PuzzallKit/Resources/gamecenter.json', import.meta.url), 'utf8'));
   const { failures } = await setUp({
     catalog, expectedAppId,
     bundleId: process.env.BUNDLE_ID || 'com.mohanpednekar.puzzall',

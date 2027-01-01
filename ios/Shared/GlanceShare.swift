@@ -1,5 +1,5 @@
 import Foundation
-import PuzzleCore
+import PuzzallKit
 import Security
 
 /// The snapshot the Watch app leaves for its complications, kept as `WidgetShare` keeps the

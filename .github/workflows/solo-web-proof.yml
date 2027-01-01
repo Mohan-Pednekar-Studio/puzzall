@@ -1,7 +1,7 @@
 name: Puzzall solo web proof
 on:
   pull_request:
-    paths: ['solo-web/**', 'release-features.json', 'PuzzleCore/**', 'web/boards.js', 'web/style.css', 'web/wasm-payload.js', 'web/pack-wasm.mjs', 'web/embed-resources.mjs', 'web/brand/**', 'site/brand/wordmark-dark.svg', 'site/brand/mark-dark.svg', 'site/favicon.svg', '.github/workflows/solo-web-proof.yml']
+    paths: ['solo-web/**', 'release-features.json', 'PuzzallKit/**', 'web/boards.js', 'web/style.css', 'web/wasm-payload.js', 'web/pack-wasm.mjs', 'web/embed-resources.mjs', 'web/brand/**', 'site/brand/wordmark-dark.svg', 'site/brand/mark-dark.svg', 'site/favicon.svg', '.github/workflows/solo-web-proof.yml']
   workflow_dispatch:
   workflow_call:
     inputs:

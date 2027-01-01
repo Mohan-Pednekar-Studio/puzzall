@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import PuzzleCore
+import PuzzallKit
 import WatchConnectivity
 
 /// The Watch holds only an in-memory acknowledged presentation. There is no

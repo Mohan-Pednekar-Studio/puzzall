@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// The board and its plain tools for friend play: no Hint, no Check and no Restart, so nobody

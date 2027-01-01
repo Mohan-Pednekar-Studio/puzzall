@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Board for number-placement puzzles: Sudoku (with boxes), Futoshiki (with inequality signs

@@ -1,5 +1,5 @@
 import Foundation
-import PuzzleCore
+import PuzzallKit
 import WatchKit
 
 /// One watchOS adapter to the shared semantic vocabulary. The Watch has only its own fixed

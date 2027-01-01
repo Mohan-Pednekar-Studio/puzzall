@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// A maze: walls from the puzzle's layout, the player's path drawn as a glowing line through

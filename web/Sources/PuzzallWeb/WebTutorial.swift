@@ -1,5 +1,5 @@
 import Foundation
-import PuzzleCore
+import PuzzallKit
 import JavaScriptKit
 
 var webTutorialsAvailable: Bool {

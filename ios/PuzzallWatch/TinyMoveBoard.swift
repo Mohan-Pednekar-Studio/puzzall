@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Watch-specific representations of genuine move puzzles. Goal markers are

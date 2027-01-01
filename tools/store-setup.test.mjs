@@ -75,7 +75,7 @@ test('applying creates every product once', async () => {
 
 test('the catalog is what the app sells', () => {
   const ids = [...catalog.subscriptions, ...catalog.purchases].map((p) => p.productId).sort();
-  const { products } = JSON.parse(read('../PuzzleCore/Sources/PuzzleCore/Resources/store.json'));
+  const { products } = JSON.parse(read('../PuzzallKit/Sources/PuzzallKit/Resources/store.json'));
   const photons = ['glimmer', 'beam', 'flare'].map((p) => `com.mohanpednekar.puzzall.photons.${p}`);
   assert.deepEqual(ids, [products.plusMonthly, products.plusYearly, products.odyssey, ...photons].sort());
   for (const product of [...catalog.subscriptions, ...catalog.purchases]) {

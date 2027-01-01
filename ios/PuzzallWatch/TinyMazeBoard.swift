@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Actual miniature Maze: visible generated walls, literal edges, swipe-only drawing,

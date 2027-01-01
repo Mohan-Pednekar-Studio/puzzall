@@ -1,5 +1,5 @@
 import SwiftUI
-import PuzzleCore
+import PuzzallKit
 
 @main
 struct PuzzallWatchApp: App {

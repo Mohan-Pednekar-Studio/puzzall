@@ -1,6 +1,6 @@
 import CryptoKit
 import GameKit
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Only the account which started a run can reopen it. Old unowned keys cannot

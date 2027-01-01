@@ -1,5 +1,5 @@
 import Foundation
-import PuzzleCore
+import PuzzallKit
 
 // Profile and achievements are local browser records. No Game Center claims or synthetic
 // progression. Existing v1–v3 records are retained; older per-kind solve counts were not saved.

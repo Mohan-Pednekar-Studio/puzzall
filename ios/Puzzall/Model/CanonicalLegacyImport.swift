@@ -1,6 +1,6 @@
 import CryptoKit
 import Foundation
-import PuzzleCore
+import PuzzallKit
 
 /// The old save has no Apple-account provenance or trusted economy history. This imports a
 /// deliberately narrow history subset only after the owner confirms it belongs to this

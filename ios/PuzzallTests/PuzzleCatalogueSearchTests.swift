@@ -1,5 +1,5 @@
 import XCTest
-import PuzzleCore
+import PuzzallKit
 @testable import Puzzall
 
 final class PuzzleCatalogueSearchTests: XCTestCase {

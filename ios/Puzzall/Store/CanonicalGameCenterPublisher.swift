@@ -1,6 +1,6 @@
 import Foundation
 import GameKit
-import PuzzleCore
+import PuzzallKit
 
 /// A mirror, never the account authority. No auth handler is installed here.
 /// The approved private test configuration is compiled only into the signed-internal phone target.

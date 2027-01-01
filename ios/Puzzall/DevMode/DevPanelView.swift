@@ -1,5 +1,5 @@
 import GameKit
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 // Dev mode's screens (see `DevMode`). Plain system controls, no theming: this is a test bench.

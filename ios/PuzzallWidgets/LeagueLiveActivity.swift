@@ -1,5 +1,5 @@
 import ActivityKit
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 import WidgetKit
 

@@ -56,7 +56,7 @@ For the new targets we provisionally use a macOS/visionOS 26 floor, matching our
 
 The storage witness can run independently on Linux:
 ```sh
-swift build --package-path PuzzleCore
+swift build --package-path PuzzallKit
 swiftc -static-stdlib -I PuzzleCore/.build/debug/Modules \
   PuzzleCore/.build/debug/PuzzleCore.build/*.swift.o \
   ios/PuzzallPublic/PublicSoloStore.swift tools/windowed-store-proof.swift \
@@ -74,7 +74,7 @@ Puzzall uses a reusable, platform-neutral Swift puzzle engine and a native Swift
 From the repository root:
 
 ```sh
-swift test --package-path PuzzleCore
+swift test --package-path PuzzallKit
 ```
 
 ### Run the native app (macOS)

@@ -25,17 +25,17 @@ jobs:
     container: swift:6.0-noble
     steps:
       - uses: actions/checkout@v4
-      - name: Test PuzzleCore
-        run: swift test --package-path PuzzleCore -c release --enable-code-coverage
+      - name: Test PuzzallKit
+        run: swift test --package-path PuzzallKit -c release --enable-code-coverage
       - name: Typecheck public solo profile and store (Foundation, not Apple SDK)
-        run: swiftc -typecheck -I PuzzleCore/.build/release/Modules ios/PuzzallPublic/PublicReleaseProfile.swift ios/PuzzallPublic/PublicSoloStore.swift
+        run: swiftc -typecheck -I PuzzallKit/.build/release/Modules ios/PuzzallPublic/PublicReleaseProfile.swift ios/PuzzallPublic/PublicSoloStore.swift
       - name: Report engine coverage
         # Reporting only: the number shows in the run summary and as an lcov artifact.
         run: |
           set -eu
-          data=$(swift test --package-path PuzzleCore -c release --show-codecov-path)
+          data=$(swift test --package-path PuzzallKit -c release --show-codecov-path)
           profdata="$(dirname "$data")/default.profdata"
-          binary=$(find -L PuzzleCore/.build/release -maxdepth 1 -name 'PuzzleCorePackageTests.xctest' | head -n 1)
+          binary=$(find -L PuzzallKit/.build/release -maxdepth 1 -name 'PuzzallKitPackageTests.xctest' | head -n 1)
           llvm-cov report "$binary" -instr-profile="$profdata" \
             -ignore-filename-regex='(\.build|Tests)/' > coverage.txt
           llvm-cov export "$binary" -instr-profile="$profdata" -format=lcov \

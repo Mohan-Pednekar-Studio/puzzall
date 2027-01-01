@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// App-owned gameplay choices. System purchases and permissions remain system UI.

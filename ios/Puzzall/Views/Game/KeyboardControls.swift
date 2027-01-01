@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Play from a hardware keyboard, on a Mac or an iPad. Number grids take arrows and typing;

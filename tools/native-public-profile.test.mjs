@@ -6,7 +6,7 @@ test('public iOS spec is independent of full Dev target/package/delegates, exist
  const spec=read('ios/project-public.yml'),full=read('ios/project.yml'),target=spec.split('targets:\n')[1].split('\nschemes:')[0]
  assert.match(spec,/name: PuzzallPublic/);assert.match(spec,/PUZZALL_BUNDLE_ID: com\.mohanpednekar\.puzzall/)
  assert.match(target,/PRODUCT_BUNDLE_IDENTIFIER: \$\(PUZZALL_BUNDLE_ID\)/);assert.match(target,/PRODUCT_NAME: Puzzall/)
- assert.deepEqual([...spec.matchAll(/^      - package: (.*)$/gm)].map(m=>m[1]),['PuzzleCore'])
+ assert.deepEqual([...spec.matchAll(/^      - package: (.*)$/gm)].map(m=>m[1]),['PuzzallKit'])
  assert.doesNotMatch(spec,/GoogleMobileAds|GADApplicationIdentifier|GameCenter|CloudKit|PuzzallWatch|PuzzallMessages|PuzzallWidgets|NSGKFriendListUsageDescription|SKAdNetwork/)
  assert.match(target,/path: \.\.\/release-features\.json\n        buildPhase: resources/);assert.match(target,/CODE_SIGN_ENTITLEMENTS: ""/);assert.match(target,/PUZZALL_DEV_MODE: "NO"/);assert.match(target,/PUZZALL_CANONICAL_SIGNING: "NO"/)
  assert.match(spec,/type: bundle\.ui-testing/);assert.match(spec,/TEST_TARGET_NAME: PuzzallPublic/);assert.match(spec,/test:\n      targets:\n        - PuzzallPublicUITests/)
@@ -34,7 +34,7 @@ test('only existing admitted ordinary Nightly can request public simulator proof
  assert.match(native,/xcrun simctl create "Puzzall-public-/);assert.match(native,/xcrun simctl delete "\$DEVICE"/)
  assert.match(native,/xcodebuild -project ios\/PuzzallPublic\.xcodeproj -scheme PuzzallPublic[\s\S]*CODE_SIGNING_ALLOWED=NO[\s\S]*-only-testing:PuzzallPublicUITests\/PublicSoloVisibleTests\/testFreshSoloNotesUndoAndRelaunchFromRealSavedBoard/)
  assert.match(native,/if: success\(\) && steps\.public-proof\.outputs\.needed == 'true'/)
- assert.match(ci,/swiftc -typecheck -I PuzzleCore\/\.build\/release\/Modules ios\/PuzzallPublic\/PublicReleaseProfile.swift ios\/PuzzallPublic\/PublicSoloStore.swift/)
+ assert.match(ci,/swiftc -typecheck -I PuzzallKit\/\.build\/release\/Modules ios\/PuzzallPublic\/PublicReleaseProfile.swift ios\/PuzzallPublic\/PublicSoloStore.swift/)
  assert.doesNotMatch(ci,/runs-on:.*macos/)
  for(const name of readdirSync(new URL('../.github/workflows',import.meta.url)).filter(n=>/\.ya?ml$/.test(n) && !['native-validation.yml','native-tests.yml'].includes(n))) assert.doesNotMatch(read('.github/workflows/'+name),/public_simulator_proof/)
  assert.doesNotMatch(native,/\barchive\b|ASC_KEY_P8|APPLE_TEAM_ID/)

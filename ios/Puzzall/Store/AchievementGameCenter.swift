@@ -1,6 +1,6 @@
 import Foundation
 import GameKit
-import PuzzleCore
+import PuzzallKit
 
 /// Mirrors earned achievements to Game Center.
 ///

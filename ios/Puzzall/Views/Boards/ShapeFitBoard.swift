@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Shape fit: an outline on a grid. Paint its cells with the chosen piece by tapping or

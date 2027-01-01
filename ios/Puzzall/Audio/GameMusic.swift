@@ -1,6 +1,6 @@
 import AVFoundation
 import Foundation
-import PuzzleCore
+import PuzzallKit
 
 /// Ambient mixes with other apps and obeys Silent mode. Neither sound service deactivates the shared session.
 @MainActor

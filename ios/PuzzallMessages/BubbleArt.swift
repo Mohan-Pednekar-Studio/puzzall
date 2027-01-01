@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// The picture in a bubble: the puzzle's planet on the night sky.

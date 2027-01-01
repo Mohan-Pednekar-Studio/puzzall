@@ -1,7 +1,7 @@
 // Generate WASI-only Swift data directly from the two native resource files.
 // No duplicate hand-maintained rules or browser network dependency.
 import { readFileSync, writeFileSync } from 'node:fs'
-const base = new URL('../PuzzleCore/Sources/PuzzleCore/', import.meta.url)
+const base = new URL('../PuzzallKit/Sources/PuzzallKit/', import.meta.url)
 const entries = ['packs', 'store'].map(name => {
   const b64 = readFileSync(new URL('Resources/' + name + '.json', base)).toString('base64')
   // Swift's multiline string avoids an enormous single source line.

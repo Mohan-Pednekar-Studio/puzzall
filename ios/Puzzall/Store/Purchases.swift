@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import PuzzleCore
+import PuzzallKit
 import StoreKit
 
 /// Three repeatable consumable offers. The mock names date from the test store, which DEBUG

@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 // The presentation uses real measured views, not a second puzzle selection.

@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// The Archive, opened from Profile: every daily since launch, browsed by date (a month

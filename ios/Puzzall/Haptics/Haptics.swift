@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import UIKit
 
 /// The one door to haptics in the app. Call `play(_:)` with a semantic event from the

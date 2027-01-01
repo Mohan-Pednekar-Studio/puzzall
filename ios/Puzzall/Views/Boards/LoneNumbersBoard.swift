@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Lone numbers: a grid of numbers. Tap to shade a cell, again to circle it as kept, again to clear.

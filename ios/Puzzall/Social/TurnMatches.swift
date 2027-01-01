@@ -1,6 +1,6 @@
 import GameKit
 import Observation
-import PuzzleCore
+import PuzzallKit
 
 /// Turn-by-turn games with friends (Game Center): sent puzzles, duels and hint requests.
 @MainActor

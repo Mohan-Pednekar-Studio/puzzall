@@ -2,7 +2,7 @@ import CloudKit
 import CryptoKit
 import Foundation
 import GameKit
-import PuzzleCore
+import PuzzallKit
 import UIKit
 
 /// The transport is deliberately not constructed by the app yet. Signed iCloud/Game Center

@@ -1,0 +1,13 @@
+{
+  "pins" : [
+    {
+      "identity" : "puzzlecore",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Mohan-Pednekar-Studio/puzzlecore.git",
+      "state" : {
+        "revision" : "8a336c405527f547eb068cfd2cfa4239c3dac1e8"
+      }
+    }
+  ],
+  "version" : 2
+}

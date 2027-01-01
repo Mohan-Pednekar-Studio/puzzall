@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Where a player's sky goes so other players can see it. Today nothing is published: there is

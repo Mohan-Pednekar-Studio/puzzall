@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Light up: white cells and dark walls (some numbered). Tap a white cell for a bulb, again for

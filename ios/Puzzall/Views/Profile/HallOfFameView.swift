@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// A personal cabinet, never a mock global leaderboard. Only stored/derived

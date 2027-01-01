@@ -12,8 +12,8 @@ test('public parity contract exposes only barebones solo; independent internal g
 })
 test('isolated bridge uses real shared released catalogue, calibrated admission and action replay only',()=>{
  const source=read('solo-web/Sources/PuzzallWeb/main.swift'),packageSource=read('solo-web/Package.swift')
- assert.match(packageSource,/\.package\(path: "\.\.\/PuzzleCore"\)/)
- const core=read('PuzzleCore/Sources/PuzzleCore/LocalSoloProgress.swift')
+ assert.match(packageSource,/\.package\(path: "\.\.\/PuzzallKit"\)/)
+ const core=read('PuzzallKit/Sources/PuzzallKit/LocalSoloProgress.swift')
  assert.match(source,/private let kinds = PuzzleKind\.releasedKindsV1/);assert.match(source,/LocalSoloProgress\.restore/);assert.match(source,/try next\.apply\(action\)/)
  assert.match(core,/CalibratedPuzzleGenerator\.generate/);assert.match(core,/CalibratedPuzzleGenerator\.replay/)
  assert.match(core,/action\.replay\(on: game\)/);assert.match(core,/action\.replay\(on: original\)/)

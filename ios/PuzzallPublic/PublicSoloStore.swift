@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import PuzzleCore
+import PuzzallKit
 
 /// Owns only one local solo file (public or windowed internal practice).
 /// Foreign/corrupt bytes are preserved, never interpreted as a full Dev save.

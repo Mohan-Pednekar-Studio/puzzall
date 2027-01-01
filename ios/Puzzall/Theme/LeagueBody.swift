@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// The body in the sky that stands for a league, from a tumbling asteroid up to a black hole:

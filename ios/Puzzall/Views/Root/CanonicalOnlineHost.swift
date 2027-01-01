@@ -1,7 +1,7 @@
 import CloudKit
 import Combine
 import CryptoKit
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 import UIKit
 

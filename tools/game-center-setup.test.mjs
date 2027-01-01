@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { recurrenceStart, setUp, token } from './game-center-setup.mjs';
 
-const catalog = JSON.parse(readFileSync(new URL('../PuzzleCore/Sources/PuzzleCore/Resources/gamecenter.json', import.meta.url), 'utf8'));
+const catalog = JSON.parse(readFileSync(new URL('../PuzzallKit/Sources/PuzzallKit/Resources/gamecenter.json', import.meta.url), 'utf8'));
 
 /** A tiny in-memory App Store Connect: remembers what was created and lists it back. */
 function fakeConnect() {

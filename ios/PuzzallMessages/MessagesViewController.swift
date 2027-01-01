@@ -1,5 +1,5 @@
 import Messages
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// The iMessage app: send a friend a puzzle and play it inside the conversation.

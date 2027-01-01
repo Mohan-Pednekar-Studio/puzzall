@@ -1,6 +1,6 @@
 import AVFoundation
 import Combine
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 @main

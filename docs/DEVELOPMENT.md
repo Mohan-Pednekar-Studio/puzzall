@@ -12,14 +12,14 @@
 
 Every new puzzle or pack needs a clearance entry in [puzzle-clearance.md](puzzle-clearance.md) before it ships. Names, rules, histories, art and seed-generated boards must follow the project clearance rules.
 
-World collections are data in `PuzzleCore/Sources/PuzzleCore/Resources/packs.json`. Add an immutable pack ID, name, region, origin, history blurb and a curve of stages (puzzle kind, difficulty, count and optional supported size). Seeds derive from pack ID and level number or can be pinned explicitly. `PackTests` generates and validates every pack level.
+World collections are data in `PuzzallKit/Sources/PuzzallKit/Resources/packs.json`. Add an immutable pack ID, name, region, origin, history blurb and a curve of stages (puzzle kind, difficulty, count and optional supported size). Seeds derive from pack ID and level number or can be pinned explicitly. `PackTests` generates and validates every pack level.
 
 A new puzzle type also needs a generator, solver/validator and board UI, plus the relevant tests and haptic decision. Never rename a shipped ID or change the generator version for an existing seed. See [CLAUDE.md](../CLAUDE.md) for project-specific rules.
 
 ## Test and build
 
 ```sh
-swift test --package-path PuzzleCore
+swift test --package-path PuzzallKit
 node --test tools/*.test.mjs
 cd ios && xcodegen generate
 ```

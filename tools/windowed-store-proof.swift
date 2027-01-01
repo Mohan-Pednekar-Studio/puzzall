@@ -1,5 +1,5 @@
 import Foundation
-import PuzzleCore
+import PuzzallKit
 
 /// Standalone Linux host proof of the actual shared store. Link against the
 /// freshly built engine objects; never use a player save. This is not Apple UI proof.

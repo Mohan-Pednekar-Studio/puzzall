@@ -1,5 +1,5 @@
 import Foundation
-import PuzzleCore
+import PuzzallKit
 @testable import Puzzall
 
 extension ProgressStore {

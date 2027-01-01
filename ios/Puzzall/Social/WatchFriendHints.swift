@@ -1,5 +1,5 @@
 import GameKit
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Answers the Watch about friends' hint requests. Every answer goes through the same checks as the

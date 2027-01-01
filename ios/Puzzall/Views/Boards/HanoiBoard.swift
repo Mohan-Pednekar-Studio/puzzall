@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Tower of Hanoi: three pegs with discs, smallest on top. Tap a peg to pick up its top disc,

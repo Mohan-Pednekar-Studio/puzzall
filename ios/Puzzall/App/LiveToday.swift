@@ -1,5 +1,5 @@
 import ActivityKit
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Starts, updates and ends the Live Activity for today's daily puzzle.

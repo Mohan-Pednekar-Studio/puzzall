@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Storehouse sowing: two rows of pits with the storehouse at the right end. The player sows

@@ -7,8 +7,8 @@ options:
   createIntermediateGroups: true
   developmentLanguage: en
 packages:
-  PuzzleCore:
-    path: ../PuzzleCore
+  PuzzallKit:
+    path: ../PuzzallKit
 settings:
   base:
     MARKETING_VERSION: 0.1.0
@@ -34,7 +34,7 @@ targets:
       - path: ../release-features.json
         buildPhase: resources
     dependencies:
-      - package: PuzzleCore
+      - package: PuzzallKit
     info:
       path: PuzzallPublic/Info.plist
       properties:

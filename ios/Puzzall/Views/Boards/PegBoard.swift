@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// Peg solitaire: holes in a cross or a cut square, pegs as little spheres. Tap a peg, then the

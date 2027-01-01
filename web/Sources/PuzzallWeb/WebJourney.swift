@@ -1,5 +1,5 @@
 import Foundation
-import PuzzleCore
+import PuzzallKit
 
 // The native catalog and journey topology own every seed, level and unlock. Browser
 // storage holds only which actual levels were completed and admitted map history.

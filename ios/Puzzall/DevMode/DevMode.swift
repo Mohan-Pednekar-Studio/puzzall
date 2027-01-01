@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import PuzzleCore
+import PuzzallKit
 
 /// Dev mode: test streaks, daily rewards, unlocks and Plus in minutes instead of days, like Tens.
 ///

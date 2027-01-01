@@ -1,4 +1,4 @@
-import PuzzleCore
+import PuzzallKit
 import SwiftUI
 
 /// The board for any puzzle type. The game screen and friend play both draw with it.

@@ -94,14 +94,14 @@ with tempfile.TemporaryDirectory() as d:
     first=commit()
     platform=dict(xcode="26",runtime="iOS-26",device_type="iPhone",runner="ARM64",xcodegen="1")
     a=p.fingerprint(first,first,platform)
-    put("docs/readme.md","unrelated"); put("PuzzleCore/Tests/test.swift","unrelated"); second=commit()
+    put("docs/readme.md","unrelated"); put("PuzzallKit/Tests/test.swift","unrelated"); second=commit()
     assert p.fingerprint(second,second,platform)==a
     put("ios/PuzzallPublic/fixture","new public host source"); third=commit()
     assert p.fingerprint(third,third,platform)!=a
     assert p.fingerprint(second,second,dict(platform,xcode="27"))!=a
     put(".github/workflows/native-tests.yml","new proof semantics"); fourth=commit()
     assert p.fingerprint(second,fourth,platform)!=a
-    put("PuzzleCore/Sources/fixture","new engine source"); fifth=commit()
+    put("PuzzallKit/Sources/fixture","new engine source"); fifth=commit()
     assert p.fingerprint(fifth,fourth,platform)!=p.fingerprint(fourth,fourth,platform)
 `],{encoding:'utf8',env:{...process.env,PYTHONDONTWRITEBYTECODE:'1'},cwd:new URL('..',import.meta.url)})
  assert.equal(result.status,0,result.stderr)
