@@ -137,6 +137,33 @@ final class DailySessionTests: XCTestCase {
     }
 
     @MainActor
+    func testFirstDailyMovePersistsContinueBeforeAnyLifecycleCheckpoint() async throws {
+        let suite = "DailyFirstMove-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let day = DayKey(year: 2027, month: 1, day: 4)
+        let store = ProgressStore(defaults: defaults)
+        let model = GameModel(route: .daily(.sudoku, day), store: store)
+        await model.load()
+        defer { model.stop() }
+        let initial = try XCTUnwrap(model.session)
+        XCTAssertNil(store.gameToContinue, "just opening is not a started puzzle")
+        let cell = try XCTUnwrap(initial.entries.firstIndex(where: { $0 == nil }))
+        model.tap(cell)
+        model.enter(initial.puzzle.solution[cell])
+        let moved = try XCTUnwrap(model.session)
+        XCTAssertNotEqual(initial.entries, moved.entries)
+        XCTAssertTrue(model.clockRunning)
+
+        // No stop(), timer ticks, suspend(), or explicit flush() before reload.
+        let reopened = ProgressStore(defaults: defaults)
+        let saved = try XCTUnwrap(reopened.gameToContinue)
+        XCTAssertEqual(saved.puzzle.id, moved.puzzle.id)
+        XCTAssertEqual(saved.dailyDay, day)
+        XCTAssertEqual(saved.entries, moved.entries)
+    }
+
+    @MainActor
     func testContinueRetainsDailyIdentityAfterAppReloadAndRestart() async throws {
         let suite = "DailySessionTests-" + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
