@@ -69,18 +69,22 @@ final class NumericPracticeWire {
 
     static final class Board {
         final NumericPracticeFamily family; final String band,seed; final int size; final Integer target; final boolean solved;
-        private final int[] symbols,conflicts,regions,dotLayout;
+        private final int[] symbols,conflicts,regions,dotLayout,markLayout,litCells;
         private final Integer[] givens;
         private final Inequality[] inequalities;
         private final int[][] rowClues,columnClues;
         private final SumCage[] cages;
         private final int[] cageAt;
         private Board(NumericPracticeFamily family,String band,String seed,int size,Integer target,boolean solved,int[] symbols,Integer[] givens,int[] conflicts,int[] regions,Inequality[] inequalities,int[][] rowClues,int[][] columnClues,int[] dotLayout,SumCage[] cages) {
+            this(family,band,seed,size,target,solved,symbols,givens,conflicts,regions,inequalities,rowClues,columnClues,dotLayout,cages,null,null);
+        }
+        private Board(NumericPracticeFamily family,String band,String seed,int size,Integer target,boolean solved,int[] symbols,Integer[] givens,int[] conflicts,int[] regions,Inequality[] inequalities,int[][] rowClues,int[][] columnClues,int[] dotLayout,SumCage[] cages,int[] markLayout,int[] litCells) {
             this.family=family;this.band=band;this.seed=seed;this.size=size;this.target=target;this.solved=solved;
             this.symbols=symbols.clone();this.givens=givens.clone();this.conflicts=conflicts.clone();this.regions=regions==null?null:regions.clone();
             this.inequalities=inequalities==null?null:inequalities.clone();
             this.rowClues=copyClues(rowClues);this.columnClues=copyClues(columnClues);
             this.dotLayout=dotLayout==null?null:dotLayout.clone();
+            this.markLayout=markLayout==null?null:markLayout.clone();this.litCells=litCells==null?null:litCells.clone();
             this.cages=cages==null?null:cages.clone();
             this.cageAt=cages==null?null:new int[size*size];
             if(cages!=null)for(int id=0;id<cages.length;id++)for(int cell:cages[id].cells)cageAt[cell]=id;
@@ -109,6 +113,20 @@ final class NumericPracticeWire {
             return label.toString();
         }
         int[] dotLayout(){return dotLayout==null?null:dotLayout.clone();}
+        int[] markLayout(){return markLayout==null?null:markLayout.clone();}
+        int[] litCells(){return litCells==null?null:litCells.clone();}
+        String markRelations(int cell){
+            if(!family.usesMarkGrid())return "";
+            if(family==NumericPracticeFamily.NONOGRAM)
+                return ", row runs "+Arrays.toString(rowClues[cell/size])+", column runs "+Arrays.toString(columnClues[cell%size]);
+            if(family==NumericPracticeFamily.LIGHT_UP){
+                int v=markLayout[cell];
+                if(v!=-1)return v==-2?", wall":", wall clue "+v;
+                return litCells!=null&&contains(litCells,cell)?", lit":", unlit";
+            }
+            if(family==NumericPracticeFamily.LONE_NUMBERS)return ", printed number "+markLayout[cell];
+            return "";
+        }
         String dotRelations(int cell){
             if(dotLayout==null)return "";
             StringBuilder s=new StringBuilder();
@@ -125,7 +143,7 @@ final class NumericPracticeWire {
         int[][] rowClues(){return copyClues(rowClues);}
         int[][] columnClues(){return copyClues(columnClues);}
         String sightlineRelations(int cell){
-            if(rowClues==null)return "";
+            if(rowClues==null||family!=NumericPracticeFamily.SKYSCRAPERS)return "";
             int r=cell/size,c=cell%size;
             StringBuilder s=new StringBuilder();
             appendClue(s,"left",rowClues[r][0]);appendClue(s,"right",rowClues[r][1]);
@@ -144,12 +162,12 @@ final class NumericPracticeWire {
         void requireSamePuzzle(Board other) {
             if(other==null||family!=other.family||!band.equals(other.band)||!seed.equals(other.seed)||size!=other.size||!java.util.Objects.equals(target,other.target)||
                 !Arrays.equals(regions,other.regions)||!Arrays.equals(inequalities,other.inequalities)||
-                !Arrays.equals(dotLayout,other.dotLayout)||!Arrays.equals(cages,other.cages)||!Arrays.deepEquals(rowClues,other.rowClues)||!Arrays.deepEquals(columnClues,other.columnClues)||
+                !Arrays.equals(markLayout,other.markLayout)||!Arrays.equals(dotLayout,other.dotLayout)||!Arrays.equals(cages,other.cages)||!Arrays.deepEquals(rowClues,other.rowClues)||!Arrays.deepEquals(columnClues,other.columnClues)||
                 !Arrays.equals(symbols,other.symbols)||!Arrays.equals(givens,other.givens))
                 throw new IllegalStateException("Replay changed puzzle identity");
         }
         boolean sameVisibleState(Board other) {
-            requireSamePuzzle(other);return solved==other.solved&&Arrays.equals(conflicts,other.conflicts);
+            requireSamePuzzle(other);return solved==other.solved&&Arrays.equals(conflicts,other.conflicts)&&Arrays.equals(litCells,other.litCells);
         }
     }
     Board generate(String band,String rootSeed) throws Exception { return request(band,rootSeed,null); }
@@ -186,11 +204,12 @@ final class NumericPracticeWire {
                 throw new IllegalStateException("Unknown mechanics error");
             throw new IllegalArgumentException("Mechanics rejected request: "+reason);
         }
-        keys(r,"schemaVersion","family","recipeVersion","difficulty","seed","numeric");
+        keys(r,"schemaVersion","family","recipeVersion","difficulty","seed",family.usesMarkGrid()?"markGrid":"numeric");
         if(!family.wireName.equals(string(r.get("family")))||exactInt(r.get("recipeVersion"),RECIPE,RECIPE)!=RECIPE||
             !band.equals(string(r.get("difficulty")))) throw new IllegalStateException("Wrong mechanics identity");
         String seed=string(r.get("seed"));requireSeed(seed);
         if(!generate&&!requestedSeed.equals(seed)) throw new IllegalStateException("Wrong accepted seed");
+        if(family.usesMarkGrid())return parseMarkGrid(r.getJSONObject("markGrid"),band,seed);
         JSONObject b=r.getJSONObject("numeric");
         boolean sudoku=family==NumericPracticeFamily.SUDOKU,knight=family==NumericPracticeFamily.KNIGHT,latin=family==NumericPracticeFamily.LATIN,binary=family==NumericPracticeFamily.BINARY,futoshiki=family==NumericPracticeFamily.FUTOSHIKI,skyscrapers=family==NumericPracticeFamily.SKYSCRAPERS,dots=family==NumericPracticeFamily.DOTS,jigsaw=family==NumericPracticeFamily.JIGSAW_SUDOKU,sumCages=family==NumericPracticeFamily.SUM_CAGES,cageMath=family==NumericPracticeFamily.CAGE_MATH;
         if(sumCages)keys(b,"size","symbols","regions","cages","givens","conflicts","solved");
@@ -301,6 +320,57 @@ final class NumericPracticeWire {
         Object solved=b.get("solved");
         if(!(solved instanceof Boolean)||((Boolean)solved&&conflicts.length>0)) throw new IllegalStateException("Invalid solved state");
         return new Board(family,band,seed,size,(sudoku||knight||latin||binary||futoshiki||skyscrapers||dots||jigsaw||sumCages||cageMath)?null:exactInt(b.get("target"),1,1000),(Boolean)solved,symbols,givens,conflicts,regions,inequalities,rowClues,columnClues,dotLayout,cages);
+    }
+    private Board parseMarkGrid(JSONObject b,String band,String seed)throws Exception{
+        boolean nonogram=family==NumericPracticeFamily.NONOGRAM,queens=family==NumericPracticeFamily.QUEENS,light=family==NumericPracticeFamily.LIGHT_UP;
+        if(nonogram)keys(b,"size","symbols","givens","rowClues","columnClues","conflicts","solved");
+        else if(queens)keys(b,"size","symbols","givens","conflicts","solved");
+        else if(light)keys(b,"size","symbols","givens","layout","litCells","conflicts","solved");
+        else keys(b,"size","symbols","givens","layout","conflicts","solved");
+        int size=exactInt(b.get("size"),5,12),count=size*size;
+        if(!family.validCount(band,count))throw new IllegalStateException("Invalid mark-grid geometry");
+        int[] symbols=ints(b.getJSONArray("symbols"),2,2,0,1);
+        if(symbols[0]!=0||symbols[1]!=1)throw new IllegalStateException("Invalid mark-grid symbols");
+        JSONArray rawGivens=b.getJSONArray("givens");
+        if(rawGivens.length()!=count)throw new IllegalStateException("Invalid mark-grid givens length");
+        Integer[] givens=new Integer[count];
+        int[] layout=null,lit=null;
+        if(light||family==NumericPracticeFamily.LONE_NUMBERS){
+            JSONArray raw=b.getJSONArray("layout");
+            if(raw.length()!=count)throw new IllegalStateException("Invalid mark-grid layout");
+            layout=new int[count];
+            for(int i=0;i<count;i++)layout[i]=exactInt(raw.get(i),light?-2:1,light?4:size);
+        }
+        for(int i=0;i<count;i++){
+            if(!rawGivens.isNull(i))givens[i]=exactInt(rawGivens.get(i),0,1);
+            if(light){
+                if(layout[i]==-1?givens[i]!=null:!Integer.valueOf(0).equals(givens[i]))throw new IllegalStateException("Invalid wall clue");
+            }else if(queens){
+                if(givens[i]!=null&&givens[i]!=1)throw new IllegalStateException("Invalid queen clue");
+            }else if(givens[i]!=null)throw new IllegalStateException("Unexpected fixed mark");
+        }
+        if(light){
+            lit=ints(b.getJSONArray("litCells"),0,count,0,count-1);
+            for(int cell:lit)if(layout[cell]!=-1)throw new IllegalStateException("Lit wall");
+        }
+        int[][] rows=nonogram?runClues(b.getJSONArray("rowClues"),size):null,cols=nonogram?runClues(b.getJSONArray("columnClues"),size):null;
+        int[] conflicts=ints(b.getJSONArray("conflicts"),0,count,0,count-1);
+        Object solved=b.get("solved");
+        if(!(solved instanceof Boolean)||((Boolean)solved&&conflicts.length>0))throw new IllegalStateException("Invalid solved state");
+        return new Board(family,band,seed,size,null,(Boolean)solved,symbols,givens,conflicts,null,null,rows,cols,null,null,layout,lit);
+    }
+    private static int[][] runClues(JSONArray raw,int size)throws Exception{
+        if(raw.length()!=size)throw new IllegalStateException("Invalid run clue count");
+        int[][] result=new int[size][];
+        for(int i=0;i<size;i++){
+            JSONArray line=raw.getJSONArray(i);
+            if(line.length()>(size+1)/2)throw new IllegalStateException("Too many runs");
+            int[] runs=new int[line.length()];int total=Math.max(0,line.length()-1);
+            for(int j=0;j<runs.length;j++){runs[j]=exactInt(line.get(j),1,size);total+=runs[j];}
+            if(total>size)throw new IllegalStateException("Runs exceed line");
+            result[i]=runs;
+        }
+        return result;
     }
     private static SumCage[] parseCages(JSONArray raw,int size,boolean arithmetic)throws Exception{
         int count=size*size;if(raw.length()==0||raw.length()>count)throw new IllegalStateException("Wrong Sum Cages count");

@@ -16,7 +16,7 @@ android {
     }
 }
 
-val enginePin = "8a336c405527f547eb068cfd2cfa4239c3dac1e8"
+val enginePin = "7f2561c9fe7868439ba7b9dc1936a32eb8eac5ca"
 val prepared = layout.buildDirectory.dir("puzzlecore")
 android {
     defaultConfig {
