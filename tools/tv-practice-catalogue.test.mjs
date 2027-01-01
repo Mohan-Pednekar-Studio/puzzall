@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
+test('TV routes derive qualified levels from the shared product catalogue and engine',()=>{
+ const catalog=read('ios/PuzzallTV/TVPracticeCatalogue.swift'),root=read('ios/PuzzallTV/PuzzallTVApp.swift');
+ assert.match(catalog,/PuzzleKind\.releasedKindsV1\.filter/);
+ assert.match(catalog,/CalibratedPuzzleGenerator\.availableDifficulties\(for: kind\)/);
+ assert.match(root,/ForEach\(TVCatalogue\.levels\(for: selection\)\)/);
+ assert.match(root,/CalibratedPuzzleGenerator\.generate\(kind:kind,difficulty:chosenLevel,seed:seed\)/);
+ assert.doesNotMatch(root,/PuzzleGenerator\.random/);
+ assert.match(root,/Task\.detached\(priority:\.userInitiated\)/);
+ assert.match(root,/generationID==id/);
+ assert.match(root,/Your previous puzzle is unchanged/);
+ assert.match(root,/PuzzleValidator\.validate\(session\.puzzle\)\.isValid/);
+ assert.match(root,/Replace unfinished puzzle/);
+ assert.match(root,/LazyVGrid/);
+});
+test('TV mark boards retain visible controls and describe actual shared clues, lighting and conflicts',()=>{
+ const board=read('ios/PuzzallTV/TVBoard.swift'),play=read('ios/PuzzallTV/TVPlayScreen.swift');
+ for(const kind of ['takuzu','nonogram','queens','lightUp','loneNumbers'])assert.ok(board.includes('case .'+kind+':'));
+ assert.match(board,/Rules\.litCells\(in:puzzle,entries:session\.entries\)/);
+ assert.match(board,/session\.conflicts/);
+ assert.match(board,/Button \{ press\(index\) \}/);
+ assert.match(board,/accessibilityLabel\(spoken/);
+ assert.match(board,/row clues/);assert.match(board,/wall clue/);assert.match(board,/printed number/);
+ assert.match(play,/next\.cycle\(cell, order: \[nil, 1, 0\]\)/);
+ assert.match(play,/next\.set\(cell, to:/);
+ assert.match(play,/ScrollView \{ keypad \}/);
+ assert.match(play,/Line total/);
+});
