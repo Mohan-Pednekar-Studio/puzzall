@@ -4,7 +4,7 @@ This independent Android development subset is not the public Puzzall app
 or its 23-family catalogue. The visible family picker opens Magic Square
 (Lunar/Beginner and Solar/Easy) and classic 9×9 Sudoku (Lunar/Beginner,
 Solar/Easy and Stellar/Medium) and Knight’s Tour (Lunar/Beginner,
-Solar/Easy, Stellar/Medium and Galactic/Hard) and Latin Square (Lunar/Beginner and Solar/Easy) and Binary Puzzle (Lunar/Beginner and Stellar/Medium) and Futoshiki (Lunar/Beginner and Solar/Easy). These fifteen family/band routes use actual
+Solar/Easy, Stellar/Medium and Galactic/Hard) and Latin Square (Lunar/Beginner and Solar/Easy) and Binary Puzzle (Lunar/Beginner and Stellar/Medium) and Futoshiki (Lunar/Beginner and Solar/Easy) and Skyscrapers (Lunar/Beginner and Solar/Easy). These seventeen family/band routes use actual
 calibrated neutral input-only V2 practice, not progression unlocks. Existing
 clearance applies, including Number Place on devices set to Japan. The current Puzzall native
 and web catalogue, identities, public release profile, and saves are
@@ -16,7 +16,7 @@ unqualified fourth/fifth Sudoku band is admitted.
 The app-owned namespace and application ID are `com.mohanpednekar.puzzall`,
 consistent with the current owner prefix; not a Play Store registration.
 Branding is English Puzzall and a dark native practice surface. The board
-uses actual engine geometry (3×3–5×5 Magic, 9×9 Sudoku, 5×5–6×6 Knight, 5×5–8×8 Latin, 6×6–12×12 Binary, 4×4–7×7 Futoshiki), 52dp-wide/56dp-high touch cells on
+uses actual engine geometry (3×3–5×5 Magic, 9×9 Sudoku, 5×5–6×6 Knight, 5×5–8×8 Latin, 6×6–12×12 Binary, 4×4–7×7 Futoshiki, 4×4/6×6/7×7 Skyscrapers), 52dp-wide/56dp-high touch cells on
 a horizontally scrollable surface with four-column Magic or three-column
 nine-digit Sudoku keypad. Knight’s Tour has the real 25/36-number keypad,
 marks already placed numbers as Used (visually and spoken), and uses the
@@ -25,7 +25,7 @@ the actual 5×5 to 8×8 board, 5–8-symbol keypad, visible horizontal scrollbar
 and editable-square chooser; the rule is exactly one of each symbol per row
 and column. Binary Puzzle uses genuine 0 and 1 entries, null as blank and Clear to empty a square.
 Easy is not admitted. The visible two-symbol keypad and editable-square chooser precede the tall
-board, which uses horizontal board and normal page vertical scrolling. Futoshiki adds the engine-owned directed adjacent signs between real 52×56dp cells, with an accessible spoken relation on both adjoining squares and in the editable-square chooser. The apex points to the smaller value in horizontal and vertical signs; every same-size new puzzle replaces prior signs. The keypad and editable-square chooser remain before the tall scrollable board. Actual Sudoku box boundaries have wider gaps and
+board, which uses horizontal board and normal page vertical scrolling. Futoshiki adds the engine-owned directed adjacent signs between real 52×56dp cells, with an accessible spoken relation on both adjoining squares and in the editable-square chooser. The apex points to the smaller value in horizontal and vertical signs; every same-size new puzzle replaces prior signs. The keypad and editable-square chooser remain before the tall scrollable board. Skyscrapers displays each actual nonzero sightline clue on the corresponding left, right, top or bottom board edge and in the spoken square label and chooser. Zero means no clue, not a displayed number. Every new board refreshes every edge; controls precede the scrollable board. Actual Sudoku box boundaries have wider gaps and
 spoken box labels. Normal
 Select square offers named editable alternatives for accessibility.
 Visible Magic target, filled count, clue/selection/conflict markers, rule
@@ -40,12 +40,12 @@ No new vocabulary, native API call, permission or shared preference copy.
 ## Reviewed native engine inputs
 
 The Android consumer independently pins public neutral PuzzleCore
-`040781d4902eef12d3d9a5cac717b7297e383cc1`. It calls only
-`PuzzleMechanicsNative.handlePracticeV2(byte[])` for numeric recipe 2 (Magic Square, Sudoku, Knight’s Tour, Latin Square, Binary Puzzle and Futoshiki),
+`f40bc07e0b72b01f1f774cd8d1652042e2a1f792`. It calls only
+`PuzzleMechanicsNative.handlePracticeV2(byte[])` for numeric recipe 2 (Magic Square, Sudoku, Knight’s Tour, Latin Square, Binary Puzzle, Futoshiki and Skyscrapers),
 using bounded typed canonical identity, accepted unsigned seed and actual
 entry vector. Sudoku includes only nine symbols and the actual 81-cell
 classic region map, with no target. Knight’s Tour carries the complete
-actual symbol set, no target or region metadata, and no solver output. Latin Square carries 1...size symbols and no target or region metadata. Binary Puzzle carries exactly [0,1] symbols and no target or region metadata. Futoshiki carries 1...size symbols and only its actual directed adjacent inequality clues; no target or region metadata. Strict bounded JSON rejects duplicate/unknown/trailing fields,
+actual symbol set, no target or region metadata, and no solver output. Latin Square carries 1...size symbols and no target or region metadata. Binary Puzzle carries exactly [0,1] symbols and no target or region metadata. Futoshiki carries 1...size symbols and only its actual directed adjacent inequality clues; no target or region metadata. Skyscrapers carries only 1...size symbols and the actual paired row/column sightline clues; no target, region, or inequality metadata. Strict bounded JSON rejects duplicate/unknown/trailing fields,
 including answer-bearing fields. Matching replay and authoritative
 conflict/solved state are required before display. No Java puzzle solver
 or historic square reproduction is bundled. The test-only completion witnesses stay in host tooling.
@@ -103,7 +103,7 @@ Independent private no-backup atomic files are `puzzall-magic-practice-v1`
 `puzzall-knight-practice-v1` (320-byte bound, `PUZZALL-KNIGHT/1`), and
 Latin file `puzzall-latin-practice-v1` (320-byte bound, `PUZZALL-LATIN/1`), Binary file
 `puzzall-binary-practice-v1` (512-byte bound, `PUZZALL-BINARY/1`), and Futoshiki file
-`puzzall-futoshiki-practice-v1` (320-byte bound, `PUZZALL-FUTOSHIKI/1`). All non-Binary records remain positive-only;
+`puzzall-futoshiki-practice-v1` (320-byte bound, `PUZZALL-FUTOSHIKI/1`), and Skyscrapers file `puzzall-skyscrapers-practice-v1` (320-byte bound, `PUZZALL-SKYSCRAPERS/1`). All non-Binary records remain positive-only;
 only Binary admits the canonical zero token, with the existing dash token for null in all families. Each stores
 its family, recipe, band, accepted unsigned decimal seed and exact numeric
 entry vector; family switching reopens only the selected file. SHA-256
@@ -148,7 +148,7 @@ bash android/tools/host-magic-practice-smoke.sh ENGINE JSON_SOURCE_DIR HOST_JNI_
 ```
 
 The host tests cover all fifteen admitted family/band routes (twenty-two board witnesses), actual conflict/edit/clear/undo/
-restart, 3×3 Magic, 9×9 Sudoku, Knight’s Tour, Latin Square, Binary Puzzle and Futoshiki terminal solve, exact record/replay, stale CAS, uncertain
+restart, 3×3 Magic, 9×9 Sudoku, Knight’s Tour, Latin Square, Binary Puzzle, Futoshiki and Skyscrapers terminal solve, exact record/replay, stale CAS, uncertain
 prior/post-rename and no-write failure, malformed/oversized data, changed
 locked clue, unavailable engine and strict response rejection. Host atomic
 rename is not Android AtomicFile runtime proof. Node source guards verify
@@ -173,9 +173,11 @@ accepted seed. The witness covers actual directed clues and all four orientation
 relations, real conflicts, terminal solve from visible rules, malformed clue/replay rejection,
 durable replay, recovery and unchanged earlier family records.
 
+The Skyscrapers host witness uses Beginner root 1 and Easy roots 1, 23 and 26 to exercise actual 4×4, 6×6 and 7×7 boards, accepted-seed replay, four clue directions, mathematical solve from public clues, restart, malformed clue rejection and six earlier family records. It is host proof only.
+
 Before distributing an isolated Android development build, validate the
 complete actual unsigned APK then exercise the visible route on a supported
-signed development device: launch, all six families and all fifteen family/band routes, compact/large text/landscape/
+signed development device: launch, all seven families and all seventeen family/band routes, compact/large text/landscape/
 wide layout, scrolling and square selection, TalkBack, actual conflict and
 solved state, clear/undo/restart/explicit replacement, rotation/Force stop/
 relaunch, and recovery after a real write interruption using isolated
