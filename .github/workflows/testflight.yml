@@ -108,10 +108,12 @@ jobs:
   testflight:
     needs: [admission, preflight, native-tests, swift-codeql]
     if: ${{ !cancelled() && needs.admission.outputs.attempt == format('{0}', github.run_attempt) && needs.preflight.outputs.ship == 'true' && (inputs.internal_only || (needs.native-tests.result == 'success' && needs.swift-codeql.result == 'success')) }}
-    uses: mohanpednekar/.github/.github/workflows/ios-testflight.yml@b879a5e2ec7d106497f5ea2313a54145726eb8b7
+    uses: mohanpednekar/.github/.github/workflows/ios-testflight.yml@8a960685e20ec20358dff07f82a9f45440fea5e9
     with:
       project: ios/Puzzall.xcodeproj
       scheme: Puzzall
+      # Internal builds also upload Apple TV, in the same Mac job; its failure only warns.
+      tvos-scheme: PuzzallTV
       xcodegen-dir: ios
       version-file: ios/project.yml
       bundle-id: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.puzzall' }}
@@ -143,114 +145,3 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-
-
-  # Apple TV, internal only, after the iPhone build is through. It never holds iPhone back: a
-  # failure here leaves this run green (look at this job), and the iPhone receipt stands. Its build
-  # numbers start above 100000 so the shared group step finds exactly one build per number.
-  tvos:
-    name: Apple TV internal upload
-    needs: [admission, preflight, testflight]
-    if: ${{ !cancelled() && needs.admission.outputs.attempt == format('{0}', github.run_attempt) && needs.preflight.outputs.ship == 'true' && inputs.internal_only && needs.testflight.result == 'success' }}
-    continue-on-error: true
-    runs-on: xcode-27
-    timeout-minutes: 60
-    outputs:
-      version: ${{ steps.number.outputs.version }}
-      build: ${{ steps.number.outputs.build }}
-      uploaded: ${{ steps.upload.outputs.uploaded }}
-    env:
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.expected_sha }}
-          persist-credentials: false
-      - name: Version and build number
-        id: number
-        run: |
-          set -euo pipefail
-          version="$(awk '$1 == "MARKETING_VERSION:" { print $2; exit }' ios/project.yml)"
-          [[ "$version" =~ ^[0-9]+(\.[0-9]+)*$ ]]
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "build=$((100000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
-      - name: Install App Store Connect API key
-        env:
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: |
-          umask 077
-          KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
-          printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
-          echo "KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
-      - name: Generate Xcode project
-        run: |
-          brew install xcodegen
-          cd ios && xcodegen generate
-      - name: Archive for Apple TV
-        env:
-          BUILD_NUMBER: ${{ steps.number.outputs.build }}
-        run: |
-          set -euo pipefail
-          xcodebuild -project ios/Puzzall.xcodeproj -scheme PuzzallTV \
-            -configuration Release -destination 'generic/platform=tvOS' \
-            -archivePath "$RUNNER_TEMP/TV.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            DEVELOPMENT_TEAM="$TEAM_ID" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
-            CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Automatic \
-            archive > "$RUNNER_TEMP/tv.log" 2>&1 \
-            || { grep -E 'error:' "$RUNNER_TEMP/tv.log" | sort -u | head -n 40; tail -n 40 "$RUNNER_TEMP/tv.log"; exit 1; }
-      - name: Export and upload to App Store Connect
-        id: upload
-        run: |
-          set -euo pipefail
-          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
-            <key>signingStyle</key><string>automatic</string>
-            <key>teamID</key><string>${TEAM_ID}</string>
-            <key>uploadSymbols</key><true/>
-            <key>manageAppVersionAndBuildNumber</key><false/>
-            <key>testFlightInternalTestingOnly</key><true/>
-          </dict>
-          </plist>
-          PLIST
-          xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/TV.xcarchive" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
-            -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            | tail -n 60
-          echo "uploaded=true" >> "$GITHUB_OUTPUT"
-      - name: Clean up signing key
-        if: always()
-        run: |
-          if [ -n "${KEY_PATH:-}" ]; then rm -f -- "$KEY_PATH"; fi
-
-  tvos-distribute:
-    name: Apple TV to the internal group
-    needs: [tvos]
-    if: ${{ !cancelled() && needs.tvos.outputs.uploaded == 'true' }}
-    continue-on-error: true
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    steps:
-      - name: Add the build to the internal dev group
-        uses: mohanpednekar/.github/actions/testflight-groups@c0d77a668d6353e35ab4d1fc9d43cda1a06c0b56
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        with:
-          command: distribute
-          bundle-id: ${{ vars.BUNDLE_ID || 'com.mohanpednekar.puzzall' }}
-          dev-group: ${{ vars.TESTFLIGHT_DEV_GROUP || 'Puzzall Dev' }}
-          version: ${{ needs.tvos.outputs.version }}
-          build: ${{ needs.tvos.outputs.build }}

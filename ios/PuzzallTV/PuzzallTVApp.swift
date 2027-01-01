@@ -42,7 +42,8 @@ struct TVRootView: View {
                 menu
             }
         }
-        .foregroundStyle(.white)
+        // Dark always; no forced text colour, so a focused button's label stays readable.
+        .preferredColorScheme(.dark)
         .onAppear(perform: load)
         .confirmationDialog("Replace unfinished puzzle?", isPresented: Binding(
             get: { pending != nil }, set: { if !$0 { pending = nil } }), titleVisibility: .visible) {

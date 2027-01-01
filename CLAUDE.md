@@ -126,7 +126,7 @@ Internal TestFlight builds have Dev Tools (`ios/Puzzall/DevMode/`), compiled in 
 
 ### Apple TV
 
-`PuzzallTV` (`ios/PuzzallTV/`) is a small practice app for the Siri Remote: the starter puzzles that are played by picking a square (`TVCatalogue`), at Lunar to Stellar, with its own save. It has no streak, Photons, hints, ranking or haptics, its clock starts with the first move, and an interruption hides the board until Resume. It shares the iPhone's bundle identifier. Its icon and Top Shelf art come from `tools/make_tv_assets.py`. PR checks don't compile it: the TestFlight run's `tvos` job does, after the iPhone upload, and its failure leaves the run green, so read that job.
+`PuzzallTV` (`ios/PuzzallTV/`) is a small practice app for the Siri Remote: the starter puzzles that are played by picking a square (`TVCatalogue`), at Lunar to Stellar, with its own save. It has no streak, Photons, hints, ranking or haptics, its clock starts with the first move, and an interruption hides the board until Resume. It shares the iPhone's bundle identifier. Its icon and Top Shelf art come from `tools/make_tv_assets.py`. PR checks don't compile it: the TestFlight upload job does, in its *Archive and upload Apple TV* step after the iPhone upload (shared workflow input `tvos-scheme`, build number 100000 above iPhone's). A failure there only warns and leaves the run green, so read that step.
 
 ### Shipping
 
