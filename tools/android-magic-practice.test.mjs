@@ -9,7 +9,7 @@ test('Puzzall Android has a separate simple launcher and no providers or permiss
   assert.equal((manifest.match(/<activity /g)||[]).length,1);
   assert.doesNotMatch(manifest,/uses-permission|<provider|<service|<receiver|pancha/i);
   assert.match(gradle,/applicationId = "com.mohanpednekar.puzzall"/);
-  assert.match(gradle,/enginePin = "040781d4902eef12d3d9a5cac717b7297e383cc1"/);
+  assert.match(gradle,/enginePin = "f40bc07e0b72b01f1f774cd8d1652042e2a1f792"/);
   assert.match(gradle,/preBuild.*dependsOn\(verifyPuzzleCore\)/);
 });
 test('only actual shared input-only numeric mechanics and independent local records are admitted',()=>{
@@ -80,8 +80,8 @@ test('Latin Square uses only the existing two calibrated bands and true 5–8 ro
  assert.match(wire,/if\(latin\)for\(int i=0;i<max;i\+\+\)if\(symbols\[i\]!=i\+1\)/);
  assert.match(record,/family\.maxSymbol\(entries\.length\)/);
  assert.match(main,/button\(name\(NumericPracticeFamily\.LATIN\),\(\)->open\(NumericPracticeFamily\.LATIN\)\)/);
- assert.match(main,/setScrollbarFadingEnabled\(family!=NumericPracticeFamily\.LATIN&&family!=NumericPracticeFamily\.BINARY&&family!=NumericPracticeFamily\.FUTOSHIKI\)/);
- assert.match(main,/boardHint\.setVisibility\(hasBoard&&\(family==NumericPracticeFamily\.LATIN\|\|family==NumericPracticeFamily\.BINARY\|\|family==NumericPracticeFamily\.FUTOSHIKI\)\?View\.VISIBLE:View\.GONE\)/);
+ assert.match(main,/setScrollbarFadingEnabled\(family!=NumericPracticeFamily\.LATIN&&family!=NumericPracticeFamily\.BINARY&&family!=NumericPracticeFamily\.FUTOSHIKI&&family!=NumericPracticeFamily\.SKYSCRAPERS\)/);
+ assert.match(main,/boardHint\.setVisibility\(hasBoard&&\(family==NumericPracticeFamily\.LATIN\|\|family==NumericPracticeFamily\.BINARY\|\|family==NumericPracticeFamily\.FUTOSHIKI\|\|family==NumericPracticeFamily\.SKYSCRAPERS\)\?View\.VISIBLE:View\.GONE\)/);
  assert.match(main,/keyCount=model\.symbols\(\)\.length/);
  assert.match(main,/p\.width=fixedWidth\?dp\(52\):0;p\.height=dp\(56\)/);
  assert.match(main,/Latin Square|Fill every row and column/);
@@ -123,7 +123,7 @@ test('Futoshiki is genuine directed adjacent clues with visible and spoken geome
  assert.match(wire,/horizontal\(size\)\?\(lesserFirst\?"<":">"\):\(lesserFirst\?"∧":"∨"\)/);
  assert.match(record,/family\.validCount\(band,values\.length\)/);
  assert.match(main,/button\(name\(NumericPracticeFamily\.FUTOSHIKI\),\(\)->open\(NumericPracticeFamily\.FUTOSHIKI\)\)/);
- assert.match(main,/board\.setColumnCount\(inequalities\?2\*size-1:size\);board\.setRowCount\(inequalities\?2\*size-1:size\)/);
+ assert.match(main,/board\.setColumnCount\(inequalities\?2\*size-1:sightlines\?size\+2:size\);board\.setRowCount\(inequalities\?2\*size-1:sightlines\?size\+2:size\)/);
  assert.match(main,/p\.width=dp\(52\);p\.height=dp\(56\)/);
  assert.match(main,/addFutoshikiSign\(2\*\(i\/size\),2\*\(i%size\)\+1,true\)/);
  assert.match(main,/addFutoshikiSign\(2\*\(i\/size\)\+1,2\*\(i%size\),false\)/);
@@ -137,3 +137,17 @@ test('Futoshiki is genuine directed adjacent clues with visible and spoken geome
  assert.match(main,/session\.board\.inequalityRelations\(i\)/);
  assert.match(main,/point faces the smaller number, horizontally or vertically/);
 });
+
+ test('Skyscrapers adds authentic four-edge clues without exposing a solution',()=>{
+ const main=read(src+'MainActivity.java'),wire=read(src+'NumericPracticeWire.java'),family=read(src+'NumericPracticeFamily.java');
+ assert.match(family,/SKYSCRAPERS\("skyscrapers","PUZZALL-SKYSCRAPERS\/1","puzzall-skyscrapers-practice-v1",320\)/);
+ assert.match(wire,/keys\(b,"size","symbols","rowClues","columnClues","givens","conflicts","solved"\)/);
+ assert.match(wire,/Arrays\.deepEquals\(rowClues,other\.rowClues\)/);
+ assert.match(wire,/Arrays\.deepEquals\(columnClues,other\.columnClues\)/);
+ assert.match(main,/skyClues\[0\]\[i\]=addSightlineClue\(i\+1,0,true\)/);
+ assert.match(main,/skyClues\[1\]\[i\]=addSightlineClue\(i\+1,size\+1,true\)/);
+ assert.match(main,/skyClues\[2\]\[i\]=addSightlineClue\(0,i\+1,false\)/);
+ assert.match(main,/skyClues\[3\]\[i\]=addSightlineClue\(size\+1,i\+1,false\)/);
+ assert.match(main,/values\[side\]==0\?"":Integer\.toString\(values\[side\]\)/);
+ assert.match(main,/session\.board\.sightlineRelations\(i\)/);
+ });

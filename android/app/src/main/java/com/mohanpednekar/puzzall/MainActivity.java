@@ -23,7 +23,8 @@ public final class MainActivity extends Activity {
     private NumericPracticeController.ViewState visible;
     private Button[] cells=new Button[0],numbers=new Button[0];
     private TextView[] horizontalSigns=new TextView[0],verticalSigns=new TextView[0];
-    private Button lunar,solar,stellar,galactic,magic,sudoku,knight,latin,binary,futoshiki,clear,undo,restart,reload,chooseSquare;
+    private TextView[][] skyClues=new TextView[0][];
+    private Button lunar,solar,stellar,galactic,magic,sudoku,knight,latin,binary,futoshiki,skyscrapers,clear,undo,restart,reload,chooseSquare;
     private GridLayout board,keypad;
     private LinearLayout page,playControls;
     private HorizontalScrollView boardScroll;
@@ -54,6 +55,7 @@ public final class MainActivity extends Activity {
         futoshiki=button(name(NumericPracticeFamily.FUTOSHIKI),()->open(NumericPracticeFamily.FUTOSHIKI));
         lastFamilies.addView(binary,new LinearLayout.LayoutParams(0,-2,1f));
         lastFamilies.addView(futoshiki,new LinearLayout.LayoutParams(0,-2,1f));page.addView(lastFamilies);
+        skyscrapers=button(name(NumericPracticeFamily.SKYSCRAPERS),()->open(NumericPracticeFamily.SKYSCRAPERS));page.addView(skyscrapers);
         familyTitle=label("",24);page.addView(familyTitle);
         page.addView(label("Local solo practice",14));
         page.addView(button("How to play",this::rules));
@@ -90,6 +92,7 @@ public final class MainActivity extends Activity {
         else if(state!=null&&"LATIN".equals(state.getString("practiceFamily")))initial=NumericPracticeFamily.LATIN;
         else if(state!=null&&"BINARY".equals(state.getString("practiceFamily")))initial=NumericPracticeFamily.BINARY;
         else if(state!=null&&"FUTOSHIKI".equals(state.getString("practiceFamily")))initial=NumericPracticeFamily.FUTOSHIKI;
+        else if(state!=null&&"SKYSCRAPERS".equals(state.getString("practiceFamily")))initial=NumericPracticeFamily.SKYSCRAPERS;
         open(initial);
     }
     @Override protected void onSaveInstanceState(Bundle state){
@@ -106,12 +109,12 @@ public final class MainActivity extends Activity {
         // Keep the actual horizontal scrollbar visible when a Latin board
         // extends past the viewport. No miniature, clipped touch targets or
         // alternate hidden board are introduced.
-        boardScroll.setScrollbarFadingEnabled(family!=NumericPracticeFamily.LATIN&&family!=NumericPracticeFamily.BINARY&&family!=NumericPracticeFamily.FUTOSHIKI);
+        boardScroll.setScrollbarFadingEnabled(family!=NumericPracticeFamily.LATIN&&family!=NumericPracticeFamily.BINARY&&family!=NumericPracticeFamily.FUTOSHIKI&&family!=NumericPracticeFamily.SKYSCRAPERS);
         // Keep the everyday inputs reachable before a tall Binary or Futoshiki
         // board. The actual board remains normally scrollable in both axes.
         page.removeView(playControls);page.removeView(boardHint);
         int boardIndex=page.indexOfChild(boardScroll);
-        boolean tallBoard=family==NumericPracticeFamily.BINARY||family==NumericPracticeFamily.FUTOSHIKI;
+        boolean tallBoard=family==NumericPracticeFamily.BINARY||family==NumericPracticeFamily.FUTOSHIKI||family==NumericPracticeFamily.SKYSCRAPERS;
         page.addView(boardHint,boardIndex+(tallBoard?0:1));
         page.addView(playControls,boardIndex+(tallBoard?1:2));
         boardHint.setText(tallBoard?"Scroll sideways and down to see the entire board, or use Select square above it.":
@@ -141,6 +144,8 @@ public final class MainActivity extends Activity {
                 "Fill every row and column with equal numbers of 0s and 1s, never three identical symbols in a row. Completed rows and completed columns must each be distinct. Zero is a symbol; Clear makes a square empty. Locked clues stay fixed. Scroll sideways and down, or use Select square. Marked cells show actual rule conflicts.":
                 family==NumericPracticeFamily.FUTOSHIKI?
                 "Fill every row and column with the numbers 1 through the board size exactly once. Follow every sign between adjacent squares: the point faces the smaller number, horizontally or vertically. Select a square, then a number. Clues stay fixed. Marked cells show actual rule conflicts. Scroll both ways or use Select square.":
+                family==NumericPracticeFamily.SKYSCRAPERS?
+                "Fill each row and column with the numbers 1 through the board size exactly once. A taller tower hides shorter towers behind it. Each outside clue counts the towers visible looking inward from that edge; a blank edge has no clue. Select a square, then a height. Scroll both ways or use Select square.":
                 family==NumericPracticeFamily.LATIN?
                 "Fill every row and column with the numbers 1 through the board size exactly once. Scroll across the board if needed, or use Select square. Select a square, then a number. Clues stay fixed. Marked cells are actual row or column conflicts, not comparisons with a hidden answer.":
                 family==NumericPracticeFamily.KNIGHT?
@@ -181,12 +186,36 @@ public final class MainActivity extends Activity {
             sign.setText(clue.glyph(model.size));
         }
     }
+    private TextView addSightlineClue(int row,int column,boolean horizontalEdge){
+        TextView clue=new TextView(this);clue.setGravity(Gravity.CENTER);
+        clue.setTextColor(ACCENT);clue.setTextSize(16);
+        clue.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        GridLayout.LayoutParams p=new GridLayout.LayoutParams(GridLayout.spec(row,1),GridLayout.spec(column,1));
+        p.width=dp(horizontalEdge?28:52);p.height=dp(horizontalEdge?56:28);
+        board.addView(clue,p);return clue;
+    }
+    private void updateSightlineClues(NumericPracticeWire.Board model){
+        if(family!=NumericPracticeFamily.SKYSCRAPERS)return;
+        int[][] row=model.rowClues(),column=model.columnClues();
+        for(int i=0;i<model.size;i++){
+            int[] values={row[i][0],row[i][1],column[i][0],column[i][1]};
+            for(int side=0;side<4;side++)skyClues[side][i].setText(values[side]==0?"":Integer.toString(values[side]));
+        }
+    }
     private void ensureGeometry(NumericPracticeWire.Board model){
         int size=model.size;
         if(boardSize==size)return;
         boardSize=size;selected=-1;board.removeAllViews();keypad.removeAllViews();
         boolean inequalities=family==NumericPracticeFamily.FUTOSHIKI;
-        board.setColumnCount(inequalities?2*size-1:size);board.setRowCount(inequalities?2*size-1:size);
+        boolean sightlines=family==NumericPracticeFamily.SKYSCRAPERS;
+        board.setColumnCount(inequalities?2*size-1:sightlines?size+2:size);board.setRowCount(inequalities?2*size-1:sightlines?size+2:size);
+        skyClues=new TextView[sightlines?4:0][size];
+        if(sightlines)for(int i=0;i<size;i++){
+            skyClues[0][i]=addSightlineClue(i+1,0,true);
+            skyClues[1][i]=addSightlineClue(i+1,size+1,true);
+            skyClues[2][i]=addSightlineClue(0,i+1,false);
+            skyClues[3][i]=addSightlineClue(size+1,i+1,false);
+        }
         horizontalSigns=new TextView[inequalities?size*size:0];verticalSigns=new TextView[inequalities?size*size:0];
         int keyColumns=family==NumericPracticeFamily.BINARY?2:family==NumericPracticeFamily.SUDOKU?3:4,keyCount=model.symbols().length;
         keypad.setColumnCount(keyColumns);keypad.setRowCount((keyCount+keyColumns-1)/keyColumns);
@@ -198,6 +227,10 @@ public final class MainActivity extends Activity {
                 addFutoshikiCell(cells[i],i,size);
                 if(i%size<size-1)horizontalSigns[i]=addFutoshikiSign(2*(i/size),2*(i%size)+1,true);
                 if(i/size<size-1)verticalSigns[i]=addFutoshikiSign(2*(i/size)+1,2*(i%size),false);
+            }else if(sightlines){
+                GridLayout.LayoutParams p=new GridLayout.LayoutParams(GridLayout.spec(i/size+1,1),GridLayout.spec(i%size+1,1));
+                p.width=dp(52);p.height=dp(56);p.setMargins(dp(2),dp(2),dp(2),dp(2));
+                cells[i].setPadding(dp(1),0,dp(1),0);cells[i].setTextSize(14);board.addView(cells[i],p);
             }else addGridButton(board,cells[i],i,size,true,regions);
         }
         for(int i=0;i<numbers.length;i++){
@@ -212,7 +245,7 @@ public final class MainActivity extends Activity {
         Integer[] entries=visible.session.entries();int[] regions=visible.session.board.regions();
         for(int i=0;i<entries.length;i++)if(visible.canEdit(i)){
             editable.add(i);labels.add("Row "+(i/boardSize+1)+", column "+(i%boardSize+1)+", "+
-                (entries[i]==null?"blank":entries[i])+(regions==null?"":", box "+(regions[i]+1))+visible.session.board.inequalityRelations(i));
+                (entries[i]==null?"blank":entries[i])+(regions==null?"":", box "+(regions[i]+1))+visible.session.board.inequalityRelations(i)+visible.session.board.sightlineRelations(i));
         }
         if(editable.isEmpty())return;
         new AlertDialog.Builder(this).setTitle("Select a square")
@@ -299,7 +332,9 @@ public final class MainActivity extends Activity {
         knight.setEnabled(!busy&&family!=NumericPracticeFamily.KNIGHT);knight.setSelected(family==NumericPracticeFamily.KNIGHT);
         latin.setEnabled(!busy&&family!=NumericPracticeFamily.LATIN);latin.setSelected(family==NumericPracticeFamily.LATIN);
         binary.setEnabled(!busy&&family!=NumericPracticeFamily.BINARY);binary.setSelected(family==NumericPracticeFamily.BINARY);
-        futoshiki.setEnabled(!busy&&family!=NumericPracticeFamily.FUTOSHIKI);futoshiki.setSelected(family==NumericPracticeFamily.FUTOSHIKI);
+        futoshiki.setEnabled(!busy&&family!=NumericPracticeFamily.FUTOSHIKI&&family!=NumericPracticeFamily.SKYSCRAPERS);futoshiki.setSelected(family==NumericPracticeFamily.FUTOSHIKI);
+        skyscrapers.setEnabled(!busy&&family!=NumericPracticeFamily.SKYSCRAPERS);skyscrapers.setSelected(family==NumericPracticeFamily.SKYSCRAPERS);
+        skyscrapers.setContentDescription(name(NumericPracticeFamily.SKYSCRAPERS)+(family==NumericPracticeFamily.SKYSCRAPERS?", selected":""));
         futoshiki.setContentDescription(name(NumericPracticeFamily.FUTOSHIKI)+(family==NumericPracticeFamily.FUTOSHIKI?", selected":""));
         binary.setContentDescription(name(NumericPracticeFamily.BINARY)+(family==NumericPracticeFamily.BINARY?", selected":""));
         latin.setContentDescription(name(NumericPracticeFamily.LATIN)+(family==NumericPracticeFamily.LATIN?", selected":""));
@@ -310,15 +345,15 @@ public final class MainActivity extends Activity {
         reload.setEnabled(!busy);
         boolean hasBoard=visible!=null&&visible.session!=null;
         boardScroll.setVisibility(hasBoard?View.VISIBLE:View.GONE);keypad.setVisibility(hasBoard?View.VISIBLE:View.GONE);
-        boardHint.setVisibility(hasBoard&&(family==NumericPracticeFamily.LATIN||family==NumericPracticeFamily.BINARY||family==NumericPracticeFamily.FUTOSHIKI)?View.VISIBLE:View.GONE);
+        boardHint.setVisibility(hasBoard&&(family==NumericPracticeFamily.LATIN||family==NumericPracticeFamily.BINARY||family==NumericPracticeFamily.FUTOSHIKI||family==NumericPracticeFamily.SKYSCRAPERS)?View.VISIBLE:View.GONE);
         target.setVisibility(hasBoard?View.VISIBLE:View.GONE);selection.setVisibility(hasBoard?View.VISIBLE:View.GONE);chooseSquare.setVisibility(hasBoard?View.VISIBLE:View.GONE);
         clear.setVisibility(hasBoard?View.VISIBLE:View.GONE);undo.setVisibility(hasBoard?View.VISIBLE:View.GONE);
         restart.setVisibility(hasBoard?View.VISIBLE:View.GONE);
         if(!hasBoard)return;
-        NumericPracticeSession session=visible.session;ensureGeometry(session.board);updateFutoshikiSigns(session.board);
+        NumericPracticeSession session=visible.session;ensureGeometry(session.board);updateFutoshikiSigns(session.board);updateSightlineClues(session.board);
         target.setText((session.board.target==null?boardSize+" × "+boardSize+" · ":("Target "+session.board.target+" · "))+visible.filled()+"/"+(boardSize*boardSize)+" filled · "+
             ("beginner".equals(session.board.band)?"Lunar":"easy".equals(session.board.band)?"Solar":"medium".equals(session.board.band)?"Stellar":"Galactic"));
-        selection.setText(session.board.solved?"Puzzle complete":selected<0?((family==NumericPracticeFamily.BINARY||family==NumericPracticeFamily.FUTOSHIKI)?"Select a square below, or use Select square.":"Select a square above."):
+        selection.setText(session.board.solved?"Puzzle complete":selected<0?((family==NumericPracticeFamily.BINARY||family==NumericPracticeFamily.FUTOSHIKI||family==NumericPracticeFamily.SKYSCRAPERS)?"Select a square below, or use Select square.":"Select a square above."):
             "Selected: row "+(selected/boardSize+1)+", column "+(selected%boardSize+1));
         Integer[] givens=session.board.givens(),entries=session.entries();
         int[] conflicts=session.board.conflicts(),symbols=session.board.symbols(),regions=session.board.regions();
@@ -329,7 +364,7 @@ public final class MainActivity extends Activity {
             cells[i].setSelected(chosen);cells[i].setEnabled(enabled&&visible.canEdit(i));
             cells[i].setTextColor(conflict?CONFLICT:chosen?ACCENT:LIGHT);
             cells[i].setContentDescription("Row "+(i/boardSize+1)+", column "+(i%boardSize+1)+", "+
-                (entries[i]==null?"blank":value)+(regions==null?"":", box "+(regions[i]+1))+(given?", locked clue":"")+(conflict?", conflict":"")+(chosen?", selected":"")+session.board.inequalityRelations(i));
+                (entries[i]==null?"blank":value)+(regions==null?"":", box "+(regions[i]+1))+(given?", locked clue":"")+(conflict?", conflict":"")+(chosen?", selected":"")+session.board.inequalityRelations(i)+session.board.sightlineRelations(i));
         }
         for(int i=0;i<numbers.length;i++){
             boolean used=family==NumericPracticeFamily.KNIGHT&&java.util.Arrays.asList(entries).contains(symbols[i]);
