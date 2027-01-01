@@ -538,6 +538,7 @@ private struct TinyPuzzleView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(hapticsEnabled ? "Turn haptics off" : "Turn haptics on")
+                WatchFriendHintsSection()
                 WatchGlanceSection()
             }
             .padding(.horizontal, 2)

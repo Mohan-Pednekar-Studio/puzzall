@@ -104,6 +104,8 @@ final class TurnMatches {
             guard !others.isEmpty, others.allSatisfy({ $0.player == nil || $0.player?.gamePlayerID == recipient }) else {
                 return false
             }
+            // What the friend's phone, and so their wrist, is told.
+            if match.mode == .help { game.message = request.inviteMessage }
             try await game.endTurn(withNextParticipants: others, turnTimeout: GKTurnTimeoutDefault, match: data)
             if GameCenter.isCurrent(scope) { await refresh() }
             return true
@@ -137,6 +139,8 @@ final class TurnMatches {
                 participant.matchOutcome = .tied
             }
         }
+        // Replaces the question, so the asker isn't shown their own words back.
+        if match.mode == .help { game.message = "Sent you a hint." }
         do {
             try await game.endMatchInTurn(withMatch: try match.encoded())
             if GameCenter.isCurrent(scope) { await refresh() }

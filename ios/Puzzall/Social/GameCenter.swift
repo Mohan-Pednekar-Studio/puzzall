@@ -44,7 +44,12 @@ final class GameCenter {
     /// How many Friends screens are on show.
     var friendsScreens = 0
     /// Runs after each sign-in, to send what was earned while signed out.
-    @ObservationIgnored var onSignIn: (@MainActor () -> Void)?
+    @ObservationIgnored var onSignIn: (@MainActor () -> Void)? {
+        // The Watch may have signed in before any screen was up.
+        didSet { if isSignedIn { onSignIn?() } }
+    }
+    /// Apple's sign-in sheet, kept until there is a screen to show it on.
+    @ObservationIgnored private var signInScreen: UIViewController?
     @ObservationIgnored private var started = false
     @ObservationIgnored private let listener = GameCenterListener()
     @ObservationIgnored private let activityListener: (any GKLocalPlayerListener)? = {
@@ -63,6 +68,7 @@ final class GameCenter {
 
     /// Signs in to Game Center, quietly if the player already is. Safe to call again.
     func authenticate() {
+        presentSignIn()
         // The canonical online host installs its own handler when it is switched on.
         guard !started, !CanonicalCloudRollout.isEnabled, !Self.isAutomatedRun else { return }
         started = true
@@ -70,12 +76,20 @@ final class GameCenter {
             Task { @MainActor in
                 if let controller {
                     GameCenter.shared.syncReadIdentity()
-                    GameCenter.topViewController()?.present(controller, animated: true)
+                    GameCenter.shared.signInScreen = controller
+                    GameCenter.shared.presentSignIn()
                 } else {
+                    GameCenter.shared.signInScreen = nil
                     GameCenter.shared.refresh()
                 }
             }
         }
+    }
+
+    private func presentSignIn() {
+        guard let screen = signInScreen, let top = Self.topViewController() else { return }
+        signInScreen = nil
+        top.present(screen, animated: true)
     }
 
     private func syncReadIdentity() {
