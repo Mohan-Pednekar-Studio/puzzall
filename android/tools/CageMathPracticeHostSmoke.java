@@ -51,7 +51,7 @@ public final class CageMathPracticeHostSmoke {
         return total;
     }
     public static void main(String[] args)throws Exception{
-        check(F.supports("beginner")&&F.supports("easy")&&!F.supports("medium"),"exact bands");
+        check(F.supports("beginner")&&F.supports("easy")&&F.supports("medium")&&F.supports("hard")&&!F.supports("expert"),"exact bands");
         Path root=Files.createTempDirectory("puzzall-cage-math-host-");
         try {
             NumericPracticeWire wire=new NumericPracticeWire(F);

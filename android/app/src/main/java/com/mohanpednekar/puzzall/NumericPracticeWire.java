@@ -220,7 +220,7 @@ final class NumericPracticeWire {
         else if(futoshiki)keys(b,"size","symbols","inequalities","givens","conflicts","solved");
         else if(knight||latin||binary)keys(b,"size","symbols","givens","conflicts","solved");
         else keys(b,"size","symbols","target","givens","conflicts","solved");
-        int size=cageMath?exactInt(b.get("size"),4,6):sumCages?exactInt(b.get("size"),6,9):jigsaw?exactInt(b.get("size"),6,8):(skyscrapers||dots)?exactInt(b.get("size"),4,7):futoshiki?exactInt(b.get("size"),4,7):binary?exactInt(b.get("size"),6,12):exactInt(b.get("size"),sudoku?9:knight||latin?5:3,sudoku?9:knight?6:latin?8:5),count=size*size;
+        int size=cageMath?exactInt(b.get("size"),4,7):sumCages?exactInt(b.get("size"),6,9):jigsaw?exactInt(b.get("size"),6,9):(skyscrapers||dots)?exactInt(b.get("size"),4,7):futoshiki?exactInt(b.get("size"),4,7):binary?exactInt(b.get("size"),6,12):exactInt(b.get("size"),sudoku?9:knight||latin?5:3,sudoku?9:knight?6:latin?8:5),count=size*size;
         if(cageMath&&!family.validCount(band,count))throw new IllegalStateException("Wrong Cage Math geometry");
         if(sumCages&&!family.validCount(band,count))throw new IllegalStateException("Wrong Sum Cages geometry");
         if(jigsaw&&!family.validCount(band,count))throw new IllegalStateException("Wrong Jigsaw Sudoku geometry");
@@ -291,9 +291,9 @@ final class NumericPracticeWire {
                 regions[i]=exactInt(map.get(i),0,size-1);
                 if(regions[i]!=(i/size/h)*(size/w)+(i%size/w))throw new IllegalStateException("Wrong Sum Cages box geometry");
             }
-            cages=parseCages(b.getJSONArray("cages"),size,false);
+            cages=parseCages(b.getJSONArray("cages"),size,false,band);
         }
-        if(cageMath)cages=parseCages(b.getJSONArray("cages"),size,true);
+        if(cageMath)cages=parseCages(b.getJSONArray("cages"),size,true,band);
         Inequality[] inequalities=null;
         if(futoshiki){
             JSONArray signs=b.getJSONArray("inequalities");
@@ -372,7 +372,7 @@ final class NumericPracticeWire {
         }
         return result;
     }
-    private static SumCage[] parseCages(JSONArray raw,int size,boolean arithmetic)throws Exception{
+    private static SumCage[] parseCages(JSONArray raw,int size,boolean arithmetic,String band)throws Exception{
         int count=size*size;if(raw.length()==0||raw.length()>count)throw new IllegalStateException("Wrong Sum Cages count");
         SumCage[] cages=new SumCage[raw.length()];
         boolean[] assigned=new boolean[count];
@@ -380,7 +380,7 @@ final class NumericPracticeWire {
             JSONObject clue=raw.getJSONObject(i);keys(clue,"cells","target","operation");
             String op=string(clue.get("operation"));
             if(!arithmetic&&!"add".equals(op))throw new IllegalStateException("Wrong Sum Cages operation");
-            int[] cells=ints(clue.getJSONArray("cells"),1,arithmetic?3:size,0,count-1);
+            int[] cells=ints(clue.getJSONArray("cells"),1,arithmetic&&("beginner".equals(band)||"easy".equals(band))?3:size,0,count-1);
             // ints() enforces unique cells. Include cross-cage uniqueness and full partition.
             boolean[] member=new boolean[count];
             for(int cell:cells){
@@ -396,7 +396,7 @@ final class NumericPracticeWire {
                 case "divide":if(k!=2)throw new IllegalStateException("Division needs two cells");
                     target=exactInt(clue.get("target"),2,size);break;
                 case "multiply":if(k<2)throw new IllegalStateException("Multiplication needs at least two cells");
-                    target=exactInt(clue.get("target"),1,k==2?size*size:size*size*size);break;
+                    target=exactInt(clue.get("target"),1,productBound(size,k));break;
                 default:throw new IllegalStateException("Unsupported arithmetic cage operation");
             }
             boolean[] visited=new boolean[count];java.util.ArrayDeque<Integer> queue=new java.util.ArrayDeque<>();
@@ -412,6 +412,7 @@ final class NumericPracticeWire {
         for(boolean cell:assigned)if(!cell)throw new IllegalStateException("Incomplete Sum Cages partition");
         return cages;
     }
+    private static int productBound(int size,int count){int result=1;for(int i=0;i<count;i++)result=Math.multiplyExact(result,size);return result;}
     private static void validateJigsawRegions(int[] regions,int size){
         for(int region=0;region<size;region++){
             int first=-1,total=0;

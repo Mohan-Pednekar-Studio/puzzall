@@ -18,7 +18,7 @@ struct TinyShapeBoard: View {
     private var shape: [GridPoint] {
         orientation.isEmpty ? TinyShapeFit.baseShape(piece: piece, puzzle: puzzle) : orientation
     }
-    private var railWidth: CGFloat { min(44, max(36, size.width * 0.28)) }
+    private var railWidth: CGFloat { puzzle.calibratedRecipe != nil ? 100 : min(44, max(36, size.width * 0.28)) }
     private var side: CGFloat { max(1, min(size.height, size.width - railWidth - 4)) }
     private var unit: CGFloat { side / CGFloat(max(1, puzzle.size)) }
     private let palette: [Color] = [.cyan, .pink, .green, .yellow]
@@ -84,7 +84,7 @@ struct TinyShapeBoard: View {
     }
 
     private var rail: some View {
-        let height = max(16, min(26, (size.height - 44) / 2))
+        let height = puzzle.calibratedRecipe != nil ? 44 : max(16, min(26, (size.height - 44) / 2))
         let columns = [GridItem(.flexible(), spacing: 2), GridItem(.flexible(), spacing: 2)]
         return VStack(spacing: 3) {
             LazyVGrid(columns: columns, spacing: 2) {
@@ -132,7 +132,7 @@ struct TinyShapeBoard: View {
     private func icon(_ symbol: String, label: String, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
-                .frame(maxWidth: .infinity, minHeight: 18)
+                .frame(maxWidth: .infinity, minHeight: puzzle.calibratedRecipe != nil ? 44 : 18)
                 .background(Color.gray.opacity(0.18), in: RoundedRectangle(cornerRadius: 5))
                 .contentShape(Rectangle())
         }

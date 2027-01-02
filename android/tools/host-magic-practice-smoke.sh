@@ -14,7 +14,7 @@ case "$out/" in
   "$engine/"*|"$consumer/"*|"$json/"*|"$host/"*) echo "Choose separate scratch outside source and host trees" >&2; exit 2 ;;
 esac
 export GIT_OPTIONAL_LOCKS=0
-test "$(git -C "$engine" rev-parse HEAD)" = 7f2561c9fe7868439ba7b9dc1936a32eb8eac5ca
+test "$(git -C "$engine" rev-parse HEAD)" = c21ab1c9ab32df63f1a7a1e0574fb196d45a69d3
 engine_status="$(git -C "$engine" -c core.fsmonitor=false status --porcelain --untracked-files=all)"
 test -z "$engine_status"
 out_entry="$(find "$out" -mindepth 1 -maxdepth 1 -print -quit)"
@@ -57,9 +57,9 @@ fi
 "${compile[@]}" -proc:none -classpath "$out" -sourcepath "$out" -d "$out" "$json/JSON.java" "$json/JSONArray.java" "$json/JSONException.java" \
   "$json/JSONObject.java" "$json/JSONStringer.java" "$json/JSONTokener.java" \
   "$engine/interop/jni/java/com/mohanpednekar/puzzlemechanics/PuzzleMechanicsNative.java" \
-  "$src/StrictJson.java" "$src/NumericPracticeFamily.java" "$src/NumericPracticeWire.java" "$src/NumericPracticeCheckWire.java" "$src/NumericPracticeSession.java" \
+  "$src/StrictJson.java" "$src/PuzzleProductCatalogue.java" "$src/NumericPracticeCapabilities.java" "$src/NumericPracticeFamily.java" "$src/NumericPracticeWire.java" "$src/NumericPracticeCheckWire.java" "$src/NumericPracticeSession.java" \
   "$src/NumericPracticeRecord.java" "$src/NumericPracticeStore.java" "$src/NumericPracticeController.java" \
-  "$android/tools/MagicPracticeHostSmoke.java" "$android/tools/SudokuPracticeHostSmoke.java" "$android/tools/KnightPracticeHostSmoke.java" "$android/tools/LatinPracticeHostSmoke.java" "$android/tools/BinaryPracticeHostSmoke.java" "$android/tools/FutoshikiPracticeHostSmoke.java" "$android/tools/SkyscrapersPracticeHostSmoke.java" "$android/tools/DotsPracticeHostSmoke.java" "$android/tools/JigsawSudokuPracticeHostSmoke.java" "$android/tools/SumCagesPracticeHostSmoke.java" "$android/tools/CageMathPracticeHostSmoke.java"
+  "$android/tools/MagicPracticeHostSmoke.java" "$android/tools/SudokuPracticeHostSmoke.java" "$android/tools/KnightPracticeHostSmoke.java" "$android/tools/LatinPracticeHostSmoke.java" "$android/tools/BinaryPracticeHostSmoke.java" "$android/tools/FutoshikiPracticeHostSmoke.java" "$android/tools/SkyscrapersPracticeHostSmoke.java" "$android/tools/DotsPracticeHostSmoke.java" "$android/tools/JigsawSudokuPracticeHostSmoke.java" "$android/tools/SumCagesPracticeHostSmoke.java" "$android/tools/CageMathPracticeHostSmoke.java" "$android/tools/ExpandedNumericPracticeHostSmoke.java"
 java "${java_opts[@]}" -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mohanpednekar.puzzall.MagicPracticeHostSmoke
 
 java "${java_opts[@]}" -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mohanpednekar.puzzall.SudokuPracticeHostSmoke
@@ -81,3 +81,5 @@ java "${java_opts[@]}" -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mo
 java "${java_opts[@]}" -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mohanpednekar.puzzall.SumCagesPracticeHostSmoke
 
 java "${java_opts[@]}" -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mohanpednekar.puzzall.CageMathPracticeHostSmoke
+
+java "${java_opts[@]}" -Xcheck:jni -Djava.library.path="$host" -cp "$out" com.mohanpednekar.puzzall.ExpandedNumericPracticeHostSmoke

@@ -44,55 +44,44 @@
 The current qualification and methodology are documented in [logical difficulty calibration](logical-difficulty-calibration.md).
 
 
-### Android development subset
-
-| Family | Lunar (Beginner) | Solar (Easy) | Stellar (Medium) | Galactic | Cosmic | Singular |
-| --- | :-: | :-: | :-: | :-: | :-: | :-: |
-| Magic Square | ✓ | ✓ | — | — | — | — |
-| Sudoku (Number Place in Japan), classic 9×9 | ✓ | ✓ | ✓ | — | — | — |
-| Knight's Tour, 5×5–6×6 | ✓ | ✓ | ✓ | ✓ | — | — |
-| Latin Square, 5×5–8×8 | ✓ | ✓ | — | — | — | — |
-| Binary Puzzle, 6×6–12×12 | ✓ | — | ✓ | — | — | — |
-| Futoshiki, 4×4–7×7 | ✓ | ✓ | — | — | — | — |
-| Skyscrapers, 4×4/6×6/7×7 | ✓ | ✓ | — | — | — | — |
-| Dots, 4×4–7×7 | ✓ | ✓ | — | — | — | — |
-| Jigsaw Sudoku, 6×6–8×8 | ✓ | ✓ | — | — | — | — |
-| Sum Cages, 6×6/9×9 | ✓ | ✓ | — | — | — | — |
-| Cage Math, 4×4–6×6 | ✓ | ✓ | — | — | — | — |
-| Nonogram | ✓ | ✓ | ✓ | ✓ | ✓ | — |
-| Queens | ✓ | ✓ | ✓ | — | — | — |
-| Light Up | — | ✓ | ✓ | — | — | — |
-| Lone Numbers | — | ✓ | ✓ | — | — | — |
-
-This is the separate calibrated input-only PuzzleCore Android development
-boundary. The four mark-grid families use the same qualified neutral recipes as the Apple/web generation path. Cross-device save parity is not claimed. All other families/bands remain
-unrouted. The native catalogue matrix above is unchanged; Android device
-proof and a full public Android profile remain pending.
-
-### Apple TV remote practice renderer
+### Android and Apple TV qualified practice renderers
 
 | Family | Lunar | Solar | Stellar | Galactic | Cosmic |
 | --- | :-: | :-: | :-: | :-: | :-: |
-| Sudoku | ✓ | ✓ | ✓ | — | — |
 | Binary Puzzle | ✓ | — | ✓ | ✓ | ✓ |
-| Nonogram | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Latin Square | ✓ | ✓ | — | — | — |
-| Magic Square | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Cage Math | ✓ | ✓ | ✓ | ✓ | — |
+| Dots | ✓ | ✓ | ✓ | — | — |
 | Queens | ✓ | ✓ | ✓ | — | — |
+| Futoshiki | ✓ | ✓ | ✓ | ✓ | — |
+| Jigsaw Sudoku | ✓ | ✓ | ✓ | ✓ | — |
 | Knight's Tour | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Latin Square | ✓ | ✓ | — | — | — |
 | Light Up | — | ✓ | ✓ | — | — |
 | Lone Numbers | — | ✓ | ✓ | — | — |
+| Magic Square | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Nonogram | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Skyscrapers | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Sudoku | ✓ | ✓ | ✓ | — | — |
+| Sum Cages | ✓ | ✓ | ✓ | ✓ | — |
 
-The TV picker obtains these bands from the same qualified generator as other
-Puzzall consumers. This table describes implemented source renderer routes
-(31 family-band pairs), not a physical Apple TV or signed build result.
-Other released families remain pending suitable remote controls. Prior
-validated legacy local TV boards may resume without changing their seeds.
+Each platform has **15 source-supported families / 55 qualified ordinary
+family-band pairs**. Android obtains the bands from the pinned engine's neutral
+capabilities and generated product manifest. Apple TV uses the same qualified
+generator and reuses NumberGridBoard for the six additional numeric families
+with native focusable buttons. Rules, generation, checks and completion come
+from PuzzleCore, not secondary solvers. Actual Android APK/device and Apple TV
+native SDK/remote interaction verification remain separate checks. Other
+released families still need suitable renderer controls; prior legacy local
+boards can resume without changing their seeds.
 
-Apple TV now has source-backed renderer coverage for the six further numeric
-families by compiling the same NumberGridBoard that iPhone, iPad, Mac and
-Vision use. The tvOS branch uses real focusable buttons rather than a touch
-gesture; shared clues, region borders, cage labels and accessibility geometry
-are reused. This expands TV's source catalog to 15/55 qualified pairs.
-Actual Xcode tvOS compilation, signing and remote/device interaction remain
-separate checks. No new competitive or paid eligibility.
+### Apple Watch full-board local practice
+
+The full-board Watch source exposes **23 released families / 72 qualified
+ordinary family-band pairs** from the same calibrated catalogue above
+(excluding internal-only Sliding Tiles and Mine Logic, and League-only
+Singular). The Watch uses the same accepted-seed generation, Session reducer,
+rules, completion and replay, with scrollable native controls and a separate
+local practice save. The existing miniature mode remains available in its own
+unchanged save namespace. Verified by host tests with actual accepted boards,
+edits, undo and persisted replay for each family; native Watch compilation and
+physical viewport, Crown and gesture verification remain required.

@@ -23,6 +23,14 @@ enum SharedGeneration {
     /// Rebuild the neutral immutable shape directly. Only the small recipe
     /// provenance is decoded to preserve even malformed historical versions;
     /// arrays share Swift's copy-on-write storage. No per-cell JSON roundtrip.
+    /// Per-cell outcome consumes only immutable values and the kind. Avoid
+    /// decoding recipe metadata for each cell in progress or Check.
+    static func neutralCellBoard(_ board: Puzzle) -> PuzzleMechanics.Puzzle? {
+        guard let sharedKind = kind(board.kind) else { return nil }
+        return PuzzleMechanics.Puzzle(kind:sharedKind,difficulty:band(board.difficulty),seed:board.seed,size:board.size,
+            givens:board.givens,solution:board.solution)
+    }
+
     static func neutralBoard(_ board: Puzzle) -> PuzzleMechanics.Puzzle? {
         guard let sharedKind = kind(board.kind) else { return nil }
         let recipe: PuzzleMechanics.CalibratedPuzzleRecipe?

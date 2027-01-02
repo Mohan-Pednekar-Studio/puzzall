@@ -25,3 +25,11 @@ from the declared catalogue, and produce real supported family/band
 coverage reports for the protected parity check. Existing legacy solo levels
 and saves are not removed. Keep Puzzall distinct from PanchaTarka's selection,
 story and regional labels.
+
+Android's existing numeric and mark-grid renderer registry now intersects the
+same generated released product catalogue with the exact linked engine's
+request-free PracticeCapabilities descriptor. Supported difficulty buttons
+come from the actual route bands; there is no independently maintained band
+list. The response and save boundaries still validate bounded geometry and
+symbols before accepting anything. A malformed or missing renderer catalogue
+fails closed without classifying a valid existing record as corrupt.

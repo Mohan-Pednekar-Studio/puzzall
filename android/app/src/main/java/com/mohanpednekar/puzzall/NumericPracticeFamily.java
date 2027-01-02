@@ -26,35 +26,36 @@ enum NumericPracticeFamily {
     }
     boolean usesMarkGrid(){return this==NONOGRAM||this==QUEENS||this==LIGHT_UP||this==LONE_NUMBERS;}
     boolean usesZero(){return this==BINARY||usesMarkGrid();}
-    boolean supports(String band) {
-        if(this==NONOGRAM)return "beginner".equals(band)||"easy".equals(band)||"medium".equals(band)||"hard".equals(band)||"expert".equals(band);
-        if(this==QUEENS)return "beginner".equals(band)||"easy".equals(band)||"medium".equals(band);
-        if(this==LIGHT_UP||this==LONE_NUMBERS)return "easy".equals(band)||"medium".equals(band);
-        if(this==BINARY)return "beginner".equals(band)||"medium".equals(band);
-        return "beginner".equals(band)||"easy".equals(band)||(this==SUDOKU&&"medium".equals(band))||
-            (this==KNIGHT&&("medium".equals(band)||"hard".equals(band)));
-    }
+    boolean supports(String band) { return NumericPracticeCapabilities.supports(this,band); }
     boolean validCount(int count) {
         if(this==NONOGRAM)return count==25||count==64||count==100||count==144;
         if(this==QUEENS)return count==25||count==36||count==49||count==64||count==100;
         if(this==LIGHT_UP)return count==36||count==49||count==64||count==100||count==144;
-        if(this==LONE_NUMBERS)return count==25||count==36||count==64||count==100; if(this==CAGE_MATH)return count==16||count==25||count==36;if(this==SUM_CAGES)return count==36||count==81;if(this==JIGSAW_SUDOKU)return count==36||count==49||count==64;if(this==DOTS)return count==16||count==25||count==36||count==49;if(this==SKYSCRAPERS)return count==16||count==36||count==49;if(this==FUTOSHIKI)return count==16||count==25||count==36||count==49;if(this==BINARY)return count==36||count==64||count==100||count==144;return this==SUDOKU?count==81:this==KNIGHT?count==25||count==36:this==LATIN?count==25||count==36||count==49||count==64:count==9||count==16||count==25; }
+        if(this==LONE_NUMBERS)return count==25||count==36||count==64||count==100;
+        if(this==CAGE_MATH)return count==16||count==25||count==36||count==49;
+        if(this==SUM_CAGES)return count==36||count==81;
+        if(this==JIGSAW_SUDOKU)return count==36||count==49||count==64||count==81;
+        if(this==DOTS||this==SKYSCRAPERS||this==FUTOSHIKI)return count==16||count==25||count==36||count==49;
+        if(this==BINARY)return count==36||count==64||count==100||count==144;
+        return this==SUDOKU?count==81:this==KNIGHT?count==25||count==36:this==LATIN?count==25||count==36||count==49||count==64:count==9||count==16||count==25;
+    }
     boolean validCount(String band,int count) {
-        if(usesMarkGrid())return supports(band)&&validCount(count);
-        if(this==CAGE_MATH)return "beginner".equals(band)?count==16:"easy".equals(band)&&validCount(count);
-        if(this==SUM_CAGES)return "beginner".equals(band)?count==36:"easy".equals(band)&&validCount(count);
-        if(this==JIGSAW_SUDOKU)return "beginner".equals(band)?count==36:"easy".equals(band)&&validCount(count);
-        if(this==DOTS)return "beginner".equals(band)?count==16||count==25:"easy".equals(band)&&validCount(count);
-        if(this==FUTOSHIKI)return "beginner".equals(band)?count==16||count==25:"easy".equals(band)&&(count==25||count==36||count==49);
-        if(this!=BINARY)return validCount(count);
-        return "beginner".equals(band)?count==36||count==64:"medium".equals(band)&&(count==100||count==144);
+        if(!supports(band)||!validCount(count))return false;
+        if(this==CAGE_MATH)return "beginner".equals(band)?count==16:"easy".equals(band)?count!=49:count!=16;
+        if(this==SUM_CAGES)return !"beginner".equals(band)||count==36;
+        if(this==JIGSAW_SUDOKU)return "beginner".equals(band)?count==36:"easy".equals(band)?count!=81:"medium".equals(band)?count==64:count>=64;
+        if(this==DOTS)return "beginner".equals(band)?count==16||count==25:"easy".equals(band)||count>=36;
+        if(this==FUTOSHIKI)return "beginner".equals(band)?count==16||count==25:"easy".equals(band)?count>=25:count>=36;
+        if(this==SKYSCRAPERS)return ("beginner".equals(band)||"easy".equals(band))?count!=25:"medium".equals(band)?count!=36:"hard".equals(band)?count>=25:count==49;
+        if(this==BINARY)return "beginner".equals(band)?count==36||count==64:"expert".equals(band)?count==144:count>=100;
+        return true;
     }
     int minSymbol(){return usesZero()?0:1;}
     int maxSymbol(int count) {
         if(usesMarkGrid()){if(!validCount(count))throw new IllegalArgumentException("Invalid mark grid cardinality");return 1;}
         if(this==BINARY){if(!validCount(count))throw new IllegalArgumentException("Invalid Binary Puzzle cardinality");return 1;}
         if(this==SKYSCRAPERS){
-            if(count==16)return 4;if(count==36)return 6;if(count==49)return 7;
+            if(count==16)return 4;if(count==25)return 5;if(count==36)return 6;if(count==49)return 7;
             throw new IllegalArgumentException("Invalid Skyscrapers cardinality");
         }
         if(this==FUTOSHIKI||this==DOTS){
@@ -62,7 +63,7 @@ enum NumericPracticeFamily {
             throw new IllegalArgumentException("Invalid adjacent-clue cardinality");
         }
         if(this==CAGE_MATH){
-            if(count==16)return 4;if(count==25)return 5;if(count==36)return 6;
+            if(count==16)return 4;if(count==25)return 5;if(count==36)return 6;if(count==49)return 7;
             throw new IllegalArgumentException("Invalid Cage Math cardinality");
         }
         if(this==SUM_CAGES){
@@ -70,7 +71,7 @@ enum NumericPracticeFamily {
             throw new IllegalArgumentException("Invalid Sum Cages cardinality");
         }
         if(this==JIGSAW_SUDOKU){
-            if(count==36)return 6;if(count==49)return 7;if(count==64)return 8;
+            if(count==36)return 6;if(count==49)return 7;if(count==64)return 8;if(count==81)return 9;
             throw new IllegalArgumentException("Invalid Jigsaw Sudoku cardinality");
         }
         if(this==LATIN){

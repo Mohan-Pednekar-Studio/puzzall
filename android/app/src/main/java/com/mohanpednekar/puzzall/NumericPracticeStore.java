@@ -42,6 +42,7 @@ final class NumericPracticeStore {
 
     Observation load() throws Exception {
         synchronized(PROCESS_LOCK) {
+            NumericPracticeCapabilities.requireAvailable();
             byte[] data=readBounded();
             if(data==null) return new Observation(this,null,Status.MISSING,null);
             final NumericPracticeRecord record;
