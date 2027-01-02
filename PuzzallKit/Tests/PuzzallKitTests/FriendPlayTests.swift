@@ -175,6 +175,48 @@ final class FriendPlayTests: XCTestCase {
         }
     }
 
+    func testV2SharePlayPeersApplyFreeCorrectionsWithSameClock() throws {
+        var group = ["a": try XCTUnwrap(GroupSolve(me: "a", puzzle: sudoku, starting: true)),
+                     "b": try XCTUnwrap(GroupSolve(me: "b", puzzle: sudoku, starting: false))]
+        func transfer(_ messages: [GroupSolve.Message], from sender: String) throws {
+            var queue = messages.map { (sender, $0) }
+            while !queue.isEmpty {
+                let (from, message) = queue.removeFirst()
+                let data = try JSONEncoder().encode(GroupSolve.WireMessage(message))
+                let wire = try JSONDecoder().decode(GroupSolve.WireMessage.self, from: data)
+                let decoded = try XCTUnwrap(wire.compatibleMessage)
+                for id in group.keys.sorted() where id != from {
+                    queue += group[id]!.receive(decoded, from: from).map { (id, $0) }
+                }
+            }
+        }
+        _ = group["a"]!.setPlayers(["a", "b"])
+        let request = group["b"]!.setPlayers(["a", "b"])
+        try transfer(request, from: "b")
+        XCTAssertTrue(group["b"]!.isSynced)
+        let puzzle = try XCTUnwrap(sudoku.puzzle())
+        let cells = Array(puzzle.givens.indices.filter { puzzle.givens[$0] == nil }.prefix(3))
+        for cell in cells {
+            let commands = group["b"]!.play(.set(cell: cell, value: puzzle.solution[cell]))
+            try transfer(commands, from: "b")
+        }
+        for _ in 0..<12 { group["a"]!.tick(); group["b"]!.tick() }
+        let wrong = try XCTUnwrap(puzzle.symbols.first { $0 != puzzle.solution[cells[0]] })
+        for action in [CanonicalBoardAction.set(cell: cells[0], value: wrong),
+                       .set(cell: cells[1], value: nil), .undo, .undo] {
+            let commands = group["b"]!.play(action)
+            try transfer(commands, from: "b")
+            XCTAssertEqual(group["a"]!.session.entries, group["b"]!.session.entries)
+            XCTAssertEqual(group["a"]!.sequence, group["b"]!.sequence)
+            XCTAssertEqual(group["a"]!.session.effectiveElapsed, 12)
+            XCTAssertEqual(group["b"]!.session.effectiveElapsed, 12)
+            XCTAssertEqual(group["a"]!.session.undoPenaltySeconds, 0)
+            XCTAssertEqual(group["b"]!.session.undoPenaltySeconds, 0)
+        }
+        XCTAssertGreaterThan(group["a"]!.session.backtrackCount, 0)
+        XCTAssertEqual(group["a"]!.session, group["b"]!.session)
+    }
+
     func testABoardStartedAfreshGivesWayToTheFirstOne() {
         var holder = GroupSolve(me: "z", puzzle: sudoku, starting: true)!
         var late = GroupSolve(me: "a", puzzle: sudoku, starting: false)!
