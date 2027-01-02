@@ -134,6 +134,12 @@ jobs:
       capture_watch: ${{ inputs.capture_watch }}
       watch_only: ${{ inputs.watch_only }}
       public_simulator_proof: ${{ !inputs.capture_watch && !inputs.watch_only }}
+      # One approved pinned Dev SHA + UTC date, not the workflow's newer HEAD.
+      # Recovery/diagnostic/candidate runs cannot use this ordinary Nightly export.
+      capture_today: ${{ !inputs.capture_watch && !inputs.watch_only && inputs.recovery_dev_receipt == '' && github.run_attempt == '1' && needs.pin.outputs.sha != '' && needs.pin.outputs.run_id != '' && needs.pin.outputs.version != '' && needs.pin.outputs.build != '' && startsWith(vars.PUZZALL_NIGHTLY_CAPTURE_APPROVAL, format('{0}:', needs.pin.outputs.sha)) }}
+      capture_today_dev_run_id: ${{ needs.pin.outputs.run_id }}
+      capture_today_dev_version: ${{ needs.pin.outputs.version }}
+      capture_today_dev_build: ${{ needs.pin.outputs.build }}
 
   promote:
     needs: [admission, pin, native-tests]
