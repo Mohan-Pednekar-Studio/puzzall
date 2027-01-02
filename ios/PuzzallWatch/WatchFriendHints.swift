@@ -4,19 +4,23 @@ import SwiftUI
 import WatchConnectivity
 import WatchKit
 
-/// Friends waiting for a hint, as the iPhone tells it. Held in memory only.
+/// Friends waiting for a hint or an answer to a challenge, as the iPhone tells it. Held in memory only.
 @MainActor
 @Observable
 final class WatchFriendHints {
     private(set) var requests: [WatchHintRequest] = []
+    private(set) var challenges: [WatchChallenge] = []
 
     func refresh() async {
-        let reply = await ask(.list)
+        var reply = await ask(.waiting)
+        // An iPhone app from before challenges answers only the older question.
+        if reply == nil, !Task.isCancelled { reply = await ask(.list) }
         // Opening a request cancels this read: the rows stay as they were.
         guard !Task.isCancelled else { return }
         switch reply {
-        case .requests(let waiting): requests = waiting
-        case .signedOut: requests = []
+        case .waiting(let hints, let sent): requests = hints; challenges = sent
+        case .requests(let hints): requests = hints; challenges = []
+        case .signedOut: requests = []; challenges = []
         default: break  // Not reached or not read: keep what was shown.
         }
     }
@@ -44,7 +48,7 @@ final class WatchFriendHints {
     }
 }
 
-/// A row for each friend waiting, above the iPhone's numbers. Nothing shows when nobody is.
+/// A row for each request and challenge waiting, above the iPhone's numbers. Nothing shows when nobody is.
 struct WatchFriendHintsSection: View {
     @State private var hints = WatchFriendHints()
     @Environment(\.scenePhase) private var scenePhase
@@ -62,10 +66,36 @@ struct WatchFriendHintsSection: View {
                 }
                 .accessibilityIdentifier("tiny-friend-hint")
             }
+            ForEach(hints.challenges) { challenge in
+                // Navigation: no haptic.
+                NavigationLink { WatchChallengeView(challenge: challenge) } label: {
+                    Label("\(challenge.friend) sent a challenge", systemImage: "flag.checkered")
+                        .font(.caption2)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .accessibilityIdentifier("tiny-friend-challenge")
+            }
         }
         .task(id: scenePhase) {
             if scenePhase == .active { await hints.refresh() }
         }
+    }
+}
+
+/// A challenge is a timed race, so it is only played on the iPhone: this says where.
+struct WatchChallengeView: View {
+    let challenge: WatchChallenge
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 6) {
+                Text(challenge.title).font(.headline)
+                Text("To play, open Puzzall on your iPhone, then Profile and Friends.")
+                    .font(.caption2)
+            }
+            .multilineTextAlignment(.center)
+        }
+        .navigationTitle(challenge.friend)
     }
 }
 

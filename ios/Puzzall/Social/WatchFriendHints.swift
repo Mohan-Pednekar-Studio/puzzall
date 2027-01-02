@@ -2,7 +2,7 @@ import GameKit
 import PuzzallKit
 import SwiftUI
 
-/// Answers the Watch about friends' hint requests. Every answer goes through the same checks as the
+/// Answers the Watch about friends' hint requests and challenges. Every answer goes through the same checks as the
 /// one sent from this screen, and only for the account signed in now.
 @MainActor
 enum WatchFriendHints {
@@ -11,7 +11,7 @@ enum WatchFriendHints {
         guard await load() else { return .failed }
         guard let scope = TurnMatches.shared.confirmedScope else { return .failed }
         switch ask {
-        case .list:
+        case .list, .waiting:
             var requests: [WatchHintRequest] = []
             for item in waiting.prefix(WatchHintLink.maxRequests) {
                 guard let puzzle = await puzzle(of: item), GameCenter.isCurrent(item.scope) else { continue }
@@ -21,7 +21,13 @@ enum WatchFriendHints {
             }
             // An account switch while puzzles were built leaves nothing to send.
             guard GameCenter.isCurrent(scope) else { return .failed }
-            return .requests(requests)
+            guard ask == .waiting else { return .requests(requests) }
+            let challenges = TurnMatches.shared.items
+                .filter { $0.needsMe && $0.match.isChallenge(for: $0.scope.identity) }
+                .map { WatchChallenge(
+                    id: $0.id, friend: $0.opponentName,
+                    title: "\($0.match.puzzle.difficulty.displayName) \($0.match.puzzle.kind.displayName)") }
+            return .waiting(requests, challenges: WatchChallenge.rows(challenges))
         case .board(let id):
             guard let item = waiting.first(where: { $0.id == id }), let puzzle = await puzzle(of: item),
                   GameCenter.isCurrent(item.scope) else { return .gone }

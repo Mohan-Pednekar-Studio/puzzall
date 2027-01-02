@@ -93,7 +93,7 @@ final class TurnMatches {
         request.minPlayers = 2
         request.maxPlayers = 2
         request.recipients = [friend]
-        request.inviteMessage = match.mode == .help ? "Can you give me a hint?" : "Try this puzzle."
+        request.inviteMessage = match.mode == .help ? "Can you give me a hint?" : "Sent you a puzzle challenge."
         var created: GKTurnBasedMatch?
         do {
             let data = try match.encoded()
@@ -105,7 +105,7 @@ final class TurnMatches {
                 return false
             }
             // What the friend's phone, and so their wrist, is told.
-            if match.mode == .help { game.message = request.inviteMessage }
+            game.message = request.inviteMessage
             try await game.endTurn(withNextParticipants: others, turnTimeout: GKTurnTimeoutDefault, match: data)
             if GameCenter.isCurrent(scope) { await refresh() }
             return true
@@ -140,7 +140,7 @@ final class TurnMatches {
             }
         }
         // Replaces the question, so the asker isn't shown their own words back.
-        if match.mode == .help { game.message = "Sent you a hint." }
+        game.message = match.mode == .help ? "Sent you a hint." : "Finished your puzzle challenge."
         do {
             try await game.endMatchInTurn(withMatch: try match.encoded())
             if GameCenter.isCurrent(scope) { await refresh() }
@@ -174,6 +174,7 @@ final class TurnMatches {
                 for participant in game.participants where participant.matchOutcome == GKTurnBasedMatch.Outcome.none {
                     participant.matchOutcome = participant.player?.gamePlayerID == scope.identity ? .quit : .tied
                 }
+                game.message = "Closed a puzzle."
                 try? await game.endMatchInTurn(withMatch: data)
             } else {
                 try? await game.participantQuitOutOfTurn(with: .quit)

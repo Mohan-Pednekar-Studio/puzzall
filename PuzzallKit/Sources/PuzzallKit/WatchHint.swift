@@ -1,9 +1,12 @@
 import Foundation
 
-/// What the Watch asks the iPhone about friends' hint requests. Only the iPhone talks to Game
+/// What the Watch asks the iPhone about friends' hint requests and challenges. Only the iPhone talks to Game
 /// Center: the Watch shows what it is told and names a place to look.
 public enum WatchHintAsk: Codable, Hashable, Sendable {
+    /// Hint requests alone, as Watch apps without challenges ask.
     case list
+    /// Hint requests and challenges in one read.
+    case waiting
     case board(id: String)
     case answer(id: String, hint: FriendHint)
 }
@@ -29,8 +32,30 @@ public struct WatchHintRequest: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
+/// A friend's puzzle challenge waiting to be played on the iPhone. It carries no board, time or
+/// result: the Watch only says who is waiting and where to play.
+public struct WatchChallenge: Codable, Hashable, Sendable, Identifiable {
+    /// The Game Center match.
+    public let id: String
+    public let friend: String
+    public let title: String
+
+    public init(id: String, friend: String, title: String) {
+        self.id = id
+        self.friend = String(friend.prefix(40))
+        self.title = title
+    }
+
+    /// One row a match, however often it is reported, and no more than a message holds.
+    public static func rows(_ challenges: [WatchChallenge]) -> [WatchChallenge] {
+        var seen: Set<String> = []
+        return Array(challenges.filter { seen.insert($0.id).inserted }.prefix(WatchHintLink.maxRequests))
+    }
+}
+
 public enum WatchHintReply: Codable, Hashable, Sendable {
     case requests([WatchHintRequest])
+    case waiting([WatchHintRequest], challenges: [WatchChallenge])
     /// A picture of the friend's board.
     case board(Data)
     case sent
@@ -59,6 +84,11 @@ public enum WatchHintLink {
 }
 
 extension FriendMatch {
+    /// A race someone else sent that `player` can still answer.
+    public func isChallenge(for player: String) -> Bool {
+        mode == .race && !isFinished && creator != player && (responder == nil || responder == player)
+    }
+
     /// The asker's board as they left it, built by replaying their entries on the puzzle.
     public func askerSession(_ puzzle: Puzzle) -> GameSession? {
         var session = GameSession(puzzle: puzzle)
