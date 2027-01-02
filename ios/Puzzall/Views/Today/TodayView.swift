@@ -8,6 +8,7 @@ import SwiftUI
 struct TodayView: View {
     let today: DayKey
     var openProfile: () -> Void = {}
+    var difficultySelection: DailyDifficultySelection? = nil
     @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
     @Environment(ProgressStore.self) private var store
     @Environment(Purchases.self) private var purchases
@@ -120,7 +121,7 @@ struct TodayView: View {
                             .accessibilityIdentifier("daily-stardust")
                     }
                 }
-                DailyLadder(day: today, reportsLaunchOrbit: true)
+                DailyLadder(day: today, reportsLaunchOrbit: true, sharedSelection: difficultySelection)
             }
         }
         .shoulderReadout(ShoulderReadout(text: "\(store.dailyStardustCount(today))", symbol: "sparkle",
