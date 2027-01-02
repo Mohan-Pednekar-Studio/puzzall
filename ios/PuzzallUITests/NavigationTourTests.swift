@@ -1652,6 +1652,62 @@ final class NavigationTourTests: XCTestCase {
         }
     }
 
+    /// The new Today card is another visible entry to the issued orbit, not a
+    /// hidden test action; the existing Resume accessory retains sole ownership
+    /// of the current saved board when visible.
+    @MainActor
+    func testTodayOrbitMissionAndStreakReward() throws {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        let fresh = launchDailies(solved: 0)
+        let mission = fresh.buttons["daily-orbit-next-puzzle"]
+        let waiting = fresh.buttons["daily-goal-streak"]
+        XCTAssertTrue(fresh.staticTexts["today-orbit-title"].waitForExistence(timeout: 10))
+        XCTAssertEqual(fresh.staticTexts["today-orbit-title"].label, "Today’s Orbit")
+        let date = fresh.staticTexts["today-orbit-date"]
+        XCTAssertTrue(date.exists)
+        XCTAssertTrue(date.label.contains("2027"), "The issued test day, not the device's real date")
+        XCTAssertTrue(mission.waitForExistence(timeout: 30))
+        fresh.assertReachable(mission, "next issued daily")
+        XCTAssertEqual(mission.label, "Play Sudoku, Lunar")
+        fresh.assertReachable(waiting, "streak-star goal")
+        XCTAssertFalse(fresh.buttons["daily-star-earned"].exists)
+        attachScreenshot(fresh, "20-today-orbit-mission")
+        fresh.scrollToTop()
+        fresh.assertReachable(mission, "next issued daily")
+        mission.tap()
+        XCTAssertTrue(fresh.buttons["number-pad-9"].waitForExistence(timeout: 30), "the actual Sudoku board opens")
+        fresh.dismissFirstRules()
+        fresh.enterOneNumber()
+        fresh.goBack()
+        let resume = fresh.buttons["today-continue"]
+        fresh.assertOnScreen(resume, "existing Sudoku continue")
+        XCTAssertTrue(resume.label.contains("Sudoku"))
+        XCTAssertTrue(mission.waitForExistence(timeout: 10))
+        fresh.assertReachable(mission, "another unfinished daily, above native Continue")
+        XCTAssertEqual(mission.label, "Play Futoshiki, Lunar", "The Continue board is not offered twice")
+        XCTAssertFalse(mission.frame.intersects(resume.frame))
+        attachScreenshot(fresh, "20-today-orbit-continue-separated")
+
+        let partial = launchDailies(solved: 3)
+        let partialMission = partial.buttons["daily-orbit-next-puzzle"]
+        XCTAssertTrue(partialMission.waitForExistence(timeout: 30))
+        partial.assertReachable(partialMission, "remaining issued daily")
+        XCTAssertEqual(partialMission.label, "Play Sum Cages, Lunar")
+        partial.assertReachable(partial.buttons["daily-goal-streak"], "partly cleared streak goal")
+        attachScreenshot(partial, "22-today-orbit-partial")
+
+        let cleared = launchDailies(solved: 7)
+        cleared.buttons["daily-level-beginner"].tap()
+        let earned = cleared.buttons["daily-star-earned"]
+        XCTAssertTrue(earned.waitForExistence(timeout: 10), "the completed orbit earns the real streak star")
+        cleared.assertReachable(earned, "earned star")
+        XCTAssertFalse(cleared.buttons["daily-goal-streak"].exists)
+        XCTAssertFalse(cleared.buttons["daily-orbit-next-puzzle"].exists, "no next puzzle in a cleared orbit")
+        cleared.assertReachable(cleared.buttons["daily-next"], "existing On to Solar")
+        attachScreenshot(cleared, "24-today-orbit-earned")
+    }
+
     /// Continue shows only for a game whose clock has started, and can be put away by a swipe or
     /// its close button. The game is untouched: its own place resumes it.
     @MainActor
@@ -1771,6 +1827,12 @@ final class NavigationTourTests: XCTestCase {
         // Accessibility Dynamic Type deliberately keeps the original page menu.
         inspectDifficultyMenu(list)
         for kind in testDayKinds { list.assertReachable(list.buttons["daily-\(kind)"], "daily \(kind)") }
+        let mission = list.buttons["daily-orbit-next-puzzle"]
+        XCTAssertTrue(mission.waitForExistence(timeout: 30))
+        list.assertReachable(mission, "next puzzle at accessibility text size")
+        XCTAssertEqual(mission.label, "Play Knight's Tour, Lunar")
+        list.assertReachable(list.buttons["daily-goal-streak"], "streak reward at accessibility text size")
+        attachScreenshot(list, "27-today-orbit-accessibility-mission")
     }
 
     @MainActor

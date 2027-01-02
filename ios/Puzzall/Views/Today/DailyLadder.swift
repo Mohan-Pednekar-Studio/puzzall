@@ -49,6 +49,7 @@ final class DailyDifficultySelection {
 struct DailyLadder: View {
     let day: DayKey
     var reportsLaunchOrbit = false
+    var showsTodayMission = false
     @Environment(ProgressStore.self) private var store
     @Environment(\.adaptiveNavigation) private var navigation
     @Environment(Purchases.self) private var purchases
@@ -91,6 +92,7 @@ struct DailyLadder: View {
         let open = store.openDailyTiers(day)
         let showsPagePicker = sharedSelection == nil || !usesNativeDailyPicker
         let state = LevelState(level, day: day, open: open, store: store, purchases: purchases)
+        let ready = store.calibratedTierReady(day, tier: level)
         let arrangement = navigation.isSide ? AnyLayout(PaneLayout(navigation: navigation, daily: true)) : AnyLayout(VStackLayout(spacing: 14))
         return arrangement {
             if showsPagePicker {
@@ -98,7 +100,7 @@ struct DailyLadder: View {
                 LevelPicker(states: states, state: state) { pick($0) }
                     .disabled(selection.isTransitioning)
             }
-            if store.calibratedTierReady(day, tier: level) {
+            if ready {
                 LevelOrbit(day: day, state: state, settled: settled, reportsLaunchOrbit: reportsLaunchOrbit) { frame in
                     // While a journey carries the screen, its frame moves with it: keep the place it
                     // will land back in.
@@ -123,7 +125,9 @@ struct DailyLadder: View {
                 .accessibilityIdentifier("daily-calibration-preparing")
                 .onAppear { middle = nil }
             }
-            LevelFooter(day: day, state: state, open: open, showPlus: $showPlus) { pick($0) }
+            LevelFooter(day: day, state: state, open: open, showPlus: $showPlus,
+                        todayHome: showsTodayMission, ready: ready,
+                        actionEnabled: settled && !selection.isTransitioning) { pick($0) }
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
@@ -921,21 +925,56 @@ private extension View {
 
 // MARK: Under the orbit
 
+/// A mission points at an issued, unfinished and currently actionable primary
+/// puzzle. Prefer an existing saved board; leave the separate Continue bar alone.
+struct DailyOrbitMission: Equatable {
+    let kind: PuzzleKind
+    let resumes: Bool
+
+    static func next(in order: [PuzzleKind], solved: Set<PuzzleKind>,
+                     saved: Set<PuzzleKind>, available: Set<PuzzleKind>,
+                     inContinueBar: PuzzleKind?) -> Self? {
+        let candidates = order.filter {
+            !solved.contains($0) && available.contains($0) && $0 != inContinueBar
+        }
+        if let kind = candidates.first(where: { saved.contains($0) }) {
+            return Self(kind: kind, resumes: true)
+        }
+        return candidates.first.map { Self(kind: $0, resumes: false) }
+    }
+}
+
 /// What comes next: what clearing the level earns, the way on once it's cleared, or what opens
-/// it while it's locked.
+/// it while it's locked. The live mission/reward design is Today-only; the archive keeps its footer.
 private struct LevelFooter: View {
     let day: DayKey
     let state: LevelState
     let open: [Difficulty]
     @Binding var showPlus: Bool
+    let todayHome: Bool
+    let ready: Bool
+    let actionEnabled: Bool
     let pick: (Difficulty) -> Void
     @Environment(ProgressStore.self) private var store
+    @Environment(Purchases.self) private var purchases
+    @Environment(CanonicalSoloAuthority.self) private var authority: CanonicalSoloAuthority?
+    @Environment(\.playGame) private var play
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let level = state.level
         let index = DailyChallenge.tiers.firstIndex(of: level) ?? 0
         let next = DailyChallenge.tiers.dropFirst(index + 1).first
-        VStack(spacing: 12) {
+        VStack(spacing: todayHome ? 10 : 12) {
+            if let mission = nextMission {
+                let generation = store.saveGeneration
+                TodayNextMissionCard(mission: mission, level: level) {
+                    // Use the same route as its orbit planet, with live admission
+                    // checked again. Do not create a second session or wallet path.
+                    guard generation == store.saveGeneration, nextMission == mission else { return }
+                    play(.daily(mission.kind, day, tier: level))
+                }
+            }
             if !state.isOpen {
                 let previous = DailyChallenge.tiers[max(index - 1, 0)]
                 Text("Solve all \(DailyChallenge.setSize) \(previous.displayName) puzzles to open \(level.displayName)")
@@ -948,24 +987,37 @@ private struct LevelFooter: View {
                         .accessibilityIdentifier("daily-precleared-\(level.rawValue)")
                 }
                 if let next {
-                    // Moving on to the next level is navigation: no haptic.
-                    Button { pick(next) } label: {
-                        HStack(spacing: 6) {
-                            Text("On to \(next.displayName)")
-                            Image(systemName: "chevron.right").font(.caption.weight(.bold))
+                    if showsStar {
+                        if typeSize.isAccessibilitySize {
+                            VStack(spacing: 6) {
+                                onTo(next)
+                                streakReward(compact: true)
+                            }
+                        } else {
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: 8) {
+                                    onTo(next).fixedSize(horizontal: true, vertical: false)
+                                    streakReward(compact: true).fixedSize(horizontal: true, vertical: false)
+                                }
+                                VStack(spacing: 6) {
+                                    onTo(next)
+                                    streakReward(compact: true)
+                                }
+                            }
                         }
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 20)
-                        .frame(minHeight: 44)
-                        .background(Theme.difficultyTint.opacity(0.28), in: Capsule())
-                        .overlay(Capsule().strokeBorder(Theme.difficultyTint.opacity(0.7)))
+                    } else {
+                        onTo(next)
                     }
-                    .buttonStyle(PressableStyle())
-                    .accessibilityIdentifier("daily-next")
-                } else if store.dailyTiersCleared(day) == DailyChallenge.tiers.count {
-                    Text("Every level cleared: a \(DailyRewards.fullClearReward) for your sky").note()
+                } else {
+                    if showsStar { streakReward(compact: true) }
+                    if store.dailyTiersCleared(day) == DailyChallenge.tiers.count {
+                        Text("Every level cleared: a \(DailyRewards.fullClearReward) for your sky").note()
+                    }
                 }
                 DailyExtras(day: day, level: level, showPlus: $showPlus)
+            } else if todayHome {
+                if showsStar { streakReward(compact: false) }
+                if store.hasDailyStar(day), let reward = goal(next: next) { Text(reward).note() }
             } else {
                 if day == DayKey(date: store.now()), !store.hasDailyStar(day) {
                     NavigationLink {
@@ -982,7 +1034,64 @@ private struct LevelFooter: View {
                 } else if let reward = goal(next: next) { Text(reward).note() }
             }
         }
+        .frame(maxWidth: todayHome ? OrbitLayout.maxWidth : .infinity)
         .frame(maxWidth: .infinity)
+    }
+
+    /// The card must never nudge a blocked/short-of-funds attempt or duplicate
+    /// the existing global Resume accessory. Costs still belong to GameAdmission.
+    private var nextMission: DailyOrbitMission? {
+        guard todayHome, day == store.currentGameDay, ready, actionEnabled,
+              state.isOpen, !state.isCleared, purchases.hasLoaded,
+              authority?.mayMutate ?? true else { return nil }
+        let level = state.level
+        let kinds = store.dailyKinds(day, tier: level)
+        let solved = store.dailyCompleted(day, tier: level)
+        guard !store.dailyPreclearedTiers(day).contains(level),
+              store.openDailyTiers(day).contains(level),
+              store.calibratedTierReady(day, tier: level),
+              kinds.count == DailyChallenge.setSize else { return nil }
+        let policy = purchases.policy(for: store)
+        let balance = store.tokensNow.stored
+        let voucher = store.freeAttemptsLeft(today: day) > 0 && (level == .hard || level == .expert)
+        let saved = Set(kinds.filter { store.hasSavedDaily($0, day: day, tier: level) })
+        let available = Set(kinds.filter { kind in
+            guard !solved.contains(kind) else { return false }
+            let route = GameRoute.daily(kind, day, tier: level)
+            guard GameAdmission.access(route, store: store, policy: policy).isPlayable else { return false }
+            guard let entry = GameAdmission.attempt(route, store: store) else { return true }
+            let cost = GameAdmission.cost(route, difficulty: entry.difficulty, retry: entry.retry, store: store, policy: policy)
+            return store.walletReady && (cost == 0 || balance >= cost || voucher)
+        })
+        let visibleResume = store.gameToContinue.flatMap { game in
+            game.dailyDay == day && game.puzzle.difficulty == level ? game.puzzle.kind : nil
+        }
+        return DailyOrbitMission.next(in: kinds, solved: solved, saved: saved,
+                                      available: available, inContinueBar: visibleResume)
+    }
+
+    private var showsStar: Bool { todayHome && ready && day == store.currentGameDay }
+
+    private func streakReward(compact: Bool) -> some View {
+        TodayStreakReward(day: day, earned: store.hasDailyStar(day),
+                          precleared: state.hasUntimed && !state.preclearEarned, compact: compact)
+    }
+
+    private func onTo(_ next: Difficulty) -> some View {
+        // Moving on to the next level is navigation: no haptic.
+        Button { pick(next) } label: {
+            HStack(spacing: 6) {
+                Text("On to \(next.displayName)")
+                Image(systemName: "chevron.right").font(.caption.weight(.bold))
+            }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 20)
+            .frame(minHeight: 44)
+            .background(Theme.difficultyTint.opacity(0.28), in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.difficultyTint.opacity(0.7)))
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityIdentifier("daily-next")
     }
 
     /// The best thing that clearing this level brings.
@@ -994,6 +1103,102 @@ private struct LevelFooter: View {
         if cleared + 1 == ProgressStore.tierRewardTiers { return "\(all) for a \(DailyRewards.tierReward)" }
         if let next, !open.contains(next) { return "\(all) to open \(next.displayName)" }
         return nil
+    }
+}
+
+private struct TodayNextMissionCard: View {
+    let mission: DailyOrbitMission
+    let level: Difficulty
+    let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let color = mission.kind.color
+        Button(action: action) {
+            HStack(spacing: 12) {
+                PlanetDot(kind: mission.kind, size: typeSize.isAccessibilitySize ? 38 : 46)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(mission.resumes ? "Continue puzzle" : "Next puzzle")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.73))
+                    Text(mission.kind.displayName)
+                        .font(.system(.headline, design: .rounded, weight: .bold))
+                        .foregroundStyle(.white)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "play.fill")
+                    .font(.system(.headline, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
+                    .background(color.opacity(0.27), in: Circle())
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
+            .background(color.opacity(0.11), in: RoundedRectangle(cornerRadius: 22))
+            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(color.opacity(0.3)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(mission.resumes ? "Continue" : "Play") \(mission.kind.displayName), \(level.displayName)")
+        .accessibilityIdentifier("daily-orbit-next-puzzle")
+    }
+}
+
+/// A small illustrated reward, not another progress counter. The completed
+/// state uses the actual daily-star rule even for qualified head starts.
+private struct TodayStreakReward: View {
+    let day: DayKey
+    let earned: Bool
+    let precleared: Bool
+    let compact: Bool
+
+    var body: some View {
+        NavigationLink {
+            StreakDetailView(today: day)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: earned ? "star.fill" : "star")
+                    .font(.system(size: compact ? 20 : 26, weight: .semibold))
+                    .foregroundStyle(.yellow)
+                    .shadow(color: .yellow.opacity(earned ? 0.45 : 0.15), radius: 7)
+                    .frame(width: compact ? 28 : 42, height: compact ? 28 : 42)
+                    .background(.yellow.opacity(earned ? 0.16 : 0.07), in: Circle())
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(earned ? (compact ? "Star earned" : "Streak star earned") : "Streak star")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.yellow)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !compact {
+                        Text(earned ? "Streak continued" : precleared ? "Solve one eligible daily puzzle" : "Finish an orbit to earn it")
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.72))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                if !compact { Spacer(minLength: 4) }
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.yellow.opacity(0.8))
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, compact ? 8 : 12)
+            .padding(.vertical, compact ? 4 : 6)
+            .frame(maxWidth: compact ? nil : .infinity, minHeight: 44, alignment: .leading)
+            .background(.yellow.opacity(0.07), in: RoundedRectangle(cornerRadius: 18))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(earned ? "Streak star earned; open streak" :
+            precleared ? "Solve one eligible daily puzzle for a streak star; open streak" :
+            "Complete \(DailyChallenge.setSize) puzzles in an orbit for a streak star; open streak")
+        .accessibilityIdentifier(earned ? "daily-star-earned" : "daily-goal-streak")
     }
 }
 

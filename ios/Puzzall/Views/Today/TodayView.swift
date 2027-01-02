@@ -92,36 +92,13 @@ struct TodayView: View {
             }
 
             VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        SectionTitle(text: "Daily Challenge")
-                        Text(today.date().formatted(date: .abbreviated, time: .omitted))
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.65))
-                    }
-                    .layoutPriority(1)
-                    if let opportunity = PuzzleReminderSnapshot.read(store: store, purchases: purchases, authority: authority).daily,
-                       opportunity.isActionable(at: store.now()) {
-                        ViewThatFits(in: .horizontal) {
-                            Text(opportunity.hasResume ? "Resume" : "\(opportunity.count) ready").fixedSize()
-                            Image(systemName: "sparkle").fixedSize()
-                        }
-                        .font(.caption.weight(.medium)).foregroundStyle(.cyan.opacity(0.85))
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(opportunity.hasResume ? "Ready to resume" : "\(opportunity.count) ready to play")
-                        .accessibilityIdentifier("today-reminder-status")
-                    }
-                    Spacer(minLength: 4)
-                    if !shoulderHUD {
-                        Label("\(store.dailyStardustCount(today)) Stardust", systemImage: "sparkle")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Theme.hint)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel("\(store.dailyStardustCount(today)) Stardust")
-                            .accessibilityIdentifier("daily-stardust")
-                    }
-                }
-                DailyLadder(day: today, reportsLaunchOrbit: true, sharedSelection: difficultySelection)
+                TodayOrbitHeader(
+                    date: today,
+                    opportunity: PuzzleReminderSnapshot.read(store: store, purchases: purchases, authority: authority).daily,
+                    now: store.now(),
+                    stardust: shoulderHUD ? nil : store.dailyStardustCount(today)
+                )
+                DailyLadder(day: today, reportsLaunchOrbit: true, showsTodayMission: true, sharedSelection: difficultySelection)
             }
         }
         .shoulderReadout(ShoulderReadout(text: "\(store.dailyStardustCount(today))", symbol: "sparkle",
@@ -133,6 +110,84 @@ struct TodayView: View {
     private func repairDay(_ summary: StreakSummary) -> DayKey? {
         guard let first = summary.stars.first else { return nil }
         return summary.repairable.first { $0 > first && $0 >= purchases.rules.launchDay }
+    }
+}
+
+/// A short mission heading instead of a second generic navigation title.
+/// The date and readiness are actual daily state, not a generated greeting.
+private struct TodayOrbitHeader: View {
+    let date: DayKey
+    let opportunity: PuzzleReminderOpportunity?
+    let now: Date
+    let stardust: Int?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 10) {
+                    heading
+                    indicators(horizontal: false)
+                }
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: 12) {
+                        heading.fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: 0)
+                        indicators(horizontal: true)
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        heading
+                        indicators(horizontal: false)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("Today’s Orbit")
+                .font(.system(.title2, design: .rounded, weight: .bold))
+                .foregroundStyle(.white)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("today-orbit-title")
+            Text(date.date().formatted(date: .abbreviated, time: .omitted))
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.white.opacity(0.73))
+                .accessibilityIdentifier("today-orbit-date")
+        }
+    }
+
+    @ViewBuilder
+    private func indicators(horizontal: Bool) -> some View {
+        let arrangement = horizontal
+            ? AnyLayout(HStackLayout(spacing: 6))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+        arrangement {
+            if let opportunity, opportunity.isActionable(at: now) {
+                Label(opportunity.hasResume ? "Resume" : "\(opportunity.count) ready",
+                      systemImage: opportunity.hasResume ? "play.fill" : "sparkle")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.cyan)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(.cyan.opacity(0.11), in: Capsule())
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(opportunity.hasResume ? "Ready to resume" : "\(opportunity.count) ready to play")
+                    .accessibilityIdentifier("today-reminder-status")
+            }
+            if let stardust {
+                Label("\(stardust) Stardust", systemImage: "sparkle")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.hint)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(stardust) Stardust")
+                    .accessibilityIdentifier("daily-stardust")
+            }
+        }
+        .fixedSize(horizontal: horizontal, vertical: true)
     }
 }
 
