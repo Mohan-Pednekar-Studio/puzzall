@@ -111,8 +111,8 @@ struct TodayView: View {
     }
 }
 
-/// A short mission heading instead of a second generic navigation title.
-/// The date and readiness are actual daily state, not a generated greeting.
+/// No second title competes with the brand and orbit. Only the actual date
+/// and available daily state sit quietly beneath the wordmark.
 private struct TodayOrbitHeader: View {
     let date: DayKey
     let opportunity: PuzzleReminderOpportunity?
@@ -145,17 +145,13 @@ private struct TodayOrbitHeader: View {
     }
 
     private var heading: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text("Today’s Orbit")
-                .font(.system(.title2, design: .rounded, weight: .bold))
-                .foregroundStyle(.white)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("today-orbit-title")
-            Text(date.date().formatted(date: .abbreviated, time: .omitted))
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.white.opacity(0.73))
-                .accessibilityIdentifier("today-orbit-date")
-        }
+        let formatted = date.date().formatted(date: .abbreviated, time: .omitted)
+        return Text(formatted)
+            .font(.caption.weight(.medium))
+            .foregroundStyle(.white.opacity(0.72))
+            .accessibilityLabel("Today, \(formatted)")
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("today-orbit-date")
     }
 
     @ViewBuilder
@@ -164,22 +160,18 @@ private struct TodayOrbitHeader: View {
             ? AnyLayout(HStackLayout(spacing: 6))
             : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
         arrangement {
-            if let opportunity, opportunity.isActionable(at: now) {
-                Label(opportunity.hasResume ? "Resume" : "\(opportunity.count) ready",
-                      systemImage: opportunity.hasResume ? "play.fill" : "sparkle")
+            if let opportunity, opportunity.isActionable(at: now), !opportunity.hasResume {
+                Text("\(opportunity.count) ready")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.cyan)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(.cyan.opacity(0.11), in: Capsule())
+                    .foregroundStyle(.white.opacity(0.72))
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(opportunity.hasResume ? "Ready to resume" : "\(opportunity.count) ready to play")
+                    .accessibilityLabel("\(opportunity.count) ready to play")
                     .accessibilityIdentifier("today-reminder-status")
             }
             if let stardust {
                 Label("\(stardust) Stardust", systemImage: "sparkle")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.hint)
+                    .foregroundStyle(.white.opacity(0.72))
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(stardust) Stardust")
                     .accessibilityIdentifier("daily-stardust")

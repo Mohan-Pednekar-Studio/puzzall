@@ -1651,6 +1651,7 @@ extension TabHeader where Trailing == EmptyView {
 struct PlanetDot: View {
     let kind: PuzzleKind
     var size: CGFloat = 30
+    var glow: Double = 1
 
     var body: some View {
         ZStack {
@@ -1659,7 +1660,7 @@ struct PlanetDot: View {
                     RadialGradient(colors: [kind.secondaryColor, kind.color, kind.color.opacity(0.6)],
                                    center: UnitPoint(x: 0.3, y: 0.25), startRadius: 1, endRadius: size * 0.75)
                 )
-                .shadow(color: kind.color.opacity(0.5), radius: size * 0.15)
+                .shadow(color: kind.color.opacity(0.5 * glow), radius: size * 0.15)
             Image(systemName: kind.symbol)
                 .font(.system(size: size * 0.42, weight: .bold))
                 .foregroundStyle(.white)

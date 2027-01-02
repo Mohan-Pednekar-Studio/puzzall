@@ -1665,7 +1665,7 @@ final class NavigationTourTests: XCTestCase {
         }
     }
 
-    /// The new Today card is another visible entry to the issued orbit, not a
+    /// The new secondary Today link is another visible entry to the issued orbit, not a
     /// hidden test action; the existing Resume accessory retains sole ownership
     /// of the current saved board when visible.
     @MainActor
@@ -1675,10 +1675,9 @@ final class NavigationTourTests: XCTestCase {
         let fresh = launchDailies(solved: 0)
         let mission = fresh.buttons["daily-orbit-next-puzzle"]
         let waiting = fresh.buttons["daily-goal-streak"]
-        XCTAssertTrue(fresh.staticTexts["today-orbit-title"].waitForExistence(timeout: 10))
-        XCTAssertEqual(fresh.staticTexts["today-orbit-title"].label, "Today’s Orbit")
         let date = fresh.staticTexts["today-orbit-date"]
-        XCTAssertTrue(date.exists)
+        XCTAssertTrue(date.waitForExistence(timeout: 10))
+        XCTAssertFalse(fresh.staticTexts["Today’s Orbit"].exists, "No second title competes with the brand")
         XCTAssertTrue(date.label.contains("2027"), "The issued test day, not the device's real date")
         XCTAssertTrue(mission.waitForExistence(timeout: 30))
         fresh.assertReachable(mission, "next issued daily")

@@ -806,6 +806,7 @@ private struct DailyPlanet: View {
     var precleared = false
     /// A Plus extra beyond the player's five: played for fun, with no reward.
     var isExtra = false
+    var quiet = false
     /// The planet's diameter.
     let size: CGFloat
     var launchIndex: Int? = nil
@@ -813,7 +814,7 @@ private struct DailyPlanet: View {
 
     var body: some View {
         Button(action: action) {
-            PlanetCell(kind: kind, done: done, precleared: precleared, isExtra: isExtra, size: size, launchIndex: launchIndex)
+            PlanetCell(kind: kind, done: done, precleared: precleared, isExtra: isExtra, quiet: quiet, size: size, launchIndex: launchIndex)
                 // In the orbit it takes the whole width its name may use. At its own exact width a
                 // name could still wrap once drawn, and pull its planet off the ring.
                 .frame(maxWidth: isExtra ? nil : .infinity)
@@ -828,6 +829,7 @@ private struct PlanetCell: View {
     let done: Bool
     var precleared = false
     let isExtra: Bool
+    var quiet = false
     let size: CGFloat
     var launchIndex: Int? = nil
 
@@ -836,7 +838,7 @@ private struct PlanetCell: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            PlanetDot(kind: kind, size: size)
+            PlanetDot(kind: kind, size: size, glow: quiet ? 0.15 : 1)
                 // Planets shade off at the rim; the ring must not show through them.
                 .background(Circle().fill(Theme.space).padding(1))
                 .overlay(alignment: .bottomTrailing) {
@@ -845,6 +847,7 @@ private struct PlanetCell: View {
                 .brandLaunchFrame(.planet(launchIndex ?? 0), art: .planet(kind), enabled: launchIndex != nil)
             Text(kind.displayName)
                 .font(font.weight(.semibold))
+                .foregroundStyle(.white.opacity(quiet ? 0.78 : 1))
                 .multilineTextAlignment(.center)
                 // A single word shrinks a little rather than break in two ("Skyscrap-ers").
                 .lineLimit(kind.displayName.contains(" ") ? 2 : 1)
@@ -966,15 +969,6 @@ private struct LevelFooter: View {
         let index = DailyChallenge.tiers.firstIndex(of: level) ?? 0
         let next = DailyChallenge.tiers.dropFirst(index + 1).first
         VStack(spacing: todayHome ? 10 : 12) {
-            if let mission = nextMission {
-                let generation = store.saveGeneration
-                TodayNextMissionCard(mission: mission, level: level) {
-                    // Use the same route as its orbit planet, with live admission
-                    // checked again. Do not create a second session or wallet path.
-                    guard generation == store.saveGeneration, nextMission == mission else { return }
-                    play(.daily(mission.kind, day, tier: level))
-                }
-            }
             if !state.isOpen {
                 let previous = DailyChallenge.tiers[max(index - 1, 0)]
                 Text("Solve all \(DailyChallenge.setSize) \(previous.displayName) puzzles to open \(level.displayName)")
@@ -991,17 +985,17 @@ private struct LevelFooter: View {
                         if typeSize.isAccessibilitySize {
                             VStack(spacing: 6) {
                                 onTo(next)
-                                streakReward(compact: true)
+                                streakReward()
                             }
                         } else {
                             ViewThatFits(in: .horizontal) {
                                 HStack(spacing: 8) {
                                     onTo(next).fixedSize(horizontal: true, vertical: false)
-                                    streakReward(compact: true).fixedSize(horizontal: true, vertical: false)
+                                    streakReward().fixedSize(horizontal: true, vertical: false)
                                 }
                                 VStack(spacing: 6) {
                                     onTo(next)
-                                    streakReward(compact: true)
+                                    streakReward()
                                 }
                             }
                         }
@@ -1009,14 +1003,34 @@ private struct LevelFooter: View {
                         onTo(next)
                     }
                 } else {
-                    if showsStar { streakReward(compact: true) }
+                    if showsStar { streakReward() }
                     if store.dailyTiersCleared(day) == DailyChallenge.tiers.count {
                         Text("Every level cleared: a \(DailyRewards.fullClearReward) for your sky").note()
                     }
                 }
-                DailyExtras(day: day, level: level, showPlus: $showPlus)
+                DailyExtras(day: day, level: level, showPlus: $showPlus, quiet: todayHome)
             } else if todayHome {
-                if showsStar { streakReward(compact: false) }
+                if let mission = nextMission {
+                    if showsStar {
+                        if typeSize.isAccessibilitySize {
+                            VStack(spacing: 0) {
+                                missionLink(mission, level: level)
+                                streakReward()
+                            }
+                        } else {
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: 12) {
+                                    missionLink(mission, level: level).fixedSize(horizontal: true, vertical: false)
+                                    streakReward().fixedSize(horizontal: true, vertical: false)
+                                }
+                                VStack(spacing: 0) {
+                                    missionLink(mission, level: level)
+                                    streakReward()
+                                }
+                            }
+                        }
+                    } else { missionLink(mission, level: level) }
+                } else if showsStar { streakReward() }
                 if store.hasDailyStar(day), let reward = goal(next: next) { Text(reward).note() }
             } else {
                 if day == DayKey(date: store.now()), !store.hasDailyStar(day) {
@@ -1038,7 +1052,7 @@ private struct LevelFooter: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// The card must never nudge a blocked/short-of-funds attempt or duplicate
+    /// The link must never nudge a blocked/short-of-funds attempt or duplicate
     /// the existing global Resume accessory. Costs still belong to GameAdmission.
     private var nextMission: DailyOrbitMission? {
         guard todayHome, day == store.currentGameDay, ready, actionEnabled,
@@ -1070,11 +1084,21 @@ private struct LevelFooter: View {
                                       available: available, inContinueBar: visibleResume)
     }
 
+    private func missionLink(_ mission: DailyOrbitMission, level: Difficulty) -> some View {
+        let generation = store.saveGeneration
+        return TodayNextMissionLink(mission: mission, level: level) {
+            // Use the same route as its orbit planet, with live admission
+            // checked again. Do not create a second session or wallet path.
+            guard generation == store.saveGeneration, nextMission == mission else { return }
+            play(.daily(mission.kind, day, tier: level))
+        }
+    }
+
     private var showsStar: Bool { todayHome && ready && day == store.currentGameDay }
 
-    private func streakReward(compact: Bool) -> some View {
+    private func streakReward() -> some View {
         TodayStreakReward(day: day, earned: store.hasDailyStar(day),
-                          precleared: state.hasUntimed && !state.preclearEarned, compact: compact)
+                          precleared: state.hasUntimed && !state.preclearEarned)
     }
 
     private func onTo(_ next: Difficulty) -> some View {
@@ -1087,8 +1111,9 @@ private struct LevelFooter: View {
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 20)
             .frame(minHeight: 44)
-            .background(Theme.difficultyTint.opacity(0.28), in: Capsule())
-            .overlay(Capsule().strokeBorder(Theme.difficultyTint.opacity(0.7)))
+            .foregroundStyle(.white.opacity(todayHome ? 0.82 : 1))
+            .background(Theme.difficultyTint.opacity(todayHome ? 0 : 0.28), in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.difficultyTint.opacity(todayHome ? 0 : 0.7)))
         }
         .buttonStyle(PressableStyle())
         .accessibilityIdentifier("daily-next")
@@ -1106,40 +1131,25 @@ private struct LevelFooter: View {
     }
 }
 
-private struct TodayNextMissionCard: View {
+/// A secondary text link, not another planet or a competing card.
+private struct TodayNextMissionLink: View {
     let mission: DailyOrbitMission
     let level: Difficulty
     let action: () -> Void
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let color = mission.kind.color
         Button(action: action) {
-            HStack(spacing: 12) {
-                PlanetDot(kind: mission.kind, size: typeSize.isAccessibilitySize ? 38 : 46)
+            HStack(spacing: 6) {
+                Image(systemName: "play.circle")
+                    .font(.subheadline)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(mission.resumes ? "Continue puzzle" : "Next puzzle")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.73))
-                    Text(mission.kind.displayName)
-                        .font(.system(.headline, design: .rounded, weight: .bold))
-                        .foregroundStyle(.white)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 4)
-                Image(systemName: "play.fill")
-                    .font(.system(.headline, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
-                    .background(color.opacity(0.27), in: Circle())
-                    .accessibilityHidden(true)
+                Text("\(mission.resumes ? "Continue" : "Next") · \(mission.kind.displayName)")
+                    .font(.footnote.weight(.medium))
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
-            .background(color.opacity(0.11), in: RoundedRectangle(cornerRadius: 22))
-            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(color.opacity(0.3)))
+            .foregroundStyle(.white.opacity(0.78))
+            .padding(.horizontal, 4)
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
@@ -1155,42 +1165,31 @@ private struct TodayStreakReward: View {
     let day: DayKey
     let earned: Bool
     let precleared: Bool
-    let compact: Bool
-
     var body: some View {
         NavigationLink {
             StreakDetailView(today: day)
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: earned ? "star.fill" : "star")
-                    .font(.system(size: compact ? 20 : 26, weight: .semibold))
-                    .foregroundStyle(.yellow)
-                    .shadow(color: .yellow.opacity(earned ? 0.45 : 0.15), radius: 7)
-                    .frame(width: compact ? 28 : 42, height: compact ? 28 : 42)
-                    .background(.yellow.opacity(earned ? 0.16 : 0.07), in: Circle())
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(earned ? .yellow : .white.opacity(0.65))
+                    .shadow(color: .yellow.opacity(earned ? 0.3 : 0), radius: 5)
+                    .frame(width: 22, height: 22)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(earned ? (compact ? "Star earned" : "Streak star earned") : "Streak star")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.yellow)
+                    Text(earned ? "Star earned"
+                                : precleared ? "Streak star" : "\(DailyChallenge.setSize) puzzles → star")
+                        .font(.footnote.weight(earned ? .semibold : .medium))
+                        .foregroundStyle(earned ? .yellow : .white.opacity(0.72))
                         .fixedSize(horizontal: false, vertical: true)
-                    if !compact {
-                        Text(earned ? "Streak continued" : precleared ? "Solve one eligible daily puzzle" : "Finish an orbit to earn it")
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.72))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
                 }
-                if !compact { Spacer(minLength: 4) }
                 Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.yellow.opacity(0.8))
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(earned ? .yellow.opacity(0.8) : .white.opacity(0.48))
                     .accessibilityHidden(true)
             }
-            .padding(.horizontal, compact ? 8 : 12)
-            .padding(.vertical, compact ? 4 : 6)
-            .frame(maxWidth: compact ? nil : .infinity, minHeight: 44, alignment: .leading)
-            .background(.yellow.opacity(0.07), in: RoundedRectangle(cornerRadius: 18))
+            .padding(.horizontal, 4)
+            .frame(minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1219,6 +1218,7 @@ private struct DailyExtras: View {
     let day: DayKey
     let level: Difficulty
     @Binding var showPlus: Bool
+    var quiet = false
     @Environment(ProgressStore.self) private var store
     @Environment(Purchases.self) private var purchases
     @Environment(\.playGame) private var play
@@ -1245,7 +1245,7 @@ private struct DailyExtras: View {
                 } else {
                     HoneycombLayout(minimum: cellWidth) {
                         ForEach(extras) { kind in
-                            DailyPlanet(kind: kind, level: level, done: isDone(kind), isExtra: true, size: 42) { start(kind) }
+                            DailyPlanet(kind: kind, level: level, done: isDone(kind), isExtra: true, quiet: quiet, size: 42) { start(kind) }
                         }
                     }
                     .frame(maxWidth: OrbitLayout.maxWidth)
