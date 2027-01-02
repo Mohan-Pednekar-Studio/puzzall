@@ -9,9 +9,9 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const serviceDir = join(root, 'ios', 'Sutark', 'Haptics') + sep;
-const watchServiceDir = join(root, 'ios', 'SutarkWatch', 'Haptics') + sep;
-const vocabularyFile = join(root, 'PuzzleCore', 'Sources', 'PuzzleCore', 'Haptics.swift');
+const serviceDir = join(root, 'ios', 'Puzzall', 'Haptics') + sep;
+const watchServiceDir = join(root, 'ios', 'PuzzallWatch', 'Haptics') + sep;
+const vocabularyFile = join(root, 'PuzzallKit', 'Sources', 'PuzzallKit', 'Haptics.swift');
 const doc = readFileSync(join(root, 'HAPTICS.md'), 'utf8');
 
 function swiftFiles(dir) {
@@ -40,7 +40,7 @@ const forbidden = [
 const eventBlock = readFileSync(vocabularyFile, 'utf8').split('public enum HapticEvent')[1].split('public enum HapticTier')[0];
 const eventNames = [...eventBlock.matchAll(/^\s*case (\w+)$/gm)].map((m) => m[1]);
 
-const appFiles = swiftFiles(join(root, 'ios')).concat(swiftFiles(join(root, 'PuzzleCore')));
+const appFiles = swiftFiles(join(root, 'ios')).concat(swiftFiles(join(root, 'PuzzallKit')));
 
 test('only the haptics service calls platform haptic APIs', () => {
   const offenders = [];
@@ -65,7 +65,7 @@ test('every haptic event is documented in HAPTICS.md', () => {
 });
 
 test('HAPTICS.md says which events the app uses and which are reserved', () => {
-  const app = swiftFiles(join(root, 'ios', 'Sutark'))
+  const app = swiftFiles(join(root, 'ios', 'Puzzall'))
     .filter((file) => !file.startsWith(serviceDir))
     .map((file) => stripComments(readFileSync(file, 'utf8')))
     .join('\n');

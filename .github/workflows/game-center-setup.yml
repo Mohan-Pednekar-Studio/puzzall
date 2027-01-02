@@ -1,24 +1,58 @@
 name: Game Center setup
-# Run by hand. Creates the Game Center items in gamecenter.json in App Store Connect; it only adds
-# what is missing and submits nothing for review. Leave "apply" off to see what it would create.
+# Manual only. Creates missing metadata or missing Game Center artwork. Never submits for review.
 on:
   workflow_dispatch:
     inputs:
+      operation:
+        description: Metadata setup or Game Center artwork
+        type: choice
+        options: [metadata, artwork]
+        default: metadata
       apply:
-        description: Create the items (off lists them only)
+        description: Apply (off is read-only preflight)
+        type: boolean
+        default: false
+      expected_artwork_manifest:
+        description: Exact SHA-256 of the reviewed artwork preflight manifest (required only for artwork apply)
+        type: string
+        default: ''
+      expected_artwork_source:
+        description: Exact Git commit SHA of the reviewed artwork preflight workflow
+        type: string
+        default: ''
+      expected_artwork_plan:
+        description: Exact SHA-256 of the reviewed provider preflight plan (required only for artwork apply)
+        type: string
+        default: ''
+      resume_asset_id:
+        description: Exact existing awaiting-upload asset ID (artwork only; blank preserves normal missing-only behavior)
+        type: string
+        default: ''
+      include_today_artwork:
+        description: Include Today's puzzles ONLY after resolving its manually uploaded image
         type: boolean
         default: false
 permissions:
   contents: read
+
+# Serialize this manual provider lane; no active operations are cancelled.
+concurrency:
+  group: game-center-setup-${{ github.repository_id }}
+  cancel-in-progress: false
+
 jobs:
   setup:
-    if: github.repository == 'mohanpednekar/sutark' && github.ref == 'refs/heads/main'
+    if: (github.repository == 'mohanpednekar/puzzall' || github.repository == 'Mohan-Pednekar-Studio/puzzall') && github.repository_id == '1504612837' && github.ref == 'refs/heads/main' && inputs.operation == 'metadata'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Refuse artwork recovery inputs on metadata operation
+        env:
+          RESUME_ASSET_ID: ${{ inputs.resume_asset_id }}
+        run: test -z "$RESUME_ASSET_ID" || { echo 'Resume asset ID is only for the artwork operation'; exit 1; }
       - name: Create Game Center items
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -27,3 +61,78 @@ jobs:
           BUNDLE_ID: ${{ vars.BUNDLE_ID }}
           APPLY: ${{ inputs.apply }}
         run: node tools/game-center-setup.mjs $([[ "$APPLY" == true ]] && echo --apply)
+
+  artwork:
+    if: (github.repository == 'mohanpednekar/puzzall' || github.repository == 'Mohan-Pednekar-Studio/puzzall') && github.repository_id == '1504612837' && github.ref == 'refs/heads/main' && inputs.operation == 'artwork'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify canonical identity and apply inputs before rendering
+        env:
+          BUNDLE_ID: ${{ vars.BUNDLE_ID }}
+          APPLY: ${{ inputs.apply }}
+          EXPECTED_MANIFEST: ${{ inputs.expected_artwork_manifest }}
+          EXPECTED_PLAN: ${{ inputs.expected_artwork_plan }}
+          EXPECTED_SOURCE: ${{ inputs.expected_artwork_source }}
+          RESUME_ASSET_ID: ${{ inputs.resume_asset_id }}
+        run: |
+          set -euo pipefail
+          jq -e '.appStoreConnectId=="6854122195" and .bundleId=="com.mohanpednekar.puzzall"' tools/app-identity.json >/dev/null
+          test -z "$BUNDLE_ID" || test "$BUNDLE_ID" = com.mohanpednekar.puzzall
+          if [[ -n "$RESUME_ASSET_ID" ]]; then
+            [[ "$RESUME_ASSET_ID" =~ ^[A-Za-z0-9_-]{1,128}$ ]]
+          fi
+          if [[ "$APPLY" == true ]]; then
+            [[ "$EXPECTED_MANIFEST" =~ ^[0-9a-f]{64}$ && "$EXPECTED_PLAN" =~ ^[0-9a-f]{64}$ ]]
+            [[ "$EXPECTED_SOURCE" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SOURCE" == "$GITHUB_SHA" ]]
+          fi
+          printf 'Artwork preflight source %s\n' "$GITHUB_SHA"
+      - name: Test exact artwork uploader and existing setup controls
+        run: node --test tools/game-center-artwork.test.mjs tools/game-center-setup.test.mjs
+      - name: Render and verify exact artwork offline (no secrets)
+        env:
+          SOURCE_DATE_EPOCH: '1577836800'
+          LC_ALL: C.UTF-8
+          TZ: UTC
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y inkscape python3-pil
+          inkscape --version
+          /usr/bin/python3 -c 'import PIL; print(PIL.__version__)'
+          /usr/bin/python3 tools/make_game_center_art.py "$RUNNER_TEMP/game-center-artwork"
+          /usr/bin/python3 tools/make_game_center_art.py "$RUNNER_TEMP/game-center-artwork" --verify-only
+          sha256sum "$RUNNER_TEMP/game-center-artwork/manifest.json"
+      - name: Preserve the exact generated artwork and manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-center-artwork-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/game-center-artwork
+          retention-days: 14
+          if-no-files-found: error
+      - name: Read-only provider preflight or explicitly reviewed missing-only upload
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          BUNDLE_ID: ${{ vars.BUNDLE_ID }}
+          APPLY: ${{ inputs.apply }}
+          EXPECTED_MANIFEST: ${{ inputs.expected_artwork_manifest }}
+          EXPECTED_PLAN: ${{ inputs.expected_artwork_plan }}
+          INCLUDE_TODAY: ${{ inputs.include_today_artwork }}
+          RESUME_ASSET_ID: ${{ inputs.resume_asset_id }}
+        run: |
+          set -euo pipefail
+          args=(--directory "$RUNNER_TEMP/game-center-artwork")
+          if [[ "$INCLUDE_TODAY" == true ]]; then args+=(--include-today); fi
+          if [[ -n "$RESUME_ASSET_ID" ]]; then args+=(--resume-asset-id "$RESUME_ASSET_ID"); fi
+          if [[ "$APPLY" == true ]]; then
+            args+=(--apply --expect-manifest "$EXPECTED_MANIFEST" --expect-plan "$EXPECTED_PLAN")
+          fi
+          node tools/game-center-artwork.mjs "${args[@]}"

@@ -1,5 +1,5 @@
 import ActivityKit
-import PuzzleCore
+import PuzzallKit
 
 /// The Live Activity for a daily puzzle in progress. It holds no running clock: a game pauses
 /// when it leaves the screen, and clocks never start by themselves, so it shows time played.

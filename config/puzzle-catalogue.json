@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "product": "puzzall",
+  "targetPlatforms": [
+    "ios",
+    "ipados",
+    "android",
+    "macos",
+    "watchos",
+    "tvos",
+    "visionos",
+    "web"
+  ],
+  "families": [
+    {
+      "id": "sudoku",
+      "profile": "released"
+    },
+    {
+      "id": "futoshiki",
+      "profile": "released"
+    },
+    {
+      "id": "takuzu",
+      "profile": "released"
+    },
+    {
+      "id": "nonogram",
+      "profile": "released"
+    },
+    {
+      "id": "latinSquare",
+      "profile": "released"
+    },
+    {
+      "id": "magicSquare",
+      "profile": "released"
+    },
+    {
+      "id": "maze",
+      "profile": "released"
+    },
+    {
+      "id": "pegSolitaire",
+      "profile": "released"
+    },
+    {
+      "id": "shapeFit",
+      "profile": "released"
+    },
+    {
+      "id": "sowing",
+      "profile": "released"
+    },
+    {
+      "id": "queens",
+      "profile": "released"
+    },
+    {
+      "id": "mapColouring",
+      "profile": "released"
+    },
+    {
+      "id": "knightsTour",
+      "profile": "released"
+    },
+    {
+      "id": "storehouseSowing",
+      "profile": "released"
+    },
+    {
+      "id": "towerOfHanoi",
+      "profile": "released"
+    },
+    {
+      "id": "waterJugs",
+      "profile": "released"
+    },
+    {
+      "id": "skyscrapers",
+      "profile": "released"
+    },
+    {
+      "id": "kropki",
+      "profile": "released"
+    },
+    {
+      "id": "jigsawSudoku",
+      "profile": "released"
+    },
+    {
+      "id": "sumCages",
+      "profile": "released"
+    },
+    {
+      "id": "cageMath",
+      "profile": "released"
+    },
+    {
+      "id": "lightUp",
+      "profile": "released"
+    },
+    {
+      "id": "loneNumbers",
+      "profile": "released"
+    },
+    {
+      "id": "slidingTiles",
+      "profile": "internalPreview"
+    },
+    {
+      "id": "mineLogic",
+      "profile": "internalPreview"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Shared logical difficulty calibration (internal V2)
 
-Issue #255 / Constitution Articles I, III and VI. The reference proof is independently measured and the qualified V2 recipe is available only in native Internal TestFlight builds. Ordinary solo modes use the actual qualified catalogue; the V5 weekly League is isolated local practice only. Public modes, canonical authority, ranked providers, historical recipes and scoring are unchanged.
+Issue #255 / Constitution Articles I, III and VI. The reference proof is independently measured and the qualified V2 recipe is available only in native Internal TestFlight builds. Ordinary solo modes use the actual qualified catalogue; the V5 weekly League is local practice only (since 2027-01-01 it is also what new practice weeks on the ordinary internal save use). Public modes, canonical authority, ranked providers, historical recipes and scoring are unchanged.
 
 ## Baseline and evidence
 

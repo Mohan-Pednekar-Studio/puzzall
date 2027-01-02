@@ -1,5 +1,5 @@
 import { init } from './engine/index.js'
-import { loadWasm } from './wasm-payload.js'
+import { loadWasm, loadFailureCopy } from './wasm-payload.js'
 import { createStartupSplash } from './splash.js'
 import { createRewardedFlow } from './rewarded.js'
 import { renderBoard, renderPad } from './boards.js'
@@ -7,7 +7,7 @@ import { loadPrivateH5Test } from './h5-test.js'
 import { createTutorialFlow } from './tutorial.js'
 
 const $ = id => document.getElementById(id)
-let saveKey = 'sutark.web.v1'
+let saveKey = 'puzzall.web.v1'
 const difficultyCosts = { beginner: 1, easy: 1, medium: 1, hard: 2, expert: 3 }
 let api, saved = '', model, selected = null, pencil = false, running = false, elapsed = 0, startClock = 0, busy = false
 let stale = false, placementLocked = false, adID = null
@@ -34,7 +34,7 @@ const planetArt={
  skyscrapers:['#8fa3fa','#ffbd80','▥','Skyline Station'],kropki:['#ebebf5','#9999b3','◉','The Dotted Rings'],
  jigsawSudoku:['#fa859e','#85dbcc','✚','The Jigsaw Nebula'],sumCages:['#fad65c','#db7af0','⊞','The Cage Cluster'],
  cageMath:['#75e68f','#ff9e5c','±','The Arithmetic Moons'],lightUp:['#ffdb5c','#66669e','☀','The Lantern Belt'],
- loneNumbers:['#80ccfa','#f08fb3','⠿','The Lone Stars'],slidingTiles:['#66d9d1','#4d99db','▦','The Sliding Mosaic']
+ loneNumbers:['#80ccfa','#f08fb3','⠿','The Lone Stars'],slidingTiles:['#66d9d1','#4d99db','▦','The Sliding Mosaic'],mineLogic:['#ff8f7a','#6b3b52','✱','The Buried Field']
 }
 const art=(id)=>planetArt[id]??['#9e92cd','#686290','✦','']
 const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=text;return el}
@@ -371,7 +371,7 @@ function render() {
   document.querySelector('.cosmic-nav').hidden=active
   $('streakButton').hidden=false
   $('leagueDeadline').hidden=true
-  if(model.mode==='today'&&!active)$('title').textContent='SuTark'
+  if(model.mode==='today'&&!active)$('title').textContent='Puzzall'
   $('record').hidden=active||!has||!model.completed;$('webAbout').hidden=active||model.mode!=='profile'
   const dailyOpen=model.mode==='today'&&!active
   const exploreMode=['explore','worlds'].includes(model.mode),worldOpen=exploreMode&&!active,journeyOpen=model.mode==='journey'&&!active,practiceOpen=model.mode==='practice'&&!active
@@ -1036,7 +1036,7 @@ $('flipPiece').onclick=()=>{const state=pieceTransforms[brush]??{turn:0,flip:fal
 $('hint').onclick=()=>command('hint')
 // How to play: the shared rules, opened by the player or by itself on a first puzzle. Opening it
 // pauses the clock, and the game stays paused until the player taps Resume (CLAUDE.md).
-const rulesSeenKey=()=>`sutark.web.rules-seen.${model.kind}`
+const rulesSeenKey=()=>`puzzall.web.rules-seen.${model.kind}`
 function showRules(){
   if(!model)return
   persistPaused();render()
@@ -1112,8 +1112,9 @@ $('ad').onclick=()=>{
   }
 }
 const startup=createStartupSplash()
+let engineFailure
 try {
-  api=(await init({module:loadWasm(startup.milestone),getImports:()=>({})})).exports
+  api=(await init({module:loadWasm(startup.milestone,{onError:e=>{engineFailure??=e}}),getImports:()=>({})})).exports
   startup.milestone('compiled')
   saveKey=api.webSaveNamespace()
   saved=localStorage.getItem(saveKey)??''
@@ -1129,7 +1130,7 @@ try {
 }catch(e){
   startup.fail()
   document.querySelector('main').classList.add('load-failed')
-  status('Web preview unavailable. Reconnect and retry. Your local save is unchanged.')
+  status(`Web preview unavailable. ${engineFailure||!api?loadFailureCopy(engineFailure):e.message}`)
   $('startupRetry').hidden=false;$('startupRetry').disabled=false
   console.warn('Game engine unavailable',e)
 }

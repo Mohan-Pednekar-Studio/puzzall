@@ -36,26 +36,28 @@ const version=hash.digest('hex').slice(0,20)
 const files=paths.map(p=>'./'+relative(root,p).split(sep).join('/'))
 const payload=JSON.parse(await readFile(resolve(root,'engine/wasm-payload.json'),'utf8'))
 for(const file of [...shellFiles,'engine/index.js','engine/wasm-payload.json',...payload.parts.map(p=>'engine/'+p.file)])if(!files.includes('./'+file))throw Error('Missing offline runtime file '+file)
-if(files.includes('./engine/SutarkWeb.wasm'))throw Error('Raw WASM must not be deployed')
+if(files.includes('./engine/PuzzallWeb.wasm'))throw Error('Raw WASM must not be deployed')
 await writeFile(resolve(root,'service-worker.js'), `// Generated from the exact staged static WebAssembly preview. Do not edit.
 const VERSION=${JSON.stringify(version)}, FILES=${JSON.stringify(files)}, CHECKS=${JSON.stringify(checks)}
 const scope=self.registration.scope
-const prefix='sutark-preview-'+scope+'-'
+const prefix='puzzall-preview-'+scope+'-'
 const key=prefix+VERSION
 const pathsByURL=new Map(FILES.map(path=>[new URL(path,scope).pathname,path]))
+class VersionMismatch extends Error {}
 async function verifiedResponse(path){
   // Pages serves a directory index at its trailing-slash URL and redirects
   // index.html to it. The hash still covers the staged index.html bytes.
   const url=path==='./index.html'?scope:new URL(path,scope)
   const request=new Request(url,{cache:'reload',redirect:'error'})
   const response=await fetch(request)
+  if(response.status===404||response.status===410)throw new VersionMismatch()
   if(!response.ok)throw Error('Offline asset unavailable')
   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',await response.clone().arrayBuffer()))
   const actual=Array.from(digest,v=>v.toString(16).padStart(2,'0')).join('')
-  if(actual!==CHECKS[path])throw Error('Offline asset version mismatch')
+  if(actual!==CHECKS[path])throw new VersionMismatch()
   return response
 }
-function unavailable(){return new Response('This preview version is unavailable. Reconnect and reopen after the update. Your local save is unchanged.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}})}
+function unavailable(error){return new Response('This preview version is unavailable. Reconnect and reopen after the update. Your local save is unchanged.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store',...(error instanceof VersionMismatch?{'X-Puzzall-Offline':'version'}:{})}})}
 async function verifiedAsset(path){
   try{
     const cache=await caches.open(key),url=new URL(path,scope).href
@@ -67,7 +69,7 @@ async function verifiedAsset(path){
     const response=await verifiedResponse(path)
     try{await cache.put(url,response.clone())}catch{/* Verified bytes remain safe if storage is full. */}
     return response
-  }catch{return unavailable()}
+  }catch(error){return unavailable(error)}
 }
 async function navigationResponse(){
   const response=await verifiedAsset('./index.html')

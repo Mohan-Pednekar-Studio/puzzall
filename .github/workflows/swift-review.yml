@@ -18,8 +18,13 @@ jobs:
     outputs:
       attempt: ${{ steps.admit.outputs.attempt }}
     steps:
+      - name: Require exact Puzzall repository identity
+        run: |
+          set -eu
+          case "$GITHUB_REPOSITORY" in mohanpednekar/puzzall|Mohan-Pednekar-Studio/puzzall) ;; *) exit 1 ;; esac
+          test "$GITHUB_REPOSITORY_ID" = '1504612837'
       - id: admit
-        uses: mohanpednekar/.github/actions/mac-admission@main
+        uses: mohanpednekar/.github/actions/mac-admission@9587ffd2899832e44c7748935378b3fcc6372eb5
         with:
           queue-id: ${{ inputs.queue_id }}
           expected-sha: ${{ inputs.expected_sha }}

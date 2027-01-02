@@ -4,17 +4,18 @@ import { pathToFileURL } from 'node:url';
 import { token } from './store-setup.mjs';
 
 const origin = 'https://api.appstoreconnect.apple.com';
-const apps = Object.freeze([
-  { id: '6841083265', bundleId: 'com.mohanpednekar.tens' },
-  { id: '6853097681', bundleId: 'com.mohanpednekar.sutark' },
-]);
+import {APP_ID,BUNDLE,requireFreshAppId} from './app-identity.mjs';
 const safeId = id => typeof id === 'string' && /^[a-zA-Z0-9-]+$/.test(id);
 function checkURL(path) {
   const url = new URL(path, origin);
   if (url.origin !== origin || !url.pathname.startsWith('/v1/') || url.username || url.password || url.hash) throw new Error('Unexpected API navigation');
   return url.toString();
 }
-export async function discover(request) {
+export async function discover(request,{appId=APP_ID}={}) {
+  const apps = Object.freeze([
+    { id: '6841083265', bundleId: 'com.mohanpednekar.tens' },
+    { id: requireFreshAppId(appId), bundleId: BUNDLE },
+  ]);
   const results = [];
   for (const app of apps) {
     const record = await request('/v1/apps/'+app.id+'?fields[apps]=bundleId,name');

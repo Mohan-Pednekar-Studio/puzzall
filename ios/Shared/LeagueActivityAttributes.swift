@@ -1,6 +1,6 @@
 import ActivityKit
 import Foundation
-import PuzzleCore
+import PuzzallKit
 
 /// No player name, rank, puzzle contents, private account key or board seed is
 /// displayed or shared. The opaque token only routes this specific attempt.
@@ -14,5 +14,5 @@ struct LeagueActivityAttributes: ActivityAttributes {
     let token: String
     let league: League
 
-    var resumeURL: URL? { URL(string: "sutark://league-attempt/\(token)") }
+    var resumeURL: URL? { URL(string: "puzzall://league-attempt/\(token)") }
 }

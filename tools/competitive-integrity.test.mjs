@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const root = new URL('../ios/Sutark/', import.meta.url);
+const root = new URL('../ios/Puzzall/', import.meta.url);
 const read = file => fs.readFileSync(new URL(file, root), 'utf8');
 const swiftFiles = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry =>
   entry.isDirectory() ? swiftFiles(path.join(dir, entry.name)) :

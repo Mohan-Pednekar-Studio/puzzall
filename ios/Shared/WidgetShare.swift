@@ -1,5 +1,5 @@
 import Foundation
-import PuzzleCore
+import PuzzallKit
 import Security
 
 /// The snapshot the app leaves for its widgets: one keychain item in the access group both are
@@ -8,7 +8,7 @@ import Security
 enum WidgetShare {
     private static var item: [CFString: Any] {
         [kSecClass: kSecClassGenericPassword,
-         kSecAttrService: "com.mohanpednekar.sutark.widgets",
+         kSecAttrService: "com.mohanpednekar.puzzall.widgets",
          kSecAttrAccount: "snapshot"]
     }
 

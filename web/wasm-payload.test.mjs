@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {gzipSync} from 'node:zlib'
-import {loadWasm} from './wasm-payload.js'
+import {loadWasm,loadFailureCopy} from './wasm-payload.js'
 
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 const raw=Buffer.from([0,97,115,109,1,0,0,0])
@@ -122,4 +122,55 @@ test('permanent transport errors are bounded and verified corruption never retri
   const invalid=await loadWasm()
   await assert.rejects(invalid.arrayBuffer(),/integrity check/)
   assert.equal(requests,1)
+})
+
+function counting(t,respond){
+  const original=globalThis.fetch,calls=[]
+  globalThis.fetch=async(url,options)=>{
+    const path=new URL(url).pathname
+    calls.push(path)
+    return respond(path,options)??(path.endsWith('wasm-payload.json')?Response.json(manifest):new Response(parts[Number(path.match(/payload-(\d{3})/)[1])]))
+  }
+  t.after(()=>{globalThis.fetch=original})
+  return calls
+}
+
+test('a throwing progress callback is not a network failure and is not retried',async t=>{
+  const calls=counting(t,()=>undefined),failures=[]
+  const response=await loadWasm(()=>{throw new TypeError('callback bug')},{onError:e=>failures.push(e)})
+  await assert.rejects(response.arrayBuffer(),/callback bug/)
+  assert.equal(calls.filter(path=>path.endsWith('payload-000.bin')).length,1)
+  assert.equal(failures[0].kind,undefined)
+})
+
+test('a missing or version-mismatched part fails closed without retrying',async t=>{
+  for(const answer of [new Response(null,{status:404}),new Response(null,{status:503,headers:{'X-Puzzall-Offline':'version'}})]){
+    const calls=counting(t,path=>path.endsWith('.bin')?answer:undefined),failures=[]
+    const response=await loadWasm(undefined,{onError:e=>failures.push(e)})
+    await assert.rejects(response.arrayBuffer())
+    assert.equal(calls.filter(path=>path.endsWith('payload-000.bin')).length,1)
+    assert.equal(failures[0].kind,'version')
+    assert.match(loadFailureCopy(failures[0]),/version is incomplete/)
+  }
+})
+
+test('aborting stops the retry delay before another request',async t=>{
+  const abort=new AbortController()
+  const calls=counting(t,()=>{setTimeout(()=>abort.abort(),10);throw new TypeError('Load failed')})
+  await assert.rejects(loadWasm(undefined,{signal:abort.signal}),{name:'AbortError'})
+  assert.equal(calls.length,1)
+})
+
+test('cancelling the engine response cancels the part being read',async t=>{
+  let cancelled=false,started
+  const reading=new Promise(resolve=>{started=resolve})
+  const calls=counting(t,path=>path.endsWith('.bin')?new Response(new ReadableStream({
+    pull(){started()},cancel(){cancelled=true}
+  })):undefined)
+  const response=await loadWasm()
+  await reading
+  await response.body.cancel()
+  await new Promise(resolve=>setTimeout(resolve,20))
+  assert.ok(cancelled)
+  assert.equal(calls.filter(path=>path.endsWith('.bin')).length,1)
 })

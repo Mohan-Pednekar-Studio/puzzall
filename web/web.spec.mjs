@@ -48,7 +48,7 @@ test('shared WASM engine and resources', async ({ page })=>{
   })
   expect(result.valid).toBe('true')
   expect(result.size).toBe('9')
-  expect(result.kindCount).toBe(process.env.SUTARK_INTERNAL_PUZZLES==='true'?'24':'23')
+  expect(result.kindCount).toBe(process.env.PUZZALL_INTERNAL_PUZZLES==='true'?'25':'23')
   expect(Number(result.packCount)).toBeGreaterThan(0)
   expect(result.id).toBe('sudoku-beginner-42')
 })
@@ -101,7 +101,7 @@ test('explicit test ad dismissal and completion, actual local balance, paused bo
   await page.clock.install()
   await page.route('**/?seed=43',async route=>{
     const response=await route.fetch()
-    const body=(await response.text()).replace('<head>','<head><meta name="sutark-h5-test-publisher" content="ca-pub-0000000000000000">')
+    const body=(await response.text()).replace('<head>','<head><meta name="puzzall-h5-test-publisher" content="ca-pub-0000000000000000">')
     await route.fulfill({response,body})
   })
   await page.route('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?*',route=>route.fulfill({contentType:'application/javascript',body:`
@@ -474,7 +474,7 @@ test('a selected peg can be deselected and another source selected before a lega
   await expect(page.getByRole('button',{name:'Undo',exact:true})).toBeEnabled()
 })
 
-test('fresh SuTark save and tutorial identity do not migrate either former product save or preferences',async({page})=>{
+test('fresh Puzzall save and tutorial identity do not migrate either former product save or preferences',async({page})=>{
   const fixture=JSON.parse(readFileSync(new URL('./fixtures/web-save-v1.json',import.meta.url),'utf8'))
   await page.clock.install({time:new Date(1798171200000)})
   // Both former product namespaces stay untouched, including the actual
@@ -487,12 +487,12 @@ test('fresh SuTark save and tutorial identity do not migrate either former produ
   },fixture.save)
   await page.goto('/')
   await readyAtlas(page)
-  await expect(page).toHaveTitle('SuTark: Logic Puzzles · Web preview')
+  await expect(page).toHaveTitle('Puzzall: Logic Puzzles · Web preview')
   await expect(page.getByLabel('Photon Core')).toHaveText('10/10')
   await expect(page.getByRole('button',{name:'Resume',exact:true})).toHaveCount(0)
   const state=await page.evaluate(()=>({
     old:localStorage.getItem('logiverse.web.v1'),
-    fresh:JSON.parse(localStorage.getItem('sutark.web.v1')),
+    fresh:JSON.parse(localStorage.getItem('puzzall.web.v1')),
     oldTutorial:localStorage.getItem('logiverse.web.rules-seen.sudoku'),
     prior:localStorage.getItem('logicosm.web.v1'),
     priorTutorial:localStorage.getItem('logicosm.web.rules-seen.sudoku')
@@ -501,7 +501,7 @@ test('fresh SuTark save and tutorial identity do not migrate either former produ
   expect(state.oldTutorial).toBe('1')
   expect(JSON.parse(state.prior)).toEqual({...JSON.parse(fixture.save),brand:'logicosm'})
   expect(state.priorTutorial).toBe('1')
-  expect(state.fresh.brand).toBe('sutark')
+  expect(state.fresh.brand).toBe('puzzall')
   expect(state.fresh.schema).toBe(1)
   expect(state.fresh.daily.player).toBeTruthy()
   await startFree(page,'sudoku')
@@ -514,12 +514,12 @@ test('fresh SuTark save and tutorial identity do not migrate either former produ
 
 test('foreign saved bytes under the new key fail closed without rewriting them',async({page})=>{
   const fixture=JSON.parse(readFileSync(new URL('./fixtures/web-save-v1.json',import.meta.url),'utf8'))
-  await page.addInitScript(save=>localStorage.setItem('sutark.web.v1',save),fixture.save)
+  await page.addInitScript(save=>localStorage.setItem('puzzall.web.v1',save),fixture.save)
   await page.goto('/')
   await expect(page.locator('#status')).toContainText('Web preview unavailable',{timeout:60000})
   await expect(page.getByRole('button',{name:'Atlas',exact:true})).toBeDisabled()
   await expect(page.locator('#startupSplash')).toBeHidden()
-  expect(await page.evaluate(()=>localStorage.getItem('sutark.web.v1'))).toBe(fixture.save)
+  expect(await page.evaluate(()=>localStorage.getItem('puzzall.web.v1'))).toBe(fixture.save)
 })
 
 test.describe('Versioned offline fallback',()=>{
@@ -539,7 +539,7 @@ test.describe('Versioned offline fallback',()=>{
     const evicted=await page.evaluate(async()=>{
       const url=new URL('./app.js',location.href).href
       for(const name of await caches.keys()){
-        if(!name.startsWith('sutark-preview-'))continue
+        if(!name.startsWith('puzzall-preview-'))continue
         const cache=await caches.open(name)
         if(await cache.match(url))return cache.delete(url)
       }
@@ -1311,7 +1311,7 @@ test('internal Sliding Tiles is a real visible solo puzzle',async({page})=>{
   await readyAtlas(page)
   const catalogue=await openCatalogue(page)
   const tiles=catalogue.getByRole('button',{name:'Sliding Tiles planet',exact:true})
-  if(process.env.SUTARK_INTERNAL_PUZZLES!=='true'){
+  if(process.env.PUZZALL_INTERNAL_PUZZLES!=='true'){
     await expect(tiles).toHaveCount(0)
     return
   }
@@ -1659,7 +1659,7 @@ for(const reducedMotion of ['no-preference','reduce']){
       const splash=page.locator('#startupSplash'),main=page.locator('main')
       await expect.poll(()=>arrived,{timeout:60000}).toBe(true)
       await expect(splash).toBeVisible()
-      await expect(splash).toHaveAccessibleName('SuTark loading')
+      await expect(splash).toHaveAccessibleName('Puzzall loading')
       await expect(main).toHaveAttribute('inert','')
       await expect(splash).toHaveAttribute('data-stage','fetch')
       await expect(page.locator('#startupStatus')).toHaveText('Loading game engine')
@@ -1691,20 +1691,41 @@ for(const reducedMotion of ['no-preference','reduce']){
             bounds[selector]=box
           }
           const mark=bounds['#startupMark'],word=bounds['#startupWord']
-          // Exact authored alpha extents, not the transparent square/frame.
-          // Mark's 680/1024 visible width, wordmark's 1146/1200 visible width.
-          const physicalRatio=(mark.width*680/1024)/(word.width*1146/1200)
+          // Measure the actual visible vector layers, not their transparent
+          // canvas or coordinates inherited from the old bilingual wordmark.
+          const painted=await page.locator('#startupWord').evaluate(svg=>{
+            const layers=['startupLatinShape','startupComet','startupSubtitle'].map(id=>{
+              const e=svg.querySelector('#'+id),b=e.getBBox(),m=e.getScreenCTM()
+              const a=new DOMPoint(b.x,b.y).matrixTransform(m)
+              const z=new DOMPoint(b.x+b.width,b.y+b.height).matrixTransform(m)
+              return {id,left:a.x,top:a.y,right:z.x,bottom:z.y}
+            })
+            return {layers,left:Math.min(...layers.map(b=>b.left)),right:Math.max(...layers.map(b=>b.right)),top:Math.min(...layers.map(b=>b.top)),bottom:Math.max(...layers.map(b=>b.bottom))}
+          })
+          for(const layer of painted.layers){
+            expect(layer.right-layer.left).toBeGreaterThan(0)
+            expect(layer.bottom-layer.top).toBeGreaterThan(0)
+            expect(layer.left).toBeGreaterThanOrEqual(safe.x)
+            expect(layer.right).toBeLessThanOrEqual(safe.x+safe.width)
+            expect(layer.top).toBeGreaterThanOrEqual(safe.y)
+            expect(layer.bottom).toBeLessThanOrEqual(safe.y+safe.height)
+          }
+          await expect(page.locator('#startupHindi')).toHaveCount(0)
+          await expect(page.locator('#startupComet path')).toHaveCount(6)
+          await expect(page.locator('#startupComet path[data-brand-accent="star"]')).toHaveCount(5)
+          await expect(page.locator('#startupComet path[data-brand-accent="orbit"]')).toHaveCount(1)
+          await expect(page.locator('#startupComet path[data-brand-accent="orbit"]')).toBeVisible()
+          const physicalRatio=(mark.width*680/1024)/(painted.right-painted.left)
           expect(physicalRatio).toBeGreaterThan(.68)
           expect(physicalRatio).toBeLessThan(.75)
           const markTop=mark.y+mark.height*134/1024
           const markBottom=mark.y+mark.height*795/1024
-          const wordTop=word.y+word.height*21/629
-          const wordBottom=word.y+word.height*601/629
+          const wordTop=painted.top,wordBottom=painted.bottom
           const opticalCenter=((Math.min(markTop,wordTop)+Math.max(markBottom,wordBottom))/2-safe.y)/safe.height
           expect(bounds['#startupStatus'].y).toBeGreaterThan(Math.max(markBottom,wordBottom))
           if(wide){
             const markLeft=mark.x+mark.width*173/1024,markRight=mark.x+mark.width*853/1024
-            const wordLeft=word.x+word.width*29/1200,wordRight=word.x+word.width*1175/1200
+            const wordLeft=painted.left,wordRight=painted.right
             const gap=wordLeft-markRight
             expect(gap).toBeGreaterThan(word.width*.08)
             expect(gap).toBeLessThan(word.width*.30)
@@ -1712,14 +1733,10 @@ for(const reducedMotion of ['no-preference','reduce']){
             expect(Math.abs((markLeft+wordRight)/2-(safe.x+safe.width/2))).toBeLessThan(word.width*.05)
           }else{
             expect(wordTop).toBeGreaterThan(markBottom)
-            // The actual painted Hindi and descriptor are aligned to the
-            // emblem/status, not the transparent rectangle or right flourish.
-            for(const id of ['startupHindi','startupSubtitle']){
-              const center=await page.locator('#'+id).evaluate(el=>{
-                const b=el.getBBox(), transform=el.getScreenCTM()
-                return new DOMPoint(b.x+b.width/2,b.y+b.height/2).matrixTransform(transform).x
-              })
-              expect(Math.abs(center-(safe.x+safe.width/2))).toBeLessThan(word.width*.02)
+            // The Roman title and descriptor must align with the emblem and
+            // status; the five stars and orbital flourish are decorative, not a text layer.
+            for(const layer of painted.layers.filter(b=>b.id!=='startupComet')){
+              expect(Math.abs((layer.left+layer.right)/2-(safe.x+safe.width/2))).toBeLessThan(word.width*.02)
             }
           }
           // Large text is allowed extra room for a wrapping status, rather than
@@ -1731,14 +1748,14 @@ for(const reducedMotion of ['no-preference','reduce']){
           await page.emulateMedia({reducedMotion,colorScheme})
           await page.setViewportSize({width,height})
           await visibleLockup()
-          await page.screenshot({path:testInfo.outputPath('sutark-startup-'+width+'-'+colorScheme+'.png')})
+          await page.screenshot({path:testInfo.outputPath('puzzall-startup-'+width+'-'+colorScheme+'.png')})
         }
         // Actual held game at a simulated doubled browser default text size.
         // Only the root font size is changed; no controls/state are bypassed.
         await page.setViewportSize({width:320,height:568})
         await page.evaluate(()=>document.documentElement.style.fontSize='200%')
         await visibleLockup(true)
-        await page.screenshot({path:testInfo.outputPath('sutark-startup-320-large-text.png')})
+        await page.screenshot({path:testInfo.outputPath('puzzall-startup-320-large-text.png')})
         await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'))
         await page.setViewportSize(original)
         await page.emulateMedia({reducedMotion,colorScheme:null})
@@ -1747,29 +1764,33 @@ for(const reducedMotion of ['no-preference','reduce']){
         // independently, but the game must remain inert and status truthful.
         await expect(splash).toHaveClass(/startup-waiting/,{timeout:5000})
         await expect(page.locator('#startupWord')).toHaveCSS('opacity','1')
-        await expect(page.locator('#startupLatinWipe')).toHaveAttribute('width','1050')
+        await expect(page.locator('#startupLatinWipe')).toHaveAttribute('width','1200')
         await expect(page.locator('#startupLatinLight')).toHaveAttribute('opacity','0')
-        await expect(page.locator('#startupHindi')).toHaveCSS('opacity','1')
+        await expect(page.locator('#startupHindi')).toHaveCount(0)
+        await expect(page.locator('#startupComet path')).toHaveCount(6)
+        await expect(page.locator('#startupComet path[data-brand-accent="star"]')).toHaveCount(5)
+        await expect(page.locator('#startupComet path[data-brand-accent="orbit"]')).toHaveCount(1)
+        await expect(page.locator('#startupComet path[data-brand-accent="orbit"]')).toBeVisible()
         await expect(page.locator('#startupSubtitle')).toHaveCSS('opacity','1')
         await expect(page.locator('#startupComet')).toHaveCSS('opacity','1')
         await expect(splash).toHaveAttribute('data-stage','fetch')
         await expect(main).toHaveAttribute('inert','')
         await expect(page.locator('#startupStatus')).toHaveText('Loading game engine')
       }
-      await page.screenshot({path:testInfo.outputPath('sutark-startup-'+reducedMotion+'.png')})
+      await page.screenshot({path:testInfo.outputPath('puzzall-startup-'+reducedMotion+'.png')})
     }finally{release()}
     await expect(page.locator('#startupSplash')).toBeHidden({timeout:60000})
     await expect(page.locator('main')).not.toHaveAttribute('inert','')
     await expect(page.getByRole('button',{name:'Today',exact:true})).toBeEnabled()
     await expect(page.getByLabel('Photon Core')).toHaveText('10/10')
-    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('sutark.web.v1')).brand)).toBe('sutark')
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('puzzall.web.v1')).brand)).toBe('puzzall')
     await readyAtlas(page)
-    await page.screenshot({path:testInfo.outputPath('sutark-ready-'+reducedMotion+'.png')})
+    await page.screenshot({path:testInfo.outputPath('puzzall-ready-'+reducedMotion+'.png')})
   })
 }
 
 test('guided First steps uses only practice Photons and refills the real Core once',async({page})=>{
-  test.skip(process.env.SUTARK_INTERNAL_PUZZLES!=='true','Tutorial release flag is disabled for the public artifact')
+  test.skip(process.env.PUZZALL_INTERNAL_PUZZLES!=='true','Tutorial release flag is disabled for the public artifact')
   await page.goto('/?seed=42')
   await readyAtlas(page)
   // Spend a real solo entry, then leave normally. No injected storage or hidden solution.
@@ -1836,7 +1857,7 @@ test('guided First steps uses only practice Photons and refills the real Core on
 
 
 test('public feature gate keeps unapproved tutorials off',async({page})=>{
-  test.skip(process.env.SUTARK_INTERNAL_PUZZLES==='true','Isolated preview intentionally enables tutorials')
+  test.skip(process.env.PUZZALL_INTERNAL_PUZZLES==='true','Isolated preview intentionally enables tutorials')
   await page.goto('/')
   await readyAtlas(page)
   const quick=await openFree(page,'latinSquare')

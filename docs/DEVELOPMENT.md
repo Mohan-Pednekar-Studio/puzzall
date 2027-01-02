@@ -1,4 +1,4 @@
-# Sutark development
+# Puzzall development
 
 ## Engine and architecture
 
@@ -12,31 +12,32 @@
 
 Every new puzzle or pack needs a clearance entry in [puzzle-clearance.md](puzzle-clearance.md) before it ships. Names, rules, histories, art and seed-generated boards must follow the project clearance rules.
 
-World collections are data in `PuzzleCore/Sources/PuzzleCore/Resources/packs.json`. Add an immutable pack ID, name, region, origin, history blurb and a curve of stages (puzzle kind, difficulty, count and optional supported size). Seeds derive from pack ID and level number or can be pinned explicitly. `PackTests` generates and validates every pack level.
+World collections are data in `PuzzallKit/Sources/PuzzallKit/Resources/packs.json`. Add an immutable pack ID, name, region, origin, history blurb and a curve of stages (puzzle kind, difficulty, count and optional supported size). Seeds derive from pack ID and level number or can be pinned explicitly. `PackTests` generates and validates every pack level.
 
 A new puzzle type also needs a generator, solver/validator and board UI, plus the relevant tests and haptic decision. Never rename a shipped ID or change the generator version for an existing seed. See [CLAUDE.md](../CLAUDE.md) for project-specific rules.
 
 ## Test and build
 
 ```sh
-swift test --package-path PuzzleCore
+swift test --package-path PuzzallKit
 node --test tools/*.test.mjs
 cd ios && xcodegen generate
 ```
 
-Open `ios/Sutark.xcodeproj` from the repository root. Run the native app and the bundled `PuzzleCore` tests in Xcode. iOS minimum 17.0; watchOS minimum 10.0. Do not commit the generated Xcode project.
+Open `ios/Puzzall.xcodeproj` from the repository root. Run the native app and the bundled `PuzzleCore` tests in Xcode. iOS/iPadOS minimum 26.0 for the app, extensions, and public-only project; build with Xcode 27. watchOS minimum stays 10.0; the shared PuzzleCore package retains its independent portable platform minimums. Do not commit the generated Xcode project.
 
 ## TestFlight and release
 
-Sutark follows the shared [GitHub workflows](https://github.com/mohanpednekar/.github), including the global serial macOS queue:
+Puzzall follows the shared [GitHub workflows](https://github.com/mohanpednekar/.github), including the global serial macOS queue:
 
 - PRs open as drafts. Linux engine/script, security and web checks plus exact-head adversarial review must pass before normal protected merging. PRs never allocate macOS runners.
 - **Dev:** exact-commit checks pass, then the shared queue archives, verifies the embedded Watch app, uploads and confirms internal distribution.
 - **Nightly:** daily native validation pins an already-distributed Dev receipt and promotes that exact build only if validation succeeds. It does not rebuild an identical candidate.
-- **Release Candidate / Public:** candidates require native validation before archive; public distribution and App Store submission are separately controlled. Development work must not leak into external builds.
+- **Puzzall RC / Puzzall Public (external):** candidates require native validation before archive; RC and Public are separate external groups, with no automatic access or public-link activation. Production submission and external distribution remain separately controlled. TestFlight Internal Only builds are never promoted to RC or Public. Legacy internal release-candidate groups are retained only for historical access and must not receive new deliveries.
 - Weekly Swift CodeQL and on-demand screenshots use the shared queue, not arbitrary reruns. No overlapping macOS jobs across projects.
+- Native product archives, simulator tests and Watch builds use the Xcode 27 runner. The separate Swift CodeQL traced security analysis temporarily retains its compatible older toolchain; it is not a shipped product or native-test build. GitHub [currently does not support manual/autobuild extraction on Xcode 27](https://codeql.github.com/docs/codeql-overview/system-requirements/), and [Swift requires manual or autobuild](https://docs.github.com/en/code-security/reference/code-scanning/codeql/build-options-for-compiled-languages#building-swift). Keep the existing Swift security gate intact and re-evaluate when GitHub documents a supported equivalent. Linux PR and main scans remain unchanged.
 
-The iOS bundle ID is `com.mohanpednekar.sutark`; the Watch companion is `com.mohanpednekar.sutark.watchkitapp` and the widget extension `com.mohanpednekar.sutark.widgets`. All must be registered in the same Apple Developer team (automatic signing registers them). The app and its widgets share one keychain access group, not an App Group, which signing with an App Store Connect key cannot set up. Automated upload uses App Store Connect team API credentials and automatic cloud-managed signing. Only the Actions secret names `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` and `APPLE_TEAM_ID` belong in configuration; never commit their values. The workflow run number supplies the build number.
+The iOS bundle ID is `com.mohanpednekar.puzzall`; the Watch companion is `com.mohanpednekar.puzzall.watchkitapp`, the widget extension `com.mohanpednekar.puzzall.widgets`, the Watch complications `com.mohanpednekar.puzzall.watchkitapp.widgets` and the Messages app `com.mohanpednekar.puzzall.messages`. All must be registered in the same Apple Developer team (automatic signing registers them). The app and its widgets (and the Watch app and its complications) share one keychain access group, not an App Group, which signing with an App Store Connect key cannot set up. Automated upload uses App Store Connect team API credentials and automatic cloud-managed signing. Only the Actions secret names `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` and `APPLE_TEAM_ID` belong in configuration; never commit their values. The workflow run number supplies the build number.
 
 ## Internal-only development
 

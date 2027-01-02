@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('the five move families use actual pinned descriptor, normal visible Android controls and engine input history',()=>{
+ const d='android/app/src/main/java/com/mohanpednekar/puzzall/',wire=read(d+'MovePracticeWire.java'),store=read(d+'MovePracticeStore.java'),ui=read(d+'MovePracticeActivity.java'),home=read(d+'MainActivity.java'),manifest=read('android/app/src/main/AndroidManifest.xml');
+ for(const family of ['pegSolitaire','sowing','storehouseSowing','towerOfHanoi','waterJugs'])assert.ok(wire.includes(family));
+ assert.match(wire,/readPracticeCapabilitiesV1/);assert.match(wire,/PuzzleProductCatalogue\.isAdmitted/);
+ assert.match(wire,/PuzzleMechanicsNative::handlePracticeV2/);
+ assert.match(wire,/Replay shifted accepted seed/);assert.match(wire,/Wrong move route/);
+ assert.match(store,/board\.legal\.contains\(move\)/);
+ assert.match(store,/wire\.evaluate\(board\.band,board\.seed,next\)/);
+ assert.match(store,/Arrays\.equals\(expected\.bytes,backend\.read\(\)\)/);
+ assert.match(store,/Arrays\.equals\(bytes,backend\.read\(\)\)/);
+ assert.match(home,/button\("Move puzzles"/);assert.match(manifest,/MovePracticeActivity" android:exported="false"/);
+ assert.match(ui,/button\("Choose move"/);assert.match(ui,/button\(label,\(\)->tap\(point\)\)/);
+ assert.match(ui,/store\.commit\(expected,expected\.game\.play/);
+ assert.match(ui,/openMoveRecord\(getNoBackupFilesDir\(\),next\)/);
+ assert.doesNotMatch(ui,/onTouchListener|performClick|GameCenter|Billing/);
+});

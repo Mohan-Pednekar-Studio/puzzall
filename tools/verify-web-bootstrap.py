@@ -1,4 +1,4 @@
-"""Verify only the one approved, already checked SuTark beta staging artifact."""
+"""Verify only the one approved, already checked Puzzall beta staging artifact."""
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
@@ -83,7 +83,7 @@ def verify_payload(archive):
         require(name.startswith("./") and hashlib.sha256(read("web/" + name[2:])).hexdigest() == digest,
                 "Worker integrity mismatch: " + name)
     require(b"Cache-Control: no-cache, no-transform" in read("_headers"), "Missing no-transform protection")
-    require(b'name="sutark-h5-test-publisher"' not in read("web/index.html"), "Internal publisher enabled")
+    require(b'name="puzzall-h5-test-publisher"' not in read("web/index.html"), "Internal publisher enabled")
     return len(checks)
 
 

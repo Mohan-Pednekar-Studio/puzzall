@@ -2,11 +2,11 @@
 
 Sound effects accompany the same semantic events through an independently enabled, throttled iOS service. See [SOUND.md](SOUND.md); turning off haptics does not disable sound.
 
-The reference for every vibration in Sutark: what happened, what it feels like, and why. Code names a **semantic event** (`.place`, `.lineComplete`, `.solved`), never a vibration, so the design lives in one place and new features pick from it rather than inventing their own buzz.
+The reference for every vibration in Puzzall: what happened, what it feels like, and why. Code names a **semantic event** (`.place`, `.lineComplete`, `.solved`), never a vibration, so the design lives in one place and new features pick from it rather than inventing their own buzz.
 
-- **Vocabulary and design:** `PuzzleCore/Sources/PuzzleCore/Haptics.swift` (`HapticEvent`, `HapticSpec`, `HapticGate`). It is platform-neutral, so the Android port maps the same events.
-- **iOS service:** `ios/Sutark/Haptics/`. `Haptics.shared.play(.event)` is the only way app code asks for a vibration, and `stop(.event)` ends a long one early. `SystemHapticPlayer` is the only file that touches UIKit feedback generators or Core Haptics.
-- **watchOS service:** `ios/SutarkWatch/Haptics/`, see *Apple Watch*.
+- **Vocabulary and design:** `PuzzallKit/Sources/PuzzallKit/Haptics.swift` (`HapticEvent`, `HapticSpec`, `HapticGate`). It is platform-neutral, so the Android port maps the same events.
+- **iOS service:** `ios/Puzzall/Haptics/`. `Haptics.shared.play(.event)` is the only way app code asks for a vibration, and `stop(.event)` ends a long one early. `SystemHapticPlayer` is the only file that touches UIKit feedback generators or Core Haptics.
+- **watchOS service:** `ios/PuzzallWatch/Haptics/`, see *Apple Watch*.
 - **Guard:** `tools/haptics.test.mjs` (runs in CI) fails if any other file calls a platform haptic API, if an event is missing from this document, or if this document's *Status* column is out of date.
 
 ## Principles
@@ -41,13 +41,13 @@ Exact intensities, timings, repeat limits and holds are in `HapticSpec.of(_:)`.
 | Event | Pattern (iOS) | When | Why this one | Status |
 | --- | --- | --- | --- | --- |
 | `select` | selection tick | Focus moves to another cell of a number grid, or a peg, a disc or a jug is picked up; a reward is chosen in the sky, by tapping it or by a counter that flies to it; the visible League tier changes during a user's horizontal drag | Apple's pattern for a value changing. Tapping what is already in focus changes nothing, so it plays nothing | Used: `GameModel.tap`, `SkyView`, `LadderStrip` |
-| `place` | rigid impact, 0.6 | A value is written into a cell; a nonogram, maze or shape-fit cell is filled by a tap or as the first cell of a stroke; a map region is painted; a queen, a bulb, a sun or a shade is placed | A small hard tile landing | Used: `GameModel.apply` |
+| `place` | rigid impact, 0.6 | A value is written into a cell; a nonogram, maze or shape-fit cell is filled by a tap or as the first cell of a stroke; a map region is painted; a queen, a bulb, a mine, a sun or a shade is placed | A small hard tile landing | Used: `GameModel.apply` |
 | `clear` | soft impact, 0.5 | A value is removed (erase, tap off, cycle to empty, a stroke that starts by erasing) | The same tile lifted: softer than placing it | Used: `GameModel.apply` |
 | `mark` | soft impact, 0.35 | A pencil note toggles; a nonogram cell, an Eight Queens square or a Light Up cell is crossed out; a Lone Numbers cell is circled as kept | A note is lighter than a commitment | Used: `GameModel.enter`, `GameModel.apply` |
 | `paint` | light impact, 0.4, at most every 30 ms | Each further cell a nonogram, maze or shape-fit stroke is dragged over | Even ticks under a moving finger; the first cell already landed as `place`, `mark` or `clear` | Used: `GameModel.paint` |
 | `undo` | soft impact, 0.6 | A move is taken back | Kin to `clear`, a touch firmer because it's a button | Used: `GameModel.undo` |
 | `move` | firm tap then a softer one, 80 ms apart (fallback: rigid impact) | A peg jumps and takes another, a pit's seeds are sown, a disc is moved or a jug is poured | Lift, then land | Used: `GameModel.makeMove` |
-| `conflict` | warning notification | The move broke a rule (a repeat, a branch in a maze path, queens that attack each other, a cage with the wrong total and so on). Also when *Check* finds something wrong and offers to take it out (this one plays whatever the conflict setting). In a drag, once per stroke. Where a tap steps through values (Binary Puzzle, Eight Queens, Light Up, Lone Numbers), a broken rule is felt only when the cell is left on that value for 0.35 s, and not at all if the game is paused or left first | Apple's warning. Crossing out an attacked square passes through a queen, which is no mistake | Used: `GameModel.apply`, `GameModel.check` |
+| `conflict` | warning notification | The move broke a rule (a repeat, a branch in a maze path, queens that attack each other, a cage with the wrong total and so on). Also when *Check* finds something wrong and offers to take it out (this one plays whatever the conflict setting). In a drag, once per stroke. Where a tap steps through values (Binary Puzzle, Eight Queens, Light Up, Lone Numbers, Mine Logic), a broken rule is felt only when the cell is left on that value for 0.35 s, and not at all if the game is paused or left first | Apple's warning. Crossing out an attacked square passes through a queen, which is no mistake | Used: `GameModel.apply`, `GameModel.check` |
 | `lineComplete` | two rising taps (fallback: medium impact) | A row, column, box, region, cage or diagonal is full and valid; a nonogram line matches its clue; a shape-fit piece is whole; an Eight Queens row or column holds its one safe queen. A line that only comes back as a wrong value is stepped away doesn't count. Mazes have no lines | A small step up: the first half of a crescendo that `solved` finishes | Used: `GameModel.apply` |
 | `stuck` | two soft taps falling away (fallback: soft impact) | A move leaves nothing to do and the puzzle isn't solved. Plays whatever the conflict setting, because the board says so in words too | The opposite of `lineComplete`, and no error: undo is one tap away | Used: `GameModel.makeMove` |
 
@@ -69,7 +69,7 @@ Exact intensities, timings, repeat limits and holds are in `HapticSpec.of(_:)`.
 | `countdownTick` | soft impact, 0.25: softer than any gameplay touch | Each second of the 10-second countdown before a multiplayer round. Solo games have no countdown | Something to count along with | Used: `GameModel.startCountdown` |
 | `countdownGo` | one sharp full tap with a short tail (fallback and Reduce Motion: rigid impact, 1.0) | A timed round begins and its board opens: the countdown ends, or *Start* is tapped on a league try | A starting gun. From here the clock counts | Used: `GameModel.startCountdown`, `GameModel.startLeagueTry` |
 | `clockTick` | soft impact, 0.2: the faintest event | Each second of a running game clock, solo, league or multiplayer. Silent before the first move, while paused, after the solve and with the app in the background. Solo ticks make no sound | Presence, never pressure | Used: `GameModel.secondPassed` |
-| `reward` | three quick sparkles (fallback and Reduce Motion: light impact) | A pack, Sutark Odyssey or Sutark Infinity is bought. A cancelled, pending or failed purchase plays nothing: the system's sheet or the page says what happened | Coins, not a trophy: buying is never celebrated like playing well | Used: `Purchases.buy` |
+| `reward` | three quick sparkles (fallback and Reduce Motion: light impact) | A pack, Puzzall Odyssey or Puzzall Infinity is bought. A cancelled, pending or failed purchase plays nothing: the system's sheet or the page says what happened | Coins, not a trophy: buying is never celebrated like playing well | Used: `Purchases.buy` |
 
 ### Celebrations
 
@@ -80,7 +80,7 @@ They are one family, listed from the most everyday to the rarest. Each solve ope
 | `solved` | the crescendo, 0.5 s | The puzzle is solved | The end of a climb | Used: `GameModel.commit` |
 | `personalBest` | crescendo, then two bright sparkles, 0.7 s | A clean solve sets a new best time | A glint on top | Used: `GameModel.commit` |
 | `streakExtended` | crescendo, then a warm double heartbeat, 0.8 s | The solve earns the day's streak star (its five Lunar challenges). It also opens Solar, which the flight on Today celebrates next | The streak is alive | Used: `GameModel.commit` |
-| `unlock` | crescendo, then a latch that gives and a door that swings open, 1.1 s | A later daily level is cleared and opens the next; an Expedition solve charts the route to a star system the player can enter (without Odyssey a paid system stays closed, so charting it is an ordinary solve); a solve earns an achievement; a streak key opens a pack level | Something opens | Used: `GameModel.commit`, `PackUnlockPanel` |
+| `unlock` | crescendo, then a latch that gives and a door that swings open, 1.1 s | A later daily level is cleared and opens the next; an Expedition solve charts the route to a star system the player can enter (without Odyssey a paid system stays closed, so charting it is an ordinary solve); a solve earns an achievement; a solve discovers a puzzle family in Odyssey; a streak key opens a pack level | Something opens | Used: `GameModel.commit`, `PackUnlockPanel` |
 | `promoted` | four taps climbing in strength and brightness, then a warm swell, 0.6 s | A league week moved the player up to Comet, Moon, Planet or Protostar. Plays as the promotion flight arrives on the new league's body (or the player taps to skip to it); the flight then waits there until tapped. If *Onward* was tapped before take-off, it plays then instead. At most once a week | A climb, and the top of it | Used: `LeagueView.arrival` |
 | `promotedGrand` | `promoted` climbing two steps higher, then a swell with a second crest, 1.2 s | The same, up to Hypergiant or any league above it, whose flights are grander | The climb goes on as the leagues get rarer | Used: `LeagueView.arrival` |
 | `packFinished` | crescendo, then the same again a step higher: a fanfare, 1.3 s | The last unsolved level of a World collection, or the last site on a planet | Twelve solves summed up in two | Used: `GameModel.commit` |
@@ -109,12 +109,12 @@ A flight's haptic lasts as long as the flight and is built from `FlightPath`, so
 Silence is a decision too. These play nothing:
 
 - **League orbit:** each actual selected-tier crossing during a player's horizontal drag plays a light `select` tick without sound, even before League entry. The initial actual departure from a fully settled owned league instead plays one medium `confirm` impact with its double-resistance detent; crossing through it during ordinary browsing remains light. The stronger event wins if both happen in one update. No haptic for vertical scrolling, clamped outward endpoints, inertia, settling, rules inspection or automatic recenter. The app's haptic preference and throttle apply.
-- **Navigation:** changing Classic/Liquid Glass presentation is silent, as is opening the app from a widget or the Live Activity, switching tabs or tapping the current one, opening or closing a sheet, page, planet, Settings, the sky, the Expedition map, *How to play*, the Infinity or Odyssey page or a purchase sheet; looking at another daily level; changing months or views in the Archive; putting *Continue* away. Apple's own tab bars and pages are silent.
+- **Navigation:** opening the app from a widget or the Live Activity, switching tabs or tapping the current one, opening or closing a sheet, page, planet, Settings, the sky, the Expedition map, *How to play*, the Infinity or Odyssey page or a purchase sheet; looking at another daily level; changing months or views in the Archive; putting *Continue* away. Apple's own tab bars and pages are silent.
 - **Moving the view:** scrolling, panning, zooming, looking around the sky, the ship travelling to a planet.
 - **Dead taps:** a given cell, an empty pit, a move that isn't allowed, Undo with nothing to undo. The board not changing says it.
 - **System controls:** switches, pickers and sliders already play Apple's own feedback. The shared full-row preference buttons (audio and isolated Dev save) use no additional navigation or press haptic; turning *Haptic feedback* on still adds a `toggle`, turning it off is silent. Sound effects retain their existing enable preview and stop-on-disable behavior.
 - **Anything the player didn't touch:** ads, autosave, a freeze covering a missed day, tokens refilling, a week settling, an achievement for coming back after 30 days (its banner is enough). A flight is the exception: it fills the screen.
-- **Widgets and the Live Activity:** they only show; nothing on them is pressed or plays.
+- **Widgets, the Live Activity and Watch complications:** they only show; nothing on them is pressed or plays. The same goes for the iPhone's numbers under the Watch's puzzles, and for turning the sky there with a drag or the Digital Crown (its detents are off).
 - **Dev controls**, except dev mode's list of haptics.
 
 ## Settings and accessibility
@@ -170,7 +170,7 @@ The simulator plays no haptics, so after a haptics change, try on an iPhone 8 or
 
 ## Apple Watch
 
-The Watch boards (Tiny Latin Square, Binary Puzzle, Magic Square and Five Queens) use the same events. The Watch has no custom patterns, so `WatchHaptics` maps each event to the system haptic whose documented meaning fits:
+The Watch miniature and full calibrated local-practice boards reuse the same events. Full-board pan/draw controls are navigation only; no custom haptic is added. The Watch has no custom patterns, so `WatchHaptics` maps each event to the system haptic whose documented meaning fits:
 
 | Watch haptic | Events | Why |
 | --- | --- | --- |
@@ -205,7 +205,7 @@ Cosmos browsing are silent. A skipped flight stops its departure; an obsolete
 flight or inactive app stops the associated departure or arrival immediately.
 Reduce Motion keeps the original reduced haptic and a short cross-fade.
 
-Friend play reuses the game's events: a board command plays the input event it would in a solo game, a live race counts down with `countdownTick` and `countdownGo` and ticks with `clockTick`, a turn race plays `countdownGo` on Start and `solved` at the end, sending a puzzle or a hint plays `confirm`, and a SharePlay group solve plays the input events and `solved`. Nothing plays when another player's move arrives.
+Friend play reuses the game's events: a board command plays the input event it would in a solo game, a live race counts down with `countdownTick` and `countdownGo` and ticks with `clockTick`, a turn race plays `countdownGo` on Start and `solved` at the end, sending a puzzle or a hint plays `confirm` (in the Messages app, putting a puzzle or a time into the conversation; from the Watch, once the iPhone reports the hint sent, and nothing on a failure or while opening a request or a challenge), and a SharePlay group solve plays the input events and `solved`. Nothing plays when another player's move arrives.
 
 League carousel user-drag tier crossings and the owned departure use the orbit haptics above; tier-rule inspection, selecting a weekly orbit planet and viewing the local deadline remain navigation only: no haptic. Opening/starting, resuming, abandoning and real settlement retain their existing semantic events.
 
@@ -215,4 +215,12 @@ Presentation or cancellation is silent. A successful explicit Vault refill retai
 
 Guided practice uses the same select/place/clear/paint/move/undo/hint/toggle feedback as real boards, with checkClean only on a clean Check. Practice completion or navigation is silent. An acknowledged one-time starter Core refill plays the existing reward cue once; replay, failed claim, dismissal, and a dev-only receipt reset are silent. Never play a competitive celebration for practice.
 
-Optional Daily/League reminders: passive status and notification delivery use no sound or haptic. The intentional Settings enable action reuses the existing `toggle` event; navigation and silencing reminders remain silent.
+Optional Daily/League reminders: passive status and notification delivery use no sound or haptic, except the explicitly opted-in, eligible daily reminder when a streak exists and today has no star. With a paired/installed Watch, authorized sound and bundled silent file, the request is active; otherwise it stays passive. The OS determines delivery: the iPhone may vibrate and a Watch may chime unless in Silent Mode. Never use an app haptic API for delivery or imply streak loss; seven-day free repair is unchanged. Physical delivery is unverified. The intentional Settings enable action reuses the existing `toggle` event; navigation and silencing reminders remain silent.
+
+### Mac and Vision internal windowed practice
+
+The provider-free Mac and Vision windowed practice uses the existing local
+solo controls. Selection, placing values, notes, undo, restart, puzzle solve,
+search, pointer hover and looking/pinching produce no application-initiated
+haptic or sound. Ordinary system feedback and accessibility remain available.
+This does not change the iPhone, Watch or existing TV feedback decisions.

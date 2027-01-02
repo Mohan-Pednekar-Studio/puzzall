@@ -11,18 +11,21 @@ on:
       capture_watch:
         type: boolean
         default: false
+      public_simulator_proof:
+        type: boolean
+        default: false
       watch_only:
         type: boolean
         default: false
 permissions:
   contents: read
+  actions: read
 jobs:
   native-tests:
     name: iPhone and Apple Watch simulator tests
-    # macos-26 (Xcode 26) by default: GitHub stopped handing out xcode-27 Macs on 2026-12-22 and
-    # the app needs nothing from Xcode 27. Set the MAC_RUNNER variable to switch back.
+    # Standard Xcode 27 runner; no larger/paid runner override.
     if: inputs.admitted_attempt == format('{0}', github.run_attempt)
-    runs-on: ${{ vars.MAC_RUNNER || 'macos-26' }}
+    runs-on: xcode-27
     timeout-minutes: 150
     # Use one runner and generate the Xcode project once for both native suites.
     steps:
@@ -39,6 +42,13 @@ jobs:
           git merge-base --is-ancestor "$SOURCE_SHA" HEAD
           git checkout --detach "$SOURCE_SHA"
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Verify iOS 27 simulator SDK
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          sdk_version="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+          [[ "$sdk_version" =~ ^[0-9]+([.][0-9]+)*$ ]]
+          (( 10#${sdk_version%%.*} >= 27 ))
       - name: Generate Xcode project
         run: |
           brew install xcodegen
@@ -51,14 +61,67 @@ jobs:
         timeout-minutes: 90
         run: |
           set -o pipefail
-          DEVICE_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for key in sorted(d,reverse=True) for x in d[key] if x["name"].startswith("iPhone") and x["isAvailable"]))')
+          DEVICE_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,re,sys; d=json.load(sys.stdin)["devices"]; rows=[(tuple(map(int,m.group(1).split("-"))),x["udid"]) for key,devices in d.items() if (m:=re.search(r"\.iOS-([0-9]+(?:-[0-9]+)*)$",key)) and int(m.group(1).split("-")[0])>=27 for x in devices if x["name"].startswith("iPhone") and x["isAvailable"]]; print(max(rows,key=lambda row:row[0])[1])')
           # Boot the simulator before testing: a cold boot inside the first UI test
           # can exceed XCUIApplication's launch timeout on hosted runners.
           xcrun simctl boot "$DEVICE_ID" || true
           xcrun simctl bootstatus "$DEVICE_ID" -b
-          xcodebuild -project ios/Sutark.xcodeproj -scheme Sutark \
+          xcodebuild -project ios/Puzzall.xcodeproj -scheme Puzzall \
             -destination "platform=iOS Simulator,id=$DEVICE_ID" -configuration Debug \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test 2>&1 | tee "$RUNNER_TEMP/ios-test.log"
+      # Only ordinary admitted Nightly sets the public proof input. A predecessor
+      # Dev without the separate public project cannot prove it; never promote a
+      # synthetic public receipt. The next eligible Dev with the project runs it.
+      - name: Determine exact public simulator proof input
+        id: public-proof
+        if: inputs.public_simulator_proof && !inputs.watch_only && !inputs.capture_watch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          if ! git cat-file -e "$SOURCE_SHA:ios/project-public.yml"; then
+            # Only a true ancestor of the first merged public host can lack it.
+            git merge-base --is-ancestor "$SOURCE_SHA" 07ec14bdbe9f96044b03272fe4a4035aa658f9fc
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            echo "Pinned Dev predates the public host; no public proof recorded."
+            exit 0
+          fi
+          # Proof implementation is from the immutable admitted workflow revision,
+          # not a prior signed Dev that may predate the proof tool.
+          git show "$GITHUB_SHA:tools/public-native-proof.py" > "$RUNNER_TEMP/public-native-proof.py"
+          python3 "$RUNNER_TEMP/public-native-proof.py"
+      - name: Prove public solo app on disposable iPhone simulator
+        if: steps.public-proof.outputs.needed == 'true'
+        timeout-minutes: 20
+        env:
+          RUNTIME: ${{ steps.public-proof.outputs.runtime }}
+          DEVICE_TYPE: ${{ steps.public-proof.outputs.device_type }}
+        run: |
+          set -euo pipefail
+          [[ "$RUNTIME" =~ ^com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]+$ ]]
+          [[ "$DEVICE_TYPE" =~ ^com\.apple\.CoreSimulator\.SimDeviceType\.iPhone-[A-Za-z0-9-]+$ ]]
+          DEVICE=$(xcrun simctl create "Puzzall-public-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" "$DEVICE_TYPE" "$RUNTIME")
+          [[ "$DEVICE" =~ ^[0-9A-Fa-f-]{36}$ ]]
+          trap 'xcrun simctl shutdown "$DEVICE" || true; xcrun simctl delete "$DEVICE" || true' EXIT
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          (cd ios && xcodegen generate --spec project-public.yml)
+          xcodebuild -project ios/PuzzallPublic.xcodeproj -scheme PuzzallPublic \
+            -destination "platform=iOS Simulator,id=$DEVICE" -configuration Debug \
+            -derivedDataPath "$RUNNER_TEMP/public-solo-dd" -parallel-testing-enabled NO \
+            CODE_SIGNING_ALLOWED=NO \
+            -only-testing:PuzzallPublicUITests/PublicSoloVisibleTests/testFreshSoloNotesUndoAndRelaunchFromRealSavedBoard \
+            test 2>&1 | tee "$RUNNER_TEMP/public-solo-test.log"
+          grep -E "Test Case .*testFreshSoloNotesUndoAndRelaunchFromRealSavedBoard.*passed" "$RUNNER_TEMP/public-solo-test.log"
+      - uses: actions/upload-artifact@v4
+        if: success() && steps.public-proof.outputs.needed == 'true'
+        with:
+          name: public-native-simulator-proof
+          path: ${{ runner.temp }}/public-native-simulator-proof.json
+          retention-days: 90
+          if-no-files-found: error
+          overwrite: true
       - name: Show iOS build and test failures
         if: failure()
         run: |
@@ -74,7 +137,7 @@ jobs:
         run: |
           set -o pipefail
           perl -e 'alarm shift; exec @ARGV' 840 \
-            xcodebuild -project ios/Sutark.xcodeproj -scheme SutarkWatch \
+            xcodebuild -project ios/Puzzall.xcodeproj -scheme PuzzallWatch \
             -destination 'generic/platform=watchOS Simulator' -configuration Debug \
             -derivedDataPath "$RUNNER_TEMP/watch-dd" CODE_SIGNING_ALLOWED=NO build-for-testing 2>&1 | tee "$RUNNER_TEMP/watch-build.log" | tail -n 40
       - name: Boot an Apple Watch simulator
@@ -94,7 +157,7 @@ jobs:
           watch_tests() {
             rm -rf "$RUNNER_TEMP/watch-ui.xcresult"
             perl -e 'alarm shift; exec @ARGV' 720 \
-              xcodebuild -project ios/Sutark.xcodeproj -scheme SutarkWatch \
+              xcodebuild -project ios/Puzzall.xcodeproj -scheme PuzzallWatch \
               -destination "platform=watchOS Simulator,id=$WATCH_ID" -configuration Debug \
               -derivedDataPath "$RUNNER_TEMP/watch-dd" \
               -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \

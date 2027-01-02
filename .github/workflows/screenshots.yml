@@ -19,8 +19,13 @@ jobs:
     outputs:
       attempt: ${{ steps.admit.outputs.attempt }}
     steps:
+      - name: Require exact Puzzall repository identity
+        run: |
+          set -eu
+          case "$GITHUB_REPOSITORY" in mohanpednekar/puzzall|Mohan-Pednekar-Studio/puzzall) ;; *) exit 1 ;; esac
+          test "$GITHUB_REPOSITORY_ID" = '1504612837'
       - id: admit
-        uses: mohanpednekar/.github/actions/mac-admission@main
+        uses: mohanpednekar/.github/actions/mac-admission@9587ffd2899832e44c7748935378b3fcc6372eb5
         with:
           queue-id: ${{ inputs.queue_id }}
           expected-sha: ${{ inputs.expected_sha }}
@@ -28,10 +33,17 @@ jobs:
     name: iOS screenshots on the smallest and largest iPhone
     needs: admission
     if: needs.admission.outputs.attempt == format('{0}', github.run_attempt)
-    runs-on: ${{ vars.MAC_RUNNER || 'macos-26' }}
+    runs-on: xcode-27
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
+      - name: Verify iOS 27 simulator SDK
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          sdk_version="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+          [[ "$sdk_version" =~ ^[0-9]+([.][0-9]+)*$ ]]
+          (( 10#${sdk_version%%.*} >= 27 ))
       - name: Generate Xcode project
         run: |
           brew install xcodegen
@@ -39,7 +51,7 @@ jobs:
       - name: Build for testing
         run: |
           set -o pipefail
-          xcodebuild -project ios/Sutark.xcodeproj -scheme Sutark \
+          xcodebuild -project ios/Puzzall.xcodeproj -scheme Puzzall \
             -destination 'generic/platform=iOS Simulator' -configuration Debug \
             -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build-for-testing > "$RUNNER_TEMP/build.log" 2>&1 \
             || { grep -E 'error: ' "$RUNNER_TEMP/build.log" | sort -u | cut -c1-400 | head -n 40; tail -n 20 "$RUNNER_TEMP/build.log"; exit 1; }
@@ -53,9 +65,9 @@ jobs:
             echo "::group::$label ($name)"
             xcrun simctl boot "$udid" < /dev/null || true
             xcrun simctl bootstatus "$udid" -b < /dev/null
-            xcodebuild -derivedDataPath "$RUNNER_TEMP/dd" -project ios/Sutark.xcodeproj -scheme Sutark \
+            xcodebuild -derivedDataPath "$RUNNER_TEMP/dd" -project ios/Puzzall.xcodeproj -scheme Puzzall \
               -destination "platform=iOS Simulator,id=$udid" \
-              -only-testing:SutarkUITests/NavigationTourTests \
+              -only-testing:PuzzallUITests/NavigationTourTests \
               -resultBundlePath "$RUNNER_TEMP/tour-$label.xcresult" \
               CODE_SIGNING_ALLOWED=NO test-without-building < /dev/null > "$RUNNER_TEMP/tour-$label.log" 2>&1 || {
                 status=1

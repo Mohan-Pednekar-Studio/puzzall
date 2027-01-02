@@ -1,3 +1,4 @@
+import {requireFreshAppId} from './app-identity.mjs'
 // Creates the in-app purchases and subscriptions in store-products.json in App Store Connect:
 // products, English text, availability and US prices (other territories follow Apple's matching
 // prices). Safe to run again: it only adds what is missing and never changes or deletes what
@@ -24,7 +25,7 @@ export function token({ keyId, issuerId, key }, now = Math.floor(Date.now() / 10
 
 const one = (type, id) => ({ data: { type, id } });
 
-export async function setUp({ catalog, bundleId, request, apply, log = console.log }) {
+export async function setUp({ catalog, bundleId, request, apply, expectedAppId, log = console.log }) {
   const failures = [];
   let created = 0;
 
@@ -59,6 +60,7 @@ export async function setUp({ catalog, bundleId, request, apply, log = console.l
   const under = (id, path) => (id.startsWith('dry-run-') ? [] : list(path));
 
   const [app] = await list(`/v1/apps?filter[bundleId]=${encodeURIComponent(bundleId)}`);
+  if (expectedAppId && app?.id !== expectedAppId) throw new Error("Apple app ID does not match verified Puzzall record");
   if (!app) throw new Error(`No app with bundle id ${bundleId}`);
   const territories = (await list('/v1/territories?limit=200')).map((t) => ({ type: 'territories', id: t.id }));
   const availability = { availableInNewTerritories: true };
@@ -211,12 +213,13 @@ function client(credentials) {
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { ASC_KEY_ID: keyId, ASC_ISSUER_ID: issuerId, ASC_KEY_P8: key, BUNDLE_ID } = process.env;
-  if (process.env.BUNDLE_ID && process.env.BUNDLE_ID !== 'com.mohanpednekar.sutark') throw new Error('Refusing a different app identity');
+  if (process.env.BUNDLE_ID && process.env.BUNDLE_ID !== 'com.mohanpednekar.puzzall') throw new Error('Refusing a different app identity');
+  const expectedAppId = requireFreshAppId();
   if (!keyId || !issuerId || !key) throw new Error('Set ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8');
   const catalog = JSON.parse(readFileSync(new URL('./store-products.json', import.meta.url)));
   const apply = process.argv.includes('--apply');
   const { created, failures } = await setUp({
-    catalog, apply, bundleId: BUNDLE_ID || 'com.mohanpednekar.sutark', request: client({ keyId, issuerId, key }),
+    catalog, apply, expectedAppId, bundleId: BUNDLE_ID || 'com.mohanpednekar.puzzall', request: client({ keyId, issuerId, key }),
   });
   console.log(`${apply ? 'Created' : 'Would create'} ${created} item(s); ${failures.length} failed.`);
   if (failures.length) process.exit(1);

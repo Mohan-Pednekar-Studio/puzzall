@@ -1,6 +1,6 @@
 # League orbit artwork
 
-The ten original AI-generated celestial object sprites and transparent nebula atmosphere were produced for Sutark from its approved cinematic reference. They are not copied from other games, recordings, trademark marks, or third-party stock art. The native asset catalogue is the canonical byte source; the web staging script copies the same checked RGBA PNG bytes, included in the offline service worker's content-addressed integrity inventory.
+The ten original AI-generated celestial object sprites and transparent nebula atmosphere were produced for Puzzall from its approved cinematic reference. They are not copied from other games, recordings, trademark marks, or third-party stock art. The native asset catalogue is the canonical byte source; the web staging script copies the same checked RGBA PNG bytes, included in the offline service worker's content-addressed integrity inventory.
 
 Stable league IDs: 1 Asteroid, 2 Comet, 3 Moon, 4 Planet, 9 Protostar, 10 Hypergiant, 6 Supernova, 5 Pulsar, 7 Quasar, 8 Singularity. Images are decorative: the existing visible labels and real button semantics remain authoritative. The art does not change perspective geometry or state, paid entitlement, competitive eligibility, or rewards. Web practice has no owned league or rank.
 

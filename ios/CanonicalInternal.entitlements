@@ -6,7 +6,7 @@
     <true/>
     <key>com.apple.developer.icloud-container-identifiers</key>
     <array>
-        <string>iCloud.com.mohanpednekar.sutark.canonical-internal</string>
+        <string>iCloud.com.mohanpednekar.puzzall.canonical-internal</string>
     </array>
     <key>com.apple.developer.icloud-services</key>
     <array>
@@ -18,7 +18,7 @@
     <true/>
     <key>keychain-access-groups</key>
     <array>
-        <string>$(DEVELOPMENT_TEAM).com.mohanpednekar.sutark.shared</string>
+        <string>$(DEVELOPMENT_TEAM).com.mohanpednekar.puzzall.shared</string>
     </array>
 </dict>
 </plist>

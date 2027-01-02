@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "game": "puzzall",
+  "publicRelease": {
+    "profile": "solo-v1",
+    "platforms": ["ios", "android", "web"],
+    "catalogue": "releasedKindsV1",
+    "enabled": ["soloFreePlay", "calibratedDifficulty", "localProgress", "rules", "undo", "notes", "restart"],
+    "disabled": ["accounts", "nativeSync", "crossPlatformSync", "daily", "archive", "streaks", "worlds", "journey", "leaguePractice", "rankedCompetition", "multiplayer", "sharePlay", "friends", "liveActivities", "remoteNotifications", "achievements", "cosmetics", "guidedTutorials", "photons", "hints", "checks", "purchases", "subscriptions", "ads", "internalPuzzles"]
+  },
+  "internalDev": {"profile": "full-existing-gates", "overrideIndependentSafetyGates": false}
+}

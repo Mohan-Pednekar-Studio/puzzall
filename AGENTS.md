@@ -1,4 +1,4 @@
-# Sutark: notes for Codex and other coding agents
+# Puzzall: notes for Codex and other coding agents
 
 This file is for agents that don't load Claude Code's settings. Everything that applies to this repo is in
 [CLAUDE.md](CLAUDE.md): read it first and follow it. The owner's rules for every repo live in
@@ -24,14 +24,11 @@ This section is for PRs you write. When you review a PR on GitHub, follow "Revie
   `<!-- adversarial-review sha=<full-head-oid> verdict=APPROVE|NEEDS_CHANGES|BLOCK -->`
 - `APPROVE`: mark the PR ready. `NEEDS_CHANGES` or `BLOCK`: fix what you confirmed, then review the new head
   again. A new commit needs a new review, so the marker always matches the current head.
-- This is on top of the automated cross review, where Claude reviews Codex's PRs (`cross-review/claude`) and
-  your own GitHub review of Claude's PRs becomes `cross-review/codex`. The marker is a record, not a GitHub
-  approval.
+- The marker is a record, not a GitHub approval.
 
 ## Review guidelines
 
-When you review a PR here, your review of a PR Claude wrote is a required check (`cross-review/codex`): any
-unresolved P0 or P1 finding fails it, and P2 or P3 findings don't.
+When you review a PR here, rate findings this way:
 
 - Give P0 or P1 only to real problems a maintainer must fix before merging: wrong behaviour, a crash or hang,
   data loss or corruption, a security or privacy hole, a leaked secret, a broken build, a test that will fail,

@@ -1,8 +1,0 @@
-SuTark — Constellation Key
-Approved original vector master: seven connected logic nodes and one gold discovery star.
-The mark vectors retain the original approved geometry. The horizontal lockups and standalone wordmarks reconstruct the owner-approved decorative SuTark and सुतर्क hand-lettered proof as clean outlined vector paths, preserving its flourishes, star, and LOGIC PUZZLES descriptor. Dark, light and monochrome tinted palettes share identical outline geometry. No raster mock or background is embedded.
-wordmark-dark.svg is the standalone dual-script outline; the branded dark native splash uses its transparent 1200×629 raster export. Light and tinted outline variants are included for appropriate display contexts. The pre-existing Montserrat license stays with the brand assets.
-Montserrat wordmark outlines are licensed under the accompanying SIL Open Font License.
-
-The iOS asset catalog maps the approved light PNG to the Any/Light well, the dark PNG to Dark, and the grayscale PNG to Tinted. Watch uses the approved dark icon. System masking is applied by the OS, not baked into the artwork.
-The 2.60-second nominal cinematic draws the original constellation, directionally reveals Roman and Hindi lettering, then settles the subtitle and gold accents. Actual save readiness can accelerate only the remaining sequence to at most 0.38 seconds. Once the cinematic finishes the composed logo holds with a restrained glow until real readiness; no fake percentages, repeating reveal or forced dwell. The four layer outlines and transparent PNGs share the exact original wordmark canvas; final image matches the approved master. The system launch color matches the first native frame.
