@@ -8,6 +8,18 @@ on:
       admitted_attempt:
         required: true
         type: string
+      capture_today:
+        type: boolean
+        default: false
+      capture_today_dev_run_id:
+        type: string
+        default: ''
+      capture_today_dev_version:
+        type: string
+        default: ''
+      capture_today_dev_build:
+        type: string
+        default: ''
       capture_watch:
         type: boolean
         default: false
@@ -53,12 +65,38 @@ jobs:
         run: |
           brew install xcodegen
           cd ios && xcodegen generate
+      - name: Check one-time exact Today capture eligibility
+        id: today-capture
+        if: inputs.capture_today && !inputs.watch_only && !inputs.capture_watch && github.run_attempt == '1'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          CAPTURE_APPROVAL: ${{ vars.PUZZALL_NIGHTLY_CAPTURE_APPROVAL }}
+          CAPTURE_DEV_RUN: ${{ inputs.capture_today_dev_run_id }}
+          CAPTURE_DEV_VERSION: ${{ inputs.capture_today_dev_version }}
+          CAPTURE_DEV_BUILD: ${{ inputs.capture_today_dev_build }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          git merge-base --is-ancestor "$SOURCE_SHA" "$GITHUB_SHA"
+          # The approved helper comes from the immutable admitted workflow,
+          # not the possibly older signed and tested Dev source.
+          git show "$GITHUB_SHA:tools/native-today-capture.py" > "$RUNNER_TEMP/native-today-capture.py"
+          gh api -X GET "repos/$GITHUB_REPOSITORY/actions/artifacts" \
+            -f "name=nightly-today-captures-$SOURCE_SHA" -F per_page=100 > "$RUNNER_TEMP/today-capture-existing.json"
+          python3 "$RUNNER_TEMP/native-today-capture.py" eligible "$RUNNER_TEMP/today-capture-existing.json" "$SOURCE_SHA"
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
       - name: Build and Test iOS session persistence and visible gameplay
         if: ${{ !inputs.watch_only }}
+        id: ios-tests
         # The exact iPhone test action compiles the app and test targets once.
         # The latest validation exhausted 60 minutes before finishing the serial UI suite;
         # allow the full suite to finish, still failing closed on test failure or timeout.
         timeout-minutes: 90
+        env:
+          CAPTURE_TODAY: ${{ steps.today-capture.outputs.enabled }}
         run: |
           set -o pipefail
           DEVICE_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,re,sys; d=json.load(sys.stdin)["devices"]; rows=[(tuple(map(int,m.group(1).split("-"))),x["udid"]) for key,devices in d.items() if (m:=re.search(r"\.iOS-([0-9]+(?:-[0-9]+)*)$",key)) and int(m.group(1).split("-")[0])>=27 for x in devices if x["name"].startswith("iPhone") and x["isAvailable"]]; print(max(rows,key=lambda row:row[0])[1])')
@@ -66,9 +104,57 @@ jobs:
           # can exceed XCUIApplication's launch timeout on hosted runners.
           xcrun simctl boot "$DEVICE_ID" || true
           xcrun simctl bootstatus "$DEVICE_ID" -b
+          result_args=()
+          if [[ "$CAPTURE_TODAY" == true ]]; then
+            # Same test execution, same destination; only the result location changes.
+            result_path="$RUNNER_TEMP/ios-today-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.xcresult"
+            # Optional capture preparation must never fail the mandatory iPhone test.
+            # No readiness output or result override unless every operation succeeds.
+            if [[ ! -e "$result_path" && ! -L "$result_path" ]] &&
+              xcrun simctl list devices available -j > "$RUNNER_TEMP/today-capture-device.json" &&
+              printf '%s' "$DEVICE_ID" > "$RUNNER_TEMP/today-capture-device-id" &&
+              printf 'capture_ready=true\n' >> "$GITHUB_OUTPUT"; then
+              result_args=(-resultBundlePath "$result_path")
+            else
+              echo "::warning::Optional Today capture preparation withheld; running normal iPhone tests."
+            fi
+          fi
           xcodebuild -project ios/Puzzall.xcodeproj -scheme Puzzall \
             -destination "platform=iOS Simulator,id=$DEVICE_ID" -configuration Debug \
-            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test 2>&1 | tee "$RUNNER_TEMP/ios-test.log"
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO "${result_args[@]}" test 2>&1 | tee "$RUNNER_TEMP/ios-test.log"
+      - name: Export only the requested synthetic Today screenshots
+        id: today-export
+        if: success() && steps.today-capture.outputs.enabled == 'true' && steps.ios-tests.outputs.capture_ready == 'true'
+        continue-on-error: true
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          CAPTURE_APPROVAL: ${{ vars.PUZZALL_NIGHTLY_CAPTURE_APPROVAL }}
+          CAPTURE_DEV_RUN: ${{ inputs.capture_today_dev_run_id }}
+          CAPTURE_DEV_VERSION: ${{ inputs.capture_today_dev_version }}
+          CAPTURE_DEV_BUILD: ${{ inputs.capture_today_dev_build }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          raw="$(mktemp -d "$RUNNER_TEMP/today-xcresult.XXXXXXXX")"
+          trap 'rm -rf -- "$raw"' EXIT
+          for method in testFiveDailiesStayBalanced testTodayOrbitMissionAndStreakReward testDailiesAtLargerTextSizes; do
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ios-today-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.xcresult" \
+              --test-id "NavigationTourTests/$method()" --output-path "$raw/$method" > /dev/null 2>&1
+          done
+          output="$RUNNER_TEMP/today-capture-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          python3 "$RUNNER_TEMP/native-today-capture.py" collect "$raw" "$output" \
+            "$RUNNER_TEMP/today-capture-device.json" "$(cat "$RUNNER_TEMP/today-capture-device-id")" "$SOURCE_SHA"
+          echo "verified=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: success() && steps.today-export.outputs.verified == 'true'
+        continue-on-error: true
+        with:
+          name: nightly-today-captures-${{ inputs.source_sha }}
+          path: |
+            ${{ runner.temp }}/today-capture-${{ github.run_id }}-${{ github.run_attempt }}/*.png
+            ${{ runner.temp }}/today-capture-${{ github.run_id }}-${{ github.run_attempt }}/capture.json
+          retention-days: 3
+          if-no-files-found: error
       # Only ordinary admitted Nightly sets the public proof input. A predecessor
       # Dev without the separate public project cannot prove it; never promote a
       # synthetic public receipt. The next eligible Dev with the project runs it.
