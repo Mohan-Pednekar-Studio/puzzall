@@ -246,6 +246,54 @@ test('explicit matching resume uploads only selected linked reservation then one
   assert.equal((await resumePlan(f)).resume.eligible,false)
 })
 
+test('exact documented Apple Object Store host and unprocessed zero dimensions resume only one matching reservation',async()=>{
+  const host='northamerica-1.object-storage.apple.com'
+  const f=existingReservation({host}),a=f.images.get(reservedPath).attributes
+  a.imageAsset={width:0,height:0}
+  const p=await resumePlan(f),row=p.rows.find(r=>r.existingAssetId===resumeId)
+  assert.deepEqual(row.asset.dimensions,[0,0]);assert.deepEqual(row.asset.upload.hosts,[host])
+  assert.equal(row.asset.upload.hostsAllowed,true);assert.equal(p.resume.eligible,true)
+  assert.doesNotMatch(JSON.stringify(p.rows),/private-path|private-query|private-header|https:\/\//)
+  let transfers=0
+  const out=await applyResume(f,p,{upload:async(ops,bytes)=>{validateUploadOperations(ops,bytes.length);assert.equal(hash(bytes),resumeArt.sha256);transfers++}})
+  assert.equal(transfers,1);assert.deepEqual(f.calls.filter(c=>c.method!=='GET').map(c=>[c.method,c.path]),[['PATCH',reservedPath]])
+  assert.equal(out.results.length,1);assert.equal(out.results[0].status,'uploaded-and-verified-complete');assert.equal(out.results[0].dimensionsMatch,true)
+  for(const url of [
+    'https://northamerica-2.object-storage.apple.com/private-path?signature=x',
+    'https://northamerica-1.object-storage.apple.com.evil.test/a',
+    'https://fake.northamerica-1.object-storage.apple.com/a',
+    'https://northamerica-1.object-storage.apple.com./a',
+    'http://northamerica-1.object-storage.apple.com/a',
+    'https://northamerica-1.object-storage.apple.com:444/a',
+    'https://test:password@northamerica-1.object-storage.apple.com/a',
+    'https://northamerica-1.object-storage.apple.com/a#fragment',
+  ]){
+    const bad=existingReservation({host});const im=bad.images.get(reservedPath).attributes
+    im.imageAsset={width:0,height:0};im.uploadOperations[0].url=url
+    assert.throws(()=>validateUploadOperations(im.uploadOperations,resumeArt.bytes.length),/Untrusted Apple/)
+    const plan=await resumePlan(bad);assert.equal(plan.resume.eligible,false)
+    await assert.rejects(applyResume(bad,plan,{upload:async()=>fail('not allowed')}),/resume requires/)
+    assertReadOnly(bad)
+  }
+  for(const [state,dimensions] of [['COMPLETE',[0,0]],['UPLOAD_COMPLETE',[0,0]],['PROCESSING',[0,0]],['FAILED',[0,0]],
+    ['AWAITING_UPLOAD',[0,1024]],['AWAITING_UPLOAD',[1024,0]],['AWAITING_UPLOAD',[null,0]],['AWAITING_UPLOAD',[1,1]]]){
+    const bad=existingReservation({host});const im=bad.images.get(reservedPath).attributes
+    im.assetDeliveryState.state=state;im.imageAsset={width:dimensions[0],height:dimensions[1]}
+    const plan=await resumePlan(bad);assert.equal(plan.resume.eligible,false)
+    await assert.rejects(applyResume(bad,plan,{upload:async()=>fail('not allowed')}),/resume requires/)
+    assertReadOnly(bad)
+  }
+  const incomplete=existingReservation({host});incomplete.images.get(reservedPath).attributes.imageAsset={width:0,height:0}
+  const plan=await resumePlan(incomplete)
+  const request=async(method,path,body)=>{
+    const response=await incomplete.request(method,path,body)
+    if(method==='PATCH')incomplete.images.get(reservedPath).attributes.imageAsset={width:0,height:0}
+    return response
+  }
+  await assert.rejects(applyMissing({request,...opts(plan),resumeAssetId:resumeId,pollRounds:1,upload:async()=>{}}),/Completed asset identity\/size\/dimensions mismatch/)
+  assert.deepEqual(incomplete.calls.filter(c=>c.method!=='GET').map(c=>[c.method,c.path]),[['PATCH',reservedPath]])
+})
+
 test('wrong ID, digest, ambiguous linked ID, state, filename, size, or dimensions cause no upload and no writes',async()=>{
   for(const mutate of [
     f=>f.images.get(reservedPath).attributes.assetDeliveryState.state='COMPLETE',
