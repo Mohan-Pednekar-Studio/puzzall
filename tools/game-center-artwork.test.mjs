@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'
+import {mkdtempSync,writeFileSync,rmSync,readFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {preflight,applyMissing,loadArt,imageDimensions,uploadChunks,validateUploadOperations,apiClient} from './game-center-artwork.mjs'
+import {preflight,applyMissing,loadArt,imageDimensions,uploadChunks,validateUploadOperations,inspectUploadOperations,apiClient} from './game-center-artwork.mjs'
 const hash=b=>createHash('sha256').update(b).digest('hex')
 const app='6854122195',bundle='com.mohanpednekar.puzzall'
 const today='puzzall.activity.today'
@@ -168,4 +168,157 @@ test('manifest is validated before network, bad hash, path, mode, duplicates and
     writeFileSync(manifest(),JSON.stringify([row,row]));assert.throws(()=>loadArt(dir,cat))
     assert.throws(()=>imageDimensions(Buffer.from('not a jpeg'),'.jpg'))
   }finally{rmSync(dir,{recursive:true,force:true})}
+})
+
+const resumeId='preserved'
+const reservedPath=specs.achievements.imageBase+'/'+resumeId
+const reservedLink='/v2/gameCenterAchievementLocalizations/loc-fr/relationships/image'
+const resumeArt=art.artifacts[0]
+const approvedHost='store-030.blobstore.apple.com'
+function existingReservation({host=approvedHost}={}){
+  const f=fake({existing:achievement})
+  const image=f.images.get(reservedPath)
+  image.attributes={fileName:resumeArt.fileName,fileSize:resumeArt.bytes.length,assetDeliveryState:{state:'AWAITING_UPLOAD'},
+    uploadOperations:[{method:'PUT',url:'https://'+host+'/private-path?signature=private-query',offset:0,
+      length:resumeArt.bytes.length,requestHeaders:[{name:'X-Signed-Header',value:'private-header-value'}]}]}
+  return f
+}
+const resumePlan=f=>preflight({request:f.request,art,resumeAssetId:resumeId})
+const applyResume=(f,p,extra={})=>applyMissing({request:f.request,...opts(p),resumeAssetId:resumeId,pollRounds:1,...extra})
+const assertReadOnly=f=>assert.ok(f.calls.every(c=>c.method==='GET'))
+
+test('read-only diagnosis shows only sanitized DNS host, safe identity facts and validated operation layout; unknown hosts remain untrusted',async()=>{
+  const f=existingReservation({host:'unknown.storage.example.com'}),p=await resumePlan(f)
+  assertReadOnly(f)
+  const row=p.rows.find(r=>r.existingAssetId===resumeId)
+  assert.equal(row.asset.assetId,resumeId)
+  assert.equal(row.asset.state,'AWAITING_UPLOAD')
+  assert.equal(row.asset.expectedFileName,resumeArt.fileName)
+  assert.equal(row.asset.providerFileNameSha256,hash(resumeArt.fileName))
+  assert.equal(row.asset.fileSize,resumeArt.bytes.length)
+  assert.equal(row.asset.dimensions,null)
+  assert.deepEqual(row.asset.expectedDimensions,[1024,1024])
+  assert.deepEqual(row.asset.upload.hosts,['unknown.storage.example.com'])
+  assert.equal(row.asset.upload.validatedCount,1)
+  assert.equal(row.asset.upload.hostsAllowed,false)
+  assert.equal(p.resume.eligible,false)
+  assert.equal(p.resume.matchCount,1)
+  assert.doesNotMatch(JSON.stringify(p.rows),/private-path|private-query|private-header|signature=|https:\/\//)
+  await assert.rejects(applyResume(f,p,{upload:async()=>fail('not allowed')}),/allowed host/)
+  assertReadOnly(f)
+  // Signed material and userinfo never enter diagnostics or either digest.
+  const raw=f.images.get(reservedPath).attributes.uploadOperations[0]
+  raw.url='https://secret-user:secret-password@unknown.storage.example.com/another-path?secret=another-token'
+  raw.requestHeaders=[{name:'X-Private',value:'private-token'}]
+  const next=await resumePlan(f)
+  assert.doesNotMatch(JSON.stringify(next.rows),/secret-user|secret-password|another-token|private-token|X-Private|another-path/)
+  assert.equal(next.planSha256,p.planSha256)
+  for(const value of ['not a URL?secret=oops','https://127.0.0.1/a?secret=oops','http://[::1]/a?secret=oops']){
+    const d=inspectUploadOperations([{...raw,url:value}],resumeArt.bytes.length)
+    assert.deepEqual(d.hosts,[]);assert.equal(d.hostsAllowed,false)
+    assert.doesNotMatch(JSON.stringify(d),/secret|oops|127.0.0.1|::1/)
+  }
+  raw.url='https://unknown.storage.example.com/a?secret=x'
+  raw.requestHeaders=[{name:'Authorization',value:'never-read'}]
+  const malformed=await resumePlan(f)
+  const d=malformed.rows.find(r=>r.existingAssetId===resumeId).asset.upload
+  assert.equal(d.validatedCount,null);assert.equal(d.shapeValid,false);assert.equal(d.hostsAllowed,false)
+  assert.deepEqual(d.hosts,['unknown.storage.example.com'])
+  assert.doesNotMatch(JSON.stringify(malformed.rows),/never-read|Authorization|secret=x/)
+  assert.notEqual(malformed.planSha256,p.planSha256)
+})
+
+test('explicit matching resume uploads only selected linked reservation then one PATCH, no POST or other targets; complete verified',async()=>{
+  const f=existingReservation(),p=await resumePlan(f)
+  assert.deepEqual(p.resume,{assetId:resumeId,matchCount:1,eligible:true})
+  const ordinary=await preflight({request:f.request,art})
+  assert.equal(ordinary.resume,null);assert.notEqual(ordinary.planSha256,p.planSha256)
+  const transfers=[]
+  const result=await applyResume(f,p,{upload:async(ops,bytes)=>{
+    validateUploadOperations(ops,bytes.length);transfers.push(hash(bytes))
+    assert.equal(f.calls.filter(c=>c.path===reservedLink).length,3) // old preflight, ordinary preflight, fresh linked read
+  }})
+  assert.deepEqual(transfers,[resumeArt.sha256])
+  assert.deepEqual(f.calls.filter(c=>c.method!=='GET').map(c=>[c.method,c.path]),[['PATCH',reservedPath]])
+  assert.equal(result.results.length,1)
+  assert.equal(result.results[0].status,'uploaded-and-verified-complete')
+  assert.ok(!f.calls.some(c=>c.method==='POST'||c.method==='DELETE'))
+  assert.equal((await resumePlan(f)).resume.eligible,false)
+})
+
+test('wrong ID, digest, ambiguous linked ID, state, filename, size, or dimensions cause no upload and no writes',async()=>{
+  for(const mutate of [
+    f=>f.images.get(reservedPath).attributes.assetDeliveryState.state='COMPLETE',
+    f=>f.images.get(reservedPath).attributes.assetDeliveryState.state='UPLOAD_COMPLETE',
+    f=>f.images.get(reservedPath).attributes.fileName='private-file-name.png',
+    f=>f.images.get(reservedPath).attributes.fileSize++,
+    f=>f.images.get(reservedPath).attributes.imageAsset={width:1,height:1024},
+    f=>f.images.get(reservedPath).attributes.imageAsset={width:null,height:1024},
+    f=>f.links.set('/v2/gameCenterAchievementLocalizations/loc-en/relationships/image',{type:specs.achievements.imageType,id:resumeId}),
+    f=>f.images.get(reservedPath).attributes.uploadOperations[0].url='https://evil.example/secret?token=private',
+  ]){
+    const f=existingReservation();mutate(f);const p=await resumePlan(f)
+    assert.equal(p.resume.eligible,false,String(mutate))
+    await assert.rejects(applyResume(f,p,{upload:async()=>fail('not allowed')}),/resume requires/)
+    assertReadOnly(f);assert.doesNotMatch(JSON.stringify(p.rows),/private-file-name|token=private/)
+  }
+  const f=existingReservation(),p=await resumePlan(f)
+  const absent=await preflight({request:f.request,art,resumeAssetId:'not-existing'})
+  assert.equal(absent.resume.matchCount,0)
+  for(const extra of [{resumeAssetId:null},{resumeAssetId:'another'},{expectedPlanSha256:'0'.repeat(64)},{expectedManifestSha256:'0'.repeat(64)}]){
+    await assert.rejects(applyResume(f,p,{...extra,upload:async()=>fail('not allowed')}),/Protected/)
+  }
+  await assert.rejects(preflight({request:f.request,art,resumeAssetId:'bad?id=private'}),/Invalid explicit resume asset ID/)
+  assertReadOnly(f)
+})
+
+test('fresh resume rechecks state, draft, exact link, hostname and operation layout before PUT, and again before PATCH',async()=>{
+  for(const mutate of [
+    f=>f.images.get(reservedPath).attributes.assetDeliveryState.state='FAILED',
+    f=>f.images.get(reservedPath).attributes.fileName='changed',
+    f=>f.images.get(reservedPath).attributes.fileSize++,
+    f=>f.images.get(reservedPath).attributes.uploadOperations[0].url='https://store-031.blobstore.apple.com/asset',
+    f=>f.images.get(reservedPath).attributes.uploadOperations[0].url='https://outside.example/asset',
+    f=>{const op=f.images.get(reservedPath).attributes.uploadOperations[0]; const length=op.length;op.length=1;f.images.get(reservedPath).attributes.uploadOperations.push({...op,offset:1,length:length-1})},
+    f=>f.links.set(reservedLink,null),
+    f=>f.versionRecords.get('/v2/gameCenterAchievementVersions/version-achievements').attributes.state='LIVE',
+  ]){
+    const before=existingReservation(),pre=await resumePlan(before);mutate(before)
+    await assert.rejects(applyResume(before,pre,{upload:async()=>fail('not allowed')}),/changed|resume/)
+    assertReadOnly(before)
+    const after=existingReservation(),next=await resumePlan(after);let transfers=0
+    await assert.rejects(applyResume(after,next,{upload:async()=>{transfers++;mutate(after)}}),/changed|resume/)
+    assert.equal(transfers,1);assertReadOnly(after)
+  }
+})
+
+test('ordinary missing-only upload still preserves an awaiting existing reservation even when its host is unknown',async()=>{
+  const f=existingReservation({host:'unknown.storage.example.com'}),p=await preflight({request:f.request,art})
+  const result=await applyMissing({request:f.request,...opts(p),upload:async()=>{},pollRounds:1})
+  assert.ok(result.results.some(r=>r.assetId===resumeId&&r.status==='existing-pending-preserved'))
+  assert.ok(!f.calls.some(c=>c.method==='PATCH'&&c.path===reservedPath))
+  assert.equal(f.committed,2)
+})
+
+test('manual lane guards blank-default explicit resume, exact source and reviewed plan manifest without changing provider permissions',()=>{
+  const workflow=readFileSync(new URL('../.github/workflows/game-center-setup.yml',import.meta.url),'utf8')
+  assert.match(workflow,/resume_asset_id:\s*\n[^\n]+\n\s+type: string\n\s+default: ''/)
+  assert.match(workflow,/\[\[ "\$EXPECTED_SOURCE" =~ \^\[0-9a-f\]\{40\}\$ && "\$EXPECTED_SOURCE" == "\$GITHUB_SHA" \]\]/)
+  assert.match(workflow,/--resume-asset-id "\$RESUME_ASSET_ID"/)
+  assert.match(workflow,/--apply --expect-manifest "\$EXPECTED_MANIFEST" --expect-plan "\$EXPECTED_PLAN"/)
+  assert.match(workflow,/permissions:\n  contents: read/)
+  assert.match(workflow,/test -z "\$RESUME_ASSET_ID" \|\|/)
+  assert.match(workflow,/cancel-in-progress: false/)
+})
+
+test('tampering local cached target evidence after preflight cannot pass matching digest inputs',async()=>{
+  for(const mutate of [
+    p=>{p.targets.find(t=>t.image?.id===resumeId).image.attributes.fileSize++},
+    p=>{p.targets.find(t=>t.image?.id===resumeId).image.attributes.uploadOperations[0].url='https://store-031.blobstore.apple.com/a'},
+    p=>{p.resume.eligible=false},
+  ]){
+    const f=existingReservation(),p=await resumePlan(f);mutate(p)
+    await assert.rejects(applyResume(f,p,{upload:async()=>fail('not allowed')}),/Protected preflight target evidence changed/)
+    assertReadOnly(f)
+  }
 })

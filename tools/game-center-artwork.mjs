@@ -104,7 +104,8 @@ export function apiClient(credentials,fetcher=fetch){
 }
 
 /** Apple's pre-signed blobstore URL contains its own authorization. Never send an ASC JWT there. */
-export function validateUploadOperations(operations,size){
+const trustedUploadHost=url=>url.protocol==='https:'&&/^[a-z0-9-]+\.blobstore\.apple\.com$/i.test(url.hostname)&&!url.username&&!url.password&&!url.port&&!url.hash
+function validateOperationShape(operations,size,requireTrustedHost){
   if(!Array.isArray(operations)||!operations.length||operations.length>100)fail('Missing or excessive upload operations')
   const sorted=[...operations].sort((a,b)=>a.offset-b.offset)
   let offset=0
@@ -112,7 +113,7 @@ export function validateUploadOperations(operations,size){
     if(op.method!=='PUT'||!Number.isSafeInteger(op.offset)||!Number.isSafeInteger(op.length)||op.offset!==offset||op.length<=0||offset+op.length>size)fail('Upload ranges must partition exact file bytes')
     let url
     try{url=new URL(op.url)}catch{fail('Invalid upload address')}
-    if(url.protocol!=='https:'||!/^[a-z0-9-]+\.blobstore\.apple\.com$/i.test(url.hostname)||url.username||url.password||url.port||url.hash)fail('Untrusted Apple asset upload host')
+    if(requireTrustedHost&&!trustedUploadHost(url))fail('Untrusted Apple asset upload host')
     if(!Array.isArray(op.requestHeaders))fail('Missing advertised upload headers')
     const names=new Set()
     for(const {name,value} of op.requestHeaders){
@@ -125,6 +126,31 @@ export function validateUploadOperations(operations,size){
   }
   if(offset!==size)fail('Upload operations do not cover complete file')
   return sorted
+}
+export function validateUploadOperations(operations,size){return validateOperationShape(operations,size,true)}
+// Read-only operator diagnostics: parse DNS hostname only, never the raw URL,
+// path, query, userinfo, headers, or provider-provided error string. This is
+// not an allowlist expansion; all PUTs still use validateUploadOperations.
+function dnsHostname(value){
+  try{
+    if(typeof value!=='string'||value.length>16384)return null
+    const host=new URL(value).hostname.toLowerCase()
+    if(host.length>253||!host.includes('.')||/^[0-9.]+$/.test(host)||
+      !host.split('.').every(label=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)))return null
+    return host
+  }catch{return null}
+}
+export function inspectUploadOperations(operations,size){
+  if(!Array.isArray(operations)||!operations.length||operations.length>100)return {validatedCount:null,hosts:[],shapeValid:false,hostsAllowed:false,layoutSha256:null}
+  const hosts=[...new Set(operations.map(op=>dnsHostname(op?.url)).filter(Boolean))].sort()
+  let sorted
+  try{sorted=validateOperationShape(operations,size,false)}catch{return {validatedCount:null,hosts,shapeValid:false,hostsAllowed:false,layoutSha256:null}}
+  // Only public structural fields in this digest; signed URL path/query,
+  // userinfo and even header names/values are deliberately excluded.
+  const layout=sorted.map(op=>({offset:op.offset,length:op.length,host:dnsHostname(op.url)}))
+  let allowed=true
+  try{validateUploadOperations(operations,size)}catch{allowed=false}
+  return {validatedCount:sorted.length,hosts,shapeValid:true,hostsAllowed:allowed,layoutSha256:jsonHash(layout)}
 }
 export async function uploadChunks(operations,bytes,fetcher=fetch){
   for(const op of validateUploadOperations(operations,bytes.length)){
@@ -186,13 +212,41 @@ function existingStatus(image,target){
 function receipt(target,image){
   if(image?.id===undefined)return {id:target.art.id,status:'missing'}
   const a=image.attributes??{}, status=existingStatus(image,target)
-  return {id:target.art.id,locale:target.locale,assetId:image.id,status,state:a.assetDeliveryState?.state??'UNKNOWN',
+  return {id:target.art.id,locale:target.locale,assetId:image.id,status,state:knownState(a.assetDeliveryState?.state),
     fileNameMatches:a.fileName===target.art.fileName,fileSizeMatches:a.fileSize===target.art.bytes.length,
     dimensionsMatch:a.imageAsset?.width===target.art.dimensions[0]&&a.imageAsset?.height===target.art.dimensions[1],
     sourceSha256:target.art.sha256}
 }
+const knownState=state=>['AWAITING_UPLOAD','UPLOAD_COMPLETE','PROCESSING','COMPLETE','FAILED'].includes(state)?state:'UNKNOWN'
+const boundedNumber=value=>Number.isSafeInteger(value)&&value>=0?value:null
+function describeAsset(target,image){
+  if(!image)return null
+  const a=image.attributes??{},size=boundedNumber(a.fileSize)
+  const dimensionsPresent=a.imageAsset!==undefined&&a.imageAsset!==null
+  const dimensions=dimensionsPresent?[boundedNumber(a.imageAsset?.width),boundedNumber(a.imageAsset?.height)]:null
+  return {assetId:safeID(image.id),state:knownState(a.assetDeliveryState?.state),
+    expectedFileName:target.art.fileName,fileNameMatches:a.fileName===target.art.fileName,
+    // Provider filenames may be untrusted text. Bind their digest, never print
+    // the received string; the expected SHA-bearing filename is safe.
+    providerFileNameSha256:typeof a.fileName==='string'&&a.fileName.length<=1024?hash(a.fileName):null,
+    fileSize:size,expectedFileSize:target.art.bytes.length,
+    dimensions,expectedDimensions:target.art.dimensions,
+    upload:inspectUploadOperations(a.uploadOperations,size)}
+}
+function resumeEligible(asset){
+  return asset?.state==='AWAITING_UPLOAD'&&asset.fileNameMatches&&asset.fileSize===asset.expectedFileSize&&
+    (asset.dimensions===null||JSON.stringify(asset.dimensions)===JSON.stringify(asset.expectedDimensions))&&
+    asset.upload.shapeValid&&asset.upload.hostsAllowed
+}
+function rowOf(t){
+  return {id:t.art.id,locale:t.locale,componentId:t.componentId,versionId:t.versionId,parentId:t.parent.id,
+    sourceSha256:t.art.sha256,existingAssetId:t.image?.id??null,status:t.status,asset:describeAsset(t,t.image)}
+}
+const protectedPlanSha=(manifestSha256,excluded,rows,resume)=>jsonHash({appId:EXPECTED_ID,manifestSha256,excluded,rows,resume})
+const validResumeId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(id)
 /** Read everything before any write. Never create versions or localizations; protect active app/version and images. */
-export async function preflight({request,art,includeToday=false}){
+export async function preflight({request,art,includeToday=false,resumeAssetId=null}){
+  if(resumeAssetId!==null&&!validResumeId(resumeAssetId))fail('Invalid explicit resume asset ID')
   if(requireFreshAppId()!==EXPECTED_ID||BUNDLE!==EXPECTED_BUNDLE)fail('Refusing non-canonical Puzzall identity')
   const apps=await all(request,'/v1/apps?filter[bundleId]='+encodeURIComponent(EXPECTED_BUNDLE),'apps')
   const app=unique(apps,a=>a.id===EXPECTED_ID&&a.attributes?.bundleId===EXPECTED_BUNDLE,'canonical Puzzall app')
@@ -228,14 +282,47 @@ export async function preflight({request,art,includeToday=false}){
     }
   }
   targets.sort((a,b)=>a.art.id.localeCompare(b.art.id)||a.locale.localeCompare(b.locale))
-  const rows=targets.map(t=>({id:t.art.id,locale:t.locale,componentId:t.componentId,versionId:t.versionId,parentId:t.parent.id,sourceSha256:t.art.sha256,existingAssetId:t.image?.id??null,status:t.status}))
-  return {manifestSha256:art.manifestSha256,planSha256:jsonHash({appId:app.id,manifestSha256:art.manifestSha256,excluded,rows}),targets,excluded}
+  const rows=targets.map(rowOf)
+  const matches=resumeAssetId===null?[]:rows.filter(r=>r.existingAssetId===resumeAssetId)
+  const resume=resumeAssetId===null?null:{assetId:resumeAssetId,matchCount:matches.length,
+    eligible:matches.length===1&&resumeEligible(matches[0].asset)}
+  return {manifestSha256:art.manifestSha256,planSha256:protectedPlanSha(art.manifestSha256,excluded,rows,resume),targets,excluded,rows,resume}
 }
-export async function applyMissing({request,plan,expectedManifestSha256,expectedPlanSha256,upload=uploadChunks,wait=sleep,pollRounds=8,pollMs=15000}){
+export async function applyMissing({request,plan,expectedManifestSha256,expectedPlanSha256,resumeAssetId=null,upload=uploadChunks,wait=sleep,pollRounds=8,pollMs=15000}){
   if(!/^[0-9a-f]{64}$/.test(expectedManifestSha256??'')||expectedManifestSha256!==plan.manifestSha256||
      !/^[0-9a-f]{64}$/.test(expectedPlanSha256??'')||expectedPlanSha256!==plan.planSha256)fail('Protected preflight digests do not match; no writes')
+  if(protectedPlanSha(plan.manifestSha256,plan.excluded,plan.targets.map(rowOf),plan.resume)!==plan.planSha256)fail('Protected preflight target evidence changed; no writes')
+  if(resumeAssetId!==(plan.resume?.assetId??null))fail('Protected resume asset ID does not match preflight; no writes')
   const pending=[],results=[]
-  for(const t of plan.targets){
+  if(resumeAssetId!==null){
+    if(!validResumeId(resumeAssetId)||plan.resume?.matchCount!==1||plan.resume?.eligible!==true)fail('Protected resume requires exactly one linked matching awaiting upload on an allowed host; no writes')
+    const t=unique(plan.targets,v=>v.image?.id===resumeAssetId,'resume target')
+    const expected=describeAsset(t,t.image)
+    if(!resumeEligible(expected)||hash(t.art.bytes)!==t.art.sha256)fail('Protected resume image or local artwork mismatch; no writes')
+    async function fresh(){
+      const version=one((await request('GET',t.versionBase)).data,t.spec.versionType)
+      if(version.id!==t.versionId||version.attributes?.state!==DRAFT)fail('Draft version changed since preflight; stop and reconcile')
+      linkedVersion(version,{id:t.componentId,type:t.spec.componentType},t.art.kind)
+      if(t.art.kind==='achievements'){
+        const loc=unique(await all(request,t.versionBase+'/localizations?limit=200','gameCenterAchievementLocalizations'),l=>l.id===t.parent.id&&l.attributes?.locale===t.locale,'resume localization')
+        if(loc.relationships?.version?.data&&loc.relationships.version.data.id!==t.versionId)fail('Wrong achievement localization version')
+      }
+      const image=await currentImage(request,t)
+      const current=describeAsset(t,image)
+      if(!image||image.id!==resumeAssetId||!resumeEligible(current)||jsonHash(current)!==jsonHash(expected))fail('Image reservation changed since preflight; stop and reconcile')
+      return image
+    }
+    const reservation=await fresh()
+    // Independent validation here, even when the upload function is injected.
+    validateUploadOperations(reservation.attributes.uploadOperations,t.art.bytes.length)
+    await upload(reservation.attributes.uploadOperations,t.art.bytes)
+    await fresh() // Draft and link must still be exactly the authorized reservation.
+    if(hash(t.art.bytes)!==t.art.sha256)fail('Artwork changed after preflight; stop')
+    const committed=one((await request('PATCH',t.spec.imageBase+'/'+resumeAssetId,
+      {data:{type:t.spec.imageType,id:resumeAssetId,attributes:{uploaded:true}}})).data,t.spec.imageType)
+    if(committed.id!==resumeAssetId)fail('Commit response differs from reserved image')
+    pending.push({target:t,id:resumeAssetId})
+  } else for(const t of plan.targets){
     if(t.image){results.push(receipt(t,t.image));continue}
     // Detect portal edits and version state changes immediately before reservation.
     const version=one((await request('GET',t.versionBase)).data,t.spec.versionType)
@@ -281,10 +368,11 @@ function argsOf(args){
     const x=args[i]
     if(x==='--apply')out.apply=true
     else if(x==='--include-today')out.includeToday=true
-    else if(['--directory','--expect-manifest','--expect-plan'].includes(x)){const next=args[++i];if(!next||next.startsWith('--'))fail('Missing option value');out[x.slice(2)]=next}
+    else if(['--directory','--expect-manifest','--expect-plan','--resume-asset-id'].includes(x)){const next=args[++i];if(!next||next.startsWith('--'))fail('Missing option value');out[x.slice(2)]=next}
     else fail('Unknown command-line option')
   }
   if(!out.directory)fail('Specify --directory')
+  if(out['resume-asset-id']!==undefined&&!validResumeId(out['resume-asset-id']))fail('Invalid explicit resume asset ID')
   if(out.apply&&(!out['expect-manifest']||!out['expect-plan']))fail('Live apply requires reviewed preflight manifest and plan digests')
   return out
 }
@@ -296,11 +384,12 @@ if(import.meta.url===pathToFileURL(process.argv[1]??'').href){
     if(!keyId||!issuerId||!key)fail('Existing authorized ASC credentials required')
     if(process.env.BUNDLE_ID&&process.env.BUNDLE_ID!==EXPECTED_BUNDLE)fail('Refusing different app identity')
     const request=apiClient({keyId,issuerId,key:key.includes('BEGIN')?key:Buffer.from(key,'base64').toString()})
-    const plan=await preflight({request,art,includeToday:opts.includeToday})
+    const resumeAssetId=opts['resume-asset-id']??null
+    const plan=await preflight({request,art,includeToday:opts.includeToday,resumeAssetId})
     console.log(JSON.stringify({appId:EXPECTED_ID,manifestSha256:plan.manifestSha256,planSha256:plan.planSha256,excluded:plan.excluded,
-      items:plan.targets.map(t=>({id:t.art.id,locale:t.locale,status:t.status,sourceSha256:t.art.sha256})),apply:opts.apply},null,2))
+      items:plan.rows,resume:plan.resume,apply:opts.apply},null,2))
     if(opts.apply){
-      const outcome=await applyMissing({request,plan,expectedManifestSha256:opts['expect-manifest'],expectedPlanSha256:opts['expect-plan']})
+      const outcome=await applyMissing({request,plan,expectedManifestSha256:opts['expect-manifest'],expectedPlanSha256:opts['expect-plan'],resumeAssetId})
       console.log(JSON.stringify(outcome,null,2))
       if(outcome.processing)process.exitCode=1
     }
