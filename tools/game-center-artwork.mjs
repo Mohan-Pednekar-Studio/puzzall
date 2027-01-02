@@ -104,7 +104,12 @@ export function apiClient(credentials,fetcher=fetch){
 }
 
 /** Apple's pre-signed blobstore URL contains its own authorization. Never send an ASC JWT there. */
-const trustedUploadHost=url=>url.protocol==='https:'&&/^[a-z0-9-]+\.blobstore\.apple\.com$/i.test(url.hostname)&&!url.username&&!url.password&&!url.port&&!url.hash
+// Apple Transporter User Guide lists this exact HTTPS Object Store hostname.
+// Do not authorize sibling object-storage hosts by a wildcard or suffix match.
+const APPLE_OBJECT_STORE_HOST='northamerica-1.object-storage.apple.com'
+const trustedUploadHost=url=>url.protocol==='https:'&&
+  (/^[a-z0-9-]+\.blobstore\.apple\.com$/i.test(url.hostname)||url.hostname.toLowerCase()===APPLE_OBJECT_STORE_HOST)&&
+  !url.username&&!url.password&&!url.port&&!url.hash
 function validateOperationShape(operations,size,requireTrustedHost){
   if(!Array.isArray(operations)||!operations.length||operations.length>100)fail('Missing or excessive upload operations')
   const sorted=[...operations].sort((a,b)=>a.offset-b.offset)
@@ -234,8 +239,12 @@ function describeAsset(target,image){
     upload:inspectUploadOperations(a.uploadOperations,size)}
 }
 function resumeEligible(asset){
+  // The authenticated API returned [0,0] for an unprocessed AWAITING_UPLOAD
+  // reservation. Treat only that exact sentinel as no processed dimensions;
+  // a COMPLETE receipt still requires the real expected width and height.
   return asset?.state==='AWAITING_UPLOAD'&&asset.fileNameMatches&&asset.fileSize===asset.expectedFileSize&&
-    (asset.dimensions===null||JSON.stringify(asset.dimensions)===JSON.stringify(asset.expectedDimensions))&&
+    (asset.dimensions===null||JSON.stringify(asset.dimensions)===JSON.stringify(asset.expectedDimensions)||
+      (Array.isArray(asset.dimensions)&&asset.dimensions.length===2&&asset.dimensions[0]===0&&asset.dimensions[1]===0))&&
     asset.upload.shapeValid&&asset.upload.hostsAllowed
 }
 function rowOf(t){
