@@ -35,13 +35,14 @@ struct WorldsView: View {
         let hasCollections = catalog.regions.contains { !matchingPacks(in: $0, search: search).isEmpty }
         return TabScreen(reservesNativeResumeAccessory: true) {
             TabHeader(title: "Atlas") {
-                RootHeaderButton.profile(openProfile)
                 if !shoulderHUD {
                     Label("\(complete)", systemImage: "rosette")
                         .font(.subheadline.monospacedDigit().weight(.semibold))
                         .foregroundStyle(.white.opacity(0.75))
                         .accessibilityLabel("\(complete) collections complete")
+                        .accessibilityIdentifier("atlas-progress-count")
                 }
+                RootHeaderButton.profile(openProfile)
             }
 
             PuzzleSearchField(query: $query)

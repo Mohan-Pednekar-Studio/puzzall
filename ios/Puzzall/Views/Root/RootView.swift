@@ -1573,7 +1573,8 @@ struct TabHeader<Trailing: View>: View {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { trailing }
                         .fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: 6) { trailing }
+                    // Keep the account/action edge stable when large text stacks the controls.
+                    VStack(alignment: .trailing, spacing: 6) { trailing }
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
