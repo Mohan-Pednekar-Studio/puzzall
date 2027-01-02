@@ -92,7 +92,7 @@ The owner's rule: "anything that is allowed in competition should be at the bott
 - **Every new control picks its side by this rule** in the same PR that adds it. Keep tool identifiers (`game-tool-…`) stable when a control moves, so UI tests and VoiceOver still find it.
 
 ### Watch friend hints
-The alert on the wrist is Game Center's own notification, mirrored by the system; the app posts none. The Watch app lists friends waiting for a hint by asking the iPhone with a live `sendMessage` (`WatchHint.swift` in PuzzleCore, `WatchFriendHints` on both sides). Only the iPhone talks to Game Center: it sends the request, a picture of the board and the hint choices, and sends the picked hint through `TurnMatches.finish`. Nothing is stored on the Watch. The message may launch the app with no screen, so `WCSession` is activated at app launch.
+The alert on the wrist is Game Center's own notification, mirrored by the system; the app posts none. The Watch app lists friends waiting for a hint by asking the iPhone with a live `sendMessage` (`WatchHint.swift` in PuzzleCore, `WatchFriendHints` on both sides). Only the iPhone talks to Game Center: it sends the request, a picture of the board and the hint choices, and sends the picked hint through `TurnMatches.finish`. Friends' open race challenges are listed the same way (name and puzzle only, no board, time or result) and are played on the iPhone; the alert for one is Game Center's too. Nothing is stored on the Watch. The message may launch the app with no screen, so `WCSession` is activated at app launch.
 
 ### Watch complications
 
