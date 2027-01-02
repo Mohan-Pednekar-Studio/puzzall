@@ -93,7 +93,7 @@ final class TurnMatches {
         request.minPlayers = 2
         request.maxPlayers = 2
         request.recipients = [friend]
-        request.inviteMessage = match.mode == .help ? "Can you give me a hint?" : "Sent you a puzzle challenge."
+        request.inviteMessage = match.sentNotice
         var created: GKTurnBasedMatch?
         do {
             let data = try match.encoded()
@@ -111,7 +111,9 @@ final class TurnMatches {
             return true
         } catch {
             // Cleanup is permitted only for the match created under the still-current owner.
-            if let created, owns(created, scope: scope) { await quit(created, data: Data(), scope: scope) }
+            if let created, owns(created, scope: scope) {
+                await quit(created, data: Data(), message: match.closeNotice(deliberate: false), scope: scope)
+            }
             return false
         }
     }
@@ -140,7 +142,7 @@ final class TurnMatches {
             }
         }
         // Replaces the question, so the asker isn't shown their own words back.
-        game.message = match.mode == .help ? "Sent you a hint." : "Finished your puzzle challenge."
+        game.message = match.answeredNotice
         do {
             try await game.endMatchInTurn(withMatch: try match.encoded())
             if GameCenter.isCurrent(scope) { await refresh() }
@@ -153,7 +155,8 @@ final class TurnMatches {
     /// Takes a game off the original account's list.
     func discard(_ item: Item) async {
         guard owns(item.game, scope: item.scope) else { return }
-        await quit(item.game, data: (try? item.match.encoded()) ?? Data(), scope: item.scope)
+        await quit(item.game, data: (try? item.match.encoded()) ?? Data(),
+                   message: item.match.closeNotice(deliberate: true), scope: item.scope)
         if GameCenter.isCurrent(item.scope) { await refresh() }
     }
 
@@ -161,7 +164,7 @@ final class TurnMatches {
         GameCenter.isCurrent(scope) && game.participants.contains { $0.player?.gamePlayerID == scope.identity }
     }
 
-    private func quit(_ game: GKTurnBasedMatch, data: Data, scope: SocialAccountScope) async {
+    private func quit(_ game: GKTurnBasedMatch, data: Data, message: String?, scope: SocialAccountScope) async {
         guard owns(game, scope: scope) else { return }
         let invited = game.participants.contains {
             $0.player?.gamePlayerID == scope.identity && $0.status == .invited
@@ -174,7 +177,7 @@ final class TurnMatches {
                 for participant in game.participants where participant.matchOutcome == GKTurnBasedMatch.Outcome.none {
                     participant.matchOutcome = participant.player?.gamePlayerID == scope.identity ? .quit : .tied
                 }
-                game.message = "Closed a puzzle."
+                game.message = message
                 try? await game.endMatchInTurn(withMatch: data)
             } else {
                 try? await game.participantQuitOutOfTurn(with: .quit)
