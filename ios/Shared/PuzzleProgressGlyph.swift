@@ -73,6 +73,9 @@ struct PuzzleProgressGlyph: View {
     var mark: PuzzleProgressMark? = nil
     var next = false
     let size: CGFloat
+    /// Tinted and vibrant widgets discard colour and keep only opacity, so the
+    /// badge mark must be cut out of its disc rather than painted over it.
+    var tinted = false
 
     private var badge: String? {
         switch mark {
@@ -99,7 +102,12 @@ struct PuzzleProgressGlyph: View {
                 RoundedRectangle(cornerRadius: size * 0.22)
                     .strokeBorder(.primary, lineWidth: max(1, size * 0.065))
             }
-            if let badge {
+            if let badge, tinted {
+                Image(systemName: badge + ".circle.fill")
+                    .resizable()
+                    .frame(width: size * 0.44, height: size * 0.44)
+                    .offset(x: size * 0.06, y: size * 0.06)
+            } else if let badge {
                 Image(systemName: badge)
                     .font(.system(size: max(7, size * 0.25), weight: .bold))
                     .foregroundStyle(mark == .solved ? .black : .white)
