@@ -97,29 +97,35 @@ Singular still have separate admission and proof requirements.
 
 ### Apple Watch full-board local practice
 
-The full-board Watch source exposes **23 released families / 72 qualified
-ordinary family-band pairs** from the same calibrated catalogue above
-(excluding internal-only Sliding Tiles and Mine Logic, and League-only
-Singular). The Watch uses the same accepted-seed generation, Session reducer,
+The full-board Watch source exposes the same **23 released families / 72 qualified
+ordinary family-band pairs**. Internal Watch admits Mine Logic (24 families / 74 pairs); Sliding Tiles
+remains held off Watch following the existing legal clearance requirement.
+Public builds and the legacy miniature mode do not admit these previews. League-only Singular remains
+separate. The Watch uses the same accepted-seed generation, Session reducer,
 rules, completion and replay, with scrollable native controls and a separate
 local practice save. The existing miniature mode remains available in its own
 unchanged save namespace. Verified by host tests with actual accepted boards,
 edits, undo and persisted replay for each family; native Watch compilation and
 physical viewport, Crown and gesture verification remain required.
 
-### Isolated internal previews
+### One internal and released qualified catalogue across platforms
 
-The existing internal solo-only Mine Logic and Sliding Tiles each have two
-qualified ordinary bands (Lunar and Solar). Android debug, iPhone/iPad,
-Apple TV, Mac, Vision and the internal web profile therefore use the same
-25-family / 76-band internal catalogue from the linked neutral engine.
-Apple Watch internal full-board practice admits Mine Logic but preserves
-the existing Sliding Tiles Watch distribution hold in
-[puzzle clearance](puzzle-clearance.md#sliding-tiles-internal-isolated-preview-2026-12-25):
-24 families / 74 ordinary bands until separately cleared. The shared
-Sliding Tiles native renderer is ready; the Watch picker, generation and
-restore gate do not admit it. Released practice remains 23 / 72 on all
-platforms. No preview enters ranked, daily, public or reward-bearing flows.
+The internal cohort admits both Mine Logic and Sliding Tiles at Lunar and
+Solar on Android debug, native full-board iPhone/iPad, TV, Watch, Mac and
+Vision, and the internal web profile. The released cohort continues to omit
+these two previews. Both cohorts consume the same neutral engine
+qualification and input/replay contract; there is no platform-local
+difficulty table or separate proof solver.
 
-These are source/host qualification counts, not signed native distribution or
-physical device interaction evidence.
+| Cohort | Native iPhone/iPad | Android | Apple TV | Apple Watch | Mac | Vision | Web |
+|---|---|---|---|---|---|---|---|
+| Released qualified practice | 23/72 | 23/72 | 23/72 | 23/72 | 23/72 | 23/72 | 23/72 |
+| Internal qualified practice | 25/76 | 25/76 | 25/76 | 24/74¹ | 25/76 | 25/76 | 25/76 |
+
+¹ Sliding Tiles remains excluded from Watch by the existing clearance hold.
+
+Numbers mean family/qualified ordinary band source coverage. Historical
+unqualified extra solo boards, League-only Singular, device-specific
+miniature play and public production activation are separate. Host/JNI
+proof, package or signed native build, and physical device gameplay are
+distinct evidence and must not be conflated.

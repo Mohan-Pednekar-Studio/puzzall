@@ -126,27 +126,9 @@ final class LogicalDifficultyCalibrationTests: XCTestCase {
         }
     }
 
-    func testPegResourceProofCannotRuleOutWinningGeneratedMoves() {
-        for tier in [Difficulty.beginner, .medium, .expert] {
-            let p = PuzzleGenerator.generate(kind: .pegSolitaire, difficulty: tier, seed: 6381)
-            let weights = MoveDifficultyProof.pegPotentials(p)
-            XCTAssertFalse(weights.isEmpty)
-            let target = p.solution.firstIndex(of: 1)!
-            var state = p.startEntries
-            let plan = PegSolitaire.solve(p, entries: state)!
-            for move in plan {
-                let next = MoveRules.result(of: move, in: p, entries: state)!
-                for weight in weights {
-                    let before = state.indices.reduce(0) { $0 + (state[$1] == 1 ? weight[$1] : 0) }
-                    let after = next.indices.reduce(0) { $0 + (next[$1] == 1 ? weight[$1] : 0) }
-                    XCTAssertGreaterThanOrEqual(before, after)
-                    XCTAssertGreaterThanOrEqual(after, weight[target])
-                }
-                state = next
-            }
-            XCTAssertEqual(state, p.solution.map(Optional.some))
-        }
-    }
+    // The peg-resource potential invariant is tested by the identical
+    // method in PuzzleCore's neutral engine suite. Product evidence parity
+    // is covered by NeutralCalibrationParityTests.
 
     func testHanoiHasTwoPossibleRulePreservingReasoningBands() {
         // Procedural test-only starts from the target, with two exposed discs
