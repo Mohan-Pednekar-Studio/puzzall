@@ -43,13 +43,14 @@ struct AtlasView: View {
         let hasCollections = catalog.regions.contains { !matchingPacks(in: $0, search: search).isEmpty }
         TabScreen(reservesNativeResumeAccessory: true) {
             TabHeader(title: "Atlas") {
-                RootHeaderButton.profile(openProfile)
                 if !shoulderHUD {
                     Label("\(count)/\(total)", systemImage: "scope")
                         .font(.subheadline.monospacedDigit().weight(.semibold))
                         .foregroundStyle(.white.opacity(0.75))
                         .accessibilityLabel("\(count) of \(total) puzzles discovered")
+                        .accessibilityIdentifier("atlas-progress-count")
                 }
+                RootHeaderButton.profile(openProfile)
             }
 
             PuzzleSearchField(query: $query)

@@ -133,3 +133,13 @@ test('Today difficulty reuses one native accessory slot and one ladder-owned sel
   assert.doesNotMatch(model, /ProgressStore|tokenBank|Haptics\.shared|\.perform\(/);
   assert.match(read('ios/Puzzall/Views/Archive/ArchiveView.swift'), /DailyLadder\(day: day\)/);
 });
+
+test('Atlas keeps the shared account header action trailing even without the shoulder HUD', () => {
+  for (const variant of ['WorldsView.swift', 'AtlasView.swift']) {
+    const source = read('ios/Puzzall/Views/Worlds/'+variant);
+    const header = source.slice(source.indexOf('TabHeader(title: "Atlas")'), source.indexOf('PuzzleSearchField(query: $query)'));
+    assert.match(header, /if !shoulderHUD \{[\s\S]*?\.accessibilityIdentifier\("atlas-progress-count"\)\s*\}\s*RootHeaderButton\.profile\(openProfile\)/, variant);
+    assert.equal((header.match(/RootHeaderButton\.profile\(openProfile\)/g) || []).length, 1, variant);
+  }
+  assert.match(root, /VStack\(alignment: \.trailing, spacing: 6\) \{ trailing \}/);
+});

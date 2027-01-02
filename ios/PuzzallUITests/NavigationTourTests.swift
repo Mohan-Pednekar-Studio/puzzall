@@ -1318,9 +1318,34 @@ final class NavigationTourTests: XCTestCase {
                 if size.hasSuffix("XXXL") { attachScreenshot(app, "31-large-text-\(name.lowercased())") }
             }
             app.openTab("Atlas")
+            let profile = app.buttons["root-profile"]
+            app.waitForPlayable(profile)
+            // Accessibility sizes turn off the shoulder HUD. The real fallback count must
+            // not displace the account/settings entrance from the trailing header edge.
+            if size.hasSuffix("XXXL") {
+                let count = app.descendants(matching: .any)["atlas-progress-count"]
+                XCTAssertTrue(count.waitForExistence(timeout: 5), "Atlas fallback progress is visible")
+                XCTAssertFalse(count.frame.isEmpty)
+                XCTAssertTrue(window.contains(count.frame))
+                XCTAssertFalse(profile.frame.intersects(count.frame), "Progress never obscures Profile")
+                if (positions.first ?? 0) > (positions.last ?? 0) {
+                    XCTAssertLessThanOrEqual(profile.frame.minX, count.frame.minX + 1, "Trailing Profile mirrors for RTL")
+                } else {
+                    XCTAssertGreaterThanOrEqual(profile.frame.maxX + 1, count.frame.maxX, "Profile stays at the trailing edge")
+                }
+            }
             app.openTab("Profile")
             let close = app.buttons["profile-close"]
             app.waitForPlayable(close)
+            if size.hasSuffix("XXXL") {
+                let settings = app.buttons["profile-settings"]
+                app.assertReachable(settings, "Profile settings")
+                app.waitForPlayable(settings)
+                settings.tap()
+                XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+                app.goBack()
+                app.waitForPlayable(close)
+            }
             XCTAssertFalse(today.exists && today.isHittable)
             for _ in 0..<3 { app.swipeUp() }
             app.waitForPlayable(close)
