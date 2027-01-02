@@ -64,8 +64,8 @@ The current qualification and methodology are documented in [logical difficulty 
 | Sudoku | ✓ | ✓ | ✓ | — | — |
 | Sum Cages | ✓ | ✓ | ✓ | ✓ | — |
 
-Each platform has **15 source-supported families / 55 qualified ordinary
-family-band pairs**. Android obtains the bands from the pinned engine's neutral
+The numeric and mark-grid subset has **15 source-supported families / 55
+qualified ordinary family-band pairs** on both platforms. Android obtains the bands from the pinned engine's neutral
 capabilities and generated product manifest. Apple TV uses the same qualified
 generator and reuses NumberGridBoard for the six additional numeric families
 with native focusable buttons. Rules, generation, checks and completion come
@@ -73,6 +73,21 @@ from PuzzleCore, not secondary solvers. Actual Android APK/device and Apple TV
 native SDK/remote interaction verification remain separate checks. Other
 released families still need suitable renderer controls; prior legacy local
 boards can resume without changing their seeds.
+
+Apple TV additionally reuses the same native move board used on Watch for
+Peg Solitaire (Lunar, Solar, Stellar), Sowing, Storehouse Sowing, Tower of
+Hanoi and Water Jugs (Lunar, Solar each). The TV focusable buttons drive
+actual shared GameSession legal moves and reducer, with shared accepted-board
+and input-history restore validation. Actual host evidence for all 11
+additional family-band pairs verifies generation, edit, replay and undo.
+Android likewise provides five move families through one move-practice
+screen, using the linked capability descriptor and the exact engine legal-move
+and replay contract. All 11 additional bands passed actual JNI history,
+undo/restart, input-only durable record and stale/corrupt-save fences.
+Both Android and Apple TV source coverage is now **20 families / 66 released
+ordinary qualified bands**. Native SDK/package and physical device or remote
+interaction remain separate verification. The three remaining released spatial
+families are Map Colouring, Shape Fit and Maze.
 
 ### Apple Watch full-board local practice
 

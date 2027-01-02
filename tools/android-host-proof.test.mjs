@@ -45,7 +45,7 @@ test('scratch contains Swift state, verified staged JNI headers and all nested J
  assert.match(harness,/compile=\(javac "-J\$\{java_opts\[0\]\}" "-J\$\{java_opts\[1\]\}" "-J\$\{java_opts\[2\]\}"\)/);
  assert.match(harness,/compile=\(java "\$\{java_opts\[@\]\}" -m jdk\.compiler/);
  const launches=harness.split("\n").filter(line=>line.startsWith("java "));
- const expected=['Magic','Sudoku','Knight','Latin','Binary','Futoshiki','Skyscrapers','Dots','JigsawSudoku','SumCages','CageMath','ExpandedNumeric'];
+ const expected=['Magic','Sudoku','Knight','Latin','Binary','Futoshiki','Skyscrapers','Dots','JigsawSudoku','SumCages','CageMath','ExpandedNumeric','Move'];
  assert.equal(launches.length,expected.length);
  for (const family of expected) {
    assert.equal(launches.filter(line=>line.endsWith('com.mohanpednekar.puzzall.'+family+'PracticeHostSmoke')).length,1);

@@ -18,7 +18,15 @@ final class NumericPracticeAtomicFile implements NumericPracticeStore.Backend {
         return new NumericPracticeStore(wire,new NumericPracticeAtomicFile(noBackupDirectory,wire.family));
     }
     private NumericPracticeAtomicFile(File noBackupDirectory,NumericPracticeFamily family) {
-        String name=family.fileName;maxBytes=family.maxBytes;
+        this(noBackupDirectory,family.fileName,family.maxBytes);
+    }
+    static NumericPracticeStore.Backend openMoveRecord(File noBackupDirectory,MovePracticeWire.Family family) {
+        return new NumericPracticeAtomicFile(noBackupDirectory,"move-"+family.wire+"-v1.json",MovePracticeStore.MAX_BYTES);
+    }
+    private NumericPracticeAtomicFile(File noBackupDirectory,String name,int boundedBytes) {
+        if(!name.matches("[A-Za-z0-9_.-]+")||boundedBytes<=0||boundedBytes>65536)
+            throw new IllegalArgumentException("Invalid private record");
+        maxBytes=boundedBytes;
         directory=noBackupDirectory;
         file=directory==null?null:new AtomicFile(new File(directory,name));
     }
