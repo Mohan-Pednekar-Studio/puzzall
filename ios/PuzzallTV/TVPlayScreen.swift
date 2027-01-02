@@ -50,6 +50,8 @@ struct TVPlayScreen: View {
                         Text("Paused").font(.title2.bold())
                         Button("Resume") { paused = false }
                     }
+                } else if TVCatalogue.usesSharedNumberBoard(kind) {
+                    NumberGridBoard(session:session,selected:nil,conflicts:session.conflicts,highlightPeers:false,onTap:press)
                 } else {
                     TVBoard(session: session, press: press)
                 }

@@ -29,3 +29,14 @@ test('TV mark boards retain visible controls and describe actual shared clues, l
  assert.match(play,/ScrollView \{ keypad \}/);
  assert.match(play,/Line total/);
 });
+
+test('six additional TV numeric families literally reuse the existing shared UI with normal remote buttons',()=>{
+ const catalog=read('ios/PuzzallTV/TVPracticeCatalogue.swift'),play=read('ios/PuzzallTV/TVPlayScreen.swift'),board=read('ios/Puzzall/Views/Boards/NumberGridBoard.swift'),project=read('ios/project.yml');
+ for(const kind of ['futoshiki','skyscrapers','kropki','jigsawSudoku','sumCages','cageMath'])assert.ok(catalog.includes('.'+kind));
+ assert.match(play,/TVCatalogue\.usesSharedNumberBoard\(kind\)[\s\S]*NumberGridBoard\(session:session,selected:nil,conflicts:session\.conflicts,highlightPeers:false,onTap:press\)/);
+ assert.match(board,/#if os\(tvOS\)\s*Button \{ onTap\(i\) \}/);
+ assert.match(board,/\.buttonStyle\(TVCellStyle\(\)\)/);
+ assert.match(board,/\.accessibilityLabel\(NumberGridAccessibility\.label/);
+ assert.match(board,/#if !os\(tvOS\)\s*\.gesture\(/);
+ assert.match(project,/PuzzallTV\n\s+- path: Puzzall\/Views\/Boards\/NumberGridBoard\.swift/);
+});
