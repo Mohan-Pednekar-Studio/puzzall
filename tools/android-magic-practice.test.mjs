@@ -12,7 +12,7 @@ test('Puzzall Android has a separate simple launcher and no providers or permiss
   assert.equal((manifest.match(/android.intent.category.LAUNCHER/g)||[]).length,1);
   assert.doesNotMatch(manifest,/uses-permission|<provider|<service|<receiver|pancha/i);
   assert.match(gradle,/applicationId = "com.mohanpednekar.puzzall"/);
-  assert.match(gradle,/enginePin = "4e5ae011275da2b02eecf4e22c4875e299e4bfde"/);
+  assert.match(gradle,/enginePin = "1f4d63cfadb98377d0e2b22ca76c75fe942601b2"/);
   assert.match(gradle,/preBuild.*dependsOn\(verifyPuzzleCore\)/);
 });
 test('only actual shared input-only numeric mechanics and independent local records are admitted',()=>{

@@ -63,10 +63,10 @@ public final class CageMathPracticeHostSmoke {
             independentController.startNew("beginner","1",false);
             check(Arrays.equals(priorBytes,prior.read()),"other family persisted bytes changed");
             check(!prior.path.equals(independent.path),"storage identity collision");
-            String[] bands={"beginner","beginner","easy","easy","easy","easy"};
-            String[] roots={"1","3","1","25","42","597"};
-            String[] seeds={"1","3","1","748012510176087423","42","597"};
-            int[] sizes={4,4,4,4,5,6};Set<String> ops=new HashSet<>();
+            String[] bands={"beginner","beginner","easy","easy","easy","easy","easy","easy","easy","easy","easy"};
+            String[] roots={"1","3","1","25","42","597","3","9","10","15","26"};
+            String[] seeds={"1","3","1","748012510176087423","42","597","770891538066463109","9","10","15","26"};
+            int[] sizes={4,4,4,4,5,6,6,5,7,7,7};Set<String> ops=new HashSet<>();
             for(int k=0;k<roots.length;k++){
                 Backend storage=new Backend(Files.createDirectory(root.resolve("case"+k)),F);
                 NumericPracticeController c=controller(wire,storage);
@@ -74,6 +74,9 @@ public final class CageMathPracticeHostSmoke {
                 NumericPracticeSession initial=c.startNew(bands[k],roots[k],false).session;
                 var board=initial.board;int n=sizes[k];check(board.size==n&&board.seed.equals(seeds[k])&&board.regions()==null,"actual Latin geometry and seed");
                 var cages=board.cages();int[] cageAt=board.cageAt();Integer[] givens=board.givens();
+                if(k>=6)check(Arrays.stream(cages).mapToInt(cage->cage.cells().length).max().orElseThrow()==4,"actual folded four-member cage");
+                reject(()->wire.evaluate("beginner",board.seed,new Integer[49]),"Beginner 7x7 remains invalid");
+                reject(()->wire.evaluate("easy",board.seed,new Integer[64]),"Solar 8x8 remains invalid");
                 for(var cage:cages){ops.add(cage.operation);check(!cage.glyph().isEmpty(),"visible clue");}
                 for(int i=0;i<givens.length;i++)check(board.cageRelations(i).contains(cages[cageAt[i]].spoken()+" "+cages[cageAt[i]].target),"accessible arithmetic clue");
                 Integer[][] answer=new Integer[1][];
@@ -153,6 +156,24 @@ public final class CageMathPracticeHostSmoke {
                 reject(()->new NumericPracticeWire(F,input->missing.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).generate(band,seed),"invented region");
                 org.json.JSONObject op=new org.json.JSONObject(raw);op.getJSONObject("numeric").getJSONArray("cages").getJSONObject(0).put("operation","unknown");
                 reject(()->new NumericPracticeWire(F,input->op.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).generate(band,seed),"unsupported operation");
+                if(k==0||k>=6){
+                    org.json.JSONObject tooWide=new org.json.JSONObject(raw);
+                    // Negative parser-only input: a complete connected partition with
+                    // otherwise valid arithmetic, isolating the oversized member bound.
+                    int oversized=k==0?4:5;
+                    var partition=new org.json.JSONArray();
+                    var firstMembers=new org.json.JSONArray();
+                    for(int i=0;i<oversized;i++)firstMembers.put(i);
+                    partition.put(new org.json.JSONObject().put("cells",firstMembers).put("operation","add").put("target",oversized));
+                    for(int i=oversized;i<n*n;i++)partition.put(new org.json.JSONObject().put("cells",new org.json.JSONArray().put(i)).put("operation","add").put("target",1));
+                    tooWide.getJSONObject("numeric").put("cages",partition);
+                    try {
+                        new NumericPracticeWire(F,input->tooWide.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).generate(band,seed);
+                        throw new AssertionError("oversized cage accepted");
+                    } catch(IllegalStateException expected) {
+                        check("Wrong array length".equals(expected.getMessage()),"oversized cage must fail its member bound");
+                    }
+                }
                 org.json.JSONObject invalid=new org.json.JSONObject(raw);invalid.getJSONObject("numeric").getJSONArray("cages").getJSONObject(0).put("target",0);
                 reject(()->new NumericPracticeWire(F,input->invalid.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).generate(band,seed),"impossible target");
                 System.out.println("Cage Math "+bands[k]+" root "+roots[k]+" "+n+"x"+n+" solved and restored");

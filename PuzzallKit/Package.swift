@@ -7,7 +7,7 @@ let package = Package(
     products: [
         .library(name: "PuzzallKit", targets: ["PuzzallKit"])
     ],
-    dependencies: [.package(url: "https://github.com/Mohan-Pednekar-Studio/puzzlecore.git", revision: "4e5ae011275da2b02eecf4e22c4875e299e4bfde")],
+    dependencies: [.package(url: "https://github.com/Mohan-Pednekar-Studio/puzzlecore.git", revision: "1f4d63cfadb98377d0e2b22ca76c75fe942601b2")],
     targets: [
         .target(name: "PuzzallKit", dependencies: [.product(name: "PuzzleMechanics", package: "puzzlecore")], resources: [.copy("Resources/packs.json"), .copy("Resources/store.json"), .copy("Resources/gamecenter.json")]),
         .testTarget(name: "PuzzallKitTests", dependencies: ["PuzzallKit"])

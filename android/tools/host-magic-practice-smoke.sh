@@ -14,21 +14,22 @@ case "$out/" in
   "$engine/"*|"$consumer/"*|"$json/"*|"$host/"*) echo "Choose separate scratch outside source and host trees" >&2; exit 2 ;;
 esac
 export GIT_OPTIONAL_LOCKS=0
-test "$(git -C "$engine" rev-parse HEAD)" = 4e5ae011275da2b02eecf4e22c4875e299e4bfde
+test "$(git -C "$engine" rev-parse HEAD)" = 1f4d63cfadb98377d0e2b22ca76c75fe942601b2
 engine_status="$(git -C "$engine" -c core.fsmonitor=false status --porcelain --untracked-files=all)"
 test -z "$engine_status"
 out_entry="$(find "$out" -mindepth 1 -maxdepth 1 -print -quit)"
 test -z "$out_entry"
 # Bind actual reviewed engine and native boundary bytes, not a mutable tag.
-test "$(git -C "$engine" hash-object Sources/PuzzleMechanics/PracticeCheckV1.swift)" = 90b77b6ad5192d5f98a410be03c3942f812131e8
-test "$(git -C "$engine" hash-object Sources/PuzzleMechanics/PracticeWireV2.swift)" = fa1ebf53b3aa4a14f1c38ef2947645cc87e5e84e
+test "$(git -C "$engine" hash-object Sources/PuzzleMechanics/PracticeCheckV1.swift)" = a890083745cda0d6bcf730a2b589373187f76f7f
+test "$(git -C "$engine" hash-object Sources/PuzzleMechanics/StrictPracticeJSON.swift)" = 94b41f5d6927d6c94c36e5f3a6916e1236a6485f
+test "$(git -C "$engine" hash-object Sources/PuzzleMechanics/PracticeWireV2.swift)" = 93925e1c0f95b487c2e2cb429ae2a9853440ea52
 test "$(git -C "$engine" hash-object Sources/PuzzleMechanics/SpatialInput.swift)" = 362ea7741cde9e3ab9802cd386db0b5a7df704d0
 test "$(git -C "$engine" hash-object Sources/PuzzleMechanics/MineLogic.swift)" = a5dfbad52c38bb5c54b2a83ccbc1bc6dbf3739d7
-test "$(git -C "$engine" hash-object Sources/PuzzleMechanicsC/WireABI.swift)" = e4058c49e3048eaf9094fc11be242ec8dd9e2a9d
-test "$(git -C "$engine" hash-object interop/jni/puzzle_mechanics_jni.c)" = 78a5a66599ec8fcabd5877fcaae1d7c50587825a
-test "$(git -C "$engine" hash-object interop/jni/java/com/mohanpednekar/puzzlemechanics/PuzzleMechanicsNative.java)" = 994e97f053164c0a7ee88b7b71193bf284f074ae
-test "$(git -C "$engine" hash-object interop/practice_wire_smoke.c)" = e898cea863a751c51cb54afd3eaea908ceeb7be8
-test "$(git -C "$engine" hash-object interop/jni/test/com/mohanpednekar/puzzlemechanics/NativePracticeSmoke.java)" = c8e46d653ca2f7f3d23a81ef22865965f8a3bcbf
+test "$(git -C "$engine" hash-object Sources/PuzzleMechanicsC/WireABI.swift)" = 494b3b33b733e53363338181027b9fecd25492ab
+test "$(git -C "$engine" hash-object interop/jni/puzzle_mechanics_jni.c)" = 510121c504fd020d2d18fa496b5b1564170c6ecf
+test "$(git -C "$engine" hash-object interop/jni/java/com/mohanpednekar/puzzlemechanics/PuzzleMechanicsNative.java)" = 98a5b87a70f78e35cb24c685774db8650eae7655
+test "$(git -C "$engine" hash-object interop/practice_wire_smoke.c)" = 6dbb6f5b50d2b8d2abcc729a8187163f1d017dd0
+test "$(git -C "$engine" hash-object interop/jni/test/com/mohanpednekar/puzzlemechanics/NativePracticeSmoke.java)" = 49bcfa05a2c05fa639c480d4c31a8dd32562e25c
 (
   cd "$json"
   sha256sum --strict -c <<'CHECKSUMS'
