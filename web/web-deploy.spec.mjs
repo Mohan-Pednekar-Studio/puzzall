@@ -159,7 +159,42 @@ test('corrupted same-size compressed engine bytes fail closed through the actual
   await expect(page.locator('#status')).toContainText('Web preview unavailable',{timeout:60000})
   await expect(page.getByRole('button',{name:'Atlas',exact:true})).toBeDisabled()
   await expect(page.locator('#startupSplash')).toBeHidden()
+  await expect(page.locator('#clockRow')).toBeHidden()
+  await expect(page.locator('#status')).toContainText('This preview version is incomplete')
+  await expect(page.getByRole('button',{name:'Retry',exact:true})).toBeEnabled()
   expect(intercepted).toBe(true)
+})
+
+test('mobile transport abort recovers on the next verified part fetch',async({page})=>{
+  let attempts=0
+  await page.route('**/engine/payload-000.bin',async route=>{
+    if(++attempts===1)await route.abort('failed')
+    else await route.continue()
+  })
+  await page.goto('/web/')
+  await expect(page.getByRole('button',{name:'Atlas',exact:true})).toBeEnabled({timeout:60000})
+  await expect(page.locator('#startupSplash')).toBeHidden()
+  expect(attempts).toBeGreaterThanOrEqual(2)
+})
+
+test('permanent network failure keeps real Retry visible without overlapping the clock',async({page})=>{
+  let recover=false,attempts=0
+  await page.route('**/engine/payload-000.bin',async route=>{
+    if(!recover){attempts++;await route.abort('failed')}
+    else await route.continue()
+  })
+  await page.goto('/web/')
+  await expect(page.locator('#status')).toContainText('Web preview unavailable',{timeout:60000})
+  await expect(page.locator('#clockRow')).toBeHidden()
+  await expect(page.locator('#gameArea')).toBeHidden()
+  await expect(page.locator('#status')).toContainText('Check your connection')
+  await expect(page.getByRole('button',{name:'Atlas',exact:true})).toBeDisabled()
+  await expect(page.getByRole('button',{name:'Retry',exact:true})).toBeEnabled()
+  expect(attempts).toBe(3)
+  recover=true
+  await page.getByRole('button',{name:'Retry',exact:true}).click()
+  await expect(page.getByRole('button',{name:'Atlas',exact:true})).toBeEnabled({timeout:60000})
+  await expect(page.getByRole('button',{name:'Retry',exact:true})).toBeHidden()
 })
 
 test('an injected analytics beacon blocks the upgrade; clean HTML recovers the installed legacy redirected shell and real save',async({page,context})=>{

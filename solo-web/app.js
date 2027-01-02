@@ -1,5 +1,5 @@
 import {init} from './engine/index.js'
-import {loadWasm} from './wasm-payload.js'
+import {loadWasm,loadFailureCopy,EngineLoadError} from './wasm-payload.js'
 import {renderBoard,renderPad} from './boards.js'
 const $=id=>document.getElementById(id), saveKey='puzzall.web.solo.v1'
 const levels={beginner:'Lunar',easy:'Solar',medium:'Stellar',hard:'Galactic',expert:'Cosmic'}
@@ -40,7 +40,7 @@ $('puzzleSearch').addEventListener('input',updateSearch)
 $('searchClear').onclick=()=>{resetSearch();$('puzzleSearch').focus()}
 
 function chooseScreen(){ resetSearch();$('game').hidden=true;$('pick').hidden=false;$('return').hidden=!model?.board;status('') }
-function fail(message){stale=true;status(message);for(const el of document.querySelectorAll('main button,main select,main input'))el.disabled=true}
+function fail(message){stale=true;status(message);for(const el of document.querySelectorAll('main button:not(#retry),main select,main input'))el.disabled=true}
 function apply(raw){
   const previous=saved,result=JSON.parse(raw)
   if(typeof result.save!=='string'||!result.save||!Number.isInteger(result.solved)||result.solved<0)throw Error('Invalid local save or game engine.')
@@ -127,9 +127,17 @@ $('rotate').onclick=()=>{const x=pieceTransforms[brush]??{turn:0,flip:false};pie
 $('flip').onclick=()=>{const x=pieceTransforms[brush]??{turn:0,flip:false};pieceTransforms[brush]={...x,flip:!x.flip};render()}
 document.addEventListener('keydown',e=>{if(stale||$('game').hidden||e.target instanceof HTMLSelectElement||e.target instanceof HTMLInputElement||e.defaultPrevented)return;const b=model?.board;if(!b)return;if(b.kind==='maze'&&board.contains(e.target)&&(e.shiftKey!==e.altKey)){const name={ArrowUp:'north',ArrowRight:'east',ArrowDown:'south',ArrowLeft:'west'}[e.key];if(name){e.preventDefault();mazeDirection(name,e.altKey?'remove':'draw')}return}if(!b.usesNumberPad)return;const v=Number(e.key);if(model.board.symbols.includes(v)&&e.key!==' '){e.preventDefault();move(v)}else if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();move(null)}})
 window.addEventListener('storage',e=>{if(e.key===saveKey||e.key===null)fail('Progress changed in another tab. Reload to continue.')})
+// A reload is the whole retry: the save is only read once a complete engine has loaded.
+$('retry').onclick=()=>{$('retry').disabled=true;location.reload()}
+async function loadEngine(){
+ let failure
+ try{
+  api=(await init({module:loadWasm(()=>{},{onError:e=>{failure??=e}}),getImports:()=>({})})).exports
+  if(typeof api.soloNamespace!=='function'||api.soloNamespace()!==saveKey)throw new EngineLoadError('version','Wrong game engine version')
+ }catch(e){throw failure??e}
+}
 try{
- api=(await init({module:loadWasm(),getImports:()=>({})})).exports
- if(typeof api.soloNamespace!=='function'||api.soloNamespace()!==saveKey)throw Error('Wrong game engine version. Reconnect and reload.')
+ try{await loadEngine()}catch(e){console.warn('Game engine unavailable',e);$('retry').hidden=false;throw Error(loadFailureCopy(e))}
  let region='';try{const locale=new Intl.Locale(navigator.language);region=locale.region??locale.maximize().region??''}catch{}
  catalog=JSON.parse(api.soloCatalogue(region));if(!Array.isArray(catalog)||catalog.length!==23||catalog.some(k=>!k.levels.length))throw Error('Incomplete released puzzle catalogue.')
  saved=localStorage.getItem(saveKey)??'';const raw=api.soloRestore(saved)
