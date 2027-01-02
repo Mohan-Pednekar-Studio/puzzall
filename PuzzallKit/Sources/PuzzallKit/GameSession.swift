@@ -1,4 +1,5 @@
 import Foundation
+import PuzzleMechanics
 
 /// What a Check found: the wrong entries (or, on move puzzles, the moves to step back) and
 /// the seconds that putting them right would add.
@@ -100,7 +101,7 @@ public struct GameSession: Codable, Hashable, Sendable {
         }
         guard mazeRemovalCount != nil, drawn.count == mazeEdges.count,
               entries == mazeEntries(for: mazeEdges),
-              completed == (!mazeEdges.isEmpty && mazeEdges == MazePath.edges(in: MazePath.solution(in: puzzle))) else { return false }
+              completed == mechanicalCompletion() else { return false }
 
         var position = mazeEdges
         var index = history.count
@@ -335,11 +336,12 @@ public struct GameSession: Codable, Hashable, Sendable {
     }
 
     func cellIsCorrect(_ cell: Int) -> Bool {
-        if [.nonogram, .maze, .queens, .lightUp, .loneNumbers, .mineLogic].contains(puzzle.kind) {
-            // Crossed (nonogram, queens, light up), kept (lone numbers), blank and off-path all mean "empty".
-            return (entries[cell] == 1) == (puzzle.solution[cell] == 1)
+        if let neutral = SharedGeneration.neutralCellBoard(puzzle) {
+            return PuzzleMechanics.BoardOutcome.cellMatches(in:neutral,entries:entries,cell:cell)
         }
-        return entries[cell] == puzzle.solution[cell]
+        // Unreleased Mine Logic preview retains its existing mark semantics.
+        guard entries.indices.contains(cell), puzzle.solution.indices.contains(cell) else { return false }
+        return (entries[cell] == 1) == (puzzle.solution[cell] == 1)
     }
 
     // MARK: Editing
@@ -703,15 +705,19 @@ public struct GameSession: Codable, Hashable, Sendable {
         pendingCells = nil
     }
 
-    private mutating func checkCompletion() {
-        if puzzle.kind == .maze {
-            let solution = MazePath.edges(in: MazePath.solution(in: puzzle))
-            completed = !solution.isEmpty && mazeEdges == solution
-            return
+    private func mechanicalCompletion() -> Bool {
+        if let neutral = SharedGeneration.neutralBoard(puzzle) {
+            let edges = Set(mazeEdges.map { PuzzleMechanics.MazeEdge($0.from,$0.to) })
+            return PuzzleMechanics.BoardOutcome.isComplete(in:neutral,entries:entries,mazeEdges:edges,movesMade:movesMade)
         }
-        completed = (0..<puzzle.cellCount).allSatisfy { isGiven($0) || cellIsCorrect($0) }
+        // Only the current unreleased Mine Logic preview is app-local.
+        return (0..<puzzle.cellCount).allSatisfy { isGiven($0) || cellIsCorrect($0) }
             && (puzzle.moveLimit.map { movesMade <= $0 } ?? true)
     }
+    private mutating func checkCompletion() {
+        completed = mechanicalCompletion()
+    }
+
 }
 
 extension GameSession {

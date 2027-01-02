@@ -58,7 +58,7 @@ public final class FutoshikiPracticeHostSmoke {
         }
     }
     public static void main(String[] args)throws Exception{
-        check(F.supports("beginner")&&F.supports("easy")&&!F.supports("medium")&&!F.supports("hard")&&!F.supports("expert"),"Exact bands");
+        check(F.supports("beginner")&&F.supports("easy")&&F.supports("medium")&&F.supports("hard")&&!F.supports("expert"),"Exact bands");
         Path root=Files.createTempDirectory("puzzall-futoshiki-host-");
         try{
             NumericPracticeWire wire=new NumericPracticeWire(F);

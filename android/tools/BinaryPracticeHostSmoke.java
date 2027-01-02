@@ -81,7 +81,7 @@ public final class BinaryPracticeHostSmoke {
         int i=Arrays.asList(values).indexOf(target);check(i>=0,"Missing witnessed cell");return i;
     }
     public static void main(String[] args)throws Exception {
-        check(B.supports("beginner")&&B.supports("medium")&&!B.supports("easy")&&!B.supports("hard")&&!B.supports("expert"),"Actual two binary bands");
+        check(B.supports("beginner")&&B.supports("medium")&&!B.supports("easy")&&B.supports("hard")&&B.supports("expert"),"Actual four binary bands");
         Path root=Files.createTempDirectory("puzzall-binary-host-");
         try{
             NumericPracticeWire wire=new NumericPracticeWire(B);

@@ -170,7 +170,7 @@ The simulator plays no haptics, so after a haptics change, try on an iPhone 8 or
 
 ## Apple Watch
 
-The Watch boards (Tiny Latin Square, Binary Puzzle, Magic Square and Five Queens) use the same events. The Watch has no custom patterns, so `WatchHaptics` maps each event to the system haptic whose documented meaning fits:
+The Watch miniature and full calibrated local-practice boards reuse the same events. Full-board pan/draw controls are navigation only; no custom haptic is added. The Watch has no custom patterns, so `WatchHaptics` maps each event to the system haptic whose documented meaning fits:
 
 | Watch haptic | Events | Why |
 | --- | --- | --- |

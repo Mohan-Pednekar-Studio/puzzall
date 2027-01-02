@@ -17,7 +17,7 @@ test('only actual shared input-only numeric mechanics and independent local reco
   assert.match(wire,/PuzzleMechanicsNative::handlePracticeV2/);
   assert.doesNotMatch(wire,/PuzzleMechanicsNative::handle(?:Practice)?\b/);
   assert.match(family,/MAGIC\("magicSquare","PUZZALL-MAGIC\/1","puzzall-magic-practice-v1",256\)/);assert.match(family,/SUDOKU\("sudoku","PUZZALL-SUDOKU\/1","puzzall-sudoku-practice-v1",320\)/);assert.match(wire,/RECIPE=2/);
-  assert.match(family,/"beginner"\.equals\(band\)\|\|"easy"\.equals\(band\)\|\|\(this==SUDOKU&&"medium"\.equals\(band\)\)/);
+ assert.ok(family.includes('return NumericPracticeCapabilities.supports(this,band)'));
   assert.match(wire,/StrictJson\.requireObject\(raw\)/);
   assert.match(record,/family\.recordHeader/);assert.match(record,/family\.wireName/);assert.match(store,/candidate\.board\.family!=wire\.family/);
   assert.match(store,/Arrays\.equals\(expected\.bytes,readBounded\(\)\)/);
@@ -55,10 +55,10 @@ test('Sudoku uses exact region geometry and nine symbols, independent of the 81 
  assert.match(main,/regionLabel\(regions,i\)/);assert.match(main,/\", box \"\)\+\(regions\[cell\]\+1\)/);
 });
 
-test('Knight’s Tour is separate, bounded and follows the actual neutral four-band admission',()=>{
+test('Knight’s Tour is separate, bounded and follows the actual neutral five-band admission',()=>{
  const main=read(src+'MainActivity.java'),wire=read(src+'NumericPracticeWire.java'),family=read(src+'NumericPracticeFamily.java'),record=read(src+'NumericPracticeRecord.java');
  assert.match(family,/KNIGHT\("knightsTour","PUZZALL-KNIGHT\/1","puzzall-knight-practice-v1",320\)/);
- assert.match(family,/this==KNIGHT&&\("medium"\.equals\(band\)\|\|"hard"\.equals\(band\)\)/);
+ assert.ok(family.includes('return NumericPracticeCapabilities.supports(this,band)'));
  assert.match(family,/this==KNIGHT\?count==25\|\|count==36/);
  assert.match(wire,/else if\(knight\|\|latin\|\|binary\)keys\(b,"size","symbols","givens","conflicts","solved"\)/);
  assert.match(wire,/sudoku\?9:knight\|\|latin\?5:3,sudoku\?9:knight\?6:latin\?8:5/);
@@ -90,8 +90,8 @@ test('Latin Square uses only the existing two calibrated bands and true 5–8 ro
 test('Binary Puzzle preserves zero as a symbol, null as blank and independent bounded records',()=>{
  const main=read(src+'MainActivity.java'),wire=read(src+'NumericPracticeWire.java'),family=read(src+'NumericPracticeFamily.java'),record=read(src+'NumericPracticeRecord.java');
  assert.match(family,/BINARY\("binaryPuzzle","PUZZALL-BINARY\/1","puzzall-binary-practice-v1",512\)/);
- assert.match(family,/if\(this==BINARY\)return "beginner"\.equals\(band\)\|\|"medium"\.equals\(band\)/);
- assert.match(family,/"beginner"\.equals\(band\)\?count==36\|\|count==64:"medium"\.equals\(band\)&&\(count==100\|\|count==144\)/);
+ assert.ok(family.includes('return NumericPracticeCapabilities.supports(this,band)'));
+ assert.ok(family.includes('count==36||count==64:"expert".equals(band)?count==144:count>=100'));
  assert.match(family,/return usesZero\(\)\?0:1/);assert.match(family,/return this==BINARY\|\|usesMarkGrid\(\)/);
  assert.match(wire,/!family\.validCount\(band,entries\.length\)/);
  assert.match(wire,/if\(binary&&!family\.validCount\(band,count\)\)/);
@@ -113,7 +113,7 @@ test('Binary Puzzle preserves zero as a symbol, null as blank and independent bo
 test('Futoshiki is genuine directed adjacent clues with visible and spoken geometry',()=>{
  const main=read(src+'MainActivity.java'),wire=read(src+'NumericPracticeWire.java'),family=read(src+'NumericPracticeFamily.java'),record=read(src+'NumericPracticeRecord.java');
  assert.match(family,/FUTOSHIKI\("futoshiki","PUZZALL-FUTOSHIKI\/1","puzzall-futoshiki-practice-v1",320\)/);
- assert.match(family,/if\(this==FUTOSHIKI\)return "beginner"\.equals\(band\)\?count==16\|\|count==25:"easy"\.equals\(band\)&&\(count==25\|\|count==36\|\|count==49\)/);
+ assert.ok(family.includes('count==16||count==25:"easy".equals(band)?count>=25:count>=36'));
  assert.match(family,/if\(count==16\)return 4;if\(count==25\)return 5;if\(count==36\)return 6;if\(count==49\)return 7/);
  assert.match(wire,/else if\(futoshiki\)keys\(b,"size","symbols","inequalities","givens","conflicts","solved"\)/);
  assert.match(wire,/Arrays\.equals\(inequalities,other\.inequalities\)/);
@@ -162,7 +162,7 @@ test('Futoshiki is genuine directed adjacent clues with visible and spoken geome
 test('Dots displays exact visible and spoken adjacency including absent edges',()=>{
  const main=read(src+'MainActivity.java'),wire=read(src+'NumericPracticeWire.java'),family=read(src+'NumericPracticeFamily.java');
  assert.ok(family.includes('DOTS("dots","PUZZALL-DOTS/1","puzzall-dots-practice-v1",320)'));
- assert.ok(family.includes('if(this==DOTS)return "beginner".equals(band)?count==16||count==25:"easy".equals(band)&&validCount(count)'));
+ assert.ok(family.includes('if(this==DOTS)return "beginner".equals(band)?count==16||count==25:"easy".equals(band)||count>=36'));
  assert.ok(wire.includes('keys(b,"size","symbols","dotLayout","givens","conflicts","solved")'));
  assert.ok(wire.includes('!Arrays.equals(dotLayout,other.dotLayout)'));
  assert.ok(wire.includes('i%size==size-1&&code%3!=0')&&wire.includes('i/size==size-1&&code/3!=0'));
@@ -177,7 +177,7 @@ test('Dots displays exact visible and spoken adjacency including absent edges',(
 test('Jigsaw Sudoku exposes connected irregular regions, visible independent borders and local records',()=>{
  const main=read(src+'MainActivity.java'),wire=read(src+'NumericPracticeWire.java'),family=read(src+'NumericPracticeFamily.java');
  assert.ok(family.includes('JIGSAW_SUDOKU("jigsawSudoku","PUZZALL-JIGSAW-SUDOKU/1","puzzall-jigsaw-sudoku-practice-v1",320)'));
- assert.ok(family.includes('if(this==JIGSAW_SUDOKU)return "beginner".equals(band)?count==36:"easy".equals(band)&&validCount(count)'));
+ assert.ok(family.includes('if(this==JIGSAW_SUDOKU)return "beginner".equals(band)?count==36:"easy".equals(band)?count!=81:"medium".equals(band)?count==64:count>=64'));
  assert.ok(wire.includes('validateJigsawRegions(regions,size)')&&wire.includes('Disconnected Jigsaw region'));
  assert.ok(main.includes('button(name(NumericPracticeFamily.JIGSAW_SUDOKU),()->open(NumericPracticeFamily.JIGSAW_SUDOKU))'));
  assert.ok(main.includes('p.setMargins(0,0,0,0)')&&main.includes('new JigsawCellDrawable(regions,boardSize,i,chosen,dp(1),dp(3))'));
@@ -188,8 +188,8 @@ test('Jigsaw Sudoku exposes connected irregular regions, visible independent bor
 test('Sum Cages has separate true box and sum-cage geometry and spoken clues',()=>{
  const main=read(src+'MainActivity.java'),wire=read(src+'NumericPracticeWire.java'),family=read(src+'NumericPracticeFamily.java');
  assert.ok(family.includes('SUM_CAGES("sumCages","PUZZALL-SUM-CAGES/1","puzzall-sum-cages-practice-v1",320)'));
- assert.ok(family.includes('if(this==SUM_CAGES)return "beginner".equals(band)?count==36:"easy".equals(band)&&validCount(count)'));
- assert.ok(wire.includes('parseCages(b.getJSONArray("cages"),size,false)')&&wire.includes('Disconnected Sum Cages')&&wire.includes('Overlapping Sum Cages')&&wire.includes('Incomplete Sum Cages partition'));
+ assert.ok(family.includes('if(this==SUM_CAGES)return !"beginner".equals(band)||count==36'));
+ assert.ok(wire.includes('parseCages(b.getJSONArray("cages"),size,false,band)')&&wire.includes('Disconnected Sum Cages')&&wire.includes('Overlapping Sum Cages')&&wire.includes('Incomplete Sum Cages partition'));
  assert.ok(wire.includes('!Arrays.equals(cages,other.cages)'));
  assert.ok(main.includes('button(name(NumericPracticeFamily.SUM_CAGES),()->open(NumericPracticeFamily.SUM_CAGES))'));
  assert.ok(main.includes('new SumCageCellDrawable(regions,cageAt,cages,boardSize,i,chosen'));
@@ -232,4 +232,13 @@ test('Four mark-grid families share the existing engine controller and bounded p
  assert.ok(main.includes('session.board.markRelations(i)'));
  assert.ok(main.includes('controller.edit(index,value)'));
  assert.doesNotMatch(wire,/get\("solution"\)|getJSONArray\("solution"\)/);
+});
+
+test('Android obtains difficulty bands from the linked engine and released product manifest',()=>{
+ const capabilities=read(src+'NumericPracticeCapabilities.java'),family=read(src+'NumericPracticeFamily.java');
+ assert.ok(family.includes('return NumericPracticeCapabilities.supports(this,band)'));
+ assert.ok(capabilities.includes('PuzzleMechanicsNative.readPracticeCapabilitiesV1()'));
+ assert.ok(capabilities.includes('PuzzleProductCatalogue.isReleased(id)'));
+ assert.ok(capabilities.includes('qualified.containsAll(bands)'));
+ assert.ok(capabilities.includes('Collections.emptyMap()'));
 });

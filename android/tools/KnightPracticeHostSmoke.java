@@ -32,7 +32,7 @@ public final class KnightPracticeHostSmoke {
         return false;
     }
     public static void main(String[] args)throws Exception {
-        check(K.supports("hard")&&!K.supports("expert")&&!S.supports("hard")&&!M.supports("medium"),"Band admission");
+        check(K.supports("hard")&&K.supports("expert")&&!S.supports("hard")&&M.supports("medium"),"Band admission");
         Path root=Files.createTempDirectory("puzzall-knight-host-");
         try {
             NumericPracticeWire wire=new NumericPracticeWire(K);
