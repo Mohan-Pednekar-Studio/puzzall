@@ -384,7 +384,9 @@ final class NumericPracticeWire {
             JSONObject clue=raw.getJSONObject(i);keys(clue,"cells","target","operation");
             String op=string(clue.get("operation"));
             if(!arithmetic&&!"add".equals(op))throw new IllegalStateException("Wrong Sum Cages operation");
-            int[] cells=ints(clue.getJSONArray("cells"),1,arithmetic&&("beginner".equals(band)||"easy".equals(band))?3:size,0,count-1);
+            // Match the neutral engine: Solar may fold a singleton into a three-cell cage.
+            int maximumMembers=arithmetic?("beginner".equals(band)?3:"easy".equals(band)?4:size):size;
+            int[] cells=ints(clue.getJSONArray("cells"),1,maximumMembers,0,count-1);
             // ints() enforces unique cells. Include cross-cage uniqueness and full partition.
             boolean[] member=new boolean[count];
             for(int cell:cells){
