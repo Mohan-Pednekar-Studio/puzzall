@@ -3,6 +3,8 @@ import importlib.util
 import json
 import os
 import struct
+import subprocess
+import textwrap
 import tempfile
 import unittest
 import zlib
@@ -76,6 +78,39 @@ class CaptureFixture(unittest.TestCase):
         with self.assertRaises((ValueError, OSError, TypeError, zlib.error)):
             capture.collect(self.raw, self.root / "output", self.device_json, DEVICE, SHA, ENV)
         self.assertFalse((self.root / "output").exists())
+
+    def test_optional_capture_preparation_does_not_stop_mandatory_test(self):
+        workflow = (Path(__file__).resolve().parent.parent / ".github/workflows/native-tests.yml").read_text()
+        start = workflow.index("          result_args=()")
+        end = workflow.index("\n          xcodebuild -project ios/Puzzall.xcodeproj", start)
+        block = textwrap.dedent(workflow[start:end])
+        self.assertIn("steps.ios-tests.outputs.capture_ready == 'true'", workflow)
+        for failure in ("inventory", "device_write", "output_write", "existing_result", "broken_result_symlink", "disabled", "none"):
+            with self.subTest(failure=failure):
+                temp = self.root / failure
+                temp.mkdir()
+                output = temp / "output"
+                if failure == "device_write":
+                    (temp / "today-capture-device-id").mkdir()
+                if failure == "output_write":
+                    output.mkdir()
+                if failure == "existing_result":
+                    (temp / "ios-today-123-1.xcresult").mkdir()
+                if failure == "broken_result_symlink":
+                    (temp / "ios-today-123-1.xcresult").symlink_to(temp / "absent")
+                env = {**os.environ, "CAPTURE_TODAY": "" if failure == "disabled" else "true", "RUNNER_TEMP": str(temp),
+                       "DEVICE_ID": DEVICE, "GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "1",
+                       "GITHUB_OUTPUT": str(output), "FAIL_INVENTORY": "true" if failure == "inventory" else "false"}
+                run = subprocess.run(["bash", "-e", "-o", "pipefail", "-c",
+                                      'xcrun() { [[ "$FAIL_INVENTORY" != true ]] && printf "{}"; }\n'
+                                      + block + '\nprintf "mandatory-test-run:%s\\n" "${#result_args[@]}"'],
+                                     env=env, capture_output=True, text=True)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertIn("mandatory-test-run:2" if failure == "none" else "mandatory-test-run:0", run.stdout)
+                if failure == "none":
+                    self.assertEqual(output.read_text(), "capture_ready=true\n")
+                elif output.is_file():
+                    self.assertNotIn("capture_ready=true", output.read_text())
 
     def test_exact_one_capture_only(self):
         capture.collect(self.raw, self.root / "output", self.device_json, DEVICE, SHA, ENV)
