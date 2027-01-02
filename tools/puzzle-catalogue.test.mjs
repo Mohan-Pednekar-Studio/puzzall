@@ -24,3 +24,17 @@ test('unknown, duplicate and missing new kind, removed target or invalid profile
  }
  assert.throws(()=>validateCatalogue(manifest,model.replace('    case mineLogic','    case mineLogic\n    case newKind')))
 })
+
+test('new internal web solo starts and exact replay use shared qualification before any charge',()=>{
+ const source=readFileSync(new URL('../web/Sources/PuzzallWeb/main.swift',import.meta.url),'utf8')
+ const start=source.slice(source.indexOf('if c.type == "start"'),source.indexOf('guard var session = state.session',source.indexOf('if c.type == "start"')))
+ assert.match(start,/#if PUZZALL_INTERNAL_PUZZLES\s+\/\/[\s\S]*?guard let puzzle = SoloLevels\.generate\([\s\S]*?else \{\s*return reply\(/)
+ assert.match(start,/#else\s+let puzzle = PuzzleGenerator\.generate\([\s\S]*?#endif/)
+ assert.ok(start.indexOf('guard let puzzle = SoloLevels.generate')<start.indexOf('let cost = AccessPolicy'))
+ assert.ok(start.indexOf('guard let puzzle = SoloLevels.generate')<start.indexOf('spending(cost'))
+ assert.ok(start.indexOf('guard let puzzle = SoloLevels.generate')<start.indexOf('state.attempted.insert'))
+ const valid=source.slice(source.indexOf('func validSoloSession'),source.indexOf('@JS func sudokuCommand'))
+ assert.match(valid,/#if PUZZALL_INTERNAL_PUZZLES\s+\/\/[\s\S]*?if p\.calibratedRecipe != nil \{\s*guard let replay = CalibratedPuzzleGenerator\.replay\([\s\S]*?else \{ return false \}/)
+ assert.match(valid,/reference = replay\s+\} else \{\s*reference = PuzzleGenerator\.generate\(/)
+ assert.match(valid,/#else\s+reference = PuzzleGenerator\.generate\([\s\S]*?#endif\s+\}\s+guard reference == p else \{ return false \}/)
+})

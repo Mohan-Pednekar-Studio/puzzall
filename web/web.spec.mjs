@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 // Use the player-facing Atlas -> Free Play catalogue -> planet -> difficulty
 // route. The same controls are available to keyboard and touch.
@@ -85,6 +85,18 @@ test('real seeded board, local balance, difficulty progression and reload',async
     await page.getByRole('button',{name:`Enter ${solution[i]}`,exact:true}).click()
   }
   await enter(blanks[0])
+  // Real previous-format save from the unchanged ordinary WASM preview,
+  // obtained exclusively through visible gameplay. The PR's subsequent
+  // internal-browser pass reopens these bytes in its separate test context.
+  if(process.env.PUZZALL_INTERNAL_PUZZLES!=='true'){
+    const raw=await page.evaluate(()=>localStorage.getItem('puzzall.web.v1'))
+    const legacy=JSON.parse(raw)
+    expect(legacy.session.puzzle.calibratedRecipe).toBeUndefined()
+    expect(legacy.session.entries[blanks[0]]).toBe(solution[blanks[0]])
+    mkdirSync(new URL('./test-results/',import.meta.url),{recursive:true})
+    writeFileSync(new URL('./test-results/legacy-solo-before-qualified.json',import.meta.url),
+      JSON.stringify({save:raw,cell:blanks[0],value:solution[blanks[0]]}))
+  }
   await page.reload()
   await expect(page.getByRole('button',{name:'Resume'})).toBeEnabled({timeout:30000})
   await page.getByRole('button',{name:'Resume'}).click()
@@ -1305,6 +1317,30 @@ test('solo restart is a visible, deliberate paid retry; cancel preserves the boa
 })
 
 
+// Inspect the actual persisted result, not a hidden control or a substitute
+// engine. Swift reload validates the full accepted seed and board equality.
+const internalSaveKey='puzzall.web.internal-puzzles.v1'
+async function internalSession(page){
+  return page.evaluate(key=>JSON.parse(localStorage.getItem(key)).session,internalSaveKey)
+}
+async function replayInternal(page,before){
+  await page.reload()
+  await expect(page.getByRole('button',{name:'Resume',exact:true})).toBeEnabled({timeout:30000})
+  await page.getByRole('button',{name:'Resume',exact:true}).click()
+  const restored=await internalSession(page)
+  expect(restored.puzzle).toEqual(before.puzzle)
+  expect(restored.entries).toEqual(before.entries)
+  expect(restored.history).toEqual(before.history)
+  await expect(page.getByLabel('Photon Core')).toHaveText('9/10')
+}
+async function assertQualifiedInternal(page,kind){
+  const session=await internalSession(page)
+  expect(session.puzzle.kind).toBe(kind)
+  expect(session.puzzle.difficulty).toBe('beginner')
+  expect(session.puzzle.calibratedRecipe?.version).toBe(2)
+  return session
+}
+
 // Solve from the rendered tile labels, not the engine's hidden solution or state.
 test('internal Sliding Tiles is a real visible solo puzzle',async({page})=>{
   await page.goto('/?seed=42')
@@ -1320,6 +1356,7 @@ test('internal Sliding Tiles is a real visible solo puzzle',async({page})=>{
   await page.getByRole('button',{name:'Got it'}).click()
   const board=page.locator('#board')
   const read=async()=> (await board.getByRole('button').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')))).map(s=>s.startsWith('Blank')?0:Number(s.match(/^Tile (\d+)/)[1]))
+  await assertQualifiedInternal(page,'slidingTiles')
   const original=await read(),goal='123456780'
   expect([...original].sort()).toEqual([0,1,2,3,4,5,6,7,8])
   const next=(v)=>{const blank=v.indexOf(0);return v.flatMap((_,i)=>Math.abs(Math.floor(i/3)-Math.floor(blank/3))+Math.abs(i%3-blank%3)===1?[i]:[])}
@@ -1329,14 +1366,91 @@ test('internal Sliding Tiles is a real visible solo puzzle',async({page})=>{
       for(const i of next(v)){let u=[...v],b=u.indexOf(0);[u[i],u[b]]=[u[b],u[i]];const key=u.join('');if(!seen.has(key)){seen.add(key);queue.push([u,[...path,v[i]]])}}}
     throw Error('Unsolvable rendered board')
   }
-  const route=solve(original);expect(route.length).toBeGreaterThanOrEqual(4);expect(route.length).toBeLessThanOrEqual(6)
+  // The old 4–6 move source recipe is not itself proof of Lunar reasoning.
+  // Verify the actual certified recipe above and the visible valid move budget.
+  const route=solve(original)
+  const budget=Number((await page.locator('#boardInfo').textContent()).match(/Moves left (\d+)/)?.[1])
+  expect(Number.isSafeInteger(budget)).toBe(true)
+  expect(route.length).toBeGreaterThan(0);expect(route.length).toBeLessThanOrEqual(budget)
   const tap=tile=>board.getByRole('button',{name:new RegExp(`^Tile ${tile},`)}).click()
   await tap(route[0]);expect(await read()).not.toEqual(original)
+  await replayInternal(page,await internalSession(page))
+  expect(await read()).not.toEqual(original)
   await page.getByRole('button',{name:/^Undo/}).click();expect(await read()).toEqual(original)
   for(const tile of route)await tap(tile)
   await expect(page.locator('#status')).toHaveText('Puzzle solved!')
   await expect(page.getByLabel('Photon Core')).toContainText('9/10')
   await page.reload();await expect(page.locator('#status')).toHaveText('Puzzle solved!',{timeout:30000})
+})
+
+// These names retain the established internal-only browser selection
+// ("internal Sliding Tiles|guided First steps") without touching workflows.
+for(const [kind,seed] of [['mineLogic','42'],['latinSquare','41']]){
+  test('internal Sliding Tiles cohort: '+kind+' qualified visible first move and exact replay',async({page})=>{
+    test.skip(process.env.PUZZALL_INTERNAL_PUZZLES!=='true','isolated internal puzzle profile')
+    await page.goto('/?seed='+seed)
+    await readyAtlas(page)
+    await startFree(page,kind)
+    await page.getByRole('button',{name:'Got it'}).click()
+    const initial=await assertQualifiedInternal(page,kind)
+    const cell=page.locator('#board').getByRole('button',{name:/^Row \d+, column \d+, empty$/}).first()
+    await expect(cell).toBeEnabled()
+    const label=await cell.getAttribute('aria-label')
+    await cell.click()
+    if(kind==='latinSquare')await page.getByRole('button',{name:'Enter 1',exact:true}).click()
+    await expect(page.locator('#board').getByRole('button',{name:label.replace(/empty$/,'1'),exact:true})).toBeVisible()
+    const edited=await internalSession(page)
+    expect(edited.puzzle).toEqual(initial.puzzle)
+    expect(edited.entries).not.toEqual(initial.entries)
+    await replayInternal(page,edited)
+    await expect(page.locator('#board').getByRole('button',{name:label.replace(/empty$/,'1'),exact:true})).toBeVisible()
+  })
+}
+test('internal Sliding Tiles cohort: historic unqualified solo extra keeps V1 recipe and replay',async({page})=>{
+  test.skip(process.env.PUZZALL_INTERNAL_PUZZLES!=='true','isolated internal puzzle profile')
+  await page.goto('/?seed=42')
+  await readyAtlas(page)
+  // Light Up's Lunar is an existing unqualified solo extra, not a V2 band.
+  await startFree(page,'lightUp')
+  await page.getByRole('button',{name:'Got it'}).click()
+  const initial=await internalSession(page)
+  expect(initial.puzzle.kind).toBe('lightUp')
+  expect(initial.puzzle.difficulty).toBe('beginner')
+  expect(initial.puzzle.calibratedRecipe).toBeUndefined()
+  const cell=page.locator('#board').getByRole('button',{name:/^Row \d+, column \d+, empty$/}).first()
+  await expect(cell).toBeEnabled()
+  const label=await cell.getAttribute('aria-label')
+  await cell.click()
+  await expect(page.locator('#board').getByRole('button',{name:label.replace(/empty$/,'1'),exact:true})).toBeVisible()
+  const edited=await internalSession(page)
+  expect(edited.puzzle).toEqual(initial.puzzle)
+  expect(edited.entries).not.toEqual(initial.entries)
+  await replayInternal(page,edited)
+})
+test('internal Sliding Tiles cohort: real ordinary legacy save retains qualified-family historic board',async({page})=>{
+  test.skip(process.env.PUZZALL_INTERNAL_PUZZLES!=='true'||process.env.GITHUB_EVENT_NAME!=='pull_request',
+    'PR-only: preceding ordinary artifact generates the actual legacy save')
+  const fixture=JSON.parse(readFileSync(new URL('./test-results/legacy-solo-before-qualified.json',import.meta.url),'utf8'))
+  const legacy=JSON.parse(fixture.save)
+  expect(legacy.session.puzzle.kind).toBe('sudoku')
+  expect(legacy.session.puzzle.calibratedRecipe).toBeUndefined()
+  // Restore actual old bytes into the isolated fixture context only.
+  // There is no new app migration, cross-profile read or hidden gameplay action.
+  await page.addInitScript(({key,bytes})=>{if(!localStorage.getItem(key))localStorage.setItem(key,bytes)},
+    {key:internalSaveKey,bytes:fixture.save})
+  await page.goto('/?seed=42')
+  await expect(page.getByRole('button',{name:'Resume',exact:true})).toBeEnabled({timeout:30000})
+  await page.getByRole('button',{name:'Resume',exact:true}).click()
+  const reopened=await internalSession(page)
+  expect(reopened.puzzle).toEqual(legacy.session.puzzle)
+  expect(reopened.entries).toEqual(legacy.session.entries)
+  expect(reopened.history).toEqual(legacy.session.history)
+  expect(reopened.puzzle.calibratedRecipe).toBeUndefined()
+  const label='Row '+(Math.floor(fixture.cell/9)+1)+', column '+(fixture.cell%9+1)+', '+fixture.value
+  await expect(page.locator('#board').getByRole('button',{name:label,exact:true})).toBeVisible()
+  await expect(page.getByLabel('Photon Core')).toHaveText('9/10')
+  await replayInternal(page,reopened)
+  expect(await page.evaluate(()=>localStorage.getItem('puzzall.web.v1'))).toBeNull()
 })
 
 test('native-style navigation, Daily orbit, Atlas planets and compact wallet use visible controls',async({page},testInfo)=>{
