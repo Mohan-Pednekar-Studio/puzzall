@@ -7,8 +7,8 @@
     "identity": {
       "repository": "Mohan-Pednekar-Studio/puzzall",
       "repositoryId": 1504612837,
-      "sourceSha": "e9489c4d15af18d4f3daf74e9b2fbc889299c320",
-      "runId": 53226666749,
+      "sourceSha": "5bda08665a33d85a9d4fb34e7db57a8215bf70a1",
+      "runId": 53228735053,
       "attempt": 1
     },
     "files": [
@@ -84,8 +84,8 @@
       },
       {
         "path": "play/engine/payload-000.bin",
-        "bytes": 25806175,
-        "sha256": "db5df8c4a7143d23e48bf126dcb600947464b6111cd601f06ef191b7588f9b71"
+        "bytes": 25806189,
+        "sha256": "950a969f491105b874e0272ca8222c54d2b2a516a4c1280e7fb2b2b7c70bdb36"
       },
       {
         "path": "play/engine/platforms/browser.js",
@@ -150,7 +150,7 @@
       {
         "path": "play/engine/wasm-payload.json",
         "bytes": 340,
-        "sha256": "0dd0b71510771b4b4bbb530422041260cd4865645ca158a5796d9a12b6ed9929"
+        "sha256": "6339b6e40a9025b75812b7e318c12201c869946c5fc5ee67f3428f57909ce9e3"
       },
       {
         "path": "play/icon-32.png",
@@ -204,11 +204,11 @@
     "identity": {
       "repository": "Mohan-Pednekar-Studio/puzzall",
       "repositoryId": 1504612837,
-      "sourceSha": "e9489c4d15af18d4f3daf74e9b2fbc889299c320",
-      "runId": 53226666749,
+      "sourceSha": "5bda08665a33d85a9d4fb34e7db57a8215bf70a1",
+      "runId": 53228735053,
       "attempt": 1
     },
-    "candidateSha256": "de732e217c677e5008ec05a4a4e5eb4cd48a859d8511346a4bdc08c49c47f10b",
+    "candidateSha256": "11b97a16e1a36e570b362d820f1cd092e1977af43c9783cd25439173e5188c8a",
     "projects": [
       "chromium",
       "webkit"
