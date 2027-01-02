@@ -14,7 +14,7 @@ case "$out/" in
   "$engine/"*|"$consumer/"*|"$json/"*|"$host/"*) echo "Choose separate scratch outside source and host trees" >&2; exit 2 ;;
 esac
 export GIT_OPTIONAL_LOCKS=0
-test "$(git -C "$engine" rev-parse HEAD)" = 08aa2a30c7f90270bd6a2483e1e3a435b2775bd1
+test "$(git -C "$engine" rev-parse HEAD)" = 4e5ae011275da2b02eecf4e22c4875e299e4bfde
 engine_status="$(git -C "$engine" -c core.fsmonitor=false status --porcelain --untracked-files=all)"
 test -z "$engine_status"
 out_entry="$(find "$out" -mindepth 1 -maxdepth 1 -print -quit)"
