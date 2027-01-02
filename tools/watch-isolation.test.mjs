@@ -11,7 +11,7 @@ const client = read('ios/PuzzallWatch/CanonicalWatchClient.swift');
 
 test('shared rollout gate protects both Watch routes; no canonical local fallback', () => {
   assert.match(phone, /static let isEnabled = CanonicalOnlineRollout\.isEnabled && DevMode\.isCompiledIn/);
-  assert.match(watch, /if WatchPracticeAccess\.isAllowed \{\s*TinyPuzzleView\(\)\s*\} else if WatchPracticeAccess\.onlineEnabled && !WatchPracticeAccess\.isForcedLocked \{\s*CanonicalTinyPuzzleView\(\)\s*\} else \{\s*WatchOnlineUnavailableView\(\)/);
+  assert.match(watch, /if WatchPracticeAccess\.isAllowed \{\s*WatchLocalPracticeRoot\(\)\s*\} else if WatchPracticeAccess\.onlineEnabled && !WatchPracticeAccess\.isForcedLocked \{\s*CanonicalTinyPuzzleView\(\)\s*\} else \{\s*WatchOnlineUnavailableView\(\)/);
   assert.match(watch, /onlineEnabled: onlineEnabled, forceLock: isForcedLocked/);
   assert.match(watch, /#if PUZZALL_DEV_MODE\s*CanonicalOnlineRollout\.isEnabled\s*#else\s*false/);
   assert.match(watch, /private func recordSolve\([^)]*\) \{\s*guard WatchPracticeAccess\.isAllowed/);
@@ -29,7 +29,7 @@ test('standalone Watch save never enters the phone canonical migration or shared
   }
   assert.doesNotMatch(client, /@AppStorage|UserDefaults|GameSession\(|\.transferUserInfo\(|\.updateApplicationContext\(|\.transferFile\(/);
   for (const file of swiftFiles(new URL('ios/Puzzall/',repo).pathname)) {
-    assert.doesNotMatch(fs.readFileSync(file,'utf8'), /"tiny-puzzle-v1"|"tiny-solved-v1"/);
+    assert.doesNotMatch(fs.readFileSync(file,'utf8'), /"tiny-puzzle-v1"|"tiny-solved-v1"|"watch-qualified-practice-v1"|"watch-qualified-solved-v1"/);
   }
   assert.match(read('ios/project.yml'), /INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES/);
 });
@@ -58,4 +58,20 @@ test('only immediate reachable request/reply reaches the authenticated live phon
 test('Watch menus use the existing game branding on both access routes', () => {
   assert.equal([...watch.matchAll(/\.navigationTitle\("Puzzall"\)/g)].length, 2);
   assert.doesNotMatch(watch, /\.navigationTitle\("Tiny puzzles"\)/);
+});
+
+test('full Watch practice shares the qualified generation and reducer, with independent saves and visible controls', () => {
+  const adapter = read('PuzzallKit/Sources/PuzzallKit/WatchQualifiedPractice.swift');
+  assert.match(adapter, /PuzzleKind\.releasedKindsV1\.contains/);
+  assert.match(adapter, /CalibratedPuzzleGenerator\.availableDifficulties/);
+  assert.match(adapter, /CalibratedPuzzleGenerator\.prepare/);
+  assert.match(adapter, /CalibratedPuzzleGenerator\.replay/);
+  assert.match(adapter, /BoardOutcome\.isComplete/);
+  assert.match(watch, /@AppStorage\("watch-qualified-practice-v1"\)/);
+  assert.match(watch, /@AppStorage\("tiny-puzzle-v1"\)/);
+  assert.match(watch, /WatchQualifiedPractice\.levels\(for:type\)/);
+  assert.match(watch, /Button\(level\.displayName\)/);
+  assert.match(watch, /ScrollView\(\[\.horizontal,\.vertical\]\)/);
+  assert.match(watch, /drawingEnabled:!mazePan/);
+  assert.match(watch, /digitalCrownRotation\(crownValue/);
 });

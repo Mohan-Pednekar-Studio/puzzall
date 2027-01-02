@@ -258,7 +258,7 @@ public enum TinyShapeFit {
 
     public static func validBoard(_ session: GameSession) -> Bool {
         let puzzle = session.puzzle, n = puzzle.size
-        guard puzzle.kind == .shapeFit, n == 5, session.entries.count == n * n,
+        guard puzzle.kind == .shapeFit, (n == 5 || (n == 6 && puzzle.calibratedRecipe != nil)), session.entries.count == n * n,
               puzzle.givens.count == n * n, puzzle.solution.count == n * n else { return false }
         let pieces = puzzle.shapePieces
         for i in session.entries.indices {

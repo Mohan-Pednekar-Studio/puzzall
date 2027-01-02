@@ -6,6 +6,7 @@ import SwiftUI
 struct TinyMazeBoard: View {
     let session: GameSession
     let side: CGFloat
+    var drawingEnabled = true
     let action: (CanonicalBoardAction, TimeInterval) -> Void
 
     @State private var points: [MazePoint] = []
@@ -65,7 +66,7 @@ struct TinyMazeBoard: View {
                     .accessibilityLabel(label(i))
                     .accessibilityIdentifier("tiny-maze-cell-\(i)")
                     .accessibilityActions {
-                        if !session.completed {
+                        if !session.completed && drawingEnabled {
                             ForEach(MazePath.neighbors(of: i, in: puzzle), id: \.self) { next in
                                 let edge = MazeEdge(i, next)
                                 if session.mazeEdges.contains(edge) {
@@ -86,12 +87,12 @@ struct TinyMazeBoard: View {
         .gesture(DragGesture(minimumDistance: 0)
             .updating($dragging) { _, state, _ in state = true }
             .onChanged { value in
-                guard !session.completed, !invalidated else { return }
+                guard drawingEnabled,!session.completed, !invalidated else { return }
                 if points.isEmpty { started = ContinuousClock().now; points.append(point(value.startLocation)) }
                 if points.count < 8192 { points.append(point(value.location)) }
             }
             .onEnded { value in
-                guard !session.completed, !invalidated, let first = points.first else { reset(); return }
+                guard drawingEnabled,!session.completed, !invalidated, let first = points.first else { reset(); return }
                 if points.count < 8192 { points.append(point(value.location)) }
                 let moved = points.contains { hypot($0.x - first.x, $0.y - first.y) * Double(cell) >= 5 }
                 let duration = started.map { start in
@@ -104,7 +105,8 @@ struct TinyMazeBoard: View {
                 else if !moved, let edge = MazePath.edge(at: point(value.startLocation), drawn: session.mazeEdges, in: puzzle) {
                     action(.mazeRemove(edge), 0)
                 }
-            })
+            }, including: drawingEnabled ? .all : .none)
+        .onChange(of: drawingEnabled) { _, _ in invalidate() }
         .onChange(of: dragging) { _, active in if !active { reset(); invalidated = false } }
         .onChange(of: session.puzzle.id) { _, _ in invalidate() }
         .onChange(of: session.history) { _, _ in invalidate() }

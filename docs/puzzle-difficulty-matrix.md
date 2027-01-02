@@ -88,3 +88,15 @@ Puzzall consumers. This table describes implemented source renderer routes
 (31 family-band pairs), not a physical Apple TV or signed build result.
 Other released families remain pending suitable remote controls. Prior
 validated legacy local TV boards may resume without changing their seeds.
+
+### Apple Watch full-board local practice
+
+The full-board Watch source exposes **23 released families / 72 qualified
+ordinary family-band pairs** from the same calibrated catalogue above
+(excluding internal-only Sliding Tiles and Mine Logic, and League-only
+Singular). The Watch uses the same accepted-seed generation, Session reducer,
+rules, completion and replay, with scrollable native controls and a separate
+local practice save. The existing miniature mode remains available in its own
+unchanged save namespace. Verified by host tests with actual accepted boards,
+edits, undo and persisted replay for each family; native Watch compilation and
+physical viewport, Crown and gesture verification remain required.
