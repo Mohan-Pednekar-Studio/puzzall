@@ -313,7 +313,22 @@ func validSoloSession(_ s: GameSession) -> Bool {
             reference = scored.puzzle()
         } else if let day = s.dailyDay {
             reference = DailyChallenge.puzzle(for: p.kind, day: day, tier: p.difficulty)
-        } else { reference = PuzzleGenerator.generate(kind: p.kind, difficulty: p.difficulty, seed: p.seed) }
+        } else {
+#if PUZZALL_INTERNAL_PUZZLES
+            // New internal solo boards use the shared versioned recipe. Replay
+            // the exact accepted seed of an existing certified board; a miss
+            // or mismatched recipe is never replaced with a historic board.
+            if p.calibratedRecipe != nil {
+                guard let replay = CalibratedPuzzleGenerator.replay(
+                    kind: p.kind, difficulty: p.difficulty, seed: p.seed) else { return false }
+                reference = replay
+            } else {
+                reference = PuzzleGenerator.generate(kind: p.kind, difficulty: p.difficulty, seed: p.seed)
+            }
+#else
+            reference = PuzzleGenerator.generate(kind: p.kind, difficulty: p.difficulty, seed: p.seed)
+#endif
+        }
         guard reference == p else { return false }
         verifiedPuzzle = p
     }
@@ -656,7 +671,16 @@ func validSoloSession(_ s: GameSession) -> Bool {
               let difficultyString = c.difficulty, let difficulty = Difficulty(rawValue: difficultyString),
               unlocked(state, kind, difficulty) else { return reply(state, now: now, error: "Clear the previous difficulty first") }
         if let active = state.session, !active.completed { return reply(state, now: now, error: "Finish the current puzzle first") }
+#if PUZZALL_INTERNAL_PUZZLES
+        // Match native solo: qualified levels use the sole neutral V2
+        // recipe, extras keep their historic V1 board. A certified miss
+        // fails before recording an attempt or spending any Photons.
+        guard let puzzle = SoloLevels.generate(kind: kind, difficulty: difficulty, seed: seed) else {
+            return reply(state, now: now, error: "No qualified puzzle available. Try another puzzle.")
+        }
+#else
         let puzzle = PuzzleGenerator.generate(kind: kind, difficulty: difficulty, seed: seed)
+#endif
         guard PuzzleValidator.validate(puzzle).isValid else { return reply(state, now: now, error: "Invalid generated puzzle") }
         verifiedPuzzle = puzzle
         let cost = AccessPolicy(entitlements: .none).attemptCost(difficulty, retry: state.attempted.contains(puzzle.id))
