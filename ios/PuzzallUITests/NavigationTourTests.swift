@@ -1669,10 +1669,74 @@ final class NavigationTourTests: XCTestCase {
         let large = launchDailies(solved: 2, ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
         assertBalanced(large, testDayKinds.map { "daily-\($0)" }, onOneScreen: false)
         attachScreenshot(large, "26-dailies-largest-ordinary-text")
+        // Exercise the width-adapted native menu only if the real system layout chose it.
+        // The ordinary bar remains non-minimizing; do not force inline placement in the test.
+        let largeAccessory = large.descendants(matching: .any)["today-difficulty-accessory"]
+        let largeMenu = large.buttons["daily-levels"]
+        if largeAccessory.exists && largeMenu.exists && largeMenu.isHittable {
+            inspectDifficultyMenu(large)
+        }
+
         let list = launchDailies(solved: 2, ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
         XCTAssertTrue(list.descendants(matching: .any)["daily-levels"].exists, "a menu of levels")
         attachScreenshot(list, "27-dailies-accessibility-text")
+        // Accessibility Dynamic Type deliberately keeps the original page menu.
+        inspectDifficultyMenu(list)
         for kind in testDayKinds { list.assertReachable(list.buttons["daily-\(kind)"], "daily \(kind)") }
+    }
+
+    @MainActor
+    private func inspectDifficultyMenu(_ app: XCUIApplication) {
+        let menu = app.buttons["daily-levels"]
+        app.scrollToTop()
+        let bank = app.photonBalance()
+        let balance = bank.exists && bank.isHittable && bank.label.contains(" of ") ? bank.label : nil
+
+        func choose(_ raw: String, title: String) {
+            app.scrollToTop()
+            app.assertReachable(menu, "difficulty menu")
+            guard menu.isEnabled && menu.isHittable else {
+                XCTFail("The visible difficulty menu could not be opened")
+                return
+            }
+            menu.tap()
+            // SwiftUI menus can expose the actual action by its native label instead of its
+            // identifier. Only tap a visible, enabled action in the opened menu.
+            let identified = app.buttons.matching(identifier: "daily-level-menu-\(raw)")
+            let labelled = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title + ", "))
+            func visibleAction() -> XCUIElement? {
+                (identified.allElementsBoundByIndex + labelled.allElementsBoundByIndex)
+                    .first { $0.exists && $0.isEnabled && $0.isHittable }
+            }
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                visibleAction() != nil
+            }, object: nil)
+            guard XCTWaiter.wait(for: [ready], timeout: 5) == .completed, let action = visibleAction() else {
+                XCTFail("The visible \(title) menu action could not be found")
+                return
+            }
+            action.tap()
+        }
+
+        choose("easy", title: "Solar")
+        let locked = app.descendants(matching: .any)["daily-locked-easy"]
+        XCTAssertTrue(locked.waitForExistence(timeout: 10), "Solar remains locked after selecting it")
+        app.scrollToTop()
+        app.assertReachable(menu, "selected Solar menu")
+        XCTAssertTrue(menu.label.contains("Solar") && menu.label.contains("locked"))
+        choose("beginner", title: "Lunar")
+        app.scrollToTop()
+        app.assertReachable(menu, "selected Lunar menu")
+        XCTAssertTrue(menu.label.contains("Lunar"))
+        XCTAssertTrue(locked.waitForNonExistence(timeout: 5), "Returning to Lunar removes the locked Solar screen")
+        if let balance {
+            app.scrollToTop()
+            let currentBank = app.photonBalance()
+            XCTAssertTrue(currentBank.exists && currentBank.isHittable, "The original visible balance remains available")
+            if currentBank.exists && currentBank.isHittable {
+                XCTAssertEqual(currentBank.label, balance, "Difficulty menu navigation does not spend Photons")
+            }
+        }
     }
 
     @MainActor
