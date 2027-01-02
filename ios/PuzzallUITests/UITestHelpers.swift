@@ -135,9 +135,12 @@ extension XCUIApplication {
                     flight.label.hasPrefix("Promoted to ") { return true }
             }
             let candidate = self.tabButton(name)
-            return candidate.exists && candidate.isSelected
+            return candidate.exists && candidate.isEnabled && candidate.isHittable && candidate.isSelected
         }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 10), .completed,
+        // On the real iOS 27 Nightly simulator, League's selected tab was
+        // temporarily removed while its destination mounted. Wait for the
+        // actual selected/hittable system control, not a hidden substitute.
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 30), .completed,
                        "visible tab \(name) is selected", file: file, line: line)
     }
 

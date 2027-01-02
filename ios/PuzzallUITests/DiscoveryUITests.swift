@@ -52,8 +52,15 @@ final class DiscoveryUITests: XCTestCase {
         field.tap()
         field.typeText("SUDOKU")
         field.typeText("\n")
+        let typed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            (field.value as? String)?.uppercased() == "SUDOKU"
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 20), .completed,
+                       "the actual search field contains the typed query")
         let sudoku = app.buttons["free-play-shelf-sudoku"]
-        app.waitForPlayable(sudoku)
+        if !sudoku.exists || !sudoku.isHittable { app.scrollToTop() }
+        app.waitForPlayable(sudoku, timeout: 30)
+        app.assertOnScreen(sudoku, "the discovered search result")
         XCTAssertFalse(app.buttons["free-play-shelf-magicSquare"].exists)
         XCTAssertFalse(app.buttons["atlas-undiscovered-takuzu"].exists,
                        "Unrevealed silhouettes do not appear in search results")
