@@ -50,6 +50,7 @@ struct TodayProvider: TimelineProvider {
 
 private struct TodayWidgetView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var renderingMode
     let entry: TodayEntry
 
     var body: some View {
@@ -148,7 +149,8 @@ private struct TodayWidgetView: View {
             ForEach(today.puzzles) { kind in
                 PuzzleProgressGlyph(family: kind,
                                     mark: today.solved.contains(kind) ? .solved : .ready,
-                                    next: today.next == kind, size: size)
+                                    next: today.next == kind, size: size,
+                                    tinted: renderingMode != .fullColor)
                     .widgetAccentable(today.solved.contains(kind) || today.next == kind)
             }
         }
@@ -163,7 +165,8 @@ private struct TodayWidgetView: View {
                 let done = today.solved.contains(kind)
                 HStack(spacing: 5) {
                     PuzzleProgressGlyph(family: kind, mark: done ? .solved : .ready,
-                                        next: kind == today.next, size: 17)
+                                        next: kind == today.next, size: 17,
+                                        tinted: renderingMode != .fullColor)
                         .widgetAccentable(done || kind == today.next)
                     Text(kind.displayName).font(.caption)
                         .foregroundStyle(done ? WidgetStyle.violet : .white)
