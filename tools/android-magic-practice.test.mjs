@@ -6,7 +6,9 @@ const src='android/app/src/main/java/com/mohanpednekar/puzzall/';
 test('Puzzall Android has a separate simple launcher and no providers or permissions',()=>{
   const manifest=read('android/app/src/main/AndroidManifest.xml'),gradle=read('android/app/build.gradle.kts');
   assert.match(manifest,/android:allowBackup="false"/);assert.match(manifest,/android:name="\.MainActivity" android:exported="true"/);
-  assert.equal((manifest.match(/<activity /g)||[]).length,1);
+  assert.equal((manifest.match(/<activity /g)||[]).length,2);
+  assert.match(manifest,/android:name="\.MovePracticeActivity" android:exported="false"/);
+  assert.equal((manifest.match(/android.intent.category.LAUNCHER/g)||[]).length,1);
   assert.doesNotMatch(manifest,/uses-permission|<provider|<service|<receiver|pancha/i);
   assert.match(gradle,/applicationId = "com.mohanpednekar.puzzall"/);
   assert.match(gradle,/enginePin = "c21ab1c9ab32df63f1a7a1e0574fb196d45a69d3"/);
@@ -37,7 +39,8 @@ test('visible local board uses real controller operations and safe recovery, not
   assert.match(main,/visible\.needsReplacementConfirmation\(\)/);
   assert.match(main,/session\.board\.conflicts\(\)/);assert.match(main,/session\.board\.solved/);
   assert.match(controller,/committed=null;\s*try \{committed=store\.commitProgress/);
-  assert.doesNotMatch(main,/getIntent\(\)|SharedPreferences|startActivity\(|performHapticFeedback|Vibrator/);
+  assert.equal((main.match(/startActivity\(new android\.content\.Intent\(this,MovePracticeActivity\.class\)\)/g)||[]).length,1);
+  assert.doesNotMatch(main.replace(/startActivity\(new android\.content\.Intent\(this,MovePracticeActivity\.class\)\)/g,""),/getIntent\(\)|SharedPreferences|startActivity\(|performHapticFeedback|Vibrator/);
   assert.match(main,/setSoundEffectsEnabled\(false\);b\.setHapticFeedbackEnabled\(false\)/);
 });
 

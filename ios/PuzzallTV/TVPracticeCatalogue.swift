@@ -8,13 +8,20 @@ enum TVCatalogue {
         switch $0 {
         case .sudoku, .latinSquare, .magicSquare, .knightsTour, .nonogram,
              .queens, .takuzu, .lightUp, .loneNumbers, .futoshiki, .skyscrapers, .kropki,
-             .jigsawSudoku, .sumCages, .cageMath: true
+             .jigsawSudoku, .sumCages, .cageMath, .pegSolitaire, .sowing, .storehouseSowing,
+             .towerOfHanoi, .waterJugs: true
         default: false
         }
     }
 
     static func usesSharedNumberBoard(_ kind: PuzzleKind) -> Bool {
         [.futoshiki,.skyscrapers,.kropki,.jigsawSudoku,.sumCages,.cageMath].contains(kind)
+    }
+
+    static func validMoveSession(_ session:GameSession) -> Bool {
+        guard session.puzzle.kind.isMoveBased else { return true }
+        guard let type = TinyPuzzle.allCases.first(where: { $0.kind == session.puzzle.kind }) else { return false }
+        return WatchQualifiedPractice.valid(session,type:type)
     }
 
     static func levels(for kind: PuzzleKind) -> [Difficulty] {

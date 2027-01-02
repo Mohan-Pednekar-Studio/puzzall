@@ -20,6 +20,7 @@ struct TVRootView: View {
     @State private var generationID: UUID?
     @State private var generationTask: Task<Void,Never>?
     @State private var error: String?
+    @State private var savedUnreadable = false
 
     private var level: Difficulty {
         let allowed = TVCatalogue.levels(for: selection)
@@ -110,7 +111,7 @@ struct TVRootView: View {
     private func choose(_ kind: PuzzleKind) {
         guard !generating else { return }
         selection = kind
-        if let game, !game.completed { pending = kind }
+        if savedUnreadable || game.map({ !$0.completed }) == true { pending = kind }
         else { start(kind) }
     }
 
@@ -133,6 +134,7 @@ struct TVRootView: View {
                 return
             }
             game=GameSession(puzzle:puzzle)
+            savedUnreadable=false
             persist()
             onBoard=true
         }
@@ -143,13 +145,19 @@ struct TVRootView: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
+        guard !saved.isEmpty else { return }
         guard let session = try? JSONDecoder().decode(GameSession.self, from: saved),
               TVCatalogue.kinds.contains(session.puzzle.kind),
               session.entries.count == session.puzzle.cellCount,
-              PuzzleValidator.validate(session.puzzle).isValid else { return }
+              PuzzleValidator.validate(session.puzzle).isValid,
+              TVCatalogue.validMoveSession(session) else {
+            savedUnreadable=true;error="Saved puzzle could not open. It has not been replaced."
+            return
+        }
         game = session
         selection = session.puzzle.kind
-        levelName = level.rawValue
+        levelName = TVCatalogue.levels(for:selection).contains(session.puzzle.difficulty)
+            ? session.puzzle.difficulty.rawValue : level.rawValue
     }
 
     private func persist() {

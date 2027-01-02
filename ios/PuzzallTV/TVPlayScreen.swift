@@ -12,6 +12,7 @@ struct TVPlayScreen: View {
     /// An interrupted clock waits for Resume, with the board hidden.
     @State private var paused = false
     @State private var showRules = false
+    @State private var moveSource: Int?
 
     private var kind: PuzzleKind { session.puzzle.kind }
 
@@ -50,6 +51,8 @@ struct TVPlayScreen: View {
                         Text("Paused").font(.title2.bold())
                         Button("Resume") { paused = false }
                     }
+                } else if kind.isMoveBased {
+                    TinyMoveBoard(game:session,size:CGSize(width:760,height:760),selection:moveSource,tap:pressMove)
                 } else if TVCatalogue.usesSharedNumberBoard(kind) {
                     NumberGridBoard(session:session,selected:nil,conflicts:session.conflicts,highlightPeers:false,onTap:press)
                 } else {
@@ -70,11 +73,17 @@ struct TVPlayScreen: View {
                         .font(.title2.monospacedDigit())
                         .foregroundStyle(session.completed ? Color.green : Color.white)
                 }
+                if kind.isMoveBased {
+                    Text(session.movesLeft.map { "\($0) moves left" } ?? "\(session.movesMade) moves")
+                        .font(.callout.monospacedDigit())
+                    if session.isStuck && !session.completed { Text("No moves left. Undo to try again.").foregroundStyle(.secondary) }
+                }
                 if kind.usesNumberPad { ScrollView { keypad }.frame(maxHeight:420) }
                 if !session.completed {
                     Button {
                         var next = session
                         _ = next.undo()
+                        moveSource=nil
                         session = next
                     } label: {
                         Label(session.nextUndoPenaltySeconds > 0 ? "Undo, adds \(session.nextUndoPenaltySeconds)s" : "Undo",
@@ -152,6 +161,25 @@ struct TVPlayScreen: View {
     private var timeText: String {
         let total = Int(min(max(0, session.effectiveElapsed), 359_999))
         return "\(total / 60):\(String(format: "%02d", total % 60))"
+    }
+
+    private func pressMove(_ target:Int) {
+        guard !paused,!session.completed else { return }
+        let legal=session.legalMoves
+        let action: PuzzleMove?
+        if kind == .sowing || kind == .storehouseSowing {
+            action=legal.first { $0.from==target }
+        } else if let source=moveSource,let exact=legal.first(where:{$0.from==source && $0.to==target}) {
+            action=exact
+        } else {
+            if moveSource==target {moveSource=nil}
+            else if legal.contains(where:{$0.from==target}) {moveSource=target}
+            return
+        }
+        var next=session
+        guard let action,next.make(action) else{return}
+        moveSource=nil
+        session=next
     }
 
     private func press(_ cell: Int) {

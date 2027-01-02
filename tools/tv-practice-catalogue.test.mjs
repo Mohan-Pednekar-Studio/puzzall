@@ -40,3 +40,16 @@ test('six additional TV numeric families literally reuse the existing shared UI 
  assert.match(board,/#if !os\(tvOS\)\s*\.gesture\(/);
  assert.match(project,/PuzzallTV\n\s+- path: Puzzall\/Views\/Boards\/NumberGridBoard\.swift/);
 });
+
+test('five released move families use the Watch board and actual shared legal move/session reducer',()=>{
+ const catalog=read('ios/PuzzallTV/TVPracticeCatalogue.swift'),play=read('ios/PuzzallTV/TVPlayScreen.swift'),root=read('ios/PuzzallTV/PuzzallTVApp.swift'),board=read('ios/PuzzallWatch/TinyMoveBoard.swift'),project=read('ios/project.yml');
+ for(const kind of ['pegSolitaire','sowing','storehouseSowing','towerOfHanoi','waterJugs'])assert.ok(catalog.includes('.'+kind));
+ assert.match(play,/kind\.isMoveBased\s*\{\s*TinyMoveBoard/);
+ assert.match(play,/let legal=session\.legalMoves/);
+ assert.match(play,/guard let action,next\.make\(action\)/);
+ assert.match(board,/#if os\(tvOS\)\s*\.buttonStyle\(TVCellStyle\(\)\)/);
+ assert.match(project,/PuzzallWatch\/TinyMoveBoard\.swift/);
+ assert.match(root,/TVCatalogue\.validMoveSession\(session\)/);
+ assert.match(catalog,/WatchQualifiedPractice\.valid\(session,type:type\)/);
+ assert.match(root,/Saved puzzle could not open\. It has not been replaced/);
+});

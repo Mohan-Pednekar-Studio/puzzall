@@ -1,7 +1,7 @@
 import PuzzallKit
 import SwiftUI
 
-/// Watch-specific representations of genuine move puzzles. Goal markers are
+/// Shared Watch/TV native representations of genuine move puzzles. Goal markers are
 /// the same information shown to phone players, not the solver's next move.
 struct TinyMoveBoard: View {
     let game: GameSession
@@ -35,7 +35,11 @@ struct TinyMoveBoard: View {
             content()
                 .contentShape(Rectangle())
         }
+        #if os(tvOS)
+        .buttonStyle(TVCellStyle())
+        #else
         .buttonStyle(.plain)
+        #endif
         .disabled(!enabled || game.completed)
         .accessibilityLabel(label)
         .accessibilityValue(info + (selection == index ? ", Selected" : ""))
@@ -117,7 +121,7 @@ struct TinyMoveBoard: View {
                                 Capsule()
                                     .fill(Color(hue: 0.54 + Double(disc) * 0.09, saturation: 0.65, brightness: 0.92).gradient)
                                     .frame(width: max(1, min(w - 6, w * (0.38 + 0.5 * CGFloat(disc + 1) / CGFloat(n)))),
-                                           height: max(1, min(15, size.height / CGFloat(n + 3))))
+                                           height: max(1, min(maximumDiscHeight, size.height / CGFloat(n + 3))))
                             }
                             Rectangle().fill(peg == goal ? .yellow : .white.opacity(0.55)).frame(width: max(1, w - 5), height: 3)
                             if peg == goal { Image(systemName: "scope").font(.caption2).foregroundStyle(.yellow) }
@@ -129,6 +133,14 @@ struct TinyMoveBoard: View {
                 }
             }
         }
+    }
+
+    private var maximumDiscHeight:CGFloat {
+        #if os(tvOS)
+        56
+        #else
+        15
+        #endif
     }
 
     private var jugs: some View {
