@@ -33,3 +33,11 @@ test('native Watch and TV reuse the same actual preview artwork and input engine
  assert.match(play,/kind == \.slidingTiles/);
  assert.ok(spec.split('Puzzall/Views/Boards/MineLogicBoard.swift').length>=3);
 });
+
+test('Watch must retain explicit existing Sliding Tiles clearance exclusion',()=>{
+ const gate=read('PuzzallKit/Sources/PuzzallKit/WatchQualifiedPractice.swift'),tv=read('ios/PuzzallTV/TVPracticeCatalogue.swift');
+ assert.match(read('docs/puzzle-clearance.md'),/no Daily, World, Journey, friend, Watch or ranked distribution/);
+ assert.match(gate,/surface:Surface = \.watch/);
+ assert.match(gate,/surface == \.watch && \$0 == \.sliding/);
+ assert.match(tv,/internalPreview:internalPreview,surface:\.television/);
+});

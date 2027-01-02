@@ -106,3 +106,20 @@ local practice save. The existing miniature mode remains available in its own
 unchanged save namespace. Verified by host tests with actual accepted boards,
 edits, undo and persisted replay for each family; native Watch compilation and
 physical viewport, Crown and gesture verification remain required.
+
+### Isolated internal previews
+
+The existing internal solo-only Mine Logic and Sliding Tiles each have two
+qualified ordinary bands (Lunar and Solar). Android debug, iPhone/iPad,
+Apple TV, Mac, Vision and the internal web profile therefore use the same
+25-family / 76-band internal catalogue from the linked neutral engine.
+Apple Watch internal full-board practice admits Mine Logic but preserves
+the existing Sliding Tiles Watch distribution hold in
+[puzzle clearance](puzzle-clearance.md#sliding-tiles-internal-isolated-preview-2026-12-25):
+24 families / 74 ordinary bands until separately cleared. The shared
+Sliding Tiles native renderer is ready; the Watch picker, generation and
+restore gate do not admit it. Released practice remains 23 / 72 on all
+platforms. No preview enters ranked, daily, public or reward-bearing flows.
+
+These are source/host qualification counts, not signed native distribution or
+physical device interaction evidence.

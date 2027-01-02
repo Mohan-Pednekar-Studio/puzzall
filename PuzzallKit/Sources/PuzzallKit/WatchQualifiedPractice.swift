@@ -5,19 +5,25 @@ import PuzzleMechanics
 /// existing TinyPuzzle miniature catalogue/seed format is not changed.
 /// A family enters only when its actual full-sized input renderer exists.
 public enum WatchQualifiedPractice {
+    public enum Surface: Sendable, Equatable { case watch, television }
     public static let families: [TinyPuzzle] = TinyPuzzle.legacyCases
-    public static func families(internalPreview:Bool)->[TinyPuzzle] {
+    public static func families(internalPreview:Bool,surface:Surface = .watch)->[TinyPuzzle] {
         let admitted=internalPreview ? PuzzleKind.internalSoloKindsV1: PuzzleKind.releasedKindsV1
-        return TinyPuzzle.allCases.filter { admitted.contains($0.kind) }
+        // The same shared renderer can be prepared on multiple surfaces.
+        // Sliding Tiles' existing clearance explicitly bars Watch distribution
+        // even in internal previews. Do not offer or restore it on Watch.
+        return TinyPuzzle.allCases.filter {
+            admitted.contains($0.kind) && !(surface == .watch && $0 == .sliding)
+        }
     }
 
-    public static func levels(for type: TinyPuzzle,internalPreview:Bool=false) -> [Difficulty] {
-        guard families(internalPreview:internalPreview).contains(type) else { return [] }
+    public static func levels(for type: TinyPuzzle,internalPreview:Bool=false,surface:Surface = .watch) -> [Difficulty] {
+        guard families(internalPreview:internalPreview,surface:surface).contains(type) else { return [] }
         return CalibratedPuzzleGenerator.availableDifficulties(for:type.kind)
     }
 
-    public static func generate(_ type:TinyPuzzle, band:Difficulty, seed:UInt64,internalPreview:Bool=false) -> GameSession? {
-        guard levels(for:type,internalPreview:internalPreview).contains(band),
+    public static func generate(_ type:TinyPuzzle, band:Difficulty, seed:UInt64,internalPreview:Bool=false,surface:Surface = .watch) -> GameSession? {
+        guard levels(for:type,internalPreview:internalPreview,surface:surface).contains(band),
               let puzzle=CalibratedPuzzleGenerator.prepare(kind:type.kind,difficulty:band,seed:seed) else { return nil }
         return GameSession(puzzle:puzzle)
     }
@@ -53,9 +59,9 @@ public enum WatchQualifiedPractice {
 
     /// Strict local restore: identity comes from accepted recipe replay, not
     /// the saved board's claimed solution. No sync, score, wallet or rewards.
-    public static func valid(_ session:GameSession,type:TinyPuzzle,internalPreview:Bool=false) -> Bool {
+    public static func valid(_ session:GameSession,type:TinyPuzzle,internalPreview:Bool=false,surface:Surface = .watch) -> Bool {
         let p=session.puzzle
-        guard levels(for:type,internalPreview:internalPreview).contains(p.difficulty),p.kind==type.kind,p.calibratedRecipe != nil,
+        guard levels(for:type,internalPreview:internalPreview,surface:surface).contains(p.difficulty),p.kind==type.kind,p.calibratedRecipe != nil,
               (3...16).contains(p.size), session.entries.count==p.cellCount,session.notes.count==p.cellCount,
               p.givens.count==p.cellCount,p.solution.count==p.cellCount,
               session.history.count<=100_000,session.hasValidMazeState,

@@ -63,7 +63,7 @@ test('Watch menus use the existing game branding on both access routes', () => {
 test('full Watch practice shares the qualified generation and reducer, with independent saves and visible controls', () => {
   const adapter = read('PuzzallKit/Sources/PuzzallKit/WatchQualifiedPractice.swift');
   assert.match(adapter, /internalPreview \? PuzzleKind\.internalSoloKindsV1: PuzzleKind\.releasedKindsV1/);
-  assert.match(adapter, /families\(internalPreview:internalPreview\)\.contains/);
+  assert.match(adapter, /families\(internalPreview:internalPreview,surface:surface\)\.contains/);
   assert.match(watch, /#if PUZZALL_DEV_MODE[\s\S]*watch-qualified-internal-practice-v1/);
   assert.match(adapter, /CalibratedPuzzleGenerator\.availableDifficulties/);
   assert.match(adapter, /CalibratedPuzzleGenerator\.prepare/);

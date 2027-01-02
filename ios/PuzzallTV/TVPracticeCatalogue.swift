@@ -32,7 +32,7 @@ enum TVCatalogue {
     static func validSpecialSession(_ session:GameSession) -> Bool {
         guard session.puzzle.kind.isMoveBased || [.mapColouring,.shapeFit,.maze,.mineLogic].contains(session.puzzle.kind) else { return true }
         guard let type = TinyPuzzle.allCases.first(where: { $0.kind == session.puzzle.kind }) else { return false }
-        return WatchQualifiedPractice.valid(session,type:type,internalPreview:internalPreview)
+        return WatchQualifiedPractice.valid(session,type:type,internalPreview:internalPreview,surface:.television)
     }
 
     static func levels(for kind: PuzzleKind) -> [Difficulty] {

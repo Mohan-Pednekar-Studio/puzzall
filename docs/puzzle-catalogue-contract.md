@@ -17,14 +17,17 @@ generated source directly. Use:
 
 The engine remains authoritative for actual qualified difficulty bands.
 The manifest does not invent or duplicate calibration, solvers or rules.
-The current Android, Apple TV and Watch subsets are transitional; this
-change does not pretend that they render every family or common band.
-The next migration is to consume the shared neutral capability descriptor,
-link the same reviewed engine in all platforms, drive the board adapters
-from the declared catalogue, and produce real supported family/band
-coverage reports for the protected parity check. Existing legacy solo levels
-and saves are not removed. Keep Puzzall distinct from PanchaTarka's selection,
-story and regional labels.
+The released common catalogue is now 23 families / 72 qualified ordinary
+family-band pairs in the platform source. The internal preview catalogue
+adds Mine Logic and Sliding Tiles (25 / 76), with one explicit clearance
+exception: Watch internal full-board practice remains 24 / 74 until the
+existing Sliding Tiles Watch distribution hold is resolved. The shared
+renderer is prepared but the Watch admission gate excludes that family.
+The target platform list expresses the owner's simultaneous availability
+goal, not authorization to override clearance or public-release gates.
+Existing legacy solo levels and saves are not removed. Keep Puzzall
+distinct from PanchaTarka's selection, story and regional labels.
+
 
 Android's existing numeric and mark-grid renderer registry now intersects the
 same generated released product catalogue with the exact linked engine's
