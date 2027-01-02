@@ -62,13 +62,13 @@ struct AtlasView: View {
             } else if !search.isEmpty && !hasCollections {
                 VStack(alignment: .leading, spacing: 16) {
                     resume(matchingGames)
-                    discovered(matchingFamilies)
+                    discovered(matchingFamilies, searching: !search.isEmpty)
                 }
             } else {
                 AdaptivePair {
                     VStack(alignment: .leading, spacing: 16) {
                         resume(matchingGames)
-                        discovered(matchingFamilies)
+                        discovered(matchingFamilies, searching: !search.isEmpty)
                     }
                 } trailing: {
                     VStack(alignment: .leading, spacing: 16) {
@@ -181,28 +181,52 @@ struct AtlasView: View {
     }
 
     @ViewBuilder
-    private func discovered(_ kinds: [PuzzleKind]) -> some View {
+    private func discovered(_ kinds: [PuzzleKind], searching: Bool) -> some View {
         if !kinds.isEmpty {
             let plain = kinds.filter { !$0.isBranded }
             let branded = kinds.filter(\.isBranded)
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle(text: "Discovered")
-                if !plain.isEmpty { familyGrid(plain) }
+                if !plain.isEmpty { familyGrid(plain, eager: searching) }
                 if !branded.isEmpty {
                     Text("Named puzzles").font(.headline)
                     Text("Creator and brand credits in puzzle details.")
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.6))
-                    familyGrid(branded)
+                    familyGrid(branded, eager: searching)
                 }
             }
         }
     }
 
-    private func familyGrid(_ kinds: [PuzzleKind]) -> some View {
-        LazyVGrid(columns: tileColumns(compact: 2, regular: 3, sizeClass: navigation.hasColumns ? .compact : sizeClass,
-                                       typeSize: typeSize, spacing: 10), spacing: 10) {
-            ForEach(kinds) { kind in familyCard(kind) }
+    @ViewBuilder
+    private func familyGrid(_ kinds: [PuzzleKind], eager: Bool) -> some View {
+        let columns = tileColumns(compact: 2, regular: 3, sizeClass: navigation.hasColumns ? .compact : sizeClass,
+                                  typeSize: typeSize, spacing: 10)
+        if eager {
+            // Filtered results are small. Build the actual cards immediately
+            // rather than retaining a lazy grid's transient keyboard/scroll
+            // viewport while its content shrinks or changes under the field.
+            let width = max(1, columns.count)
+            VStack(spacing: 10) {
+                ForEach(Array(stride(from: 0, to: kinds.count, by: width)), id: \.self) { start in
+                    HStack(alignment: .top, spacing: 10) {
+                        ForEach(0..<width, id: \.self) { column in
+                            let index = start + column
+                            if kinds.indices.contains(index) {
+                                familyCard(kinds[index])
+                            } else {
+                                Color.clear.frame(maxWidth: .infinity).frame(height: 1)
+                                    .accessibilityHidden(true).allowsHitTesting(false)
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            LazyVGrid(columns: columns, spacing: 10) {
+                ForEach(kinds) { kind in familyCard(kind) }
+            }
         }
     }
 
