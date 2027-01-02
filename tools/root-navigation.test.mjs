@@ -111,3 +111,35 @@ test('iPhone/iPad deployment floor is 26.0 in full and public projects while Wat
   assert.match(root, /if #available\(iOS 26\.1, \*\)/);
   assert.match(bar, /if #available\(iOS 26\.1, \*\) \{ return true \}/);
 });
+
+test('Today difficulty reuses one native accessory slot and one ladder-owned selection', () => {
+  const ladder = read('ios/Puzzall/Views/Today/DailyLadder.swift');
+  const today = read('ios/Puzzall/Views/Today/TodayView.swift');
+  assert.match(root, /let showsNativeDifficulty = hasNativeAccessory && cue == nil && tab == \.today &&\s*todayDifficulty\.isVisible\(on: today\)/);
+  assert.match(root, /cue: nativeCue\)/);
+  assert.match(root, /case \.difficulty: DailyDifficultyAccessory\(day: today, selection: todayDifficulty\)/);
+  assert.match(root, /\.environment\(\\\.usesNativeDailyPicker, showsNativeDifficulty\)/);
+  assert.match(today, /DailyLadder\(day: today, reportsLaunchOrbit: true, showsTodayMission: true, sharedSelection: difficultySelection\)/);
+  assert.match(ladder, /let showsPagePicker = sharedSelection == nil \|\| !usesNativeDailyPicker/);
+  assert.match(ladder, /@Environment\(\\\.tabViewBottomAccessoryPlacement\)/);
+  assert.match(ladder, /compact: placement == \.inline/);
+  assert.match(ladder, /ViewThatFits\(in: \.horizontal\) \{\s*buttons\s*menu/);
+  assert.match(ladder, /\.frame\(minWidth: minimumWidth, maxWidth: \.infinity, minHeight: 44\)/);
+  assert.match(ladder, /self\.owner == owner, self\.day == day, !isTransitioning/);
+  assert.match(ladder, /selection\.pick\(level, on: day, owner: selectionOwner\)/);
+  assert.match(ladder, /if let owner \{ selection\.pick\(level, on: day, owner: owner\) \}/);
+  assert.match(ladder, /\.highPriorityGesture\(\s*DragGesture\(minimumDistance: 24\)/);
+  const model = ladder.slice(ladder.indexOf('final class DailyDifficultySelection'), ladder.indexOf('/// A day\'s daily ladder'));
+  assert.doesNotMatch(model, /ProgressStore|tokenBank|Haptics\.shared|\.perform\(/);
+  assert.match(read('ios/Puzzall/Views/Archive/ArchiveView.swift'), /DailyLadder\(day: day\)/);
+});
+
+test('Atlas keeps the shared account header action trailing even without the shoulder HUD', () => {
+  for (const variant of ['WorldsView.swift', 'AtlasView.swift']) {
+    const source = read('ios/Puzzall/Views/Worlds/'+variant);
+    const header = source.slice(source.indexOf('TabHeader(title: "Atlas")'), source.indexOf('PuzzleSearchField(query: $query)'));
+    assert.match(header, /if !shoulderHUD \{[\s\S]*?\.accessibilityIdentifier\("atlas-progress-count"\)\s*\}\s*RootHeaderButton\.profile\(openProfile\)/, variant);
+    assert.equal((header.match(/RootHeaderButton\.profile\(openProfile\)/g) || []).length, 1, variant);
+  }
+  assert.match(root, /VStack\(alignment: \.trailing, spacing: 6\) \{ trailing \}/);
+});

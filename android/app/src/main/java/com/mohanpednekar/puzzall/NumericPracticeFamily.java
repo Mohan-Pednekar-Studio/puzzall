@@ -43,7 +43,7 @@ enum NumericPracticeFamily {
     }
     boolean validCount(String band,int count) {
         if(!supports(band)||!validCount(count))return false;
-        if(this==CAGE_MATH)return "beginner".equals(band)?count==16:"easy".equals(band)?count!=49:count!=16;
+        if(this==CAGE_MATH)return "beginner".equals(band)?count==16:"easy".equals(band)||count!=16;
         if(this==SUM_CAGES)return !"beginner".equals(band)||count==36;
         if(this==JIGSAW_SUDOKU)return "beginner".equals(band)?count==36:"easy".equals(band)?count!=81:"medium".equals(band)?count==64:count>=64;
         if(this==DOTS)return "beginner".equals(band)?count==16||count==25:"easy".equals(band)||count>=36;

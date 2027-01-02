@@ -6,13 +6,15 @@ It is not the public production app: no accounts, syncing, advertising,
 commerce, rewards, timers, competitive actions or provider credentials.
 The generated product catalogue and linked neutral engine choose eligible
 bands. Number/mark, move and spatial screens present actual generated puzzles
-through the same input-only mechanics. Internal-only previews and League-only
-Singular are not admitted by this released practice profile.
+through the same input-only mechanics. Debug builds additionally admit Mine
+Logic and Sliding Tiles via the existing internal-preview flag (25 families,
+76 qualified ordinary family/band routes). Release excludes both previews;
+League-only Singular is not admitted by either ordinary practice profile.
 
 The app-owned namespace and application ID are `com.mohanpednekar.puzzall`,
 consistent with the current owner prefix; not a Play Store registration.
 Branding is English Puzzall and a dark native practice surface. The board
-uses actual engine geometry (3×3–5×5 Magic, 9×9 Sudoku, 5×5–6×6 Knight, 5×5–8×8 Latin, 6×6–12×12 Binary, 4×4–7×7 Futoshiki, 4×4/6×6/7×7 Skyscrapers, 4×4–7×7 Dots, 6×6–8×8 Jigsaw Sudoku, 6×6/9×9 Sum Cages, 4×4–6×6 Cage Math), 52dp-wide/56dp-high touch cells on
+uses actual engine geometry (3×3–5×5 Magic, 9×9 Sudoku, 5×5–6×6 Knight, 5×5–8×8 Latin, 6×6–12×12 Binary, 4×4–7×7 Futoshiki, 4×4/6×6/7×7 Skyscrapers, 4×4–7×7 Dots, 6×6–8×8 Jigsaw Sudoku, 6×6/9×9 Sum Cages, 4×4–7×7 Cage Math), 52dp-wide/56dp-high touch cells on
 a horizontally scrollable surface with four-column Magic or three-column
 nine-digit Sudoku keypad. Knight’s Tour has the real 25/36-number keypad,
 marks already placed numbers as Used (visually and spoken), and uses the
@@ -36,7 +38,7 @@ No new vocabulary, native API call, permission or shared preference copy.
 ## Reviewed native engine inputs
 
 The Android consumer independently pins public neutral PuzzleCore
-`4e5ae011275da2b02eecf4e22c4875e299e4bfde`. It calls
+`1f4d63cfadb98377d0e2b22ca76c75fe942601b2`. It calls
 `PuzzleMechanicsNative.handlePracticeV2(byte[])` for numeric recipe 2 (Magic Square, Sudoku, Knight’s Tour, Latin Square, Binary Puzzle, Futoshiki, Skyscrapers, Dots, Jigsaw Sudoku, Sum Cages and Cage Math),
 using bounded typed canonical identity, accepted unsigned seed and actual
 entry vector, plus the separate `handlePracticeCheckV1(byte[])` for confirmed Cage Math Check as described below. Sudoku includes only nine symbols and the actual 81-cell
@@ -173,7 +175,9 @@ The Skyscrapers host witness uses Beginner root 1 and Easy roots 1, 23 and 26 to
 
 Before distributing an isolated Android development build, validate the
 complete actual unsigned APK then exercise the visible route on a supported
-signed development device: launch, all seven families and all seventeen family/band routes, compact/large text/landscape/
+signed development device: launch, all 23 released families and 72 qualified
+ordinary family/band routes (25 families and 76 routes for debug, excluding
+League-only Singular), compact/large text/landscape/
 wide layout, scrolling and square selection, TalkBack, actual conflict and
 solved state, clear/undo/restart/explicit replacement, rotation/Force stop/
 relaunch, and recovery after a real write interruption using isolated
@@ -189,7 +193,7 @@ Sum Cages host witnesses use Beginner roots 1 and 3 and Easy roots 1, 3, 25: act
 
 ### Cage Math practice
 Cage Math uses the neutral engine's calibrated Beginner and Easy boards (4×4,
-5×5, 6×6), with real arithmetic cages and row/column uniqueness. The title
+5×5, 6×6, 7×7), with real arithmetic cages and row/column uniqueness. The title
 offers repeatable How to play and confirmed Restart; tools follow the board.
 The separate practice Check V1 endpoint previews only a count of wrong player
 entries. Check and Keep do not write a record or charge time in untimed local

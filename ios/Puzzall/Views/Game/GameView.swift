@@ -218,7 +218,7 @@ struct GameView: View {
         // A clock that How to play paused stays paused until the player taps Resume.
         .sheet(isPresented: $showRules) {
             if let kind = model.puzzle?.kind ?? model.route.kind {
-                RulesSheet(kind: kind, timed: model.isTimed, onClose: { showRules = false }, allowPractice: !competitiveAppearance)
+                RulesSheet(kind: kind, timed: model.isTimed, onClose: { showRules = false }, allowPractice: !competitiveAppearance, competitive: model.league != nil, fixedCorrections: model.league?.scored?.weekly.map { WeeklyLeaguePolicy.usesFixedCorrections($0.version) } ?? false)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
@@ -1135,6 +1135,8 @@ struct RulesSheet: View {
     var timed = true
     let onClose: () -> Void
     var allowPractice = true
+    var competitive = false
+    var fixedCorrections = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -1182,8 +1184,16 @@ struct RulesSheet: View {
                                 .cosmicCard(kind.color, radius: 14)
                         }.accessibilityIdentifier("rules-guided-tutorial")
                     }
-                    if timed {
-                        Text(kind == .maze ? "The first removed edge is free. Every further edge removed, including grouped Undo, adds 1 second, then 2, and so on (more in higher leagues)." : "Undoing, erasing or overwriting your latest move is free. Going further back adds time: 1 second, then 2, and so on through the puzzle (more in higher leagues).")
+                    if timed && competitive {
+                        Text(fixedCorrections
+                             ? (kind == .maze ? "The first removed edge is free. Each later removal adds the same fixed time for your league, including grouped Undo." : "Undoing, erasing or overwriting your latest move is free. Each earlier correction adds the same fixed time for your league.")
+                             : (kind == .maze ? "The first removed edge is free. Every further edge removed, including grouped Undo, adds 1 second, then 2, and so on (more in higher leagues)." : "Undoing, erasing or overwriting your latest move is free. Going further back adds time: 1 second, then 2, and so on through the puzzle (more in higher leagues)."))
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.6))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if !competitive {
+                        Text(timed ? "Undo, erase and overwrite are free. Your clock continues during play." : "Undo, erase and overwrite are free.")
                             .font(.caption)
                             .foregroundStyle(.white.opacity(0.6))
                             .fixedSize(horizontal: false, vertical: true)

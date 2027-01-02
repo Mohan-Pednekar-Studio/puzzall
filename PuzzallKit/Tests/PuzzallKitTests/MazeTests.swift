@@ -79,7 +79,7 @@ final class MazeTests: XCTestCase {
         let j = try XCTUnwrap(layout.indices.first { MazePath.neighbors(of: $0, in: p).count >= 3 && !p.givens.indices.filter { p.givens[$0] != nil }.contains($0) })
         let arms = MazePath.neighbors(of: j, in: p)
         let a = arms[0], b = arms[1], c = arms[2]
-        let start = GameSession(puzzle: p)
+        let start = GameSession(puzzle: p, legacyRacePenalty: true)
         XCTAssertFalse(ClockStart.isRunning(start))
         XCTAssertThrowsError(try CanonicalBoardAction.paint(cells: [j,a], value: 1).replay(on: start))
         XCTAssertThrowsError(try CanonicalBoardAction.set(cell: j, value: 1).replay(on: start))
@@ -115,22 +115,49 @@ final class MazeTests: XCTestCase {
         XCTAssertEqual(restored.nextMazeRemovalPenaltySeconds, 4)
     }
 
+    func testFixedRankedMazeFirstEdgeFreeThenFlatPerRemovedEdge() throws {
+        let p = PuzzleGenerator.generate(kind: .maze, difficulty: .medium, seed: 9)
+        let j = try XCTUnwrap(p.givens.indices.first { MazePath.neighbors(of: $0, in: p).count >= 3 })
+        let arms = MazePath.neighbors(of: j, in: p)
+        let week = LeagueWeek(containing: WeeklyLeaguePolicy.fixedCorrectionMonday)
+        let slot = WeeklyLeaguePolicy.Slot(number: 1, family: .maze, tier: .stellar, releasedOn: week.monday)
+        for (league, fee) in zip(League.allCases, [1,1,1,1,2,2,2,3,3,4]) {
+            let attempt = WeeklyLeagueAttempt(week: week, league: league, slot: slot, ordinal: 1, playerKey: 7,
+                version: WeeklyLeaguePolicy.fixedVersion, generatorVersion: 1, puzzle: p, reference: LeagueScoring.reference(for: p))
+            var s = GameSession(puzzle: p, leagueAttempt: .init(scored: .init(weekly: attempt)))
+            XCTAssertTrue(s.drawMaze([j,arms[2]]))
+            XCTAssertTrue(s.drawMaze([arms[0],j,arms[1]]))
+            XCTAssertTrue(s.removeMaze(MazeEdge(j,arms[2])))
+            XCTAssertEqual(s.undoPenaltySeconds, 0)
+            XCTAssertEqual(s.nextMazeRemovalPenaltySeconds, fee)
+            XCTAssertNotNil(s.undo(), "restoring the erased edge is free")
+            XCTAssertEqual(s.nextUndoPenaltySeconds, fee * 2, "two later removals have flat fees")
+            XCTAssertNotNil(s.undo())
+            XCTAssertEqual(s.mazeRemovals, 3)
+            XCTAssertEqual(s.undoPenaltySeconds, Double(fee * 2))
+            s = try JSONDecoder().decode(GameSession.self, from: JSONEncoder().encode(s))
+            XCTAssertEqual(s.nextUndoPenaltySeconds, fee)
+            XCTAssertNotNil(s.undo())
+            XCTAssertEqual(s.undoPenaltySeconds, Double(fee * 3))
+        }
+    }
+
     func testRemovalScheduleOncePerGameAndUntimedException() throws {
         let p = PuzzleGenerator.generate(kind: .maze, difficulty: .medium, seed: 9)
         let j = try XCTUnwrap(p.givens.indices.first { MazePath.neighbors(of: $0, in: p).count >= 3 })
         let arms = MazePath.neighbors(of: j, in: p)
-        for untimed in [false, true] {
+        for (untimed, legacy) in [(false, false), (true, false), (false, true)] {
             let ref = untimed ? PackLevelRef(packID: Expedition.packID(for: .maze), index: 0) : nil
-            var s = GameSession(puzzle: p, packLevel: ref)
+            var s = GameSession(puzzle: p, packLevel: ref, legacyRacePenalty: legacy)
             XCTAssertTrue(s.drawMaze([j,arms[2]]))
             XCTAssertTrue(s.drawMaze([arms[0],j,arms[1]]))
             XCTAssertTrue(s.removeMaze(MazeEdge(j,arms[2])))
             XCTAssertEqual(s.undoPenaltySeconds, 0)
             XCTAssertNotNil(s.undo(), "restoring a removed edge is not another removal")
-            XCTAssertEqual(s.nextUndoPenaltySeconds, untimed ? 0 : 3)
+            XCTAssertEqual(s.nextUndoPenaltySeconds, legacy ? 3 : 0)
             XCTAssertNotNil(s.undo(), "one grouped Undo removes two edges")
             XCTAssertEqual(s.mazeRemovals, 3)
-            XCTAssertEqual(s.undoPenaltySeconds, untimed ? 0 : 3)
+            XCTAssertEqual(s.undoPenaltySeconds, legacy ? 3 : 0)
             XCTAssertEqual(s.mazeEdges, [MazeEdge(j,arms[2])])
         }
     }
@@ -171,7 +198,7 @@ final class MazeTests: XCTestCase {
     func testLargeRemovalAccountingUsesBoundedWideArithmetic() throws {
         let p = Maze.generate(difficulty: .expert, seed: 1)
         let route = MazePath.solution(in: p)
-        var session = GameSession(puzzle: p)
+        var session = GameSession(puzzle: p, legacyRacePenalty: true)
         XCTAssertTrue(session.drawMaze(Array(route.prefix(25))))
         var raw = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(session)) as? [String: Any])
         raw["mazeRemovalCount"] = 999_000
@@ -202,7 +229,7 @@ final class MazeTests: XCTestCase {
         }
     }
 
-    func testCheckRemovesWrongEdgesOnlyWithExactCost() throws {
+    func testCheckRemovesWrongEdgesOnlyForFree() throws {
         let p = PuzzleGenerator.generate(kind: .maze, difficulty: .medium, seed: 9)
         let route = MazePath.solution(in: p)
         let j = try XCTUnwrap(route.first { i in MazePath.neighbors(of: i, in: p).contains { p.solution[$0] == 0 } })
@@ -216,7 +243,7 @@ final class MazeTests: XCTestCase {
         let before = s.mazeEdges
         let check = try XCTUnwrap(s.check())
         XCTAssertEqual(check.count, wrongCount)
-        XCTAssertEqual(check.seconds, wrongCount == 1 ? 1 : 3)
+        XCTAssertEqual(check.seconds, 0)
         XCTAssertEqual(s.mazeEdges, before)
         XCTAssertEqual(s.takeBackMistakes(), wrongCount)
         XCTAssertEqual(s.mazeEdges, [])

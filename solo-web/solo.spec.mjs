@@ -73,3 +73,31 @@ for(const alias of ['/web','/web/','/web/index.html'])test('web informational '+
 for(const [path,title] of [['ios','Puzzall for iPhone and iPad'],['android','Puzzall for Android'],['watch','Puzzall for Apple Watch']])test(path+' describes truthful platform status',async({page})=>{
  await page.goto('/'+path);expect(new URL(page.url()).pathname).toBe('/'+path+'/');await expect(page.getByRole('heading',{name:title})).toBeVisible();await expect(page.getByRole('link',{name:'Play on the web'})).toHaveAttribute('href','/play/');await expect(page.locator('script,link[rel=manifest]')).toHaveCount(0);await expect(page.getByRole('link',{name:'Puzzall home'})).toHaveAttribute('href','/')
 })
+
+test('one interrupted engine download recovers without asking the player',async({page})=>{
+ let attempts=0
+ await page.route('**/play/engine/payload-000.bin',route=>++attempts===1?route.abort('failed'):route.continue())
+ await open(page);expect(attempts).toBe(2)
+})
+test('a persistent network failure shows a visible Retry that recovers without touching the save',async({page})=>{
+ await open(page);await page.getByRole('button',{name:'Play',exact:true}).click();await expect(page.getByRole('group',{name:/ board$/})).toBeVisible({timeout:30000})
+ const save=await page.evaluate(()=>localStorage.getItem('puzzall.web.solo.v1'));expect(save).toBeTruthy()
+ let recover=false,attempts=0
+ await page.route('**/play/engine/payload-000.bin',route=>{if(recover)return route.continue();attempts++;return route.abort('failed')})
+ await page.reload();await dismissNotice(page)
+ const status=page.getByRole('status',{name:'Game status'}),retry=page.getByRole('button',{name:'Retry',exact:true})
+ await expect(status).toContainText('Check your connection',{timeout:60000});await expect(retry).toBeEnabled();expect(attempts).toBe(3)
+ await expect(page.getByRole('button',{name:'Play',exact:true})).toBeHidden();await expect(page.getByRole('group',{name:/ board$/})).toBeHidden()
+ expect(await page.evaluate(()=>localStorage.getItem('puzzall.web.solo.v1'))).toBe(save)
+ recover=true;await retry.click();await dismissNotice(page)
+ await expect(page.getByRole('group',{name:/ board$/})).toBeVisible({timeout:90000});await expect(retry).toBeHidden()
+ expect(JSON.parse(await page.evaluate(()=>localStorage.getItem('puzzall.web.solo.v1')))).toEqual(JSON.parse(save))
+})
+test('corrupted engine bytes fail closed as an incomplete version without automatic retries',async({page})=>{
+ let attempts=0
+ await page.route('**/play/engine/payload-000.bin',async route=>{attempts++;const response=await route.fetch(),body=await response.body();body[0]^=1;await route.fulfill({response,body})})
+ await page.goto('/play/');await dismissNotice(page)
+ await expect(page.getByRole('status',{name:'Game status'})).toContainText('This preview version is incomplete',{timeout:60000})
+ await expect(page.getByRole('button',{name:'Retry',exact:true})).toBeEnabled();await expect(page.getByRole('button',{name:'Play',exact:true})).toBeHidden()
+ expect(attempts).toBe(1)
+})

@@ -76,6 +76,7 @@ struct TurnRaceScreen: View {
         var started: Date
         var session: GameSession
         var result: FriendMatch.Result?
+        var legacyPenalty: Bool?
     }
 
     @State private var started: Date?
@@ -187,7 +188,9 @@ struct TurnRaceScreen: View {
 
     private func start() {
         guard canPlay, let board = puzzle.puzzle() else { return }
-        session = GameSession(puzzle: board)
+        let legacy: Bool
+        if case .reply(let item) = purpose { legacy = item.match.usesLegacyRacePenalty } else { legacy = false }
+        session = GameSession(puzzle: board, legacyRacePenalty: legacy)
         started = .now
         keep()
         Haptics.shared.play(.countdownGo)
@@ -197,7 +200,12 @@ struct TurnRaceScreen: View {
         guard canPlay, session == nil, result == nil, let saveKey,
               let data = UserDefaults.standard.data(forKey: saveKey),
               let saved = try? JSONDecoder().decode(Saved.self, from: data), saved.puzzle == puzzle else { return }
-        session = saved.session
+        var restored = saved.session
+        let legacy: Bool
+        if case .reply(let item) = purpose { legacy = item.match.usesLegacyRacePenalty }
+        else { legacy = saved.legacyPenalty ?? true }
+        if legacy { restored.identifyLegacyRacePenalty() }
+        session = restored
         started = saved.started
         result = saved.result
         if result == nil, saved.session.completed {
@@ -209,7 +217,7 @@ struct TurnRaceScreen: View {
 
     private func keep() {
         guard canPlay, let saveKey, let started, let session,
-              let data = try? JSONEncoder().encode(Saved(puzzle: puzzle, started: started, session: session, result: result)) else { return }
+              let data = try? JSONEncoder().encode(Saved(puzzle: puzzle, started: started, session: session, result: result, legacyPenalty: session.hasLegacyRacePenalty)) else { return }
         UserDefaults.standard.set(data, forKey: saveKey)
     }
 
@@ -247,13 +255,14 @@ struct TurnRaceScreen: View {
         // Held here: the screen may be closed before the send finishes.
         let key = saveKey
         let savedAtSend = key.flatMap { UserDefaults.standard.data(forKey: $0) }
+        let legacyPenalty = session?.hasLegacyRacePenalty == true
         Task {
             guard GameCenter.isCurrent(scope) else { return }
             let me = scope.identity
             var delivered = false
             switch purpose {
             case .challenge(let friend):
-                delivered = await TurnMatches.shared.send(.race(puzzle, from: me, result: outcome), to: friend, scope: scope)
+                delivered = await TurnMatches.shared.send(.race(puzzle, from: me, result: outcome, legacyPenalty: legacyPenalty), to: friend, scope: scope)
             case .reply(let item):
                 var match = item.match
                 if (try? match.record(outcome, by: me)) != nil {

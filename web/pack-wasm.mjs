@@ -13,7 +13,9 @@ const sourceSha256=sha(source),roundTrip=gunzipSync(gzip)
 if(!source.equals(roundTrip)||sha(roundTrip)!==sourceSha256)throw Error('Compressed WASM does not match exact native engine')
 const maxAsset=25*1024*1024
 if(gzip.length<10||gzip[0]!==0x1f||gzip[1]!==0x8b||gzip.readUInt32LE(4)!==0||(gzip[3]&8)!==0)throw Error('Invalid or non-deterministic gzip WASM')
-const stride=gzip.length<maxAsset?gzip.length:16*1024*1024
+// Keep downloads small even below the single-file host cap. A mobile
+// connection can retry one compressed part without restarting 24 MiB.
+const stride=8*1024*1024
 const parts=[]
 for(let offset=0;offset<gzip.length;offset+=stride){
   const bytes=gzip.subarray(offset,Math.min(offset+stride,gzip.length))

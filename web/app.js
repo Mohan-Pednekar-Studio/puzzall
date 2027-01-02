@@ -1,5 +1,5 @@
 import { init } from './engine/index.js'
-import { loadWasm } from './wasm-payload.js'
+import { loadWasm, loadFailureCopy } from './wasm-payload.js'
 import { createStartupSplash } from './splash.js'
 import { createRewardedFlow } from './rewarded.js'
 import { renderBoard, renderPad } from './boards.js'
@@ -598,7 +598,7 @@ function renderPractice(){
   drawLeagueOrbit(current,current)
   if(restoreFocus)$('leagueTiles').querySelector('[aria-pressed="true"]')?.focus({preventScroll:true})
   const l=p.leagues[current]
-  $('practiceRules').replaceChildren(...[[l.slots,'Weekly puzzles'],[l.attempts,'Attempts per puzzle'],['×'+l.undoMultiplier,'Undo penalty'],['—','Hints / checks']].map(([value,label])=>metric(value,label)))
+  $('practiceRules').replaceChildren(...[[l.slots,'Weekly puzzles'],[l.attempts,'Attempts per puzzle'],[l.fixedCorrections?'+'+l.undoMultiplier+'s':'×'+l.undoMultiplier,'Undo penalty'],['—','Hints / checks']].map(([value,label])=>metric(value,label)))
   const score=$('practiceScore')
   const emblem=leagueArt(p.league);emblem.classList.add('league-score-art')
   score.replaceChildren(emblem,node('small','','This week '),node('strong','',p.weekScore.toFixed(2)),node('small','',' · Benchmark '+p.benchmark+' pts'))
@@ -1112,8 +1112,9 @@ $('ad').onclick=()=>{
   }
 }
 const startup=createStartupSplash()
+let engineFailure
 try {
-  api=(await init({module:loadWasm(startup.milestone),getImports:()=>({})})).exports
+  api=(await init({module:loadWasm(startup.milestone,{onError:e=>{engineFailure??=e}}),getImports:()=>({})})).exports
   startup.milestone('compiled')
   saveKey=api.webSaveNamespace()
   saved=localStorage.getItem(saveKey)??''
@@ -1126,4 +1127,10 @@ try {
   await startup.finish(model.reducedMotion)
   if('serviceWorker' in navigator)void navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'}).catch(error=>console.warn('Offline shell unavailable',error))
   void loadPrivateH5Test().then(provider=>{h5Test=provider;render()})
-}catch(e){startup.fail();status(`Web preview unavailable: ${e.message}`)}
+}catch(e){
+  startup.fail()
+  document.querySelector('main').classList.add('load-failed')
+  status(`Web preview unavailable. ${engineFailure||!api?loadFailureCopy(engineFailure):e.message}`)
+  $('startupRetry').hidden=false;$('startupRetry').disabled=false
+  console.warn('Game engine unavailable',e)
+}

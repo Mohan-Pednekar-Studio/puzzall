@@ -26,7 +26,7 @@ Puzzles are generated and validated on-device. Grid puzzles are checked for a un
 
 ## Progress and accessibility
 
-Play with pencil notes, contextual hints, checks and undo in solo modes. Higher difficulties are earned through play. League puzzles have their own rules, without hints or checks; undo carries a time penalty that increases in the higher leagues.
+Play with pencil notes, contextual hints, checks and undo in solo modes. Undo, erasing and overwriting are free in ordinary and new friendly play; timed clocks keep running. Higher difficulties are earned through play. League puzzles have their own rules, without hints or checks; undo carries a time penalty that increases in the higher leagues.
 
 Photons power solo attempts and assistance. The rechargeable Photon Core is what you spend; the Vault holds reserve Photons that can be transferred manually. Eternity is the one-time purchase, which unlocks premium puzzle content permanently. Infinity is the subscription, which includes that content while active and adds ongoing benefits. The annual Infinity purchase retains Eternity after expiry unless refunded. Free, Eternity and Infinity can be compared in one place. TestFlight purchases go through Apple's sandbox and charge nothing; the ad is still a placeholder.
 
