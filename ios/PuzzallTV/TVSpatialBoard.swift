@@ -66,27 +66,46 @@ struct TVMazeBoard:View {
     private var n:Int {session.puzzle.size}
     private var cell:CGFloat {side/CGFloat(n)}
     private func name(_ i:Int)->String {"Row \(i/n+1), column \(i%n+1)"}
+    // Keep the remote button, accessibility text and artwork in separate
+    // expressions. The tvOS compiler timed out inferring the combined
+    // ForEach body in the signed archive; this does not change any edit.
+    private func selectCell(_ i:Int) {
+        if let from=selected,MazePath.isOpen(MazeEdge(from,i),in:session.puzzle) {
+            edit(MazeEdge(from,i));selected=i
+        } else {selected=selected==i ? nil:i}
+    }
+    private func cellArtwork(_ i:Int)->some View {
+        let outline:Color = selected==i ? .mint : (focused==i ? .white : .clear)
+        let opacity:Double = focused==i ? 0.15 : 0.001
+        return RoundedRectangle(cornerRadius:5)
+            .strokeBorder(outline,lineWidth:3)
+            .background(Color.white.opacity(opacity))
+            .frame(width:cell,height:cell)
+            .contentShape(Rectangle())
+    }
+    private func cellButton(_ i:Int)->some View {
+        let neighbours = MazePath.neighbors(of:i,in:session.puzzle)
+        let openNames = neighbours.map { name($0) }.joined(separator:", ")
+        let tracedNeighbours = neighbours.filter { session.mazeEdges.contains(MazeEdge(i,$0)) }
+        let tracedNames = tracedNeighbours.map { name($0) }.joined(separator:", ")
+        let label = name(i)+", open to "+openNames
+        let value = (selected==i ? "Selected, ":"")+"traced "+tracedNames
+        let x:CGFloat = (CGFloat(i%n)+0.5)*cell
+        let y:CGFloat = (CGFloat(i/n)+0.5)*cell
+        return Button { selectCell(i) } label: { cellArtwork(i) }
+            .buttonStyle(.plain)
+            .focused($focused,equals:i)
+            .disabled(session.completed)
+            .position(x:x,y:y)
+            .accessibilityLabel(label)
+            .accessibilityValue(value)
+    }
     var body:some View {
         VStack(spacing:8) {
             ZStack(alignment:.topLeading) {
                 TinyMazeArtwork(session:session,side:side)
                 ForEach(0..<session.puzzle.cellCount,id:\.self){i in
-                    let neighbours=MazePath.neighbors(of:i,in:session.puzzle)
-                    Button {
-                        if let from=selected,MazePath.isOpen(MazeEdge(from,i),in:session.puzzle) {
-                            edit(MazeEdge(from,i));selected=i
-                        } else {selected=selected==i ? nil:i}
-                    }label:{
-                        RoundedRectangle(cornerRadius:5)
-                            .strokeBorder(selected==i ? Color.mint:focused==i ? Color.white:Color.clear,lineWidth:3)
-                            .background(Color.white.opacity(focused==i ? 0.15:0.001))
-                            .frame(width:cell,height:cell)
-                            .contentShape(Rectangle())
-                    }.buttonStyle(.plain).focused($focused,equals:i)
-                        .disabled(session.completed)
-                        .position(x:(CGFloat(i%n)+0.5)*cell,y:(CGFloat(i/n)+0.5)*cell)
-                        .accessibilityLabel(name(i)+", open to "+neighbours.map(name).joined(separator:", "))
-                        .accessibilityValue((selected==i ? "Selected, ":"")+"traced "+neighbours.filter{session.mazeEdges.contains(MazeEdge(i,$0))}.map(name).joined(separator:", "))
+                    cellButton(i)
                 }
             }.frame(width:side,height:side)
             Text(selected.map{name($0)+" selected. Choose an open neighbour."} ?? "Choose a cell, then an open neighbour.").font(.caption)

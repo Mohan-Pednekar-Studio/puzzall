@@ -65,3 +65,18 @@ test('TV renderer registry must admit the entire released product catalogue',()=
  assert.match(tv,/\.focused\(\$focused,equals:i\)/);
  assert.match(tv,/MazePath\.isOpen/);
 });
+
+test('TV maze keeps its compiler boundary and visible remote interaction intact',()=>{
+ const tv=read('ios/PuzzallTV/TVSpatialBoard.swift').split('struct TVMazeBoard:View')[1];
+ assert.match(tv,/private func selectCell\(_ i:Int\)/);
+ assert.match(tv,/MazePath\.isOpen\(MazeEdge\(from,i\),in:session\.puzzle\)/);
+ assert.match(tv,/edit\(MazeEdge\(from,i\)\);selected=i/);
+ assert.match(tv,/else \{selected=selected==i \? nil:i\}/);
+ assert.match(tv,/private func cellArtwork\(_ i:Int\)->some View/);
+ assert.match(tv,/private func cellButton\(_ i:Int\)->some View/);
+ assert.match(tv,/let tracedNeighbours = neighbours\.filter \{ session\.mazeEdges\.contains\(MazeEdge\(i,\$0\)\) \}/);
+ assert.match(tv,/return Button \{ selectCell\(i\) \} label: \{ cellArtwork\(i\) \}/);
+ assert.match(tv,/\.focused\(\$focused,equals:i\)\s*\.disabled\(session\.completed\)\s*\.position\(x:x,y:y\)\s*\.accessibilityLabel\(label\)\s*\.accessibilityValue\(value\)/);
+ assert.match(tv,/ForEach\(0\.\.<session\.puzzle\.cellCount,id:\\\.self\)\{i in\s*cellButton\(i\)\s*\}/);
+ assert.match(tv,/onChange\(of:session\.puzzle\.id\)\{_,_ in selected=nil\}/);
+});
