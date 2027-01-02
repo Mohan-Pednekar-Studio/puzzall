@@ -61,6 +61,27 @@ public final class ExpandedNumericPracticeHostSmoke {
                 check(Arrays.equals(bytes,NumericPracticeRecord.decode(family,bytes).encode()),"Canonical record");
                 System.out.println(family.wireName+" "+f[1]+" actual shared generation/replay/edit/undo passed.");
             }
+            // Review-found real 7×7 fixture: exercise both bounded Check
+            // operations through JNI and the durable consumer, not a mock.
+            NumericPracticeFamily family=NumericPracticeFamily.CAGE_MATH;
+            NumericPracticeWire wire=new NumericPracticeWire(family);
+            Backend backend=new Backend(Files.createDirectory(root.resolve("CAGE_MATH-hard-7")),family);
+            NumericPracticeController c=controller(wire,backend);
+            c.reload();
+            NumericPracticeSession start=c.startNew("hard","8680445821701490871",false).session;
+            check(start.board.size==7,"Real accepted 7×7 board");
+            int edit=-1;for(int i=0;i<start.entries().length;i++)if(start.entries()[i]==null){edit=i;break;}
+            check(edit>=0,"Actual editable cell");
+            NumericPracticeController.CheckReport wrong=null;
+            for(int value:start.board.symbols()){
+                c.edit(edit,value);
+                NumericPracticeController.CheckReport report=c.previewCheck();
+                if(report.wrongCount==1){wrong=report;break;}
+            }
+            check(wrong!=null,"Actual wrong entered value");
+            same(start,c.removeChecked(wrong,true).session);
+            same(start,controller(wire,backend).reload().session);
+            System.out.println("7×7 Cage Math genuine Check and confirmed removal passed.");
         }finally{
             try(java.util.stream.Stream<Path> paths=Files.walk(root)){paths.sorted(Comparator.reverseOrder()).forEach(p->{try{Files.deleteIfExists(p);}catch(Exception e){throw new RuntimeException(e);}});}
         }
