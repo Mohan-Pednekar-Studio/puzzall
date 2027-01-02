@@ -84,10 +84,16 @@ Android likewise provides five move families through one move-practice
 screen, using the linked capability descriptor and the exact engine legal-move
 and replay contract. All 11 additional bands passed actual JNI history,
 undo/restart, input-only durable record and stale/corrupt-save fences.
-Both Android and Apple TV source coverage is now **20 families / 66 released
-ordinary qualified bands**. Native SDK/package and physical device or remote
-interaction remain separate verification. The three remaining released spatial
-families are Map Colouring, Shape Fit and Maze.
+Map Colouring (Lunar, Solar), Shape Fit (Solar, Stellar) and Maze (Lunar,
+Solar) use the shared spatial reducer and literal maze-edge contract. Android
+uses the descriptor and shared placement/anchor commands; TV and Watch share
+native maze artwork and piece controls. Both Android and Apple TV source
+coverage is now **23 families / 72 released ordinary qualified bands**.
+The Android host gate verifies the full generated product catalogue against
+the linked engine and renderer bands; TV and Watch registry tests require
+all released family IDs. Native SDK/package and physical device or remote
+interaction remain separate verification. Internal previews and League-only
+Singular still have separate admission and proof requirements.
 
 ### Apple Watch full-board local practice
 

@@ -1,17 +1,13 @@
 # Puzzall Android local solo practice
 
-This independent Android development subset is not the public Puzzall app
-or its 23-family catalogue. The visible family picker opens Magic Square
-(Lunar/Beginner and Solar/Easy) and classic 9×9 Sudoku (Lunar/Beginner,
-Solar/Easy and Stellar/Medium) and Knight’s Tour (Lunar/Beginner,
-Solar/Easy, Stellar/Medium and Galactic/Hard) and Latin Square (Lunar/Beginner and Solar/Easy) and Binary Puzzle (Lunar/Beginner and Stellar/Medium) and Futoshiki (Lunar/Beginner and Solar/Easy) and Skyscrapers (Lunar/Beginner and Solar/Easy) and Dots, Jigsaw Sudoku and Sum Cages (all Lunar/Beginner and Solar/Easy). Cage Math adds Lunar/Beginner and Solar/Easy. These twenty-five family/band routes use actual
-calibrated neutral input-only V2 practice, not progression unlocks. Existing
-clearance applies, including Number Place on devices set to Japan. The current Puzzall native
-and web catalogue, identities, public release profile, and saves are
-unchanged. No accounts, syncing, advertising, commerce, rewards, timers,
-competitive actions or provider credentials exist here. No notes or full
-profile parity are claimed. No legacy answer-bearing API, Expert Knight’s Tour, image-piece jigsaw, tiny Watch Sudoku or
-unqualified fourth/fifth Sudoku band is admitted.
+This independent Android local practice app exposes the entire released
+Puzzall puzzle catalogue (23 families, 72 calibrated family/band pairs).
+It is not the public production app: no accounts, syncing, advertising,
+commerce, rewards, timers, competitive actions or provider credentials.
+The generated product catalogue and linked neutral engine choose eligible
+bands. Number/mark, move and spatial screens present actual generated puzzles
+through the same input-only mechanics. Internal-only previews and League-only
+Singular are not admitted by this released practice profile.
 
 The app-owned namespace and application ID are `com.mohanpednekar.puzzall`,
 consistent with the current owner prefix; not a Play Store registration.
@@ -40,7 +36,7 @@ No new vocabulary, native API call, permission or shared preference copy.
 ## Reviewed native engine inputs
 
 The Android consumer independently pins public neutral PuzzleCore
-`c21ab1c9ab32df63f1a7a1e0574fb196d45a69d3`. It calls
+`b933e043b68c41a49d2f9d19211c2ba098708715`. It calls
 `PuzzleMechanicsNative.handlePracticeV2(byte[])` for numeric recipe 2 (Magic Square, Sudoku, Knight’s Tour, Latin Square, Binary Puzzle, Futoshiki, Skyscrapers, Dots, Jigsaw Sudoku, Sum Cages and Cage Math),
 using bounded typed canonical identity, accepted unsigned seed and actual
 entry vector, plus the separate `handlePracticeCheckV1(byte[])` for confirmed Cage Math Check as described below. Sudoku includes only nine symbols and the actual 81-cell
@@ -202,3 +198,16 @@ tuple and exact current record bytes, preserves givens and correct entries, and
 is one undoable edit batch. Other families and existing record formats are
 unchanged. The Android source pins the protected neutral Check engine. Actual Android APK
 packaging and device testing remain independent validation, not implied by host proof.
+
+
+### Spatial and shared catalogue parity
+Map Colouring, Shape Fit and Maze add six qualified bands. Whole-region
+colouring, piece orientation/anchors/placement/removal, literal open maze
+edges and completion are decided in the exact pinned neutral engine.
+Separate private no-backup input histories are checked against accepted
+seed replay and stale/corrupt-record fences. Actual Android JNI host
+witnesses exercise all six bands, including undo and removal. The host
+test compares the union of Android renderer families and each qualified
+band to the generated released product catalogue and exact linked engine.
+The Android source/package and physical UI tests remain distinct proof
+levels; no device shipment or cross-device save sync is implied.

@@ -312,6 +312,8 @@ targets:
       - path: Puzzall/Theme/Theme.swift
       - path: Puzzall/Theme/Skies.swift
       - path: PuzzallWatch/TinyMoveBoard.swift
+      - path: PuzzallWatch/TinyShapeBoard.swift
+      - path: PuzzallWatch/TinyMazeBoard.swift
       - path: Shared/PuzzleProgressGlyph.swift
     dependencies:
       - package: PuzzallKit

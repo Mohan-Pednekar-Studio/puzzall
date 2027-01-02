@@ -12,13 +12,22 @@ struct TinyShapeBoard: View {
 
     @State private var piece = 1
     @State private var orientation: [GridPoint] = []
+    #if os(tvOS)
+    @FocusState private var focus: String?
+    #endif
 
     private var puzzle: Puzzle { session.puzzle }
     private var pieces: [[GridPoint]] { puzzle.shapePieces }
     private var shape: [GridPoint] {
         orientation.isEmpty ? TinyShapeFit.baseShape(piece: piece, puzzle: puzzle) : orientation
     }
-    private var railWidth: CGFloat { puzzle.calibratedRecipe != nil ? 100 : min(44, max(36, size.width * 0.28)) }
+    private var railWidth: CGFloat {
+        #if os(tvOS)
+        210
+        #else
+        puzzle.calibratedRecipe != nil ? 100 : min(44, max(36, size.width * 0.28))
+        #endif
+    }
     private var side: CGFloat { max(1, min(size.height, size.width - railWidth - 4)) }
     private var unit: CGFloat { side / CGFloat(max(1, puzzle.size)) }
     private let palette: [Color] = [.cyan, .pink, .green, .yellow]
@@ -64,12 +73,18 @@ struct TinyShapeBoard: View {
                             Circle().fill(Color.white).frame(width: max(2, unit * 0.14), height: max(2, unit * 0.14))
                                 .padding(2)
                         }
+                        #if os(tvOS)
+                        if focus=="cell-\(i)" {RoundedRectangle(cornerRadius:5).strokeBorder(.white,lineWidth:4)}
+                        #endif
                     }
                     .frame(width: max(1, unit - 1), height: max(1, unit - 1))
                     .frame(width: unit, height: unit)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                #if os(tvOS)
+                .focused($focus,equals:"cell-\(i)")
+                #endif
                 .disabled(!legal || session.completed)
                 .position(x: (CGFloat(i % puzzle.size) + 0.5) * unit, y: (CGFloat(i / puzzle.size) + 0.5) * unit)
                 .accessibilityLabel("Row \(i / puzzle.size + 1), column \(i % puzzle.size + 1)")
@@ -84,7 +99,11 @@ struct TinyShapeBoard: View {
     }
 
     private var rail: some View {
+        #if os(tvOS)
+        let height:CGFloat=94
+        #else
         let height = puzzle.calibratedRecipe != nil ? 44 : max(16, min(26, (size.height - 44) / 2))
+        #endif
         let columns = [GridItem(.flexible(), spacing: 2), GridItem(.flexible(), spacing: 2)]
         return VStack(spacing: 3) {
             LazyVGrid(columns: columns, spacing: 2) {
@@ -106,6 +125,10 @@ struct TinyShapeBoard: View {
                             }
                     }
                     .buttonStyle(.plain)
+                    #if os(tvOS)
+                    .focused($focus,equals:"piece-\(id)")
+                    .overlay(RoundedRectangle(cornerRadius:5).strokeBorder(focus=="piece-\(id)" ? Color.white:Color.clear,lineWidth:3))
+                    #endif
                     .disabled(session.completed)
                     .accessibilityLabel("Piece \(id)")
                     .accessibilityValue(placed ? "Placed" : "Not placed")
@@ -132,11 +155,19 @@ struct TinyShapeBoard: View {
     private func icon(_ symbol: String, label: String, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
+                #if os(tvOS)
+                .frame(maxWidth:.infinity,minHeight:64)
+                #else
                 .frame(maxWidth: .infinity, minHeight: puzzle.calibratedRecipe != nil ? 44 : 18)
+                #endif
                 .background(Color.gray.opacity(0.18), in: RoundedRectangle(cornerRadius: 5))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        #if os(tvOS)
+        .focused($focus,equals:id)
+        .overlay(RoundedRectangle(cornerRadius:5).strokeBorder(focus==id ? Color.white:Color.clear,lineWidth:3))
+        #endif
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
     }

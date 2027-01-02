@@ -1,4 +1,5 @@
 import Foundation
+import PuzzleMechanics
 
 /// A square of a piece, relative to the piece's top-left.
 public struct GridPoint: Hashable, Comparable, Sendable {
@@ -242,103 +243,60 @@ enum ShapeFit {
 /// anchor determine geometry, never its solution position. Every piece placement
 /// or removal is one actual GameSession Undo group.
 public enum TinyShapeFit {
+    private static func shared(_ cells:[GridPoint]) -> [PuzzleMechanics.GridPoint] {
+        cells.map { .init($0.row,$0.column) }
+    }
+    private static func local(_ cells:[PuzzleMechanics.GridPoint]) -> [GridPoint] {
+        cells.map { .init($0.row,$0.column) }
+    }
+
     public static func baseShape(piece: Int, puzzle: Puzzle) -> [GridPoint] {
-        let pieces = puzzle.shapePieces
-        guard piece > 0, pieces.indices.contains(piece - 1) else { return [] }
-        return ShapeFit.canonical(pieces[piece - 1])
+        guard let board=SharedGeneration.neutralBoard(puzzle),
+              let shape=PuzzleMechanics.SpatialInput.shapeOrientations(in:board,piece:piece).first else {return []}
+        return local(shape)
     }
-
     public static func rotate(_ shape: [GridPoint]) -> [GridPoint] {
-        ShapeFit.normalized(shape.map { GridPoint($0.column, -$0.row) })
+        local(PuzzleMechanics.SpatialInput.rotate(shared(shape)))
     }
-
     public static func flip(_ shape: [GridPoint]) -> [GridPoint] {
-        ShapeFit.normalized(shape.map { GridPoint($0.row, -$0.column) })
+        local(PuzzleMechanics.SpatialInput.flip(shared(shape)))
     }
-
     public static func validBoard(_ session: GameSession) -> Bool {
-        let puzzle = session.puzzle, n = puzzle.size
-        guard puzzle.kind == .shapeFit, (n == 5 || (n == 6 && puzzle.calibratedRecipe != nil)), session.entries.count == n * n,
-              puzzle.givens.count == n * n, puzzle.solution.count == n * n else { return false }
-        let pieces = puzzle.shapePieces
-        for i in session.entries.indices {
-            if let given = puzzle.givens[i] {
-                if session.entries[i] != given { return false }
-            } else if let value = session.entries[i], value <= 0 || !pieces.indices.contains(value - 1) {
-                return false
-            }
-        }
-        guard !pieces.isEmpty else { return false }
-        for id in 1...pieces.count {
-            let cells = session.entries.indices.filter { session.entries[$0] == id }
-            if !cells.isEmpty {
-                let shape = cells.map { GridPoint($0 / n, $0 % n) }
-                guard ShapeFit.canonical(shape) == ShapeFit.canonical(pieces[id - 1]) else { return false }
-            }
-        }
-        return true
+        guard let board=SharedGeneration.neutralBoard(session.puzzle) else{return false}
+        return PuzzleMechanics.SpatialInput.validShapeBoard(in:board,entries:session.entries)
     }
-
-    private static func fits(piece: Int, shape: [GridPoint], anchor: Int, session: GameSession) -> [Int]? {
-        let n = session.puzzle.size
-        guard session.entries.indices.contains(anchor) else { return nil }
-        let row = anchor / n, col = anchor % n
-        var result: [Int] = []
-        for square in shape {
-            let r = row + square.row, c = col + square.column
-            guard (0..<n).contains(r), (0..<n).contains(c) else { return nil }
-            let index = r * n + c
-            guard !session.isGiven(index), session.entries[index] == nil || session.entries[index] == piece else { return nil }
-            result.append(index)
-        }
-        return result
-    }
-
-    private static func validSelection(piece: Int, shape: [GridPoint], session: GameSession) -> Bool {
-        guard !session.completed, validBoard(session), piece > 0 else { return false }
-        let pieces = session.puzzle.shapePieces
-        return pieces.indices.contains(piece - 1) && ShapeFit.orientations(pieces[piece - 1]).contains(shape)
-    }
-
-    /// Exact cells the selected orientation covers at a visible top-left anchor;
-    /// nil for outside/overlap or a shape not belonging to this real piece.
     public static func targetCells(piece: Int, shape: [GridPoint], anchor: Int, session: GameSession) -> [Int]? {
-        guard validSelection(piece: piece, shape: shape, session: session) else { return nil }
-        return fits(piece: piece, shape: shape, anchor: anchor, session: session)
+        guard !session.completed,let board=SharedGeneration.neutralBoard(session.puzzle) else{return nil}
+        return PuzzleMechanics.SpatialInput.shapeTargets(in:board,entries:session.entries,piece:piece,shape:shared(shape),anchor:anchor)
     }
-
-    /// Validate geometry once per display update instead of re-solving the same
-    /// public shape 25 times as the Watch renders its anchor targets.
     public static func legalAnchors(piece: Int, shape: [GridPoint], session: GameSession) -> Set<Int> {
-        guard validSelection(piece: piece, shape: shape, session: session) else { return [] }
-        let old = Set(session.entries.indices.filter { session.entries[$0] == piece })
-        return Set(session.entries.indices.filter { anchor in
-            guard let cells = fits(piece: piece, shape: shape, anchor: anchor, session: session) else { return false }
-            return Set(cells) != old
-        })
+        guard !session.completed,let board=SharedGeneration.neutralBoard(session.puzzle) else{return []}
+        return Set(PuzzleMechanics.SpatialInput.shapeAnchors(in:board,entries:session.entries,piece:piece,shape:shared(shape)))
     }
 
     @discardableResult
     public static func place(piece: Int, shape: [GridPoint], anchor: Int, session: inout GameSession) -> Bool {
-        guard let targets = targetCells(piece: piece, shape: shape, anchor: anchor, session: session) else { return false }
-        let old = Set(session.entries.indices.filter { session.entries[$0] == piece })
-        let next = Set(targets)
-        guard old != next else { return false }
+        guard !session.completed,let board=SharedGeneration.neutralBoard(session.puzzle),
+              let edited=PuzzleMechanics.SpatialInput.shapePlace(in:board,entries:session.entries,piece:piece,shape:shared(shape),anchor:anchor)
+        else{return false}
+        let changed=session.entries.indices.filter{session.entries[$0] != edited[$0]}
         session.beginBatch()
-        for cell in old.subtracting(next).sorted() { session.set(cell, to: nil) }
-        for cell in next.subtracting(old).sorted() { session.set(cell, to: piece) }
-        session.trackWholeShapeEntry(piece: piece)
+        // Clear displaced squares before writing destinations, preserving the
+        // original history grouping and whole-piece last-entry bookkeeping.
+        for i in changed where edited[i]==nil {session.set(i,to:nil)}
+        for i in changed where edited[i] != nil {session.set(i,to:edited[i])}
+        session.trackWholeShapeEntry(piece:piece)
         session.endBatch()
         return true
     }
 
     @discardableResult
     public static func remove(piece: Int, session: inout GameSession) -> Bool {
-        guard !session.completed, piece > 0, validBoard(session), session.puzzle.shapePieces.indices.contains(piece - 1) else { return false }
-        let cells = session.entries.indices.filter { session.entries[$0] == piece }
-        guard !cells.isEmpty else { return false }
+        guard !session.completed,let board=SharedGeneration.neutralBoard(session.puzzle),
+              let edited=PuzzleMechanics.SpatialInput.shapeRemove(in:board,entries:session.entries,piece:piece) else{return false}
+        let changed=session.entries.indices.filter{session.entries[$0] != edited[$0]}
         session.beginBatch()
-        for cell in cells { session.set(cell, to: nil) }
+        for i in changed {session.set(i,to:edited[i])}
         session.endBatch()
         return true
     }

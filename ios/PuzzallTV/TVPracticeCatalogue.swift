@@ -9,7 +9,7 @@ enum TVCatalogue {
         case .sudoku, .latinSquare, .magicSquare, .knightsTour, .nonogram,
              .queens, .takuzu, .lightUp, .loneNumbers, .futoshiki, .skyscrapers, .kropki,
              .jigsawSudoku, .sumCages, .cageMath, .pegSolitaire, .sowing, .storehouseSowing,
-             .towerOfHanoi, .waterJugs: true
+             .towerOfHanoi, .waterJugs, .mapColouring, .shapeFit, .maze: true
         default: false
         }
     }
@@ -18,8 +18,8 @@ enum TVCatalogue {
         [.futoshiki,.skyscrapers,.kropki,.jigsawSudoku,.sumCages,.cageMath].contains(kind)
     }
 
-    static func validMoveSession(_ session:GameSession) -> Bool {
-        guard session.puzzle.kind.isMoveBased else { return true }
+    static func validSpecialSession(_ session:GameSession) -> Bool {
+        guard session.puzzle.kind.isMoveBased || [.mapColouring,.shapeFit,.maze].contains(session.puzzle.kind) else { return true }
         guard let type = TinyPuzzle.allCases.first(where: { $0.kind == session.puzzle.kind }) else { return false }
         return WatchQualifiedPractice.valid(session,type:type)
     }

@@ -51,6 +51,12 @@ struct TVPlayScreen: View {
                         Text("Paused").font(.title2.bold())
                         Button("Resume") { paused = false }
                     }
+                } else if kind == .maze {
+                    TVMazeBoard(session:session,side:760,edit:pressMaze)
+                } else if kind == .shapeFit {
+                    TinyShapeBoard(session:session,size:CGSize(width:860,height:760),place:placeShape,remove:removeShape,select:{})
+                } else if kind == .mapColouring {
+                    TVMapBoard(session:session,side:760,tap:press)
                 } else if kind.isMoveBased {
                     TinyMoveBoard(game:session,size:CGSize(width:760,height:760),selection:moveSource,tap:pressMove)
                 } else if TVCatalogue.usesSharedNumberBoard(kind) {
@@ -78,7 +84,9 @@ struct TVPlayScreen: View {
                         .font(.callout.monospacedDigit())
                     if session.isStuck && !session.completed { Text("No moves left. Undo to try again.").foregroundStyle(.secondary) }
                 }
-                if kind.usesNumberPad { ScrollView { keypad }.frame(maxHeight:420) }
+                if kind == .mapColouring {
+                    ScrollView { mapPalette }.frame(maxHeight:420)
+                } else if kind.usesNumberPad { ScrollView { keypad }.frame(maxHeight:420) }
                 if !session.completed {
                     Button {
                         var next = session
@@ -107,6 +115,7 @@ struct TVPlayScreen: View {
         }
         // The remote's Play/Pause steps to the next number without leaving the board.
         .onPlayPauseCommand {
+            if kind == .mapColouring { armed=(armed+1)%5;return }
             guard kind.usesNumberPad else { return }
             let symbols = session.puzzle.symbols
             if let index = symbols.firstIndex(of: armed) { armed = symbols[(index + 1) % symbols.count] }
@@ -158,6 +167,35 @@ struct TVPlayScreen: View {
         }
     }
 
+    private var mapPalette:some View {
+        VStack(spacing:10) {
+            ForEach(session.puzzle.symbols,id:\.self) { value in
+                Button {armed=value} label:{
+                    Label(TVMapBoard.colourName(value),systemImage:TVMapBoard.colourSymbol(value))
+                        .foregroundStyle(TVMapBoard.colour(value))
+                }.accessibilityValue(value==armed ? "Selected":"")
+            }
+            Button("Clear region"){armed=0}.accessibilityValue(armed==0 ? "Selected":"")
+        }
+    }
+
+    private func pressMaze(_ edge:MazeEdge) {
+        guard !paused,!session.completed else{return}
+        var next=session
+        let changed=next.mazeEdges.contains(edge) ? next.removeMaze(edge) : next.drawMaze([edge.from,edge.to])
+        if changed {session=next}
+    }
+    private func placeShape(_ piece:Int,_ shape:[GridPoint],_ anchor:Int) {
+        guard !paused,!session.completed else{return}
+        var next=session
+        if TinyShapeFit.place(piece:piece,shape:shape,anchor:anchor,session:&next){session=next}
+    }
+    private func removeShape(_ piece:Int) {
+        guard !paused,!session.completed else{return}
+        var next=session
+        if TinyShapeFit.remove(piece:piece,session:&next){session=next}
+    }
+
     private var timeText: String {
         let total = Int(min(max(0, session.effectiveElapsed), 359_999))
         return "\(total / 60):\(String(format: "%02d", total % 60))"
@@ -184,7 +222,9 @@ struct TVPlayScreen: View {
 
     private func press(_ cell: Int) {
         var next = session
-        if kind.usesNumberPad {
+        if kind == .mapColouring {
+            _ = next.setRegion(of:cell,to:armed==0 ? nil:armed)
+        } else if kind.usesNumberPad {
             _ = next.set(cell, to: next.entries[cell] == armed ? nil : armed)
         } else {
             // A press marks, a second press crosses out, a third clears, as on iPhone.

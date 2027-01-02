@@ -1,6 +1,48 @@
 import PuzzallKit
 import SwiftUI
 
+/// Shared native maze artwork. The phone-independent Watch and TV render
+/// the same public walls and actual literal drawn edges; their inputs differ.
+struct TinyMazeArtwork: View {
+    let session:GameSession
+    let side:CGFloat
+    var preview:Set<MazeEdge>=[]
+    private var n:Int { session.puzzle.size }
+    private var cell:CGFloat { max(1,side/CGFloat(n)) }
+    private var layout:[Int] { session.puzzle.layout ?? [] }
+    private func center(_ i:Int)->CGPoint {
+        CGPoint(x:(CGFloat(i%n)+0.5)*cell,y:(CGFloat(i/n)+0.5)*cell)
+    }
+    var body:some View {
+        ZStack(alignment:.topLeading) {
+            RoundedRectangle(cornerRadius:6).fill(Color.black.opacity(0.8))
+            Canvas { ctx,_ in
+                var path=Path()
+                for edge in session.mazeEdges.union(preview) {
+                    path.move(to:center(edge.from));path.addLine(to:center(edge.to))
+                }
+                ctx.stroke(path,with:.color(.mint),style:StrokeStyle(lineWidth:max(2,cell*0.3),lineCap:.round,lineJoin:.round))
+                var walls=Path()
+                for i in layout.indices {
+                    let x=CGFloat(i%n)*cell,y=CGFloat(i/n)*cell
+                    if layout[i]&1==0 {walls.move(to:CGPoint(x:x,y:y));walls.addLine(to:CGPoint(x:x+cell,y:y))}
+                    if layout[i]&8==0 {walls.move(to:CGPoint(x:x,y:y));walls.addLine(to:CGPoint(x:x,y:y+cell))}
+                    if i/n==n-1,layout[i]&4==0 {walls.move(to:CGPoint(x:x,y:y+cell));walls.addLine(to:CGPoint(x:x+cell,y:y+cell))}
+                    if i%n==n-1,layout[i]&2==0 {walls.move(to:CGPoint(x:x+cell,y:y));walls.addLine(to:CGPoint(x:x+cell,y:y+cell))}
+                }
+                ctx.stroke(walls,with:.color(.white.opacity(0.85)),style:StrokeStyle(lineWidth:max(1.5,cell*0.07),lineCap:.round))
+            }
+            if let entrance=(0..<n).map({$0*n}).first(where:{layout.indices.contains($0)&&layout[$0]&8 != 0}) {
+                Image(systemName:"arrow.right").font(.system(size:cell*0.4,weight:.bold)).foregroundStyle(.mint).position(center(entrance))
+            }
+            if let exit=(0..<n).map({$0*n+n-1}).first(where:{layout.indices.contains($0)&&layout[$0]&2 != 0}) {
+                Image(systemName:"flag.checkered").font(.system(size:cell*0.4,weight:.bold)).foregroundStyle(.yellow).position(center(exit))
+            }
+        }.frame(width:side,height:side).allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+#if !os(tvOS)
 /// Actual miniature Maze: visible generated walls, literal edges, swipe-only drawing,
 /// and tap-only removal. The very same MazePath tracer is used on the iPhone.
 struct TinyMazeBoard: View {
@@ -23,42 +65,8 @@ struct TinyMazeBoard: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 6).fill(Color.black.opacity(0.80))
-            Canvas { ctx, _ in
-                let traced = MazePath.trace(points, in: puzzle)
-                let preview = Set(zip(traced, traced.dropFirst()).map { MazeEdge($0.0, $0.1) })
-                var path = Path()
-                for edge in session.mazeEdges.union(preview) {
-                    path.move(to: center(edge.from)); path.addLine(to: center(edge.to))
-                }
-                ctx.stroke(path, with: .color(.mint), style: StrokeStyle(lineWidth: max(2, cell * 0.30), lineCap: .round, lineJoin: .round))
-                var walls = Path()
-                for i in layout.indices {
-                    let x = CGFloat(i % n) * cell, y = CGFloat(i / n) * cell
-                    if layout[i] & 1 == 0 {
-                        walls.move(to: CGPoint(x: x, y: y)); walls.addLine(to: CGPoint(x: x + cell, y: y))
-                    }
-                    if layout[i] & 8 == 0 {
-                        walls.move(to: CGPoint(x: x, y: y)); walls.addLine(to: CGPoint(x: x, y: y + cell))
-                    }
-                    if i / n == n - 1, layout[i] & 4 == 0 {
-                        walls.move(to: CGPoint(x: x, y: y + cell)); walls.addLine(to: CGPoint(x: x + cell, y: y + cell))
-                    }
-                    if i % n == n - 1, layout[i] & 2 == 0 {
-                        walls.move(to: CGPoint(x: x + cell, y: y)); walls.addLine(to: CGPoint(x: x + cell, y: y + cell))
-                    }
-                }
-                ctx.stroke(walls, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: max(1.5, cell * 0.07), lineCap: .round))
-            }
-            .allowsHitTesting(false)
-            if let entrance {
-                Image(systemName: "arrow.right").font(.system(size: cell * 0.4, weight: .bold))
-                    .foregroundStyle(.mint).position(center(entrance)).allowsHitTesting(false)
-            }
-            if let exit {
-                Image(systemName: "flag.checkered").font(.system(size: cell * 0.4, weight: .bold))
-                    .foregroundStyle(.yellow).position(center(exit)).allowsHitTesting(false)
-            }
+            let traced=MazePath.trace(points,in:puzzle)
+            TinyMazeArtwork(session:session,side:side,preview:Set(zip(traced,traced.dropFirst()).map{MazeEdge($0.0,$0.1)}))
             ForEach(0..<(n * n), id: \.self) { i in
                 Color.clear.frame(width: cell, height: cell)
                     .offset(x: CGFloat(i % n) * cell, y: CGFloat(i / n) * cell)
@@ -133,3 +141,5 @@ struct TinyMazeBoard: View {
         return parts.joined(separator: ", ")
     }
 }
+
+#endif
