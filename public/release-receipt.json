@@ -7,8 +7,8 @@
     "identity": {
       "repository": "Mohan-Pednekar-Studio/puzzall",
       "repositoryId": 1504612837,
-      "sourceSha": "7f5f9e7fa898d3c0f5d1936d6bc03264fac96fb1",
-      "runId": 53261016543,
+      "sourceSha": "8371b8c89ba58e44800c7608a3063141aab111fd",
+      "runId": 53272443103,
       "attempt": 1
     },
     "files": [
@@ -49,8 +49,8 @@
       },
       {
         "path": "play/app.js",
-        "bytes": 12255,
-        "sha256": "b7b124c4aafa52d02d005094171fb433b9295344c18c58ebee882a5472b57697"
+        "bytes": 12703,
+        "sha256": "272af9e60d797cbcc095b94c82bf1c4b82ef18266f5e9968c03e95bb202850c8"
       },
       {
         "path": "play/board.css",
@@ -84,8 +84,23 @@
       },
       {
         "path": "play/engine/payload-000.bin",
-        "bytes": 25499306,
-        "sha256": "b51226ca5648896fdb2e4d5288fa1b814ac73d0a50e4b585be6f0dd8f2d40704"
+        "bytes": 8388608,
+        "sha256": "397b672e81dccc76193340c04f1aaccae64085592ab8fa44b2e6291455b748ac"
+      },
+      {
+        "path": "play/engine/payload-001.bin",
+        "bytes": 8388608,
+        "sha256": "41a6fa5ce9d42c23e2347b0bc7040b8df4f6844068e868d5b7a6fb67a0197211"
+      },
+      {
+        "path": "play/engine/payload-002.bin",
+        "bytes": 8388608,
+        "sha256": "b5d31de1453fe5615954cdd019eb091f9db0cc7c5c098ecd45399ffbb08943d3"
+      },
+      {
+        "path": "play/engine/payload-003.bin",
+        "bytes": 333452,
+        "sha256": "973979c4d621b086daa5982f9cc730c8ede8748ad3e48501c9cd4a69272b77cb"
       },
       {
         "path": "play/engine/platforms/browser.js",
@@ -149,8 +164,8 @@
       },
       {
         "path": "play/engine/wasm-payload.json",
-        "bytes": 340,
-        "sha256": "f20616679d2ab69b7608effa47bf81524f01a56f1557032abcdc8ee59f46d32f"
+        "bytes": 797,
+        "sha256": "b9e4d1d326a390cb482db244758fa7cd4b9572ff0ba8bc6bca2e42487cccc971"
       },
       {
         "path": "play/icon-32.png",
@@ -159,8 +174,8 @@
       },
       {
         "path": "play/index.html",
-        "bytes": 3048,
-        "sha256": "666ccd1ba05584b257ab0671c2d00e2db37f0309eb015dab5654bb8694d6ac7e"
+        "bytes": 3118,
+        "sha256": "7ab9316a380959372578e1692af19017b5069a2cc81fcb99796a6115a915b3ed"
       },
       {
         "path": "play/release-features.json",
@@ -169,13 +184,13 @@
       },
       {
         "path": "play/solo.css",
-        "bytes": 3169,
-        "sha256": "61a44952966aa29f4212b46cf6a15a494523896f3ea387157ca02b2e99069680"
+        "bytes": 3255,
+        "sha256": "1a89e6c4ddd77d4eec61c302f1bb810a8bb77baadee8b89025699a19652bf502"
       },
       {
         "path": "play/wasm-payload.js",
-        "bytes": 3840,
-        "sha256": "542276c14f1a64c5b75efee03bbea831c31900608155c0581d1c416dd81fdedf"
+        "bytes": 7218,
+        "sha256": "d868baf22fa905121080c630047ec092013d8f3d448c31943b1edc53bf3e782d"
       },
       {
         "path": "play/wordmark-dark.svg",
@@ -204,11 +219,11 @@
     "identity": {
       "repository": "Mohan-Pednekar-Studio/puzzall",
       "repositoryId": 1504612837,
-      "sourceSha": "7f5f9e7fa898d3c0f5d1936d6bc03264fac96fb1",
-      "runId": 53261016543,
+      "sourceSha": "8371b8c89ba58e44800c7608a3063141aab111fd",
+      "runId": 53272443103,
       "attempt": 1
     },
-    "candidateSha256": "1c8f3c7e04afd1ab0b21471708b60d9964445c9ef2ee291a754e6a6e944480d2",
+    "candidateSha256": "16598cce7c823abab1ca017272017136077faad7e04f48c3edcb92085dae5a91",
     "projects": [
       "chromium",
       "webkit"

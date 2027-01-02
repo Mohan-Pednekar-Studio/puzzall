@@ -1,13 +1,28 @@
 {
   "encoding": "gzip",
   "sourceBytes": 76931077,
-  "sourceSha256": "29e7f064c847db2a6d899b33b8f8cb5cdd0e0c19475e7a1641ee12997b555cbc",
-  "compressedBytes": 25499306,
+  "sourceSha256": "eef3706f9df5de78fe2d7b87b5ee6e26470584f250e6e703b6e8353480ad65d3",
+  "compressedBytes": 25499276,
   "parts": [
     {
       "file": "payload-000.bin",
-      "bytes": 25499306,
-      "sha256": "b51226ca5648896fdb2e4d5288fa1b814ac73d0a50e4b585be6f0dd8f2d40704"
+      "bytes": 8388608,
+      "sha256": "397b672e81dccc76193340c04f1aaccae64085592ab8fa44b2e6291455b748ac"
+    },
+    {
+      "file": "payload-001.bin",
+      "bytes": 8388608,
+      "sha256": "41a6fa5ce9d42c23e2347b0bc7040b8df4f6844068e868d5b7a6fb67a0197211"
+    },
+    {
+      "file": "payload-002.bin",
+      "bytes": 8388608,
+      "sha256": "b5d31de1453fe5615954cdd019eb091f9db0cc7c5c098ecd45399ffbb08943d3"
+    },
+    {
+      "file": "payload-003.bin",
+      "bytes": 333452,
+      "sha256": "973979c4d621b086daa5982f9cc730c8ede8748ad3e48501c9cd4a69272b77cb"
     }
   ]
 }
