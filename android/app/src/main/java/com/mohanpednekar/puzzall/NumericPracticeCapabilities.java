@@ -16,7 +16,7 @@ final class NumericPracticeCapabilities {
     private static class Linked {
         static final Map<String,Set<String>> BANDS=load();
         private static Map<String,Set<String>> load(){
-            try { return parse(PuzzleMechanicsNative.readPracticeCapabilitiesV1()); }
+            try { return parse(PuzzleMechanicsNative.readPracticeCapabilitiesV1(),true); }
             catch(Exception | LinkageError failed) { return Collections.emptyMap(); }
         }
     }
@@ -27,7 +27,8 @@ final class NumericPracticeCapabilities {
         if(family==null||band==null)return false;
         return Linked.BANDS.getOrDefault(family.wireName,Collections.emptySet()).contains(band);
     }
-    static Map<String,Set<String>> parse(byte[] bytes)throws Exception{
+    static Map<String,Set<String>> parse(byte[] bytes)throws Exception{return parse(bytes,false);}
+    static Map<String,Set<String>> parse(byte[] bytes,boolean internalPreview)throws Exception{
         if(bytes==null||bytes.length==0||bytes.length>65536)throw new IllegalArgumentException("Invalid capability size");
         String raw=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();
         StrictJson.requireObject(raw);
@@ -48,9 +49,10 @@ final class NumericPracticeCapabilities {
                 JSONObject r=routes.getJSONObject(j);
                 if(!Integer.valueOf(2).equals(r.get("schemaVersion"))||!Integer.valueOf(2).equals(r.get("recipeVersion"))||!"entries".equals(r.get("input")))continue;
                 String name=string(r.get("family"));
-                // Only the frozen catalogue's released families and an
+                // Metadata may include internal preview families; actual admission
+                // is checked by the host and wire constructor. Only an
                 // actually present numeric/mark-grid renderer may appear.
-                if(!PuzzleProductCatalogue.isReleased(id))continue;
+                if(!PuzzleProductCatalogue.isAdmitted(id,internalPreview))continue;
                 NumericPracticeFamily renderer=null;
                 for(NumericPracticeFamily k:NumericPracticeFamily.values())if(k.wireName.equals(name)){renderer=k;break;}
                 if(renderer==null)continue;
@@ -61,7 +63,7 @@ final class NumericPracticeCapabilities {
                     throw new IllegalArgumentException("Invalid or duplicate route");
             }
         }
-        if(result.size()!=NumericPracticeFamily.values().length)
+        if(result.size()!=NumericPracticeFamily.values().length-(internalPreview?0:1))
             throw new IllegalArgumentException("Missing rendered family capability");
         return Collections.unmodifiableMap(result);
     }

@@ -4,33 +4,37 @@ import com.mohanpednekar.puzzlemechanics.PuzzleMechanicsNative;
 import org.json.*;
 public final class SpatialPracticeHostSmoke {
  static void require(boolean x,String msg){if(!x)throw new AssertionError(msg);}
- public static void main(String[] args)throws Exception{
-  int total=0;
+ static void parity(boolean internalPreview)throws Exception {
   // Fail the actual host/JNI verification if a new released family or
   // qualified band is missing from any Android renderer registry.
   Map<String,Set<String>> actual=new HashMap<>();
   for(NumericPracticeFamily f:NumericPracticeFamily.values()){
       String id=f==NumericPracticeFamily.BINARY?"takuzu":f==NumericPracticeFamily.DOTS?"kropki":f.wireName;
+      if(!PuzzleProductCatalogue.isAdmitted(id,internalPreview))continue;
       Set<String> bands=new HashSet<>();
       for(String band:MovePracticeWire.LEVELS)if(f.supports(band))bands.add(band);
       require(actual.put(id,bands)==null,"Duplicate renderer "+id);
   }
   for(MovePracticeWire.Family f:MovePracticeWire.Family.values())
-      require(actual.put(f.wire,new HashSet<>(MovePracticeWire.bands(f)))==null,"Duplicate renderer "+f.wire);
+      if(PuzzleProductCatalogue.isAdmitted(f.wire,internalPreview))require(actual.put(f.wire,new HashSet<>(MovePracticeWire.bands(f)))==null,"Duplicate renderer "+f.wire);
   for(SpatialPracticeWire.Family f:SpatialPracticeWire.Family.values())
       require(actual.put(f.id,new HashSet<>(SpatialPracticeWire.bands(f)))==null,"Duplicate renderer "+f.id);
-  require(actual.keySet().equals(PuzzleProductCatalogue.releasedIds()),"Released family parity drift "+actual.keySet());
+  require(actual.keySet().equals(internalPreview?PuzzleProductCatalogue.internalIds():PuzzleProductCatalogue.releasedIds()),"Released family parity drift "+actual.keySet());
   JSONObject catalogue=MovePracticeWire.object(PuzzleMechanicsNative.readPracticeCapabilitiesV1());
   JSONArray families=catalogue.getJSONArray("families");int count=0;
   for(int i=0;i<families.length();i++){
       JSONObject family=families.getJSONObject(i);String id=family.getString("id");
-      if(!PuzzleProductCatalogue.isReleased(id))continue;
+      if(!PuzzleProductCatalogue.isAdmitted(id,internalPreview))continue;
       Set<String> bands=new HashSet<>();JSONArray qualified=family.getJSONArray("qualifiedBands");
       for(int j=0;j<qualified.length();j++)bands.add(qualified.getString(j));
       require(!bands.isEmpty()&&bands.equals(actual.get(id)),"Qualified band parity drift "+id+" expected "+bands+" actual "+actual.get(id));
       count+=bands.size();
   }
-  System.out.println("Actual released catalogue parity "+actual.size()+" families / "+count+" bands");
+  System.out.println("Actual "+(internalPreview?"internal":"released")+" catalogue parity "+actual.size()+" families / "+count+" bands");
+ }
+ public static void main(String[] args)throws Exception{
+  int total=0;
+  parity(false);parity(true);
   for(SpatialPracticeWire.Family f:SpatialPracticeWire.Family.values())for(String band:SpatialPracticeWire.bands(f)){
    SpatialPracticeWire w=new SpatialPracticeWire(f);
    SpatialPracticeStore.Game g=SpatialPracticeStore.Game.generate(w,band,"12648430");

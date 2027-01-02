@@ -35,12 +35,15 @@ export function renderCatalogue(manifest,model) {
   +'    static let internalSoloKindsV1: [PuzzleKind] = releasedKindsV1 + '+raw(preview)+'\n}\n'
 }
 export function renderAndroidCatalogue(manifest,model) {
- const {released}=validateCatalogue(manifest,model)
+ const {released,preview}=validateCatalogue(manifest,model)
  return '// Generated from config/puzzle-catalogue.json; do not hand-edit.\n'
   +'package com.mohanpednekar.puzzall;\n'
   +'final class PuzzleProductCatalogue {\n'
   +'    private static final java.util.Set<String> RELEASED=java.util.Collections.unmodifiableSet(new java.util.HashSet<>(java.util.Arrays.asList('+released.map(id=>JSON.stringify(id)).join(',')+')));\n'
+  +'    private static final java.util.Set<String> INTERNAL=java.util.Collections.unmodifiableSet(new java.util.HashSet<>(java.util.Arrays.asList('+[...released,...preview].map(id=>JSON.stringify(id)).join(',')+')));\n'
   +'    static boolean isReleased(String id){return RELEASED.contains(id);}\n'
+  +'    static boolean isAdmitted(String id,boolean internalPreview){return (internalPreview?INTERNAL:RELEASED).contains(id);}\n'
+  +'    static java.util.Set<String> internalIds(){return INTERNAL;}\n'
   +'    static java.util.Set<String> releasedIds(){return RELEASED;}\n}\n'
 }
 export function checkCatalogue() {

@@ -36,7 +36,7 @@ No new vocabulary, native API call, permission or shared preference copy.
 ## Reviewed native engine inputs
 
 The Android consumer independently pins public neutral PuzzleCore
-`b933e043b68c41a49d2f9d19211c2ba098708715`. It calls
+`08aa2a30c7f90270bd6a2483e1e3a435b2775bd1`. It calls
 `PuzzleMechanicsNative.handlePracticeV2(byte[])` for numeric recipe 2 (Magic Square, Sudoku, Knight’s Tour, Latin Square, Binary Puzzle, Futoshiki, Skyscrapers, Dots, Jigsaw Sudoku, Sum Cages and Cage Math),
 using bounded typed canonical identity, accepted unsigned seed and actual
 entry vector, plus the separate `handlePracticeCheckV1(byte[])` for confirmed Cage Math Check as described below. Sudoku includes only nine symbols and the actual 81-cell

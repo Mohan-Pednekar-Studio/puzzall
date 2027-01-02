@@ -6,6 +6,9 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
     case futoshiki, kropki, skyscrapers, nonogram, lightUp, loneNumbers
     case peg, sowing, storehouse, hanoi, jugs
     case cageMath, jigsawSudoku, sumCages, sudoku, map, maze, knight, shape
+    case sliding, mine
+    /// Full-board internal previews are not legacy Watch miniatures.
+    public static var legacyCases:[TinyPuzzle] { allCases.filter { PuzzleKind.releasedKindsV1.contains($0.kind) } }
     /// The dormant canonical relay currently exposes entries only, not clue
     /// metadata. New local practice families may never enter that path until
     /// a matched presentation schema and device handoff are verified.
@@ -19,14 +22,14 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         // The n-queens problem on five squares. Never the bare word "Queens" (see the clearance doc).
         case .queens: "Five Queens"
         case .futoshiki, .kropki, .skyscrapers, .nonogram, .lightUp, .loneNumbers,
-             .peg, .sowing, .storehouse, .hanoi, .jugs, .cageMath, .jigsawSudoku, .sumCages, .sudoku, .map, .maze, .knight, .shape: kind.displayName
+             .peg, .sowing, .storehouse, .hanoi, .jugs, .cageMath, .jigsawSudoku, .sumCages, .sudoku, .map, .maze, .knight, .shape, .sliding, .mine: kind.displayName
         }
     }
     public var size: Int {
         switch self {
-        case .latin, .magic, .futoshiki, .skyscrapers, .sowing, .hanoi, .jugs, .cageMath: 3
+        case .latin, .magic, .futoshiki, .skyscrapers, .sowing, .hanoi, .jugs, .cageMath, .sliding: 3
         case .binary, .kropki, .nonogram, .lightUp, .loneNumbers, .storehouse, .jigsawSudoku, .sumCages, .sudoku: 4
-        case .queens, .peg, .map, .maze, .knight, .shape: 5
+        case .queens, .peg, .map, .maze, .knight, .shape, .mine: 5
         }
     }
     public var instruction: String {
@@ -54,6 +57,8 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         case .maze: "Swipe through open passages to the exit. Tap a drawn edge to remove it"
         case .knight: "Tap the next missing number's square. Every step is a chess knight's jump; given numbers are fixed"
         case .shape: "Choose a piece, rotate or flip it, and tap a top-left anchor to fit the whole piece into the outline"
+        case .sliding: "Slide a numbered tile into the empty space until the numbers are in order."
+        case .mine: "Mark mines using the clue numbers; each clue counts mines among its eight neighbours."
         }
     }
     public var kind: PuzzleKind {
@@ -81,6 +86,8 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         case .maze: .maze
         case .knight: .knightsTour
         case .shape: .shapeFit
+        case .sliding: .slidingTiles
+        case .mine: .mineLogic
         }
     }
 
@@ -90,10 +97,10 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
         switch self {
         case .latin, .futoshiki, .skyscrapers, .cageMath: [nil, 1, 2, 3]
         case .kropki, .jigsawSudoku, .sumCages, .sudoku, .map: [nil, 1, 2, 3, 4]
-        case .binary, .nonogram, .lightUp, .loneNumbers: [nil, 1, 0]
+        case .binary, .nonogram, .lightUp, .loneNumbers, .mine: [nil, 1, 0]
         case .magic: [nil] + (1...9).map(Optional.some)
         case .queens: [nil, 1, 0]
-        case .peg, .sowing, .storehouse, .hanoi, .jugs, .maze, .knight, .shape: [nil]
+        case .peg, .sowing, .storehouse, .hanoi, .jugs, .maze, .knight, .shape, .sliding: [nil]
         }
     }
 
@@ -146,7 +153,7 @@ public enum TinyPuzzle: String, CaseIterable, Codable, Hashable, Sendable, Ident
                 preconditionFailure("A miniature map must have playable regions")
             }
             return best
-        case .peg, .sowing, .storehouse, .hanoi, .jugs, .maze, .knight, .shape:
+        case .peg, .sowing, .storehouse, .hanoi, .jugs, .maze, .knight, .shape, .sliding, .mine:
             let puzzle = PuzzleGenerator.generate(kind: kind, difficulty: .beginner, seed: seed)
             precondition(puzzle.size == size && PuzzleValidator.validate(puzzle).isValid)
             return puzzle

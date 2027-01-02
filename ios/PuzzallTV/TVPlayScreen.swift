@@ -205,7 +205,7 @@ struct TVPlayScreen: View {
         guard !paused,!session.completed else { return }
         let legal=session.legalMoves
         let action: PuzzleMove?
-        if kind == .sowing || kind == .storehouseSowing {
+        if kind == .sowing || kind == .storehouseSowing || kind == .slidingTiles {
             action=legal.first { $0.from==target }
         } else if let source=moveSource,let exact=legal.first(where:{$0.from==source && $0.to==target}) {
             action=exact

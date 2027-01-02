@@ -17,9 +17,12 @@ final class NumericPracticeWire {
     interface NativeCall { byte[] handle(byte[] request); }
     final NumericPracticeFamily family;
     private final NativeCall nativeCall;
-    NumericPracticeWire(NumericPracticeFamily family) { this(family,PuzzleMechanicsNative::handlePracticeV2); }
-    NumericPracticeWire(NumericPracticeFamily family,NativeCall nativeCall) {
+    NumericPracticeWire(NumericPracticeFamily family) { this(family,PuzzleMechanicsNative::handlePracticeV2,false); }
+    NumericPracticeWire(NumericPracticeFamily family,boolean internalPreview) { this(family,PuzzleMechanicsNative::handlePracticeV2,internalPreview); }
+    NumericPracticeWire(NumericPracticeFamily family,NativeCall nativeCall) { this(family,nativeCall,false); }
+    private NumericPracticeWire(NumericPracticeFamily family,NativeCall nativeCall,boolean internalPreview) {
         if(family==null||nativeCall==null) throw new IllegalArgumentException("Missing mechanics");
+        if(family==NumericPracticeFamily.MINE&&!internalPreview)throw new IllegalArgumentException("Internal practice preview only");
         this.family=family;this.nativeCall=nativeCall;
     }
     static void requireSeed(String seed) {
@@ -125,6 +128,7 @@ final class NumericPracticeWire {
                 return litCells!=null&&contains(litCells,cell)?", lit":", unlit";
             }
             if(family==NumericPracticeFamily.LONE_NUMBERS)return ", printed number "+markLayout[cell];
+            if(family==NumericPracticeFamily.MINE&&markLayout[cell]>=0)return ", mine count "+markLayout[cell];
             return "";
         }
         String dotRelations(int cell){
@@ -322,7 +326,7 @@ final class NumericPracticeWire {
         return new Board(family,band,seed,size,(sudoku||knight||latin||binary||futoshiki||skyscrapers||dots||jigsaw||sumCages||cageMath)?null:exactInt(b.get("target"),1,1000),(Boolean)solved,symbols,givens,conflicts,regions,inequalities,rowClues,columnClues,dotLayout,cages);
     }
     private Board parseMarkGrid(JSONObject b,String band,String seed)throws Exception{
-        boolean nonogram=family==NumericPracticeFamily.NONOGRAM,queens=family==NumericPracticeFamily.QUEENS,light=family==NumericPracticeFamily.LIGHT_UP;
+        boolean nonogram=family==NumericPracticeFamily.NONOGRAM,queens=family==NumericPracticeFamily.QUEENS,light=family==NumericPracticeFamily.LIGHT_UP,mine=family==NumericPracticeFamily.MINE;
         if(nonogram)keys(b,"size","symbols","givens","rowClues","columnClues","conflicts","solved");
         else if(queens)keys(b,"size","symbols","givens","conflicts","solved");
         else if(light)keys(b,"size","symbols","givens","layout","litCells","conflicts","solved");
@@ -335,16 +339,16 @@ final class NumericPracticeWire {
         if(rawGivens.length()!=count)throw new IllegalStateException("Invalid mark-grid givens length");
         Integer[] givens=new Integer[count];
         int[] layout=null,lit=null;
-        if(light||family==NumericPracticeFamily.LONE_NUMBERS){
+        if(light||mine||family==NumericPracticeFamily.LONE_NUMBERS){
             JSONArray raw=b.getJSONArray("layout");
             if(raw.length()!=count)throw new IllegalStateException("Invalid mark-grid layout");
             layout=new int[count];
-            for(int i=0;i<count;i++)layout[i]=exactInt(raw.get(i),light?-2:1,light?4:size);
+            for(int i=0;i<count;i++)layout[i]=exactInt(raw.get(i),light?-2:mine?-1:1,light?4:mine?8:size);
         }
         for(int i=0;i<count;i++){
             if(!rawGivens.isNull(i))givens[i]=exactInt(rawGivens.get(i),0,1);
-            if(light){
-                if(layout[i]==-1?givens[i]!=null:!Integer.valueOf(0).equals(givens[i]))throw new IllegalStateException("Invalid wall clue");
+            if(light||mine){
+                if(layout[i]==-1?givens[i]!=null:!Integer.valueOf(0).equals(givens[i]))throw new IllegalStateException("Invalid fixed clue");
             }else if(queens){
                 if(givens[i]!=null&&givens[i]!=1)throw new IllegalStateException("Invalid queen clue");
             }else if(givens[i]!=null)throw new IllegalStateException("Unexpected fixed mark");

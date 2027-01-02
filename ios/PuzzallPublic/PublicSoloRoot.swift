@@ -92,7 +92,7 @@ struct PublicSoloRoot: View {
     }
     private var picker: some View {
         let search = PuzzleCatalogueSearch(query)
-        let matches = PuzzleKind.releasedKindsV1.filter { search.matches([$0.displayName]) }
+        let matches = store.profile.kinds.filter { search.matches([$0.displayName]) }
         return VStack(alignment: .leading, spacing: 14) {
             Text("Choose a puzzle").font(.title3.weight(.semibold))
             HStack(spacing: 8) {
@@ -124,7 +124,7 @@ struct PublicSoloRoot: View {
             .disabled(store.busy || store.blocked)
             if search.isEmpty {
                 Picker("Puzzle", selection: $kind) {
-                    ForEach(PuzzleKind.releasedKindsV1) { puzzle in Text(puzzle.displayName).tag(puzzle) }
+                    ForEach(store.profile.kinds) { puzzle in Text(puzzle.displayName).tag(puzzle) }
                 }.pickerStyle(.menu).accessibilityIdentifier("public-solo-kind")
                 Picker("Difficulty", selection: $level) {
                     ForEach(levels) { difficulty in Text(difficulty.displayName).tag(difficulty) }
@@ -297,7 +297,8 @@ struct PublicSoloRoot: View {
         guard !controlsLocked, let session = store.session, session.entries.indices.contains(cell) || session.puzzle.kind.isMoveBased else { return }
         let kind = session.puzzle.kind
         if kind.isMoveBased {
-            let legal = session.legalMoves, direct = legal.first { $0.from == cell && $0.to == cell }
+            let legal = session.legalMoves
+            let direct = legal.first { $0.from == cell && (kind == .slidingTiles || $0.to == cell) }
             let arrivals = legal.filter { $0.to == cell }
             if let move = direct ?? legal.first(where: { $0.from == selected && $0.to == cell }) ?? (kind == .pegSolitaire && selected == nil && arrivals.count == 1 ? arrivals.first : nil) {
                 selected = nil; store.perform(.move(move))

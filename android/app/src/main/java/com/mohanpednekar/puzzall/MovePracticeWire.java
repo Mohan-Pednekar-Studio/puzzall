@@ -15,7 +15,8 @@ final class MovePracticeWire {
         SOW("sowing","seedSowing","Sowing"),
         STOREHOUSE("storehouseSowing","seedSowing","Storehouse Sowing"),
         HANOI("towerOfHanoi","stackTransfer","Tower of Hanoi"),
-        JUGS("waterJugs","jugPour","Water Jugs");
+        JUGS("waterJugs","jugPour","Water Jugs"),
+        SLIDING("slidingTiles","slidingGrid","Sliding Tiles");
         final String wire,renderer,title;
         Family(String wire,String renderer,String title){this.wire=wire;this.renderer=renderer;this.title=title;}
     }
@@ -24,8 +25,13 @@ final class MovePracticeWire {
     interface NativeCall { byte[] handle(byte[] input); }
     private final Family family;
     private final NativeCall nativeCall;
-    MovePracticeWire(Family family){this(family,PuzzleMechanicsNative::handlePracticeV2);}
-    MovePracticeWire(Family family,NativeCall call){this.family=Objects.requireNonNull(family);nativeCall=Objects.requireNonNull(call);}
+    MovePracticeWire(Family family){this(family,PuzzleMechanicsNative::handlePracticeV2,false);}
+    MovePracticeWire(Family family,boolean internalPreview){this(family,PuzzleMechanicsNative::handlePracticeV2,internalPreview);}
+    MovePracticeWire(Family family,NativeCall call){this(family,call,false);}
+    private MovePracticeWire(Family family,NativeCall call,boolean internalPreview){
+        this.family=Objects.requireNonNull(family);nativeCall=Objects.requireNonNull(call);
+        if(!PuzzleProductCatalogue.isAdmitted(family.wire,internalPreview))throw new IllegalArgumentException("Internal practice preview only");
+    }
 
     static final class Move {
         final int from,to;
@@ -59,12 +65,13 @@ final class MovePracticeWire {
     private static class Linked {
         static final Map<Family,List<String>> BANDS=load();
         private static Map<Family,List<String>> load(){
-            try{return capabilities(PuzzleMechanicsNative.readPracticeCapabilitiesV1());}catch(Exception|LinkageError e){return Collections.emptyMap();}
+            try{return capabilities(PuzzleMechanicsNative.readPracticeCapabilitiesV1(),true);}catch(Exception|LinkageError e){return Collections.emptyMap();}
         }
     }
     static List<String> bands(Family family){return Linked.BANDS.getOrDefault(family,Collections.emptyList());}
     static void requireAvailable(){if(Linked.BANDS.size()!=Family.values().length)throw new IllegalStateException("Move catalogue unavailable");}
-    static Map<Family,List<String>> capabilities(byte[] bytes)throws Exception{
+    static Map<Family,List<String>> capabilities(byte[] bytes)throws Exception{return capabilities(bytes,false);}
+    static Map<Family,List<String>> capabilities(byte[] bytes,boolean internalPreview)throws Exception{
         JSONObject root=object(bytes);
         if(integer(root.get("schemaVersion"),1,1)!=1)throw new IllegalArgumentException("Unknown catalogue");
         JSONArray families=root.getJSONArray("families");
@@ -76,7 +83,8 @@ final class MovePracticeWire {
             String id=string(f.get("id"));if(!seen.add(id))throw new IllegalArgumentException("Duplicate catalogue family");
             Family family=null;for(Family x:Family.values())if(x.wire.equals(id)){family=x;break;}
             if(family==null)continue;
-            if(!PuzzleProductCatalogue.isReleased(id)||!family.renderer.equals(f.get("renderer")))throw new IllegalArgumentException("Wrong product renderer");
+            if(!PuzzleProductCatalogue.isAdmitted(id,internalPreview))continue;
+            if(!family.renderer.equals(f.get("renderer")))throw new IllegalArgumentException("Wrong product renderer");
             List<String> qualified=bandList(f.getJSONArray("qualifiedBands"));
             JSONArray routes=f.getJSONArray("routes");
             if(routes.length()>16)throw new IllegalArgumentException("Too many routes");
@@ -88,7 +96,7 @@ final class MovePracticeWire {
                 if(!new HashSet<>(qualified).equals(new HashSet<>(available))||result.put(family,Collections.unmodifiableList(available))!=null)throw new IllegalArgumentException("Incomplete or duplicate move route");
             }
         }
-        if(result.size()!=Family.values().length)throw new IllegalArgumentException("Missing move route");
+        if(result.size()!=Family.values().length-(internalPreview?0:1))throw new IllegalArgumentException("Missing move route");
         return Collections.unmodifiableMap(result);
     }
     private static List<String> bandList(JSONArray a)throws Exception{
@@ -153,6 +161,10 @@ final class MovePracticeWire {
            (solved&&(!legal.isEmpty()||stuck))||stuck!=(!solved&&legal.isEmpty()))throw new IllegalArgumentException("Inconsistent move outcome");
         if(family==Family.JUGS){if(goals==null||goals.length!=3||target!=null)throw new IllegalArgumentException("Wrong jug geometry");
             for(int i=0;i<3;i++)if(layout[i]<=0||entries[i]==null||entries[i]>layout[i]||goals[i]>layout[i])throw new IllegalArgumentException("Invalid jug amount");
+        }else if(family==Family.SLIDING){
+            if(size!=3||goals!=null||target!=null||path!=null||Arrays.stream(layout).distinct().count()!=9||
+                Arrays.stream(layout).anyMatch(v->v<0||v>8)||Arrays.stream(entries).anyMatch(v->v==null||v<0||v>8)||
+                Arrays.stream(entries).distinct().count()!=9)throw new IllegalArgumentException("Invalid sliding geometry");
         }else if(goals!=null||target==null)throw new IllegalArgumentException("Missing goal");
         if(family==Family.HANOI&&(target>=3||Arrays.stream(entries).limit(size).anyMatch(v->v==null||v>2)))throw new IllegalArgumentException("Wrong tower geometry");
         if((family==Family.SOW||family==Family.STOREHOUSE)!=(path!=null))throw new IllegalArgumentException("Missing board path");

@@ -62,6 +62,9 @@ targetTemplates:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Puzzall
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(PUZZALL_DEV_MODE_CONDITION_$(PUZZALL_DEV_MODE))
+        PUZZALL_DEV_MODE_CONDITION_YES: PUZZALL_DEV_MODE
+        PUZZALL_DEV_MODE_CONDITION_NO: ""
         PUZZALL_DEV_MODE: "NO"
         PUZZALL_CANONICAL_SIGNING: "NO"
 targets:
@@ -153,6 +156,7 @@ targets:
     platform: watchOS
     sources:
       - path: PuzzallWatch
+      - path: Puzzall/Views/Boards/MineLogicBoard.swift
       - path: Shared/PuzzleProgressGlyph.swift
       - path: Shared/GlanceShare.swift
     dependencies:
@@ -314,12 +318,16 @@ targets:
       - path: PuzzallWatch/TinyMoveBoard.swift
       - path: PuzzallWatch/TinyShapeBoard.swift
       - path: PuzzallWatch/TinyMazeBoard.swift
+      - path: Puzzall/Views/Boards/MineLogicBoard.swift
       - path: Shared/PuzzleProgressGlyph.swift
     dependencies:
       - package: PuzzallKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(PUZZALL_BUNDLE_ID)
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(PUZZALL_DEV_MODE_CONDITION_$(PUZZALL_DEV_MODE))
+        PUZZALL_DEV_MODE_CONDITION_YES: PUZZALL_DEV_MODE
+        PUZZALL_DEV_MODE_CONDITION_NO: ""
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Puzzall
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

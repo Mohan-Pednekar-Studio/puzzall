@@ -108,6 +108,8 @@ struct TVBoard: View {
                     if value==1 { Image(systemName:"lightbulb.fill").font(.system(size:side*0.45)).foregroundStyle(.yellow) }
                     else if value==0 { Image(systemName:"xmark").font(.system(size:side*0.32)).foregroundStyle(.white.opacity(0.6)) }
                 }
+            case .mineLogic:
+                MineCellArtwork(clue:puzzle.layout?[index] ?? -1,value:value,side:side,bad:bad)
             case .loneNumbers:
                 if value==1 { Rectangle().fill(Color.blue.opacity(0.7)) }
                 Text("\(puzzle.layout?[index] ?? 0)").font(.system(size:side*0.42,weight:.semibold))
@@ -147,6 +149,7 @@ struct TVBoard: View {
             let wall=puzzle.layout?[index] ?? -1
             if wall != -1 { content=wall<0 ? "wall":"wall clue \(wall)" }
             else { content=(value==1 ? "lamp":value==0 ? "crossed out":"empty")+(lit ? ", lit":", unlit") }
+        case .mineLogic: content=MineCellArtwork.spoken(clue:puzzle.layout?[index] ?? -1,value:value)
         case .loneNumbers: content="printed number \(puzzle.layout?[index] ?? 0), "+(value==1 ? "shaded":value==0 ? "kept":"unmarked")
         default: content = value.map { "\($0)" } ?? "empty"
         }

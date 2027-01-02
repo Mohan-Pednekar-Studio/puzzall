@@ -15,6 +15,7 @@ public final class MovePracticeHostSmoke {
     public static void main(String[] args)throws Exception{
         int count=0;
         for(MovePracticeWire.Family family:MovePracticeWire.Family.values()){
+            if(!PuzzleProductCatalogue.isReleased(family.wire))continue;
             MovePracticeWire wire=new MovePracticeWire(family);
             for(String band:MovePracticeWire.bands(family)){
                 MovePracticeStore.Game initial=MovePracticeStore.Game.generate(wire,band,"12648430");

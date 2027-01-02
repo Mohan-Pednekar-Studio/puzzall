@@ -1,10 +1,37 @@
 import PuzzallKit
 import SwiftUI
 
+/// Reused Mine Logic glyphs on each Apple form factor; underlying clue and
+/// mark state comes from the one shared neutral board.
+struct MineCellArtwork: View {
+    static let mineColor=Color(red:1.0,green:0.56,blue:0.48)
+    let clue:Int
+    let value:Int?
+    let side:CGFloat
+    let bad:Bool
+    var body:some View {
+        if clue>=0 {
+            Text(String(clue)).font(.system(size:side*0.5,weight:.bold,design:.rounded))
+                .foregroundStyle(bad ? Color.red:Color.white)
+        } else if value==1 {
+            Image(systemName:"circle.hexagongrid.fill").font(.system(size:side*0.45))
+                .foregroundStyle(Self.mineColor)
+        } else if value==0 {
+            Image(systemName:"xmark").font(.system(size:side*0.28,weight:.medium))
+                .foregroundStyle(.white.opacity(0.45))
+        }
+    }
+    static func spoken(clue:Int,value:Int?)->String {
+        if clue>=0 {return "Clue \(clue)"}
+        return value==1 ? "Mine":value==0 ? "Cross":"Empty"
+    }
+}
+
+#if !os(watchOS) && !os(tvOS)
 /// Mine logic: numbered cells and open cells. Tap an open cell for a mine, again for a cross,
 /// again to clear.
 struct MineLogicBoard: View {
-    static let mineColor = Color(red: 1.0, green: 0.56, blue: 0.48)
+    static let mineColor = MineCellArtwork.mineColor
 
     let session: GameSession
     let conflicts: Set<Int>
@@ -54,20 +81,8 @@ struct MineLogicBoard: View {
             Rectangle().fill(code < 0 ? Color.white.opacity(0.14) : Color.black.opacity(0.55))
             Rectangle().strokeBorder(Theme.gridLine, lineWidth: 0.5)
             if bad { Rectangle().strokeBorder(Theme.conflict, lineWidth: 2) }
-            if code >= 0 {
-                Text("\(code)")
-                    .font(.system(size: size * 0.5, weight: .bold, design: .rounded))
-                    .foregroundStyle(bad ? Theme.conflict : .white)
-            } else if value == 1 {
-                Image(systemName: "circle.hexagongrid.fill")
-                    .font(.system(size: size * 0.45))
-                    .foregroundStyle(Self.mineColor)
-                    .transition(.scale.combined(with: .opacity))
-            } else if value == 0 {
-                Image(systemName: "xmark")
-                    .font(.system(size: size * 0.28, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.45))
-            }
+            MineCellArtwork(clue:code,value:value,side:size,bad:bad)
+
         }
         .animation(.spring(response: 0.25, dampingFraction: 0.65), value: value)
         .accessibilityElement()
@@ -82,3 +97,5 @@ struct MineLogicBoard: View {
         return "\(place), \(value == 1 ? "mine" : value == 0 ? "crossed out" : "empty")"
     }
 }
+
+#endif

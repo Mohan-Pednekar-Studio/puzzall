@@ -7,6 +7,20 @@ public struct LocalSoloProgress: Sendable {
     public enum Failure: Error, Equatable, Sendable {
         case invalidNamespace, invalidSave, unavailablePuzzle, unavailableMove, limitReached
     }
+    /// Profiles are supplied by the host, not by saved bytes. Public solo
+    /// defaults to released; internal practice uses a separate namespace.
+    public enum CatalogueProfile: Sendable {
+        case released, internalPractice
+        public var kinds:[PuzzleKind] {
+            switch self {case .released: PuzzleKind.releasedKindsV1;case .internalPractice: PuzzleKind.internalSoloKindsV1}
+        }
+        fileprivate func accepts(namespace:String)->Bool {
+            switch self {
+            case .released:return !namespace.contains(".internal-practice.")
+            case .internalPractice:return namespace.contains(".internal-practice.")
+            }
+        }
+    }
     private struct Recipe: Codable, Sendable {
         let kind: PuzzleKind
         let difficulty: Difficulty
@@ -21,12 +35,14 @@ public struct LocalSoloProgress: Sendable {
     public static let actionLimit = 10_000
     public static let byteLimit = 2_000_000
     private var state: Save
+    public let profile: CatalogueProfile
     public private(set) var session: GameSession?
     public var solved: Int { state.solved }
     public var namespace: String { state.format }
 
-    public init(namespace: String) throws {
-        guard Self.validNamespace(namespace) else { throw Failure.invalidNamespace }
+    public init(namespace: String,profile:CatalogueProfile = .released) throws {
+        guard Self.validNamespace(namespace),profile.accepts(namespace:namespace) else { throw Failure.invalidNamespace }
+        self.profile=profile
         state = Save(format: namespace, solved: 0, recipe: nil, actions: [])
         session = nil
     }
@@ -44,21 +60,21 @@ public struct LocalSoloProgress: Sendable {
         default: return false // Paid/help/competitive actions have no public local-solo route.
         }
     }
-    private static func reproduce(_ recipe: Recipe) -> Puzzle? {
-        guard PuzzleKind.releasedKindsV1.contains(recipe.kind), let seed = UInt64(recipe.seed),
+    private static func reproduce(_ recipe: Recipe,profile:CatalogueProfile) -> Puzzle? {
+        guard profile.kinds.contains(recipe.kind), let seed = UInt64(recipe.seed),
               CalibratedPuzzleGenerator.supports(recipe.difficulty, for: recipe.kind),
               let puzzle = CalibratedPuzzleGenerator.replay(kind: recipe.kind, difficulty: recipe.difficulty, seed: seed),
               puzzle.seed == seed, PuzzleValidator.validate(puzzle).isValid else { return nil }
         return puzzle
     }
-    public static func restore(_ data: Data, namespace: String) throws -> Self {
-        guard validNamespace(namespace) else { throw Failure.invalidNamespace }
+    public static func restore(_ data: Data, namespace: String,profile:CatalogueProfile = .released) throws -> Self {
+        guard validNamespace(namespace),profile.accepts(namespace:namespace) else { throw Failure.invalidNamespace }
         guard !data.isEmpty, data.count <= byteLimit,
               let decoded = try? JSONDecoder().decode(Save.self, from: data), decoded.format == namespace,
               (0...1_000_000).contains(decoded.solved), decoded.actions.count <= actionLimit else { throw Failure.invalidSave }
-        var result = try Self(namespace: namespace)
+        var result = try Self(namespace: namespace,profile:profile)
         if let recipe = decoded.recipe {
-            guard let puzzle = reproduce(recipe) else { throw Failure.invalidSave }
+            guard let puzzle = reproduce(recipe,profile:profile) else { throw Failure.invalidSave }
             var game = GameSession(puzzle: puzzle)
             for action in decoded.actions {
                 guard allowed(action, for: puzzle.kind), let next = try? action.replay(on: game) else { throw Failure.invalidSave }
@@ -78,7 +94,7 @@ public struct LocalSoloProgress: Sendable {
     /// The caller may run this value-type operation off the UI actor and must
     /// explicitly confirm replacement of an unfinished local board.
     public mutating func start(kind: PuzzleKind, difficulty: Difficulty, seed: UInt64) throws {
-        guard PuzzleKind.releasedKindsV1.contains(kind), CalibratedPuzzleGenerator.supports(difficulty, for: kind),
+        guard profile.kinds.contains(kind), CalibratedPuzzleGenerator.supports(difficulty, for: kind),
               let puzzle = CalibratedPuzzleGenerator.generate(kind: kind, difficulty: difficulty, seed: seed),
               PuzzleValidator.validate(puzzle).isValid else { throw Failure.unavailablePuzzle }
         state.recipe = Recipe(kind: kind, difficulty: difficulty, seed: String(puzzle.seed))

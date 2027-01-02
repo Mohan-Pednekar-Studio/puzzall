@@ -50,7 +50,7 @@ test('five released move families use the Watch board and actual shared legal mo
  assert.match(board,/#if os\(tvOS\)\s*\.buttonStyle\(TVCellStyle\(\)\)/);
  assert.match(project,/PuzzallWatch\/TinyMoveBoard\.swift/);
  assert.match(root,/TVCatalogue\.validSpecialSession\(session\)/);
- assert.match(catalog,/WatchQualifiedPractice\.valid\(session,type:type\)/);
+ assert.match(catalog,/WatchQualifiedPractice\.valid\(session,type:type,internalPreview:internalPreview\)/);
  assert.match(root,/Saved puzzle could not open\. It has not been replaced/);
 });
 

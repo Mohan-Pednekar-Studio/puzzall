@@ -34,6 +34,7 @@ public final class MovePracticeActivity extends Activity {
         page.addView(label("Puzzall",28,gold));page.addView(button("Number puzzles",this::finish));
         page.addView(label("Move puzzles",20,ink));
         for(MovePracticeWire.Family f:MovePracticeWire.Family.values()){
+            if(!PuzzleProductCatalogue.isAdmitted(f.wire,BuildConfig.INTERNAL_PUZZLE_PREVIEWS))continue;
             Button b=button(f.title,()->choose(f));familyButtons.add(b);page.addView(b);
         }
         title=label("",22,gold);page.addView(title);
@@ -48,8 +49,8 @@ public final class MovePracticeActivity extends Activity {
     private Button button(String text,Runnable action){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setMinHeight(dp(48));b.setMinWidth(0);b.setGravity(Gravity.CENTER);b.setOnClickListener(v->action.run());return b;}
 
     private void choose(MovePracticeWire.Family next){
-        if(busy)return;
-        family=next;wire=new MovePracticeWire(next);store=new MovePracticeStore(next,wire,NumericPracticeAtomicFile.openMoveRecord(getNoBackupFilesDir(),next));observation=null;selected=null;
+        if(busy||!PuzzleProductCatalogue.isAdmitted(next.wire,BuildConfig.INTERNAL_PUZZLE_PREVIEWS))return;
+        family=next;wire=new MovePracticeWire(next,BuildConfig.INTERNAL_PUZZLE_PREVIEWS);store=new MovePracticeStore(next,wire,NumericPracticeAtomicFile.openMoveRecord(getNoBackupFilesDir(),next));observation=null;selected=null;
         title.setText(next.title);goal.setText("");run("Opening saved puzzle…",store::load);
     }
     private interface Work {MovePracticeStore.Observation work() throws Exception;}
@@ -83,7 +84,7 @@ public final class MovePracticeActivity extends Activity {
         MovePracticeWire.Board board=observation.game.board;
         if(board.solved||board.stuck)return;
         for(MovePracticeWire.Move m:board.legal){
-            if((family==MovePracticeWire.Family.SOW||family==MovePracticeWire.Family.STOREHOUSE)?m.from==point:
+            if((family==MovePracticeWire.Family.SOW||family==MovePracticeWire.Family.STOREHOUSE||family==MovePracticeWire.Family.SLIDING)?m.from==point:
                     selected!=null&&m.from==selected&&m.to==point){play(m);return;}
         }
         if(selected!=null&&selected==point)selected=null;
@@ -161,6 +162,7 @@ public final class MovePracticeActivity extends Activity {
                 for(int d=0;d<b.size;d++)if(b.value(d)==i)discs.add(String.valueOf(d+1));
                 return "Peg "+(i+1)+(Objects.equals(b.target,i)?", goal":"")+(discs.length()==0?", empty":", discs "+discs);
             case JUGS: return "Jug "+(i+1)+", "+b.value(i)+" of "+b.layout()[i]+", target "+b.goals()[i];
+            case SLIDING:return "Row "+(i/b.size+1)+", column "+(i%b.size+1)+", "+(b.value(i)==0?"empty slot":"tile "+b.value(i));
             case PEG: return "Row "+(i/b.size+1)+", column "+(i%b.size+1)+", "+(b.value(i)==1?"peg":"empty")+(Objects.equals(b.target,i)?", goal":"");
             default: return (Objects.equals(b.target,i)?"Store":"Pit "+(i+1))+", "+b.value(i)+" seeds";
         }
@@ -172,12 +174,14 @@ public final class MovePracticeActivity extends Activity {
                 for(int d=0;d<b.size;d++)if(b.value(d)==i)t.append('\n').append(String.join("",Collections.nCopies(d+1,"━")));
                 return t.toString();
             case JUGS:return "Jug "+(i+1)+"\n"+b.value(i)+"/"+b.layout()[i]+"\n→ "+b.goals()[i];
+            case SLIDING:return b.value(i)==0?"":String.valueOf(b.value(i));
             case PEG:return (b.value(i)==1?"●":"○")+(Objects.equals(b.target,i)?" ★":"");
             default:return (Objects.equals(b.target,i)?"★ ":"")+b.value(i);
         }
     }
     private String rules(){
         switch(family){
+            case SLIDING:return "Slide a numbered tile into the empty space. Arrange every tile in order, leaving the empty space last.";
             case PEG:return "Jump a peg over a neighboring peg into an empty hole. Leave one peg at the marked goal.";
             case SOW:return "Choose a pit to sow its seeds. Gather all seeds in the marked store.";
             case STOREHOUSE:return "Sow from your row and capture across into the storehouse.";

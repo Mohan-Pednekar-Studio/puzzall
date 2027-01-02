@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.mohanpednekar.puzzall"
     compileSdk = 35
+    buildFeatures { buildConfig = true }
 
     defaultConfig {
         applicationId = "com.mohanpednekar.puzzall"
@@ -13,10 +14,11 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("boolean", "INTERNAL_PUZZLE_PREVIEWS", "false")
     }
 }
 
-val enginePin = "b933e043b68c41a49d2f9d19211c2ba098708715"
+val enginePin = "08aa2a30c7f90270bd6a2483e1e3a435b2775bd1"
 val prepared = layout.buildDirectory.dir("puzzlecore")
 android {
     defaultConfig {
@@ -29,6 +31,7 @@ android {
     packaging {
         jniLibs { useLegacyPackaging = false }
     }
+    buildTypes.getByName("debug") { buildConfigField("boolean", "INTERNAL_PUZZLE_PREVIEWS", "true") }
     // The isolated CI package proof must not create a debug signing key or
     // download AGP's older default NDK. Ordinary builds keep all defaults;
     // only the dedicated unsigned debug invocation uses the installed r30.
