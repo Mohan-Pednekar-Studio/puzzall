@@ -403,6 +403,8 @@ struct NewFriendGameSheet: View {
                     Button("Just send it") { send() }
                         .disabled(sending)
                     if failed { Text("Couldn't send. Try again.").font(.caption) }
+                } footer: {
+                    Text("New races have free corrections. Both players need the current version of Puzzall.")
                 }
             }
             .navigationTitle(friend.displayName)

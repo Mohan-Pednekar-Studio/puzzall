@@ -129,7 +129,7 @@ final class MessagesModel {
                 screen = .unsupported
                 return
             }
-            session = GameSession(puzzle: board)
+            session = GameSession(puzzle: board, legacyRacePenalty: match.usesLegacyRacePenalty)
             started = .now
             keep()
             Haptics.shared.play(.countdownGo)
@@ -201,8 +201,10 @@ final class MessagesModel {
         // Such a bubble was sent, even if Messages never said so.
         if match.result(of: me) != nil { forgetDraft(match.id) }
         guard match.result(of: me) == nil, let run,
-              run.match.puzzle == match.puzzle, run.match.creator == match.creator else { return }
-        session = run.session
+              run.match.puzzle == match.puzzle, run.match.creator == match.creator, run.match.version == match.version else { return }
+        var restored = run.session
+        if match.usesLegacyRacePenalty { restored.identifyLegacyRacePenalty() }
+        session = restored
         started = run.started
         result = run.result
         if result == nil, run.session.completed { end(solved: true) } else { tick() }

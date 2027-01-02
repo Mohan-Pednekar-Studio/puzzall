@@ -24,7 +24,7 @@ final class UndoPenaltyTests: XCTestCase {
     }
 
     func testEarlierEntriesAddMoreEachTimeAndANewMoveKeepsTheLevel() {
-        var s = GameSession(puzzle: puzzle)
+        var s = GameSession(puzzle: puzzle, legacyRacePenalty: true)
         let cells = empties(s)
         for cell in cells.prefix(4) { fill(&s, cell) }
         s.elapsed = 12
@@ -41,7 +41,7 @@ final class UndoPenaltyTests: XCTestCase {
     }
 
     func testUndoIsTheSameAsErase() {
-        var s = GameSession(puzzle: puzzle)
+        var s = GameSession(puzzle: puzzle, legacyRacePenalty: true)
         let cells = empties(s)
         for cell in cells.prefix(3) { fill(&s, cell) }
         XCTAssertNotNil(s.undo())
@@ -55,7 +55,7 @@ final class UndoPenaltyTests: XCTestCase {
     }
 
     func testTryingValuesOnTheCurrentCellIsFree() {
-        var s = GameSession(puzzle: puzzle)
+        var s = GameSession(puzzle: puzzle, legacyRacePenalty: true)
         let cells = empties(s)
         fill(&s, cells[0])
         for value in [1, 2, 3, nil, 4] where s.entries[cells[1]] != value { s.set(cells[1], to: value) }
@@ -77,11 +77,11 @@ final class UndoPenaltyTests: XCTestCase {
         s.set(cells[0], to: wrong)
         fill(&s, cells[1])
         let found = s.check()
-        XCTAssertEqual(found, CheckFinding(count: 1, seconds: 1))
+        XCTAssertEqual(found, CheckFinding(count: 1, seconds: 0))
         XCTAssertEqual(s.entries[cells[0]], wrong, "Check only reports")
         XCTAssertEqual(s.undoPenaltySeconds, 0)
         XCTAssertEqual(s.takeBackMistakes(), 1)
-        XCTAssertEqual(s.undoPenaltySeconds, 1, "the same time as erasing it by hand")
+        XCTAssertEqual(s.undoPenaltySeconds, 0, "manual and Check corrections both add no time")
         XCTAssertEqual(s.takeBackMistakes(), 0, "one Check, one fix")
 
         var q = GameSession(puzzle: PuzzleGenerator.generate(kind: .queens, difficulty: .beginner, seed: 42))
@@ -123,12 +123,39 @@ final class UndoPenaltyTests: XCTestCase {
     }
 
     func testOnlyTheLatestMoveIsFreeToUndo() throws {
-        var s = GameSession(puzzle: PuzzleGenerator.generate(kind: .pegSolitaire, difficulty: .beginner, seed: 42))
+        var s = GameSession(puzzle: PuzzleGenerator.generate(kind: .pegSolitaire, difficulty: .beginner, seed: 42), legacyRacePenalty: true)
         s.make(try XCTUnwrap(s.legalMoves.first))
         s.make(try XCTUnwrap(s.legalMoves.first))
         XCTAssertEqual(s.nextUndoPenaltySeconds, 0)
         XCTAssertNotNil(s.undo())
         XCTAssertEqual(s.nextUndoPenaltySeconds, 1)
+    }
+
+    func testSoloAndNewFriendCorrectionsAreFreeWhileRealClockRuns() throws {
+        let day = DayKey(year: 2027, month: 1, day: 4)
+        for original in [GameSession(puzzle: puzzle), GameSession(puzzle: puzzle, dailyDay: day),
+                         GameSession(puzzle: puzzle, packLevel: PackLevelRef(packID: Expedition.packID(for: .sudoku), index: 0))] {
+            var s = original
+            let cells = empties(s)
+            for cell in cells.prefix(4) { fill(&s, cell) }
+            s.elapsed = 12
+            let wrong = puzzle.symbols.first { $0 != puzzle.solution[cells[0]] }!
+            XCTAssertEqual(s.editPenaltySeconds(cells[0], to: wrong), 0)
+            XCTAssertTrue(s.set(cells[0], to: wrong))
+            XCTAssertEqual(s.editPenaltySeconds(cells[1], to: nil), 0)
+            XCTAssertTrue(s.set(cells[1], to: nil))
+            XCTAssertNotNil(s.undo())
+            XCTAssertNotNil(s.undo())
+            XCTAssertEqual(s.undoPenaltySeconds, 0)
+            XCTAssertEqual(s.effectiveElapsed, 12)
+            s.elapsed += 7
+            XCTAssertEqual(s.effectiveElapsed, 19)
+            let resumed = try JSONDecoder().decode(GameSession.self, from: JSONEncoder().encode(s))
+            XCTAssertEqual(resumed, s)
+            XCTAssertGreaterThan(resumed.backtrackCount, 0)
+            XCTAssertEqual(resumed.nextUndoPenaltySeconds, 0)
+            XCTAssertEqual(resumed.effectiveElapsed, 19)
+        }
     }
 
     func testFourLeagueBandsAndFreezeAcrossEncoding() throws {
@@ -178,8 +205,10 @@ final class UndoPenaltyTests: XCTestCase {
         var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as? [String: Any])
         json["manualUndoCount"] = 4
         json.removeValue(forKey: "takeBackCount")
-        let restored = try JSONDecoder().decode(GameSession.self, from: JSONSerialization.data(withJSONObject: json))
-        XCTAssertEqual(restored.undoPenaltySeconds, 6)
+        var restored = try JSONDecoder().decode(GameSession.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertEqual(restored.undoPenaltySeconds, 0, "ordinary old saves no longer carry correction fees")
+        restored.identifyLegacyRacePenalty()
+        XCTAssertEqual(restored.undoPenaltySeconds, 6, "a v1 race must preserve its original scoring")
     }
 
     func testOldSaveMissingUndoFields() throws {

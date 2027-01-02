@@ -220,7 +220,7 @@ test('a paid hint opens to its rule for free on the same board',async({page})=>{
   await expect(page.locator('#hintText')).toHaveText(rule)
 })
 
-test('Only earlier entries cost time to undo, and the level carries over a new move',async({page})=>{
+test('Solo Undo stays free across older entries and resume',async({page})=>{
   await page.goto('/?seed=42')
   await readyAtlas(page)
   await startFree(page)
@@ -230,16 +230,24 @@ test('Only earlier entries cost time to undo, and the level carries over a new m
   for (const i of [0,1,2]) labels.push(await empties.nth(i).getAttribute('aria-label'))
   const fill=async(label)=>{await page.getByRole('button',{name:label,exact:true}).click();await page.getByRole('button',{name:'Enter 1',exact:true}).click()}
   for (const label of labels) await fill(label)
+  const first=labels[0].replace(', empty',', 1')
+  await page.getByRole('button',{name:first,exact:true}).click()
+  await page.getByRole('button',{name:'Enter 2',exact:true}).click()
+  await expect(page.getByRole('button',{name:'Erase',exact:true})).toBeEnabled()
+  await page.getByRole('button',{name:'Erase',exact:true}).click()
+  await expect(page.getByRole('button',{name:labels[0],exact:true})).toBeVisible()
   await page.getByRole('button',{name:'Undo',exact:true}).click()
-  await page.getByRole('button',{name:'Undo +1s',exact:true}).click()
-  await expect(page.getByRole('button',{name:'Undo +2s',exact:true})).toBeEnabled()
+  await page.getByRole('button',{name:'Undo',exact:true}).click()
+  await page.getByRole('button',{name:'Undo',exact:true}).click()
+  await page.getByRole('button',{name:'Undo',exact:true}).click()
+  await expect(page.getByRole('button',{name:'Undo',exact:true})).toBeEnabled()
   await page.reload()
   await expect(page.getByRole('button',{name:'Resume'})).toBeEnabled({timeout:30000})
   await page.getByRole('button',{name:'Resume'}).click()
-  await expect(page.getByRole('button',{name:'Undo +2s',exact:true})).toBeEnabled()
+  await expect(page.getByRole('button',{name:'Undo',exact:true})).toBeEnabled()
   await fill(labels[1])
   await page.getByRole('button',{name:'Undo',exact:true}).click()
-  await expect(page.getByRole('button',{name:'Undo +2s',exact:true})).toBeEnabled()
+  await expect(page.getByRole('button',{name:'Undo',exact:true})).toBeEnabled()
   await expect(page.getByLabel('Photon Core')).toHaveText('9/10')
 })
 
@@ -424,7 +432,7 @@ async function mazeSwipe(page,board,path){
   for(const p of points.slice(1))await page.mouse.move(p.x,p.y,{steps:4})
   await page.mouse.up()
 }
-test('Maze real strokes and taps use literal edges and actual removal penalties',async({page})=>{
+test('Maze real strokes and taps preserve literal edges with free corrections',async({page})=>{
   await page.goto('/?seed=42');await readyAtlas(page);await startFree(page,'maze')
   await page.getByRole('button',{name:'Got it'}).click()
   const {board,n,cells}=await visibleGrid(page),undo=page.getByRole('button',{name:/^Undo/})
@@ -446,8 +454,8 @@ test('Maze real strokes and taps use literal edges and actual removal penalties'
   await mazeSwipe(page,board,[a,j,c]);await expect(board.locator('.maze-link:visible')).toHaveCount(6)
   await page.mouse.click((x.x+y.x)/2,(x.y+y.y)/2)
   await expect(edge(j,c)).toHaveCount(0);await expect(undo).toHaveAccessibleName('Undo')
-  await undo.click();await expect(edge(j,c)).toHaveCount(2);await expect(undo).toHaveAccessibleName('Undo +1s')
-  await undo.click();await expect(edge(j,c)).toHaveCount(0);await expect(undo).toHaveAccessibleName('Undo +5s')
+  await undo.click();await expect(edge(j,c)).toHaveCount(2);await expect(undo).toHaveAccessibleName('Undo')
+  await undo.click();await expect(edge(j,c)).toHaveCount(0);await expect(undo).toHaveAccessibleName('Undo')
   await undo.click();await expect(board.locator('.maze-link:visible')).toHaveCount(0)
   await page.reload();await page.getByRole('button',{name:'Resume'}).click()
   const start=mazeRoute(cells,n)[0],to=mazeNeighbours(cells,n,start)[0]
@@ -456,7 +464,7 @@ test('Maze real strokes and taps use literal edges and actual removal penalties'
   const direction=to-start===1?'east':to-start===-1?'west':to-start===n?'south':'north'
   await page.getByRole('button',{name:'Draw '+direction,exact:true}).click()
   await expect(edge(start,to)).toHaveCount(2)
-  await expect(undo).toHaveAccessibleName('Undo +4s')
+  await expect(undo).toHaveAccessibleName('Undo')
   // Pause from the real keyboard control while a pointer stroke is active; its
   // old preview must not survive and release must not mutate the paused attempt.
   await page.mouse.move(aa.x,aa.y);await page.mouse.down();await page.mouse.move(bb.x,bb.y,{steps:4})
@@ -467,7 +475,7 @@ test('Maze real strokes and taps use literal edges and actual removal penalties'
   await expect(board.locator('.maze-preview')).toHaveCount(0)
   await page.getByRole('button',{name:'Resume'}).click()
   await expect(edge(start,to)).toHaveCount(2)
-  await expect(undo).toHaveAccessibleName('Undo +4s')
+  await expect(undo).toHaveAccessibleName('Undo')
 })
 
 test('a selected peg can be deselected and another source selected before a legal move',async({page})=>{

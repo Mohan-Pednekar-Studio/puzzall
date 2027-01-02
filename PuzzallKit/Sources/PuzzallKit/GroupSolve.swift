@@ -111,7 +111,7 @@ public struct GroupSolve: Sendable {
                   board.entries.count == session.puzzle.cellCount,
                   board.notes.count == session.puzzle.cellCount, board.hasValidMazeState,
                   board.history.allSatisfy({ board.entries.indices.contains($0.cell) }),
-                  board.elapsed.isFinite, board.elapsed >= 0, board.leagueAttempt == nil else { return [] }
+                  board.elapsed.isFinite, board.elapsed >= 0, board.leagueAttempt == nil, !board.hasLegacyRacePenalty else { return [] }
             session = board
             sequence = number
             seats = order

@@ -1184,8 +1184,8 @@ final class GameModel: SaveWriter {
         }
         commit(s)
         if s.completed { return } // The celebration already played.
-        // Keep added time with the board it was added for.
-        if s.undoPenaltySeconds != before.undoPenaltySeconds && ownsSave {
+        // Keep correction history durable, even when no extra time is charged.
+        if s.backtrackCount != before.backtrackCount && ownsSave {
             var kept = s
             kept.endBatch() // A save mid-stroke mustn't reopen inside the stroke.
             store.save(kept)

@@ -24,13 +24,15 @@ public struct FriendMatch: Codable, Hashable, Sendable, Identifiable {
         case tooLarge, unreadable, wrongPuzzle, notAllowed
     }
 
-    public static let formatVersion = 1
+    public static let formatVersion = 2
+    public static let legacyFormatVersion = 1
     /// Times from another device outside a week are refused.
     public static let seconds = 0...604_800
     /// Game Center and Messages both take far more; a real match is well under this.
     static let maxBytes = 4096
 
     public private(set) var version = FriendMatch.formatVersion
+    public var usesLegacyRacePenalty: Bool { mode == .race && version == Self.legacyFormatVersion }
     public let id: UUID
     public let mode: Mode
     public let puzzle: SharedPuzzle
@@ -44,12 +46,12 @@ public struct FriendMatch: Codable, Hashable, Sendable, Identifiable {
     public private(set) var board: [Int?]?
     public private(set) var hint: FriendHint?
 
-    public static func race(_ puzzle: SharedPuzzle, from creator: String, result: Result? = nil) -> FriendMatch {
-        FriendMatch(id: UUID(), mode: .race, puzzle: puzzle, creator: creator, creatorResult: result)
+    public static func race(_ puzzle: SharedPuzzle, from creator: String, result: Result? = nil, legacyPenalty: Bool = false) -> FriendMatch {
+        FriendMatch(version: legacyPenalty ? legacyFormatVersion : formatVersion, id: UUID(), mode: .race, puzzle: puzzle, creator: creator, creatorResult: result)
     }
 
     public static func help(_ puzzle: SharedPuzzle, from creator: String, board: [Int?]) -> FriendMatch {
-        FriendMatch(id: UUID(), mode: .help, puzzle: puzzle, creator: creator, board: board)
+        FriendMatch(version: legacyFormatVersion, id: UUID(), mode: .help, puzzle: puzzle, creator: creator, board: board)
     }
 
     public var isFinished: Bool {
@@ -99,7 +101,7 @@ public struct FriendMatch: Codable, Hashable, Sendable, Identifiable {
     public static func decode(_ data: Data) throws -> FriendMatch {
         guard data.count <= maxBytes else { throw Problem.tooLarge }
         guard let match = try? JSONDecoder().decode(FriendMatch.self, from: data),
-              match.version == formatVersion else { throw Problem.unreadable }
+              (match.version == legacyFormatVersion || (match.mode == .race && match.version == formatVersion)) else { throw Problem.unreadable }
         guard match.puzzle.isPlayable, let puzzle = match.puzzle.puzzle(),
               match.board.map({ $0.count == puzzle.cellCount }) ?? (match.mode == .race),
               match.hint.map({ $0.isValid(for: puzzle) }) ?? true,
