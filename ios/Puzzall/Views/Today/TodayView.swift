@@ -38,7 +38,7 @@ struct TodayView: View {
                 } else { store.hideFromContinue(id: last.puzzle.id) }
             }
             .id(last.puzzle.id)
-        }, width: .stack) {
+        }, width: .stack, centersLastSection: true) {
             TabHeader(title: "Puzzall", reportsBrandTitle: true) {
                 if TutorialAvailability.isEnabled && !store.initialTutorialClaimed && store.totalSolved == 0 && store.gameToContinue == nil {
                     TutorialLessonLink(kind: .latinSquare, starter: true) {
@@ -91,15 +91,13 @@ struct TodayView: View {
                 .accessibilityIdentifier("today-repair")
             }
 
-            VStack(alignment: .leading, spacing: 10) {
-                TodayOrbitHeader(
-                    date: today,
-                    opportunity: PuzzleReminderSnapshot.read(store: store, purchases: purchases, authority: authority).daily,
-                    now: store.now(),
-                    stardust: shoulderHUD ? nil : store.dailyStardustCount(today)
-                )
-                DailyLadder(day: today, reportsLaunchOrbit: true, showsTodayMission: true, sharedSelection: difficultySelection)
-            }
+            TodayOrbitHeader(
+                date: today,
+                opportunity: PuzzleReminderSnapshot.read(store: store, purchases: purchases, authority: authority).daily,
+                now: store.now(),
+                stardust: shoulderHUD ? nil : store.dailyStardustCount(today)
+            )
+            DailyLadder(day: today, reportsLaunchOrbit: true, showsTodayMission: true, sharedSelection: difficultySelection)
         }
         .shoulderReadout(ShoulderReadout(text: "\(store.dailyStardustCount(today))", symbol: "sparkle",
                                         label: "\(store.dailyStardustCount(today)) Stardust", identifier: "daily-stardust"))

@@ -1609,6 +1609,10 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(extrasOffer.isHittable)
         settle()
         assertBalanced(cleared, testDayKinds.map { "daily-\($0)" })
+        let collapsedGap = cleared.buttons["daily-sudoku"].frame.minY - cleared.staticTexts["today-orbit-date"].frame.maxY
+        let window = cleared.windows.firstMatch.frame
+        let tallViewport = window.height >= 830 && window.width < 500
+        XCTAssertTrue(cleared.staticTexts["today-orbit-date"].exists)
         attachScreenshot(cleared, "24-dailies-cleared")
         cleared.buttons["daily-next"].tap()
         XCTAssertTrue(cleared.buttons["daily-level-easy"].isSelected, "On to Solar")
@@ -1618,6 +1622,15 @@ final class NavigationTourTests: XCTestCase {
         infinity.buttons["daily-level-beginner"].tap()
         XCTAssertTrue(infinity.buttons["daily-extra-beginner-takuzu"].waitForExistence(timeout: 5), "extras")
         settle()
+        let expandedGap = infinity.buttons["daily-sudoku"].frame.minY - infinity.staticTexts["today-orbit-date"].frame.maxY
+        if tallViewport {
+            XCTAssertGreaterThan(collapsedGap, expandedGap + 1,
+                                 "Actual expanded puzzle rows consume vertical slack and bring the same orbit upward")
+        } else {
+            XCTAssertGreaterThanOrEqual(collapsedGap, expandedGap - 1,
+                                        "A short viewport keeps the natural top flow")
+        }
+        infinity.assertOnScreen(infinity.buttons["daily-sudoku"], "expanded orbit still begins on screen")
         attachScreenshot(infinity, "25-dailies-extras")
         assertCentredLines(infinity, "daily-extra-beginner-", count: 18)
         infinity.assertReachable(infinity.buttons["daily-extra-beginner-lightUp"], "the last extra")

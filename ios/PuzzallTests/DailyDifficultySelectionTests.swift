@@ -51,6 +51,15 @@ final class DailyDifficultySelectionTests: XCTestCase {
         XCTAssertEqual(archive.chosen, .medium, "Archive has its own picker state")
     }
 
+    func testTodayOrbitCentersOnlyUnusedViewportSpace() {
+        XCTAssertEqual(CenteredLastSectionLayout.leadingSlack(available: 700, natural: 500), 100)
+        XCTAssertEqual(CenteredLastSectionLayout.leadingSlack(available: 700, natural: 640), 30)
+        XCTAssertEqual(CenteredLastSectionLayout.leadingSlack(available: 700, natural: 700), 0)
+        XCTAssertEqual(CenteredLastSectionLayout.leadingSlack(available: 700, natural: 950), 0)
+        XCTAssertEqual(CenteredLastSectionLayout.leadingSlack(available: 440, natural: 500), 0)
+        XCTAssertEqual(CenteredLastSectionLayout.leadingSlack(available: 0, natural: 500), 0)
+    }
+
     func testTodayMissionUsesIssuedOrderAndNeverDuplicatesContinue() {
         let order: [PuzzleKind] = [.sudoku, .futoshiki, .knightsTour, .sumCages, .loneNumbers]
         let all = Set(order)
