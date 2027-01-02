@@ -4,24 +4,26 @@ import XCTest
 import PuzzleMechanics
 
 final class SharedGenerationMigrationTests: XCTestCase {
-    func testAllReleasedFamiliesUseSharedQualifiedBands() {
-        for local in PuzzallKit.PuzzleKind.releasedKindsV1 {
+    func testAllInternalSoloFamiliesUseSharedQualifiedBands() {
+        for local in PuzzallKit.PuzzleKind.internalSoloKindsV1 {
             guard let shared = SharedGeneration.kind(local) else {
-                XCTFail("Released family lacks shared engine: \(local.rawValue)")
+                XCTFail("Internal solo family lacks shared engine: \(local.rawValue)")
                 continue
             }
             XCTAssertEqual(PuzzallKit.CalibratedPuzzleGenerator.availableDifficulties(for: local).map(\.rawValue),
                            PuzzleMechanics.CalibratedPuzzleGenerator.availableDifficulties(for: shared).map(\.rawValue))
         }
-        XCTAssertNil(SharedGeneration.kind(.mineLogic))
+        XCTAssertEqual(SharedGeneration.kind(.mineLogic), .mineLogic)
+        XCTAssertFalse(PuzzallKit.PuzzleKind.releasedKindsV1.contains(.mineLogic))
+        XCTAssertFalse(PuzzallKit.PuzzleKind.releasedKindsV1.contains(.slidingTiles))
         XCTAssertNotNil(SharedGeneration.kind(.slidingTiles))
     }
 
-    func testSharedRecipeAndReplayPreserveLocalModelForEveryReleasedFamily() throws {
+    func testSharedRecipeAndReplayPreserveLocalModelForEveryInternalSoloFamily() throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let seed: UInt64 = 20270102
-        for local in PuzzallKit.PuzzleKind.releasedKindsV1 {
+        for local in PuzzallKit.PuzzleKind.internalSoloKindsV1 {
             let shared = try XCTUnwrap(SharedGeneration.kind(local))
             let band = try XCTUnwrap(PuzzallKit.CalibratedPuzzleGenerator.availableDifficulties(for: local).first)
             let ordinary = PuzzallKit.PuzzleGenerator.generate(kind: local, difficulty: band, seed: seed)
