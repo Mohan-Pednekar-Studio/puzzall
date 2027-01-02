@@ -81,6 +81,7 @@ public final class MainActivity extends Activity {
             page.addView(row);
         }
         page.addView(button("Move puzzles",()->startActivity(new android.content.Intent(this,MovePracticeActivity.class))));
+        page.addView(button("Spatial puzzles",()->startActivity(new android.content.Intent(this,SpatialPracticeActivity.class))));
         familyTitle=label("",24);page.addView(familyTitle);
         cageCredit=label("Based on the puzzle known as KenKen, created by Tetsuya Miyamoto. KenKen is a trademark of KenKen Puzzle LLC. Puzzall is not affiliated with or endorsed by KenKen Puzzle LLC.",12);
         cageCredit.setVisibility(View.GONE);

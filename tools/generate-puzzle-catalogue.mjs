@@ -40,7 +40,8 @@ export function renderAndroidCatalogue(manifest,model) {
   +'package com.mohanpednekar.puzzall;\n'
   +'final class PuzzleProductCatalogue {\n'
   +'    private static final java.util.Set<String> RELEASED=java.util.Collections.unmodifiableSet(new java.util.HashSet<>(java.util.Arrays.asList('+released.map(id=>JSON.stringify(id)).join(',')+')));\n'
-  +'    static boolean isReleased(String id){return RELEASED.contains(id);}\n}\n'
+  +'    static boolean isReleased(String id){return RELEASED.contains(id);}\n'
+  +'    static java.util.Set<String> releasedIds(){return RELEASED;}\n}\n'
 }
 export function checkCatalogue() {
  const expected=renderCatalogue(JSON.parse(readFileSync(paths.manifest,'utf8')),readFileSync(paths.model,'utf8'))

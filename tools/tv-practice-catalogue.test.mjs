@@ -49,7 +49,19 @@ test('five released move families use the Watch board and actual shared legal mo
  assert.match(play,/guard let action,next\.make\(action\)/);
  assert.match(board,/#if os\(tvOS\)\s*\.buttonStyle\(TVCellStyle\(\)\)/);
  assert.match(project,/PuzzallWatch\/TinyMoveBoard\.swift/);
- assert.match(root,/TVCatalogue\.validMoveSession\(session\)/);
+ assert.match(root,/TVCatalogue\.validSpecialSession\(session\)/);
  assert.match(catalog,/WatchQualifiedPractice\.valid\(session,type:type\)/);
  assert.match(root,/Saved puzzle could not open\. It has not been replaced/);
+});
+
+test('TV renderer registry must admit the entire released product catalogue',()=>{
+ const manifest=JSON.parse(read('config/puzzle-catalogue.json')), source=read('ios/PuzzallTV/TVPracticeCatalogue.swift'),sw=read('ios/PuzzallWatch/TinyMazeBoard.swift'),play=read('ios/PuzzallTV/TVPlayScreen.swift'),tv=read('ios/PuzzallTV/TVSpatialBoard.swift');
+ const admitted=source.match(/switch \$0 \{([\s\S]*?)default: false/)[1];
+ const kinds=[...admitted.matchAll(/\.([A-Za-z][A-Za-z0-9]*)/g)].map(x=>x[1]);
+ assert.deepEqual(kinds.sort(),manifest.families.filter(x=>x.profile==='released').map(x=>x.id).sort());
+ assert.match(play,/TinyShapeBoard\(session:session/);assert.match(play,/next\.setRegion/);
+ assert.match(play,/next\.removeMaze\(edge\).*next\.drawMaze/);
+ assert.match(tv,/TinyMazeArtwork\(session:session/);assert.match(sw,/struct TinyMazeArtwork/);
+ assert.match(tv,/\.focused\(\$focused,equals:i\)/);
+ assert.match(tv,/MazePath\.isOpen/);
 });

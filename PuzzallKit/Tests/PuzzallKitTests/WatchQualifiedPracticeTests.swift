@@ -3,6 +3,13 @@ import Foundation
 @testable import PuzzallKit
 
 final class WatchQualifiedPracticeTests: XCTestCase {
+    func testWatchRegistryEqualsReleasedProductCatalogue() {
+        XCTAssertEqual(Set(WatchQualifiedPractice.families.map(\.kind)),Set(PuzzleKind.releasedKindsV1))
+        for type in WatchQualifiedPractice.families {
+            XCTAssertEqual(WatchQualifiedPractice.levels(for:type),CalibratedPuzzleGenerator.availableDifficulties(for:type.kind))
+        }
+    }
+
     func testFullWatchCatalogueAndActualReplayUseOneSharedEngine() throws {
         let families=WatchQualifiedPractice.families
         XCTAssertEqual(families.count,23)

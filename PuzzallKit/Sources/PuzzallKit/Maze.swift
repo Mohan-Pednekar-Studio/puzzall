@@ -1,4 +1,5 @@
 import Foundation
+import PuzzleMechanics
 
 /// Mazes: draw the one path from the entrance to the exit.
 ///
@@ -223,24 +224,23 @@ public struct MazePoint: Codable, Hashable, Sendable {
 }
 
 public enum MazePath {
+    private static func neutralMaze(_ puzzle:Puzzle)->PuzzleMechanics.Puzzle? {
+        guard puzzle.kind == .maze else{return nil}
+        // Walls and literal edges need no recipe or provenance decoding.
+        return PuzzleMechanics.Puzzle(kind:.maze,difficulty:SharedGeneration.band(puzzle.difficulty),
+            seed:puzzle.seed,size:puzzle.size,givens:puzzle.givens,solution:puzzle.solution,layout:puzzle.layout)
+    }
     public static func neighbors(of cell: Int, in puzzle: Puzzle) -> [Int] {
-        guard puzzle.kind == .maze, let layout = puzzle.layout,
-              layout.count == puzzle.cellCount, layout.indices.contains(cell) else { return [] }
-        return Maze.neighbors(cell, n: puzzle.size, layout: layout)
+        guard let p=neutralMaze(puzzle) else{return []}
+        return PuzzleMechanics.MazePath.neighbors(of:cell,in:p)
     }
-
     public static func isOpen(_ edge: MazeEdge, in puzzle: Puzzle) -> Bool {
-        edge.from < edge.to && neighbors(of: edge.from, in: puzzle).contains(edge.to)
-            && neighbors(of: edge.to, in: puzzle).contains(edge.from)
+        guard let p=neutralMaze(puzzle) else{return false}
+        return PuzzleMechanics.MazePath.isOpen(.init(edge.from,edge.to),in:p)
     }
-
     public static func solution(in puzzle: Puzzle) -> [Int] {
-        guard let layout = puzzle.layout, layout.count == puzzle.cellCount else { return [] }
-        let ends = Maze.openings(n: puzzle.size, layout: layout)
-        guard ends.count == 2 else { return [] }
-        let entrance = ends.first { $0 % puzzle.size == 0 } ?? ends[0]
-        let exit = ends.first { $0 != entrance } ?? ends[1]
-        return Maze.route(from: entrance, to: exit, n: puzzle.size, layout: layout) ?? []
+        guard let p=neutralMaze(puzzle) else{return []}
+        return PuzzleMechanics.MazePath.solution(in:p)
     }
 
     static func edges(in cells: [Int]) -> Set<MazeEdge> {
@@ -295,59 +295,17 @@ public enum MazePath {
         return count > 0 ? min(200, max(100, (total + count / 2) / count)) : 100
     }
 
-    private static func cell(_ p: MazePoint, n: Int) -> Int? {
-        guard p.x.isFinite, p.y.isFinite, p.x >= 0, p.y >= 0,
-              p.x < Double(n), p.y < Double(n) else { return nil }
-        return Int(p.y) * n + Int(p.x)
+    /// Public geometry and literal paths remain neutral; product points and
+    /// edges only bridge the historical save model and native gestures.
+    public static func trace(_ points:[MazePoint],in puzzle:Puzzle)->[Int] {
+        guard let p=neutralMaze(puzzle) else{return []}
+        return PuzzleMechanics.MazePath.trace(points.map{.init(x:$0.x,y:$0.y)},in:p)
     }
-
-    /// Return the traversed legal prefix only. Neither a wall, leaving the board nor
-    /// ambiguous corner contact may bridge two separate portions of the stroke.
-    public static func trace(_ points: [MazePoint], in puzzle: Puzzle) -> [Int] {
-        guard puzzle.kind == .maze, let layout = puzzle.layout else { return [] }
-        return trace(points, size: puzzle.size, layout: layout)
+    public static func trace(_ points:[MazePoint],size n:Int,layout:[Int])->[Int] {
+        PuzzleMechanics.MazePath.trace(points.map{.init(x:$0.x,y:$0.y)},size:n,layout:layout)
     }
-
-    /// View-only preview uses the same boundary traversal with the generated board's
-    /// visible wall masks. Replay always validates against the authoritative Puzzle.
-    public static func trace(_ points: [MazePoint], size n: Int, layout: [Int]) -> [Int] {
-        guard (2...100).contains(n), layout.count == n*n,
-              layout.allSatisfy({ (0...15).contains($0) }), points.count <= 8192, let first = points.first, let start = cell(first, n: n) else { return [] }
-        var path = [start]
-        for (a, b) in zip(points, points.dropFirst()) {
-            guard let end = cell(b, n: n), let initial = cell(a, n: n), initial == path.last else { break }
-            let dx = b.x - a.x, dy = b.y - a.y
-            var row = initial / n, col = initial % n
-            while row * n + col != end {
-                let tx = dx == 0 ? Double.infinity : (Double(col + (dx > 0 ? 1 : 0)) - a.x) / dx
-                let ty = dy == 0 ? Double.infinity : (Double(row + (dy > 0 ? 1 : 0)) - a.y) / dy
-                if abs(tx - ty) < 1e-9 { return path }
-                if tx < ty { col += dx > 0 ? 1 : -1 } else { row += dy > 0 ? 1 : -1 }
-                guard (0..<n).contains(row), (0..<n).contains(col) else { return path }
-                let next = row * n + col
-                guard let last = path.last, Maze.neighbors(last, n: n, layout: layout).contains(next),
-                      Maze.neighbors(next, n: n, layout: layout).contains(last) else { return path }
-                path.append(next)
-                if path.count == 8192 { return path }
-            }
-        }
-        return path
-    }
-
-    /// A tap must actually meet one drawn segment, never a neighbouring empty corridor.
-    /// At a junction's exact centre the direction is ambiguous, so do nothing.
-    public static func edge(at p: MazePoint, drawn: Set<MazeEdge>, in puzzle: Puzzle) -> MazeEdge? {
-        guard cell(p, n: puzzle.size) != nil else { return nil }
-        let n = puzzle.size
-        let hits = drawn.compactMap { edge -> (MazeEdge, Double)? in
-            let x = Double(edge.from % n) + 0.5, y = Double(edge.from / n) + 0.5
-            let dx = Double(edge.to % n) + 0.5 - x, dy = Double(edge.to / n) + 0.5 - y
-            let t = (p.x - x) * dx + (p.y - y) * dy
-            guard t >= 0, t <= 1 else { return nil }
-            let distance = hypot(p.x - x - t * dx, p.y - y - t * dy)
-            return distance <= 0.22 ? (edge, distance) : nil
-        }.sorted { $0.1 < $1.1 }
-        guard let best = hits.first, hits.count == 1 || hits[1].1 - best.1 > 1e-9 else { return nil }
-        return best.0
+    public static func edge(at point:MazePoint,drawn:Set<MazeEdge>,in puzzle:Puzzle)->MazeEdge? {
+        guard let p=neutralMaze(puzzle) else{return nil}
+        return PuzzleMechanics.MazePath.edge(at:.init(x:point.x,y:point.y),drawn:Set(drawn.map{.init($0.from,$0.to)}),in:p).map{.init($0.from,$0.to)}
     }
 }

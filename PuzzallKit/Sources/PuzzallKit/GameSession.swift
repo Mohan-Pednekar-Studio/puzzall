@@ -443,12 +443,11 @@ public struct GameSession: Codable, Hashable, Sendable {
     /// Map colouring: colours (or clears, with nil) every cell of `cell`'s region as one move.
     @discardableResult
     public mutating func setRegion(of cell: Int, to value: Int?) -> Bool {
-        let regions = puzzle.regions
-        guard regions.indices.contains(cell), !completed, !isGiven(cell) else { return false }
-        let cells = (0..<puzzle.cellCount).filter { regions[$0] == regions[cell] && entries[$0] != value }
-        guard !cells.isEmpty else { return false }
+        guard !completed, let board = SharedGeneration.neutralBoard(puzzle),
+              let edited = PuzzleMechanics.SpatialInput.mapEdit(in:board,entries:entries,at:cell,colour:value) else { return false }
+        let cells = entries.indices.filter { entries[$0] != edited[$0] }
         beginBatch()
-        for c in cells { set(c, to: value) }
+        for c in cells { set(c, to: edited[c]) }
         endBatch()
         return true
     }

@@ -150,7 +150,7 @@ struct TVRootView: View {
               TVCatalogue.kinds.contains(session.puzzle.kind),
               session.entries.count == session.puzzle.cellCount,
               PuzzleValidator.validate(session.puzzle).isValid,
-              TVCatalogue.validMoveSession(session) else {
+              TVCatalogue.validSpecialSession(session) else {
             savedUnreadable=true;error="Saved puzzle could not open. It has not been replaced."
             return
         }
