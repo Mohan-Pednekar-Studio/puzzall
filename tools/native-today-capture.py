@@ -167,10 +167,24 @@ def sanitize_png(data):
     raise ValueError("incomplete PNG")
 
 
+def readable_name_match(value, expected):
+    """Exact explicit name, or the documented XCTest readable-name UUID suffix."""
+    if value in (expected, expected + ".png"):
+        return True, None
+    if not isinstance(value, str):
+        return False, None
+    matched = re.fullmatch(re.escape(expected) +
+                           r"_0_([0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})\.png", value)
+    if not matched or matched[1] == "00000000-0000-0000-0000-000000000000":
+        return False, None
+    return True, matched[1].lower()
+
+
 def selected_images(raw, device_name, device_id):
     raw = Path(raw)
     require(raw.is_dir() and not raw.is_symlink())
     result = {}
+    used_readable_ids = set()
     total = 0
     expected_dimensions = None
     for method, names in TESTS.items():
@@ -184,9 +198,16 @@ def selected_images(raw, device_name, device_id):
         require(all(isinstance(a, dict) for a in attachments))
         used = set()
         for name in names:
-            matches = [a for a in attachments if a.get("suggestedHumanReadableName") in (name, name + ".png")]
+            matches = []
+            for item in attachments:
+                matched, readable_id = readable_name_match(item.get("suggestedHumanReadableName"), name)
+                if matched:
+                    matches.append((item, readable_id))
             require(len(matches) == 1)
-            attachment = matches[0]
+            attachment, readable_id = matches[0]
+            if readable_id is not None:
+                require(readable_id not in used_readable_ids)
+                used_readable_ids.add(readable_id)
             require(attachment.get("isAssociatedWithFailure", False) is False)
             # Even a single simulator command is not enough to guess the
             # attachment's origin if the export schema omits both identities.

@@ -153,6 +153,48 @@ class CaptureFixture(unittest.TestCase):
     def test_missing_or_wrong_identifier(self):
         self.rejected(lambda: self.modify(lambda m: m[0].update(testIdentifier="OtherTests/test()")))
 
+    def test_canonical_xctest_readable_suffix_allows_only_named_attachments(self):
+        counter = 0
+        for method, names in capture.TESTS.items():
+            path = self.raw / method / "manifest.json"
+            rows = json.loads(path.read_text())
+            for index, name in enumerate(names):
+                counter += 1
+                suffix = f"12345678-ABCD-4000-8000-{counter:012x}"
+                rows[0]["attachments"][index]["suggestedHumanReadableName"] = f"{name}_0_{suffix}.png"
+            path.write_text(json.dumps(rows))
+        capture.collect(self.raw, self.root / "output", self.device_json, DEVICE, SHA, ENV)
+        output = self.root / "output"
+        names = {name + ".png" for names in capture.TESTS.values() for name in names}
+        self.assertEqual({p.name for p in output.iterdir()}, names | {"capture.json"})
+        self.assertTrue(all((output / name).read_bytes() == image() for name in names))
+
+    def test_noncanonical_readable_suffixes_rejected(self):
+        name = capture.TESTS[self.method][0]
+        suffix = "12345678-ABCD-4000-8000-123456789abc"
+        for value in (name + "_0_arbitrary.png", name + "_1_" + suffix + ".png",
+                      name + "_0_" + suffix + ".png.extra", name + "_0_" + suffix + "_0_" + suffix + ".png",
+                      "../" + name + "_0_" + suffix + ".png", "other-" + name + "_0_" + suffix + ".png",
+                      name + "_0_" + suffix + "/extra.png", name + "_0_00000000-0000-0000-0000-000000000000.png",
+                      name + "_0_" + suffix + ".jpg"):
+            with self.subTest(value=value):
+                self.rejected(lambda: self.modify(lambda m: m[0]["attachments"][0].update(suggestedHumanReadableName=value)))
+
+    def test_duplicate_canonical_readable_name_rejected(self):
+        name = capture.TESTS[self.method][0]
+        def add(rows):
+            duplicate = dict(rows[0]["attachments"][0])
+            duplicate["suggestedHumanReadableName"] = name + "_0_12345678-ABCD-4000-8000-123456789abc.png"
+            rows[0]["attachments"].append(duplicate)
+        self.rejected(lambda: self.modify(add))
+
+    def test_reused_readable_uuid_across_selected_names_rejected(self):
+        names = capture.TESTS[self.method]
+        def reuse(rows):
+            rows[0]["attachments"][0]["suggestedHumanReadableName"] = names[0] + "_0_12345678-ABCD-4000-8000-123456789abc.png"
+            rows[0]["attachments"][1]["suggestedHumanReadableName"] = names[1] + "_0_12345678-abcd-4000-8000-123456789abc.png"
+        self.rejected(lambda: self.modify(reuse))
+
     def test_missing_exact_name(self):
         self.rejected(lambda: self.modify(lambda m: m[0]["attachments"].pop(0)))
 
