@@ -149,6 +149,20 @@ final class FriendPlayTests: XCTestCase {
         XCTAssertEqual(a.outcome, .won)
     }
 
+    func testSharePlayWireFenceRejectsUnversionedAndUnknownMessages() throws {
+        let legacy = try JSONEncoder().encode(GroupSolve.Message.needState)
+        XCTAssertThrowsError(try JSONDecoder().decode(GroupSolve.WireMessage.self, from: legacy))
+        let current = try JSONEncoder().encode(GroupSolve.WireMessage(.needState))
+        XCTAssertThrowsError(try JSONDecoder().decode(GroupSolve.Message.self, from: current))
+        let wire = try JSONDecoder().decode(GroupSolve.WireMessage.self, from: current)
+        XCTAssertEqual(wire.version, GroupSolve.protocolVersion)
+        guard case .needState? = wire.compatibleMessage else { return XCTFail("V2 message must decode") }
+        var unknown = try XCTUnwrap(JSONSerialization.jsonObject(with: current) as? [String: Any])
+        unknown["version"] = 1
+        let other = try JSONDecoder().decode(GroupSolve.WireMessage.self, from: JSONSerialization.data(withJSONObject: unknown))
+        XCTAssertNil(other.compatibleMessage)
+    }
+
     /// Delivers everything everyone sends, in order, until it goes quiet.
     private func deliver(_ messages: [GroupSolve.Message], from sender: String,
                          to group: inout [String: GroupSolve]) {

@@ -7,7 +7,8 @@ import UIKit
 
 /// The SharePlay activity: one board that everyone in the call or chat fills together.
 struct GroupSolveActivity: GroupActivity {
-    static let activityIdentifier = "com.mohanpednekar.puzzall.group-solve"
+    static let activityIdentifier = "com.mohanpednekar.puzzall.group-solve.v2"
+    let version: Int
     let puzzle: SharedPuzzle
     /// Tells this player's own start apart from anyone else's of the same puzzle.
     let id: UUID
@@ -63,7 +64,7 @@ final class GroupPlay {
     /// for choosing who.
     func start(_ puzzle: SharedPuzzle) {
         listen()
-        let activity = GroupSolveActivity(puzzle: puzzle, id: UUID())
+        let activity = GroupSolveActivity(version: GroupSolve.protocolVersion, puzzle: puzzle, id: UUID())
         starting = activity.id
         if observer.isEligibleForGroupSession {
             Task {
@@ -117,7 +118,8 @@ final class GroupPlay {
         let puzzle = session.activity.puzzle
         let isStarter = starting == session.activity.id
         if isStarter { starting = nil }
-        guard let solve = GroupSolve(me: session.localParticipant.id.uuidString, puzzle: puzzle, starting: isStarter) else {
+        guard session.activity.version == GroupSolve.protocolVersion,
+              let solve = GroupSolve(me: session.localParticipant.id.uuidString, puzzle: puzzle, starting: isStarter) else {
             needsUpdate = true
             session.leave()
             show()
@@ -129,7 +131,8 @@ final class GroupPlay {
         self.solve = solve
         tasks = [
             Task { [weak self] in
-                for await (message, context) in messenger.messages(of: GroupSolve.Message.self) {
+                for await (wire, context) in messenger.messages(of: GroupSolve.WireMessage.self) {
+                    guard let message = wire.compatibleMessage else { continue }
                     self?.received(message, from: context.source.id.uuidString)
                 }
             },
@@ -203,7 +206,7 @@ final class GroupPlay {
         outbox = Task {
             await previous?.value
             for message in messages {
-                try? await messenger.send(message)
+                try? await messenger.send(GroupSolve.WireMessage(message))
             }
         }
     }

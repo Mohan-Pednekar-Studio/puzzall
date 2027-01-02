@@ -136,6 +136,7 @@ struct FriendsView: View {
                 GroupPlay.shared.start(offer)
             }
             .accessibilityIdentifier("friends-group-solve")
+            Text("Live races and shared puzzles require the current version on both devices.").font(.caption).foregroundStyle(.secondary)
         }
     }
 
