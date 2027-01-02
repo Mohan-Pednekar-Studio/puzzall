@@ -59,8 +59,18 @@ provider plan digests, the single matching linked target, and the
 exactly once among the admitted targets, still `AWAITING_UPLOAD`, has the
 exact generated SHA-bearing filename and byte length, and has valid permitted
 upload operations covering the entire source. Provider dimensions may be
-absent before processing, but if supplied must exactly match the local
-verified image. An unknown host remains a blocker; the allowlist is unchanged.
+absent before processing. An exact `[0,0]` sentinel was observed on the
+authenticated `AWAITING_UPLOAD` reservation; only in that state may it be
+treated as unprocessed. Other supplied dimensions must exactly match the
+local verified image, and `COMPLETE` must always carry the expected dimensions.
+
+The [Apple Transporter User Guide](https://help.apple.com/itc/transporteruserguide/en.lproj/static.html)
+lists `northamerica-1.object-storage.apple.com` as an Apple HTTPS Object Store
+server on TCP 443. This exact hostname, returned in the live reservation's
+operations, is admitted in addition to the existing one-label blobstore host
+pattern, with no wildcard for other Object Store hosts. HTTPS, credential,
+port, fragment, upload layout and redirect constraints remain unchanged.
+An unknown host remains a blocker.
 
 Only after separate explicit authorization, use the same
 `resume_asset_id`, the three exact newly reviewed digests, and
