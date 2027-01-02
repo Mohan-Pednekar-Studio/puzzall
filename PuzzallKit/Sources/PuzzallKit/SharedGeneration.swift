@@ -2,11 +2,9 @@ import Foundation
 import PuzzleMechanics
 
 /// Product adapter: maps stable local save model IDs to the neutral engine.
-/// The native and WASM builds consume the same generator; internal preview
-/// families not yet present in the neutral engine retain their existing path.
+/// Native and WASM builds consume the same generator, including internal previews.
 enum SharedGeneration {
     static func kind(_ kind: PuzzleKind) -> PuzzleMechanics.PuzzleKind? {
-        if kind == .mineLogic { return nil }  // Existing non-released preview only.
         guard let shared = PuzzleMechanics.PuzzleKind(rawValue: kind.rawValue) else {
             preconditionFailure("Product family lacks a neutral engine implementation")
         }

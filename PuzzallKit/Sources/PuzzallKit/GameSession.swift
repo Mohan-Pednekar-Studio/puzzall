@@ -709,7 +709,7 @@ public struct GameSession: Codable, Hashable, Sendable {
             let edges = Set(mazeEdges.map { PuzzleMechanics.MazeEdge($0.from,$0.to) })
             return PuzzleMechanics.BoardOutcome.isComplete(in:neutral,entries:entries,mazeEdges:edges,movesMade:movesMade)
         }
-        // Only the current unreleased Mine Logic preview is app-local.
+        // Defensive fallback for any future non-neutral kind; current catalogue is shared.
         return (0..<puzzle.cellCount).allSatisfy { isGiven($0) || cellIsCorrect($0) }
             && (puzzle.moveLimit.map { movesMade <= $0 } ?? true)
     }

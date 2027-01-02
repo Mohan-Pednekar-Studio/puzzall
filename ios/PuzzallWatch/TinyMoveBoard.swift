@@ -20,6 +20,7 @@ struct TinyMoveBoard: View {
             case .towerOfHanoi: towers
             case .waterJugs: jugs
             case .storehouseSowing: storehouse
+            case .slidingTiles: sliding
             case .pegSolitaire, .sowing: square
             default: EmptyView()
             }
@@ -55,6 +56,26 @@ struct TinyMoveBoard: View {
                     .strokeBorder(selection == index ? .cyan : goal ? .yellow : .white.opacity(0.15),
                                   lineWidth: selection == index || goal ? 2 : 1)
             }
+    }
+
+    /// The actual empty slot and legal tile origins come from GameSession.
+    private var sliding:some View {
+        let gap:CGFloat=3, w=max(1,(size.width-CGFloat(n-1)*3)/CGFloat(n)),h=max(1,(size.height-CGFloat(n-1)*3)/CGFloat(n))
+        return VStack(spacing:gap) {
+            ForEach(0..<n,id:\.self){row in
+                HStack(spacing:gap){
+                    ForEach(0..<n,id:\.self){column in
+                        let i=row*n+column, amount=value(i)
+                        actionButton(i,label:amount==0 ? "Empty slot":"Tile \(amount)",info:"Row \(row+1), column \(column+1)",enabled:selectable(i)){
+                            ZStack{
+                                tileBackground(i,goal:amount != 0 && amount==i+1)
+                                if amount != 0 {Text(String(amount)).font(.system(size:min(w,h)*0.45,weight:.bold,design:.rounded))}
+                            }.frame(width:w,height:h)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private var square: some View {

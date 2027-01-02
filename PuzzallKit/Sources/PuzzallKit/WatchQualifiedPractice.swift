@@ -5,17 +5,25 @@ import PuzzleMechanics
 /// existing TinyPuzzle miniature catalogue/seed format is not changed.
 /// A family enters only when its actual full-sized input renderer exists.
 public enum WatchQualifiedPractice {
-    public static let families: [TinyPuzzle] = TinyPuzzle.allCases.filter { type in
-        PuzzleKind.releasedKindsV1.contains(type.kind)
+    public enum Surface: Sendable, Equatable { case watch, television }
+    public static let families: [TinyPuzzle] = TinyPuzzle.legacyCases
+    public static func families(internalPreview:Bool,surface:Surface = .watch)->[TinyPuzzle] {
+        let admitted=internalPreview ? PuzzleKind.internalSoloKindsV1: PuzzleKind.releasedKindsV1
+        // The same shared renderer can be prepared on multiple surfaces.
+        // Sliding Tiles' existing clearance explicitly bars Watch distribution
+        // even in internal previews. Do not offer or restore it on Watch.
+        return TinyPuzzle.allCases.filter {
+            admitted.contains($0.kind) && !(surface == .watch && $0 == .sliding)
+        }
     }
 
-    public static func levels(for type: TinyPuzzle) -> [Difficulty] {
-        guard families.contains(type) else { return [] }
+    public static func levels(for type: TinyPuzzle,internalPreview:Bool=false,surface:Surface = .watch) -> [Difficulty] {
+        guard families(internalPreview:internalPreview,surface:surface).contains(type) else { return [] }
         return CalibratedPuzzleGenerator.availableDifficulties(for:type.kind)
     }
 
-    public static func generate(_ type:TinyPuzzle, band:Difficulty, seed:UInt64) -> GameSession? {
-        guard levels(for:type).contains(band),
+    public static func generate(_ type:TinyPuzzle, band:Difficulty, seed:UInt64,internalPreview:Bool=false,surface:Surface = .watch) -> GameSession? {
+        guard levels(for:type,internalPreview:internalPreview,surface:surface).contains(band),
               let puzzle=CalibratedPuzzleGenerator.prepare(kind:type.kind,difficulty:band,seed:seed) else { return nil }
         return GameSession(puzzle:puzzle)
     }
@@ -25,7 +33,7 @@ public enum WatchQualifiedPractice {
     public static func symbols(for session:GameSession) -> [Int?] {
         let p=session.puzzle
         if p.kind.isMoveBased || p.kind == .maze || p.kind == .shapeFit { return [nil] }
-        if [.takuzu,.nonogram,.queens,.lightUp,.loneNumbers].contains(p.kind) { return [nil,1,0] }
+        if [.takuzu,.nonogram,.queens,.lightUp,.loneNumbers,.mineLogic].contains(p.kind) { return [nil,1,0] }
         return [nil] + p.symbols.map(Optional.some)
     }
 
@@ -33,27 +41,27 @@ public enum WatchQualifiedPractice {
     /// undo group. Unlike the legacy five-square Knight miniature, players
     /// can enter any allowed actual number in a calibrated board.
     @discardableResult
-    public static func set(_ value:Int?, at index:Int, type:TinyPuzzle, session:inout GameSession) -> Bool {
+    public static func set(_ value:Int?, at index:Int, type:TinyPuzzle, session:inout GameSession,internalPreview:Bool=false) -> Bool {
         guard !type.kind.isMoveBased,type != .maze,type != .shape,
-              levels(for:type).contains(session.puzzle.difficulty),
+              levels(for:type,internalPreview:internalPreview).contains(session.puzzle.difficulty),
               session.puzzle.kind==type.kind, session.puzzle.calibratedRecipe != nil,
               session.entries.indices.contains(index), symbols(for:session).contains(value) else { return false }
         return type == .map ? session.setRegion(of:index,to:value) : session.set(index,to:value)
     }
 
     @discardableResult
-    public static func tap(_ index:Int,type:TinyPuzzle,session:inout GameSession) -> Bool {
+    public static func tap(_ index:Int,type:TinyPuzzle,session:inout GameSession,internalPreview:Bool=false) -> Bool {
         guard session.entries.indices.contains(index) else { return false }
         let ordered=symbols(for:session)
         guard let i=ordered.firstIndex(of:session.entries[index]) else { return false }
-        return set(ordered[(i+1)%ordered.count],at:index,type:type,session:&session)
+        return set(ordered[(i+1)%ordered.count],at:index,type:type,session:&session,internalPreview:internalPreview)
     }
 
     /// Strict local restore: identity comes from accepted recipe replay, not
     /// the saved board's claimed solution. No sync, score, wallet or rewards.
-    public static func valid(_ session:GameSession,type:TinyPuzzle) -> Bool {
+    public static func valid(_ session:GameSession,type:TinyPuzzle,internalPreview:Bool=false,surface:Surface = .watch) -> Bool {
         let p=session.puzzle
-        guard levels(for:type).contains(p.difficulty),p.kind==type.kind,p.calibratedRecipe != nil,
+        guard levels(for:type,internalPreview:internalPreview,surface:surface).contains(p.difficulty),p.kind==type.kind,p.calibratedRecipe != nil,
               (3...16).contains(p.size), session.entries.count==p.cellCount,session.notes.count==p.cellCount,
               p.givens.count==p.cellCount,p.solution.count==p.cellCount,
               session.history.count<=100_000,session.hasValidMazeState,

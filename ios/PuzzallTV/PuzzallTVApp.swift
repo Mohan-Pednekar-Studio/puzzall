@@ -9,8 +9,21 @@ struct PuzzallTVApp: App {
 }
 
 struct TVRootView: View {
-    @AppStorage("tv-game-v1") private var saved = Data()
-    @AppStorage("tv-level-v1") private var levelName = Difficulty.beginner.rawValue
+    #if PUZZALL_DEV_MODE
+    @AppStorage("tv-internal-practice-v1") private var saved=Data()
+    @AppStorage("tv-internal-level-v1") private var levelName=Difficulty.beginner.rawValue
+    @AppStorage("tv-game-v1") private var priorReleasedSave=Data()
+    #else
+    @AppStorage("tv-game-v1") private var saved=Data()
+    @AppStorage("tv-level-v1") private var levelName=Difficulty.beginner.rawValue
+    #endif
+    private var loadBytes:Data {
+        #if PUZZALL_DEV_MODE
+        saved.isEmpty ? priorReleasedSave:saved
+        #else
+        saved
+        #endif
+    }
     @State private var game: GameSession?
     @State private var onBoard = false
     @State private var loaded = false
@@ -145,8 +158,8 @@ struct TVRootView: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
-        guard !saved.isEmpty else { return }
-        guard let session = try? JSONDecoder().decode(GameSession.self, from: saved),
+        guard !loadBytes.isEmpty else { return }
+        guard let session = try? JSONDecoder().decode(GameSession.self, from: loadBytes),
               TVCatalogue.kinds.contains(session.puzzle.kind),
               session.entries.count == session.puzzle.cellCount,
               PuzzleValidator.validate(session.puzzle).isValid,

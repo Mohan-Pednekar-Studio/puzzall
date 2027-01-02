@@ -5,7 +5,7 @@ import PuzzleMechanics
 
 final class SharedMechanicalRuleTests:XCTestCase {
     func testActualSharedRuleAndMoveAdaptersPreserveAllSharedFamilyGeometry()throws{
-        let kinds=PuzzallKit.PuzzleKind.releasedKindsV1 + [.slidingTiles]
+        let kinds=PuzzallKit.PuzzleKind.internalSoloKindsV1
         let enc=JSONEncoder();enc.outputFormatting = [.sortedKeys]
         for kind in kinds {
             let band=try XCTUnwrap(PuzzallKit.CalibratedPuzzleGenerator.availableDifficulties(for:kind).first)
@@ -28,7 +28,9 @@ final class SharedMechanicalRuleTests:XCTestCase {
                                try enc.encode(PuzzleMechanics.MoveRules.nextMove(in:neutral,entries:entries,movesMade:0)))
             }
         }
-        XCTAssertNil(SharedGeneration.neutralBoard(PuzzallKit.PuzzleGenerator.generate(kind:.mineLogic,difficulty:.beginner,seed:1)))
+        let mine=PuzzallKit.PuzzleGenerator.generate(kind:.mineLogic,difficulty:.beginner,seed:1)
+        let neutralMine=try XCTUnwrap(SharedGeneration.neutralBoard(mine))
+        XCTAssertEqual(try enc.encode(mine),try enc.encode(neutralMine))
     }
     func testInvalidHistoricalCertificateIsPreservedAndRejectedByNeutralValidator()throws{
         let p=try XCTUnwrap(PuzzallKit.CalibratedPuzzleGenerator.generate(kind:.sudoku,difficulty:.beginner,seed:20270102))

@@ -34,10 +34,10 @@ final class TinyPuzzleTests: XCTestCase {
 
     func testWatchOnlyTypesUseCheckedBoardsAndCountProgress() throws {
         XCTAssertEqual(TinyPuzzle.canonicalCases.map(\.size), [3, 4, 3, 5])
-        XCTAssertEqual(TinyPuzzle.allCases.count, 23)
-        XCTAssertEqual(Set(TinyPuzzle.allCases.map(\.kind)), Set(PuzzleKind.releasedKindsV1))
-        XCTAssertFalse(TinyPuzzle.allCases.contains { $0.kind == .slidingTiles })
-        for type in TinyPuzzle.allCases {
+        XCTAssertEqual(TinyPuzzle.legacyCases.count, 23)
+        XCTAssertEqual(Set(TinyPuzzle.legacyCases.map(\.kind)), Set(PuzzleKind.releasedKindsV1))
+        XCTAssertFalse(TinyPuzzle.legacyCases.contains { $0.kind == .slidingTiles })
+        for type in TinyPuzzle.legacyCases {
             XCTAssertNil(type.symbols[0], "\(type) starts from empty")
             XCTAssertEqual(type.symbols.count, Set(type.symbols.map { $0 ?? -1 }).count)
         }
@@ -65,7 +65,7 @@ final class TinyPuzzleTests: XCTestCase {
     }
 
     func testNewWatchClueGridsAreActuallyPlayableAndRoundTrip() throws {
-        let added = TinyPuzzle.allCases.filter { !TinyPuzzle.canonicalCases.contains($0) && !$0.kind.isMoveBased && $0 != .map && $0 != .maze && $0 != .knight && $0 != .shape }
+        let added = TinyPuzzle.legacyCases.filter { !TinyPuzzle.canonicalCases.contains($0) && !$0.kind.isMoveBased && $0 != .map && $0 != .maze && $0 != .knight && $0 != .shape }
         XCTAssertEqual(Set(added), [.futoshiki, .kropki, .skyscrapers, .nonogram, .lightUp, .loneNumbers, .cageMath, .jigsawSudoku, .sumCages, .sudoku])
         for type in added {
             for seed in UInt64(1)...128 {
@@ -112,10 +112,10 @@ final class TinyPuzzleTests: XCTestCase {
     }
 
     func testWatchMoveFamiliesUseLegalMovesUndoAndSolvableGeneratedBoards() throws {
-        let types = TinyPuzzle.allCases.filter { $0.kind.isMoveBased }
+        let types = TinyPuzzle.legacyCases.filter { $0.kind.isMoveBased }
         XCTAssertEqual(Set(types), [.peg, .sowing, .storehouse, .hanoi, .jugs])
         // Clearance forbids Watch distribution even in internal builds.
-        XCTAssertFalse(TinyPuzzle.allCases.contains { $0.kind == .slidingTiles })
+        XCTAssertFalse(TinyPuzzle.legacyCases.contains { $0.kind == .slidingTiles })
         for type in types {
             var witnessedUndo = false
             for seed in UInt64(1)...64 {

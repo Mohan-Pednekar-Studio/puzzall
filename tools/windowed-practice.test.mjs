@@ -28,7 +28,7 @@ test('Mac and Vision are distinct native app targets with shared real solo sourc
     assert.match(read('ios/PuzzallWindowed/MacSandbox.entitlements'),/<key>com.apple.security.app-sandbox<\/key>\s*<true\/>/);
     assert.doesNotMatch(read('ios/PuzzallWindowed/MacSandbox.entitlements'),/network|icloud|game-center/i);
     assert.doesNotMatch(read('ios/project-public.yml'),/PuzzallMac|PuzzallVision|WindowedPractice/);
-    assert.match(windows, /PublicSoloStore\(windowedPractice: true\)/);
+    assert.match(windows, /PublicSoloStore\(windowedPractice:\s*true\)/);
     assert.match(windows, /PublicSoloRoot\(store: store, windowedPractice: true\)/);
     assert.match(windows, /Window\("Puzzall", id: "practice"\)/);
     assert.match(windows, /WindowGroup/);
@@ -103,5 +103,5 @@ test('background and disappearance invalidate only the windowed pending generati
     assert.match(store, /withTaskCancellationHandler[\s\S]*worker\.cancel\(\)/);
     assert.match(store, /guard pendingStart == token, !Task\.isCancelled else \{ return false \}/);
     assert.match(store, /defer \{ if pendingStart == token \{ pendingStart = nil; busy = false \} \}/);
-    assert.match(store, /guard storageNamespace == Self\.windowedNamespace else \{ return \}[\s\S]*pendingStart = nil; busy = false/);
+    assert.match(store, /guard storageNamespace == Self\.windowedNamespace \|\| storageNamespace == Self\.internalWindowedNamespace else \{ return \}[\s\S]*pendingStart = nil; busy = false/);
 });

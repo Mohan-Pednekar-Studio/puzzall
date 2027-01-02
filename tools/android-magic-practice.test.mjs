@@ -12,7 +12,7 @@ test('Puzzall Android has a separate simple launcher and no providers or permiss
   assert.equal((manifest.match(/android.intent.category.LAUNCHER/g)||[]).length,1);
   assert.doesNotMatch(manifest,/uses-permission|<provider|<service|<receiver|pancha/i);
   assert.match(gradle,/applicationId = "com.mohanpednekar.puzzall"/);
-  assert.match(gradle,/enginePin = "b933e043b68c41a49d2f9d19211c2ba098708715"/);
+  assert.match(gradle,/enginePin = "08aa2a30c7f90270bd6a2483e1e3a435b2775bd1"/);
   assert.match(gradle,/preBuild.*dependsOn\(verifyPuzzleCore\)/);
 });
 test('only actual shared input-only numeric mechanics and independent local records are admitted',()=>{
@@ -243,7 +243,7 @@ test('Android obtains difficulty bands from the linked engine and released produ
  const capabilities=read(src+'NumericPracticeCapabilities.java'),family=read(src+'NumericPracticeFamily.java');
  assert.ok(family.includes('return NumericPracticeCapabilities.supports(this,band)'));
  assert.ok(capabilities.includes('PuzzleMechanicsNative.readPracticeCapabilitiesV1()'));
- assert.ok(capabilities.includes('PuzzleProductCatalogue.isReleased(id)'));
+ assert.ok(capabilities.includes('PuzzleProductCatalogue.isAdmitted(id,internalPreview)'));
  assert.ok(capabilities.includes('qualified.containsAll(bands)'));
  assert.ok(capabilities.includes('Collections.emptyMap()'));
 });

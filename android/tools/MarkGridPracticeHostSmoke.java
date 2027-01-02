@@ -75,7 +75,7 @@ public final class MarkGridPracticeHostSmoke {
                 System.out.println(route.wireName+" "+band+" "+size+"×"+size+": shared marks, actual replay, undo, restart and terminal board passed.");
             }
             Set<String> expected=new HashSet<>();
-            for(NumericPracticeFamily route:NumericPracticeFamily.values())if(route.usesMarkGrid())
+            for(NumericPracticeFamily route:NumericPracticeFamily.values())if(route.usesMarkGrid()&&route!=NumericPracticeFamily.MINE)
                 for(String band:new String[]{"beginner","easy","medium","hard","expert"})if(route.supports(band))expected.add(route.wireName+"/"+band);
             check(expected.equals(actual)&&actual.size()==12,"Missing exact 12 family-band witnesses");
             System.out.println("12/12 marked family-band routes, actual host JNI and durable input records; no Android device claim.");

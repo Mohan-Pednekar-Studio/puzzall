@@ -4,7 +4,11 @@ import SwiftUI
 /// are reused rather than introducing a second game engine or provider account.
 @main @MainActor
 struct PuzzallWindowedApp: App {
-    @State private var store = PublicSoloStore(windowedPractice: true)
+    #if PUZZALL_DEV_MODE
+    @State private var store = PublicSoloStore(windowedPractice:true,internalPreview:true)
+    #else
+    @State private var store = PublicSoloStore(windowedPractice:true)
+    #endif
 
     var body: some Scene {
         #if os(macOS)

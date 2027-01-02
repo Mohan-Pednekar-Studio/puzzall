@@ -31,6 +31,13 @@ private struct WatchLocalPracticeRoot: View {
 /// Legacy Watch practice is independent and never mounted when canonical
 /// online mode is active. The online route uses a separate phone relay.
 private enum WatchPracticeAccess {
+    static var internalPreview:Bool {
+        #if PUZZALL_DEV_MODE
+        true
+        #else
+        false
+        #endif
+    }
     static var onlineEnabled: Bool {
         #if PUZZALL_DEV_MODE
         CanonicalOnlineRollout.isEnabled
@@ -306,8 +313,29 @@ private struct TinySave: Codable, Sendable {
 private struct TinyPuzzleView: View {
     let qualified: Bool
     let switchMode: () -> Void
-    @AppStorage("watch-qualified-practice-v1") private var qualifiedSave = Data()
-    @AppStorage("watch-qualified-solved-v1") private var qualifiedSolved = Data()
+    #if PUZZALL_DEV_MODE
+    @AppStorage("watch-qualified-internal-practice-v1") private var qualifiedSave=Data()
+    @AppStorage("watch-qualified-internal-solved-v1") private var qualifiedSolved=Data()
+    @AppStorage("watch-qualified-practice-v1") private var priorQualifiedSave=Data()
+    @AppStorage("watch-qualified-solved-v1") private var priorQualifiedSolved=Data()
+    #else
+    @AppStorage("watch-qualified-practice-v1") private var qualifiedSave=Data()
+    @AppStorage("watch-qualified-solved-v1") private var qualifiedSolved=Data()
+    #endif
+    private var qualifiedLoadBytes:Data {
+        #if PUZZALL_DEV_MODE
+        qualifiedSave.isEmpty ? priorQualifiedSave:qualifiedSave
+        #else
+        qualifiedSave
+        #endif
+    }
+    private var qualifiedCountBytes:Data {
+        #if PUZZALL_DEV_MODE
+        qualifiedSolved.isEmpty ? priorQualifiedSolved:qualifiedSolved
+        #else
+        qualifiedSolved
+        #endif
+    }
     @State private var band: Difficulty = .beginner
     @State private var choosingBand: TinyPuzzle?
     @State private var pendingBand: Difficulty?
@@ -380,11 +408,11 @@ private struct TinyPuzzleView: View {
         }
         .task(id:loaded) {
             guard WatchPracticeAccess.isAllowed, !loaded else { return }
-            if qualified, !qualifiedSave.isEmpty {
-                let bytes=qualifiedSave
+            if qualified, !qualifiedLoadBytes.isEmpty {
+                let bytes=qualifiedLoadBytes
                 let state = await Task.detached(priority:.userInitiated) {
                     guard let decoded=try? JSONDecoder().decode(TinySave.self,from:bytes),
-                          WatchQualifiedPractice.valid(decoded.session,type:decoded.type) else { return Optional<TinySave>.none }
+                          WatchQualifiedPractice.valid(decoded.session,type:decoded.type,internalPreview:WatchPracticeAccess.internalPreview) else { return Optional<TinySave>.none }
                     return decoded
                 }.value
                 guard !Task.isCancelled, WatchPracticeAccess.isAllowed else { return }
@@ -392,7 +420,7 @@ private struct TinyPuzzleView: View {
                 else { restoreFailed=true }
             } else if !qualified,
                       let state = try? JSONDecoder().decode(TinySave.self, from: saved),
-                      TinyPuzzle.allCases.contains(state.type),
+                      TinyPuzzle.legacyCases.contains(state.type),
                       state.session.puzzle.kind == state.type.kind,
                       state.session.puzzle.size == state.type.size,
                       state.session.entries.count == state.session.puzzle.cellCount,
@@ -615,7 +643,7 @@ private struct TinyPuzzleView: View {
         ScrollView {
             VStack(spacing:6) {
                 PuzzleProgressGlyph(family:type.kind,size:36)
-                ForEach(WatchQualifiedPractice.levels(for:type)) { level in
+                ForEach(WatchQualifiedPractice.levels(for:type,internalPreview:WatchPracticeAccess.internalPreview)) { level in
                     Button(level.displayName) {
                         choosingBand=nil
                         if let game,!game.completed { pendingType=type;pendingBand=level }
@@ -652,7 +680,7 @@ private struct TinyPuzzleView: View {
                     Button("Reload") { restoreFailed=false;loaded=false }
                 } else {
                     if let generationError { Text(generationError).font(.caption2) }
-                    let options=qualified ? WatchQualifiedPractice.families : TinyPuzzle.allCases
+                    let options=qualified ? WatchQualifiedPractice.families(internalPreview:WatchPracticeAccess.internalPreview) : TinyPuzzle.legacyCases
                     TinyPuzzlePicker(types:options,
                         solved:Dictionary(uniqueKeysWithValues:options.map{($0,solvedCounts[$0.rawValue] ?? 0)})) { option in
                         if qualified { choosingBand=option }
@@ -717,7 +745,7 @@ private struct TinyPuzzleView: View {
     }
 
     private var solvedCounts: [String: Int] {
-        (try? JSONDecoder().decode([String: Int].self, from: qualified ? qualifiedSolved : solvedData)) ?? [:]
+        (try? JSONDecoder().decode([String: Int].self, from: qualified ? qualifiedCountBytes : solvedData)) ?? [:]
     }
 
     private func recordSolve(_ solvedType: TinyPuzzle) {
@@ -728,14 +756,14 @@ private struct TinyPuzzleView: View {
     }
 
     private func start(_ next:TinyPuzzle,replacing:Bool=false,requestedBand:Difficulty?=nil) {
-        guard WatchPracticeAccess.isAllowed, generationID==nil, !restoreFailed, TinyPuzzle.allCases.contains(next) else { return }
+        guard WatchPracticeAccess.isAllowed, generationID==nil, !restoreFailed, (qualified ? WatchQualifiedPractice.families(internalPreview:WatchPracticeAccess.internalPreview):TinyPuzzle.legacyCases).contains(next) else { return }
         if qualified {
             let level=requestedBand ?? band
             let id=UUID(), seed=UInt64.random(in:1...UInt64.max)
             generationID=id;generationError=nil
             Task { @MainActor in
                 let candidate=await Task.detached(priority:.userInitiated) {
-                    WatchQualifiedPractice.generate(next,band:level,seed:seed)
+                    WatchQualifiedPractice.generate(next,band:level,seed:seed,internalPreview:WatchPracticeAccess.internalPreview)
                 }.value
                 guard WatchPracticeAccess.isAllowed,generationID==id else { return }
                 generationID=nil
@@ -767,7 +795,7 @@ private struct TinyPuzzleView: View {
             let index = Int(value.rounded())
             guard symbols.indices.contains(index), current.entries[cell] != symbols[index] else { return }
             let previousGroups = current.completedGroups
-            guard qualified ? WatchQualifiedPractice.set(symbols[index],at:cell,type:type,session:&current) : type.setSymbol(symbols[index], at: cell, session: &current) else { return }
+            guard qualified ? WatchQualifiedPractice.set(symbols[index],at:cell,type:type,session:&current,internalPreview:WatchPracticeAccess.internalPreview) : type.setSymbol(symbols[index], at: cell, session: &current) else { return }
             commitCell(current, cell: cell, previousGroups: previousGroups, byCrown: true)
         }
     }
@@ -799,7 +827,7 @@ private struct TinyPuzzleView: View {
     private func tap(_ cell: Int) {
         guard WatchPracticeAccess.isAllowed, var current = game else { return }
         let previousGroups = current.completedGroups
-        guard qualified ? WatchQualifiedPractice.tap(cell,type:type,session:&current) : type.tap(cell, session: &current) else { return }
+        guard qualified ? WatchQualifiedPractice.tap(cell,type:type,session:&current,internalPreview:WatchPracticeAccess.internalPreview) : type.tap(cell, session: &current) else { return }
         selectedCell = cell
         commitCell(current, cell: cell, previousGroups: previousGroups)
         if qualified || type != .knight { synchronizeCrown(); focusCrown() }
@@ -849,7 +877,7 @@ private struct TinyPuzzleView: View {
         let legal = current.legalMoves
         let action: PuzzleMove?
         switch type {
-        case .sowing, .storehouse:
+        case .sowing, .storehouse, .sliding:
             action = legal.first { $0.from == target }
         default:
             if let source = selectedCell, let move = legal.first(where: { $0.from == source && $0.to == target }) {
@@ -1189,6 +1217,8 @@ private struct TinyBoard: View {
                     .foregroundStyle(value == 1 ? Color.yellow : Color.secondary)
                     .font(.system(size: cell * 0.43, weight: .semibold))
             } else { emptyDot }
+        } else if display.kind == .mineLogic, display.layout.indices.contains(index) {
+            MineCellArtwork(clue:display.layout[index],value:value,side:cell,bad:display.conflicts.contains(index))
         } else if display.kind == .loneNumbers, display.layout.indices.contains(index) {
             Text("\(display.layout[index])").font(.system(size: cell * 0.53, weight: .medium, design: .rounded))
                 .foregroundStyle(value == 1 ? Color.secondary : Color.primary)
@@ -1426,6 +1456,9 @@ private struct TinyBoard: View {
     private func symbol(_ value: Int?, index: Int) -> String {
         if display.kind == .lightUp, display.given.contains(index), display.layout.indices.contains(index) {
             return display.layout[index] >= 0 ? "Wall \(display.layout[index])" : "Wall"
+        }
+        if display.kind == .mineLogic, display.layout.indices.contains(index) {
+            return MineCellArtwork.spoken(clue:display.layout[index],value:value)
         }
         if display.kind == .loneNumbers, display.layout.indices.contains(index) {
             return "\(display.layout[index]), " + (value == 1 ? "Shaded" : value == 0 ? "Kept" : "Unmarked")

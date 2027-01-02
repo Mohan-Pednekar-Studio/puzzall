@@ -23,7 +23,7 @@ test('Android package proof is exact path-aware PR/manual Linux-only and least p
 test('Android package proof checks exact source, pinned public engine and toolchain before unsigned build',()=>{
   const gradle=read('android/app/build.gradle.kts');
   const engine=gradle.match(/val enginePin = "([0-9a-f]{40})"/)[1];
-  assert.equal(engine,'b933e043b68c41a49d2f9d19211c2ba098708715');
+  assert.equal(engine,'08aa2a30c7f90270bd6a2483e1e3a435b2775bd1');
   assert.ok(workflow.includes('ENGINE_PIN: '+engine));
   assert.match(workflow,/EXPECTED_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/);
   assert.match(workflow,/test "\$\(git rev-parse HEAD\)" = "\$EXPECTED_SHA"/);

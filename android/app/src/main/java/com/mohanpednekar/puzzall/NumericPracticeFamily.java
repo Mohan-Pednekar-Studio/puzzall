@@ -18,16 +18,18 @@ enum NumericPracticeFamily {
     NONOGRAM("nonogram","PUZZALL-NONOGRAM/1","puzzall-nonogram-practice-v1",512),
     QUEENS("queens","PUZZALL-QUEENS/1","puzzall-queens-practice-v1",512),
     LIGHT_UP("lightUp","PUZZALL-LIGHT-UP/1","puzzall-light-up-practice-v1",512),
-    LONE_NUMBERS("loneNumbers","PUZZALL-LONE-NUMBERS/1","puzzall-lone-numbers-practice-v1",512);
+    LONE_NUMBERS("loneNumbers","PUZZALL-LONE-NUMBERS/1","puzzall-lone-numbers-practice-v1",512),
+    MINE("mineLogic","PUZZALL-MINE/1","puzzall-mine-internal-practice-v1",512);
     final String wireName,recordHeader,fileName;
     final int maxBytes;
     NumericPracticeFamily(String wireName,String recordHeader,String fileName,int maxBytes) {
         this.wireName=wireName;this.recordHeader=recordHeader;this.fileName=fileName;this.maxBytes=maxBytes;
     }
-    boolean usesMarkGrid(){return this==NONOGRAM||this==QUEENS||this==LIGHT_UP||this==LONE_NUMBERS;}
+    boolean usesMarkGrid(){return this==NONOGRAM||this==QUEENS||this==LIGHT_UP||this==LONE_NUMBERS||this==MINE;}
     boolean usesZero(){return this==BINARY||usesMarkGrid();}
     boolean supports(String band) { return NumericPracticeCapabilities.supports(this,band); }
     boolean validCount(int count) {
+        if(this==MINE)return count==25||count==36;
         if(this==NONOGRAM)return count==25||count==64||count==100||count==144;
         if(this==QUEENS)return count==25||count==36||count==49||count==64||count==100;
         if(this==LIGHT_UP)return count==36||count==49||count==64||count==100||count==144;
@@ -85,6 +87,7 @@ enum NumericPracticeFamily {
         if(this==QUEENS)return "Queens";
         if(this==LIGHT_UP)return "Light Up";
         if(this==LONE_NUMBERS)return "Lone Numbers";
+        if(this==MINE)return "Mine Logic";
         return this==CAGE_MATH?"Cage Math":this==SUM_CAGES?"Sum Cages":this==JIGSAW_SUDOKU?(locale!=null&&"JP".equalsIgnoreCase(locale.getCountry())?"Jigsaw Number Place":"Jigsaw Sudoku"):this==MAGIC?"Magic Square":this==SKYSCRAPERS?"Skyscrapers":this==DOTS?"Dots":this==FUTOSHIKI?"Futoshiki":this==BINARY?"Binary Puzzle":this==LATIN?"Latin Square":this==KNIGHT?"Knight\'s Tour":locale!=null&&"JP".equalsIgnoreCase(locale.getCountry())?"Number Place":"Sudoku";
     }
 }
