@@ -89,8 +89,8 @@ jobs:
           python3 "$RUNNER_TEMP/native-today-capture.py" eligible "$RUNNER_TEMP/today-capture-existing.json" "$SOURCE_SHA"
           echo "enabled=true" >> "$GITHUB_OUTPUT"
       - name: Build and Test iOS session persistence and visible gameplay
-        id: ios-tests
         if: ${{ !inputs.watch_only }}
+        id: ios-tests
         # The exact iPhone test action compiles the app and test targets once.
         # The latest validation exhausted 60 minutes before finishing the serial UI suite;
         # allow the full suite to finish, still failing closed on test failure or timeout.
