@@ -529,6 +529,13 @@ final class NavigationTourTests: XCTestCase {
         let bank = app.photonBalance()
         XCTAssertTrue(sudoku.waitForExistence(timeout: 10) && sudoku.isHittable)
         XCTAssertTrue(lunar.isSelected)
+        let accessory = app.descendants(matching: .any)["today-difficulty-accessory"]
+        if #available(iOS 26.1, *), app.windows.firstMatch.frame.width < 600, !app.hasVerticalTabRail {
+            XCTAssertTrue(accessory.waitForExistence(timeout: 5), "Today has a native difficulty accessory")
+            XCTAssertTrue(solar.isHittable)
+            XCTAssertGreaterThan(solar.frame.midY, sudoku.frame.midY, "The selector sits below the orbit")
+            XCTAssertFalse(solar.frame.intersects(app.tabButton("Today").frame), "The picker does not cover navigation")
+        }
         // All five labels remain actual visible controls, including the locked
         // levels. The celestial emblem is decorative, not a second AX element.
         for (rank, title) in [("beginner", "Lunar"), ("easy", "Solar"), ("medium", "Stellar"), ("hard", "Galactic"), ("expert", "Cosmic")] {
@@ -571,6 +578,12 @@ final class NavigationTourTests: XCTestCase {
         lunar.tap()
         XCTAssertTrue(sudoku.waitForExistence(timeout: 5))
         XCTAssertTrue(bank.label.contains("10 of 10"))
+        // The selector belongs to Today, not the neighbouring destinations.
+        app.openTab("Atlas")
+        XCTAssertFalse(accessory.exists && accessory.isHittable)
+        app.openTab("Today")
+        app.waitForPlayable(lunar)
+        XCTAssertTrue(lunar.isSelected)
     }
 
     @MainActor
@@ -1384,6 +1397,11 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertNotEqual(savedEntry, beforeEntry)
         app.goBack()
         app.waitForPlayable(resume)
+        let difficultyAccessory = app.descendants(matching: .any)["today-difficulty-accessory"]
+        XCTAssertFalse(difficultyAccessory.exists && difficultyAccessory.isHittable, "Resume keeps the single native accessory slot")
+        let pagePicker = app.buttons["daily-level-beginner"]
+        app.waitForPlayable(pagePicker)
+        XCTAssertEqual(app.buttons.matching(identifier: "daily-level-beginner").allElementsBoundByIndex.filter(\.isHittable).count, 1)
         let bank = app.descendants(matching: .any)["token-bank"]
         XCTAssertTrue(bank.waitForExistence(timeout: 5))
         let balance = bank.label
@@ -1420,6 +1438,9 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertTrue(resume.waitForNonExistence(timeout: 5))
         app.openTab("Today")
         app.waitForPlayable(daily)
+        if #available(iOS 26.1, *), app.windows.firstMatch.frame.width < 600, !app.hasVerticalTabRail {
+            XCTAssertTrue(difficultyAccessory.waitForExistence(timeout: 5), "Dismissed Resume gives its slot back to difficulty")
+        }
         daily.tap()
         app.waitForPlayable(paused, timeout: 30)
         app.goBack()

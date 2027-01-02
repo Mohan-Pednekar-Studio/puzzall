@@ -215,6 +215,7 @@ private enum RootNavigationCue {
     case resume(GameSession)
     case league(LeagueActivityPresentation)
     case discovery(Int)
+    case difficulty
 }
 
 private struct AppTabs: View {
@@ -231,6 +232,7 @@ private struct AppTabs: View {
     @State private var visits: [AppTab: Int] = [:]
     @State private var profileReturn: AppTab = .today
     @State private var accessoryResume: AccessoryResumeRequest?
+    @State private var todayDifficulty = DailyDifficultySelection()
     @State private var leagueActivityResume: LeagueActivityResumeRequest?
     // The native accessory provides its content height; the floating system
     // glass adds its own surrounding clearance.
@@ -289,15 +291,21 @@ private struct AppTabs: View {
         case .some(.discovery): .discovery(readyDiscoveries)
         case .none: nil
         }
-        let showsNativeAccessory = hasNativeAccessory && cue != nil
+        // Resume and discovery retain the single accessory slot. Today's picker moves here
+        // only when the real ladder is visible and there is no higher-priority cue.
+        let showsNativeDifficulty = hasNativeAccessory && cue == nil && tab == .today &&
+            todayDifficulty.isVisible(on: today)
+        let nativeCue: RootNavigationCue? = hasNativeAccessory ? (cue ?? (showsNativeDifficulty ? .difficulty : nil)) : nil
+        let showsNativeAccessory = nativeCue != nil
         // The platform owns tab geometry. When the actual native accessory
         // is unavailable, the active landing page gets the same contextual
         // action in its own safe area, not a custom navigation footer.
         return withNativeAccessory(tabs(hidesBar: isPlaying || isProfile,
             dailyWaiting: dailyWaiting, leagueWaiting: leagueWaiting,
-            inlineCue: hasNativeAccessory ? nil : cue), cue: showsNativeAccessory ? cue : nil)
+            inlineCue: hasNativeAccessory ? nil : cue), cue: nativeCue)
             .environment(\.adaptiveNavigation, navigation)
             .environment(\.usesRootResumeAccessory, true)
+            .environment(\.usesNativeDailyPicker, showsNativeDifficulty)
             .environment(\.nativeResumeAccessoryClearance,
                          showsNativeAccessory ? max(72, nativeResumeHeight + 20) : 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -465,6 +473,7 @@ private struct AppTabs: View {
         let page = tab
         let generation = store.saveGeneration
         switch cue {
+        case .difficulty: DailyDifficultyAccessory(day: today, selection: todayDifficulty)
         case .resume(let session): resumeAccessory(session, native: native)
         case .league(let activity):
             contextualAccessory(native: native, symbol: "trophy.fill", color: .mint, title: "League practice",
@@ -559,7 +568,7 @@ private struct AppTabs: View {
         switch place {
         case .worlds: WorldsView(openProfile: openProfile)
         case .expedition: ExpeditionView(openAtlas: { choose(.worlds) }, openProfile: openProfile)
-        case .today: TodayView(today: today, openProfile: openProfile)
+        case .today: TodayView(today: today, openProfile: openProfile, difficultySelection: todayDifficulty)
         case .league: LeagueView(today: today, openProfile: openProfile)
         case .profile: ProfileView(today: today, closeProfile: closeProfile)
         }
@@ -576,6 +585,7 @@ private struct AppTabs: View {
         accessoryResume = nil
         leagueActivityResume = nil
         games[place] = []
+        if place == .today { todayDifficulty = DailyDifficultySelection() }
         visits[place, default: 0] += 1
         tab = place
     }
@@ -611,6 +621,7 @@ private struct AppTabs: View {
         accessoryResume = nil
         leagueActivityResume = nil
         if place == tab {
+            if place == .today { todayDifficulty = DailyDifficultySelection() }
             visits[place, default: 0] += 1
         } else {
             tab = place
@@ -956,11 +967,20 @@ private struct LockedRoute: Identifiable {
 /// Actual native Resume accessory footprint, zero when not presented. The
 /// minimum includes the system's surrounding glass clearance, not an extra
 /// card-sized gap when there is no saved puzzle.
+private struct NativeDailyPickerKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 private struct NativeResumeAccessoryClearanceKey: EnvironmentKey {
     static let defaultValue: CGFloat = 0
 }
 
 extension EnvironmentValues {
+    var usesNativeDailyPicker: Bool {
+        get { self[NativeDailyPickerKey.self] }
+        set { self[NativeDailyPickerKey.self] = newValue }
+    }
+
     var nativeResumeAccessoryClearance: CGFloat {
         get { self[NativeResumeAccessoryClearanceKey.self] }
         set { self[NativeResumeAccessoryClearanceKey.self] = newValue }
