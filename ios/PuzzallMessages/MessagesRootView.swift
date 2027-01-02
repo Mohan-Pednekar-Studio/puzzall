@@ -77,6 +77,7 @@ struct MessagesRootView: View {
             Button("Just send it") { model.challenge() }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("messages-send")
+            Text("New races have free corrections. Both players need the current version of Puzzall.").font(.caption)
             failure
         }
         .padding(.horizontal, 16)

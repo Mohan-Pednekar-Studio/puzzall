@@ -32,6 +32,49 @@ final class FriendPlayTests: XCTestCase {
         XCTAssertThrowsError(try received.record(.init(seconds: 1, solved: true), by: "c"))
     }
 
+    func testRaceVersionFreezesCorrectionsForBothPeersAndLegacyRecords() throws {
+        for legacy in [false, true] {
+            let match = FriendMatch.race(sudoku, from: "a", result: .init(seconds: 42, solved: true), legacyPenalty: legacy)
+            let received = try FriendMatch.decode(urlValue: match.urlValue())
+            XCTAssertEqual(received.version, legacy ? 1 : 2)
+            XCTAssertEqual(received.usesLegacyRacePenalty, legacy)
+            XCTAssertEqual(received.creatorResult?.seconds, 42)
+            var board = GameSession(puzzle: sudoku.puzzle()!, legacyRacePenalty: received.usesLegacyRacePenalty)
+            let empties = board.entries.indices.filter { board.entries[$0] == nil }
+            for cell in empties.prefix(3) { XCTAssertTrue(board.set(cell, to: board.puzzle.solution[cell])) }
+            XCTAssertTrue(board.set(empties[0], to: nil))
+            board.elapsed = 20
+            XCTAssertEqual(board.effectiveElapsed, legacy ? 21 : 20)
+            let restored = try JSONDecoder().decode(GameSession.self, from: JSONEncoder().encode(board))
+            XCTAssertEqual(restored.effectiveElapsed, board.effectiveElapsed)
+            XCTAssertNil(CanonicalBoardAction.hint.played(on: restored))
+            XCTAssertNil(CanonicalBoardAction.check.played(on: restored))
+        }
+        let help = FriendMatch.help(sudoku, from: "a", board: sudoku.puzzle()!.startEntries)
+        XCTAssertEqual(help.version, 1)
+        XCTAssertEqual(try FriendMatch.decode(help.encoded()), help)
+    }
+
+    func testLiveRaceRequiresCompatiblePeerBeforeOpeningBoard() {
+        var guest = LiveRace(me: "b", opponent: "a", offer: sudoku)
+        _ = guest.receive(.start(sudoku))
+        XCTAssertNil(guest.puzzle, "no start before compatible hello")
+        _ = guest.receive(.hello(version: 1))
+        XCTAssertTrue(guest.isIncompatible)
+        _ = guest.receive(.start(sudoku))
+        _ = guest.receive(.finished(seconds: 1))
+        XCTAssertNil(guest.puzzle)
+        XCTAssertNil(guest.theirSeconds)
+        XCTAssertTrue(guest.finish(seconds: 1).isEmpty)
+        var host = LiveRace(me: "a", opponent: "b", offer: sudoku)
+        let opening = host.receive(.hello(version: LiveRace.version))
+        XCTAssertEqual(opening, [.hello(version: LiveRace.version), .start(sudoku)])
+        XCTAssertEqual(host.receive(.hello(version: LiveRace.version)), opening, "retry resends compatibility plus start")
+        var newGuest = LiveRace(me: "b", opponent: "a", offer: sudoku)
+        for message in opening { _ = newGuest.receive(message) }
+        XCTAssertEqual(newGuest.puzzle, sudoku)
+    }
+
     func testAskingAFriendCarriesTheBoardAndReturnsADirection() throws {
         let puzzle = sudoku.puzzle()!
         var match = FriendMatch.help(sudoku, from: "a", board: puzzle.startEntries)
@@ -67,8 +110,8 @@ final class FriendPlayTests: XCTestCase {
         var b = LiveRace(me: "b", opponent: "a", offer: SharedPuzzle(kind: .maze, difficulty: .easy, seed: 2))
         XCTAssertEqual(b.receive(.hello(version: LiveRace.version)), [])
         let start = a.receive(.hello(version: LiveRace.version))
-        XCTAssertEqual(start, [.start(sudoku)])
-        _ = b.receive(start[0])
+        XCTAssertEqual(start, [.hello(version: LiveRace.version), .start(sudoku)])
+        for message in start { _ = b.receive(message) }
         XCTAssertEqual(b.puzzle, sudoku)
         let finish = b.finish(seconds: 40)
         _ = a.receive(finish[0])
@@ -106,6 +149,20 @@ final class FriendPlayTests: XCTestCase {
         XCTAssertEqual(a.outcome, .won)
     }
 
+    func testSharePlayWireFenceRejectsUnversionedAndUnknownMessages() throws {
+        let legacy = try JSONEncoder().encode(GroupSolve.Message.needState)
+        XCTAssertThrowsError(try JSONDecoder().decode(GroupSolve.WireMessage.self, from: legacy))
+        let current = try JSONEncoder().encode(GroupSolve.WireMessage(.needState))
+        XCTAssertThrowsError(try JSONDecoder().decode(GroupSolve.Message.self, from: current))
+        let wire = try JSONDecoder().decode(GroupSolve.WireMessage.self, from: current)
+        XCTAssertEqual(wire.version, GroupSolve.protocolVersion)
+        guard case .needState? = wire.compatibleMessage else { return XCTFail("V2 message must decode") }
+        var unknown = try XCTUnwrap(JSONSerialization.jsonObject(with: current) as? [String: Any])
+        unknown["version"] = 1
+        let other = try JSONDecoder().decode(GroupSolve.WireMessage.self, from: JSONSerialization.data(withJSONObject: unknown))
+        XCTAssertNil(other.compatibleMessage)
+    }
+
     /// Delivers everything everyone sends, in order, until it goes quiet.
     private func deliver(_ messages: [GroupSolve.Message], from sender: String,
                          to group: inout [String: GroupSolve]) {
@@ -116,6 +173,48 @@ final class FriendPlayTests: XCTestCase {
                 queue += group[id]!.receive(message, from: from).map { (id, $0) }
             }
         }
+    }
+
+    func testV2SharePlayPeersApplyFreeCorrectionsWithSameClock() throws {
+        var group = ["a": try XCTUnwrap(GroupSolve(me: "a", puzzle: sudoku, starting: true)),
+                     "b": try XCTUnwrap(GroupSolve(me: "b", puzzle: sudoku, starting: false))]
+        func transfer(_ messages: [GroupSolve.Message], from sender: String) throws {
+            var queue = messages.map { (sender, $0) }
+            while !queue.isEmpty {
+                let (from, message) = queue.removeFirst()
+                let data = try JSONEncoder().encode(GroupSolve.WireMessage(message))
+                let wire = try JSONDecoder().decode(GroupSolve.WireMessage.self, from: data)
+                let decoded = try XCTUnwrap(wire.compatibleMessage)
+                for id in group.keys.sorted() where id != from {
+                    queue += group[id]!.receive(decoded, from: from).map { (id, $0) }
+                }
+            }
+        }
+        _ = group["a"]!.setPlayers(["a", "b"])
+        let request = group["b"]!.setPlayers(["a", "b"])
+        try transfer(request, from: "b")
+        XCTAssertTrue(group["b"]!.isSynced)
+        let puzzle = try XCTUnwrap(sudoku.puzzle())
+        let cells = Array(puzzle.givens.indices.filter { puzzle.givens[$0] == nil }.prefix(3))
+        for cell in cells {
+            let commands = group["b"]!.play(.set(cell: cell, value: puzzle.solution[cell]))
+            try transfer(commands, from: "b")
+        }
+        for _ in 0..<12 { group["a"]!.tick(); group["b"]!.tick() }
+        let wrong = try XCTUnwrap(puzzle.symbols.first { $0 != puzzle.solution[cells[0]] })
+        for action in [CanonicalBoardAction.set(cell: cells[0], value: wrong),
+                       .set(cell: cells[1], value: nil), .undo, .undo] {
+            let commands = group["b"]!.play(action)
+            try transfer(commands, from: "b")
+            XCTAssertEqual(group["a"]!.session.entries, group["b"]!.session.entries)
+            XCTAssertEqual(group["a"]!.sequence, group["b"]!.sequence)
+            XCTAssertEqual(group["a"]!.session.effectiveElapsed, 12)
+            XCTAssertEqual(group["b"]!.session.effectiveElapsed, 12)
+            XCTAssertEqual(group["a"]!.session.undoPenaltySeconds, 0)
+            XCTAssertEqual(group["b"]!.session.undoPenaltySeconds, 0)
+        }
+        XCTAssertGreaterThan(group["a"]!.session.backtrackCount, 0)
+        XCTAssertEqual(group["a"]!.session, group["b"]!.session)
     }
 
     func testABoardStartedAfreshGivesWayToTheFirstOne() {

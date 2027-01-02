@@ -14,6 +14,23 @@ public struct GroupSolve: Sendable {
         case applied(sequence: Int, action: CanonicalBoardAction, elapsed: Double, provisional: Bool)
     }
 
+    /// V2 SharePlay uses penalty-free corrections. Its distinct wire envelope
+    /// and activity identity deliberately cannot be decoded by V1 peers.
+    public static let protocolVersion = 2
+    public struct WireMessage: Codable, Sendable {
+        public let version: Int
+        private let message: Message
+
+        public init(_ message: Message) {
+            version = GroupSolve.protocolVersion
+            self.message = message
+        }
+
+        public var compatibleMessage: Message? {
+            version == GroupSolve.protocolVersion ? message : nil
+        }
+    }
+
     public let puzzle: SharedPuzzle
     public let me: String
     public private(set) var session: GameSession
@@ -111,7 +128,7 @@ public struct GroupSolve: Sendable {
                   board.entries.count == session.puzzle.cellCount,
                   board.notes.count == session.puzzle.cellCount, board.hasValidMazeState,
                   board.history.allSatisfy({ board.entries.indices.contains($0.cell) }),
-                  board.elapsed.isFinite, board.elapsed >= 0, board.leagueAttempt == nil else { return [] }
+                  board.elapsed.isFinite, board.elapsed >= 0, board.leagueAttempt == nil, !board.hasLegacyRacePenalty else { return [] }
             session = board
             sequence = number
             seats = order

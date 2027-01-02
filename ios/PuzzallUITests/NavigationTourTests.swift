@@ -1025,12 +1025,58 @@ final class NavigationTourTests: XCTestCase {
         XCTAssertEqual(cell(joint).label, drawn)
         XCTAssertEqual(undo.label, "Undo")
         undo.tap()
-        XCTAssertEqual(undo.label, "Undo, adds 1 second")
+        XCTAssertEqual(undo.label, "Undo")
         undo.tap()
         XCTAssertEqual(cell(joint).label, drawn)
-        XCTAssertEqual(undo.label, "Undo, adds 5 seconds")
+        XCTAssertEqual(undo.label, "Undo")
         undo.tap()
         XCTAssertTrue(cell(joint).label.contains("no drawn edges"))
+    }
+
+    @MainActor
+    func testSoloCorrectionsStayFreeInVisibleControls() {
+        continueAfterFailure = false
+        let app = XCUIApplication.onTestDay()
+        app.launchArguments += ["-sample-dailies", "0", "-test-store", "-reset-test-store"]
+        app.launch()
+        app.waitForGameLanding()
+        app.openTab("Today")
+        let daily = app.buttons["daily-sudoku"]
+        app.waitForPlayable(daily)
+        daily.tap()
+        XCTAssertTrue(app.buttons["number-pad-1"].waitForExistence(timeout: 30))
+        app.dismissFirstRules()
+        app.waitForPlayable(app.buttons["number-pad-1"])
+        let empty = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'number-grid-cell-' AND label CONTAINS ', empty'"))
+        let cells = empty.allElementsBoundByIndex.filter(\.isHittable)
+        XCTAssertGreaterThanOrEqual(cells.count, 3)
+        let ids = cells.prefix(3).map(\.identifier)
+        let bank = app.photonBalance()
+        XCTAssertTrue(bank.waitForExistence(timeout: 5))
+        let originalBalance = bank.label
+        let undo = app.buttons["game-tool-undo"]
+        let erase = app.buttons["game-tool-erase"]
+        for id in ids {
+            let cell = app.descendants(matching: .any)[id]
+            app.waitForPlayable(cell)
+            cell.tap()
+            app.buttons["number-pad-1"].tap()
+            XCTAssertFalse(cell.label.contains(", empty"))
+        }
+        let first = app.descendants(matching: .any)[ids[0]]
+        first.tap()
+        app.buttons["number-pad-2"].tap()
+        XCTAssertEqual(undo.label, "Undo")
+        XCTAssertEqual(erase.label, "Erase")
+        erase.tap()
+        XCTAssertTrue(first.label.contains(", empty"))
+        undo.tap()
+        XCTAssertFalse(first.label.contains(", empty"))
+        undo.tap()
+        XCTAssertEqual(undo.label, "Undo")
+        XCTAssertEqual(bank.label, originalBalance)
+        XCTAssertFalse(app.buttons["game-clock"].label.contains("first move"))
     }
 
     @MainActor

@@ -20,7 +20,8 @@ public struct LiveRace: Sendable {
         case won, lost, tied
     }
 
-    public static let version = 1
+    public static let version = 2
+    private var compatiblePeer = false
 
     public let me: String
     public let opponent: String
@@ -50,7 +51,7 @@ public struct LiveRace: Sendable {
     public mutating func receive(_ message: Message) -> [Message] {
         guard phase != .over else {
             // A finish that crossed with mine on the wire still counts.
-            if case .finished(let seconds) = message, theirSeconds == nil, FriendMatch.seconds.contains(seconds) {
+            if !isIncompatible, case .finished(let seconds) = message, theirSeconds == nil, FriendMatch.seconds.contains(seconds) {
                 theirSeconds = seconds
             }
             return []
@@ -62,14 +63,15 @@ public struct LiveRace: Sendable {
                 phase = .over
                 return []
             }
+            compatiblePeer = true
             // A repeated hello means my start never arrived: say it again.
-            if isHost, phase == .playing, let puzzle { return [.start(puzzle)] }
+            if isHost, phase == .playing, let puzzle { return [.hello(version: Self.version), .start(puzzle)] }
             guard isHost, phase == .waiting else { return [] }
             puzzle = offer
             phase = .playing
-            return [.start(offer)]
+            return [.hello(version: Self.version), .start(offer)]
         case .start(let shared):
-            guard !isHost, phase == .waiting, shared.isPlayable else { return [] }
+            guard compatiblePeer, !isHost, phase == .waiting, shared.isPlayable else { return [] }
             puzzle = shared
             phase = .playing
         case .progress(let value):

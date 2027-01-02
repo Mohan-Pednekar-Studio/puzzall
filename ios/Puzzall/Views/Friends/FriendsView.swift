@@ -136,6 +136,7 @@ struct FriendsView: View {
                 GroupPlay.shared.start(offer)
             }
             .accessibilityIdentifier("friends-group-solve")
+            Text("Live races and shared puzzles require the current version on both devices.").font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -403,6 +404,8 @@ struct NewFriendGameSheet: View {
                     Button("Just send it") { send() }
                         .disabled(sending)
                     if failed { Text("Couldn't send. Try again.").font(.caption) }
+                } footer: {
+                    Text("New races have free corrections. Both players need the current version of Puzzall.")
                 }
             }
             .navigationTitle(friend.displayName)

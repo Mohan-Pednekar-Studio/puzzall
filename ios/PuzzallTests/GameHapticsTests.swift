@@ -52,7 +52,7 @@ final class GameHapticsTests: XCTestCase {
     }
 
     @MainActor
-    func testUndoPersistsAllowanceImmediately() async throws {
+    func testFreeUndoPersistsHistoryImmediately() async throws {
         let suite = "GameHaptics-undo-persistence"
         let (model, _, _) = try await makeGame(.daily(.sudoku, DayKey(year: 2026, month: 3, day: 4)), suite: suite)
         defer { model.stop() }
@@ -64,11 +64,12 @@ final class GameHapticsTests: XCTestCase {
         model.tap(other)
         model.enter(p.solution[other])
         model.undo() // The latest: free.
-        model.undo() // An earlier one adds a second.
+        model.undo() // Earlier corrections are free, too.
         let restored = ProgressStore(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
         let saved = try XCTUnwrap(restored.savedSession(id: p.id))
         XCTAssertEqual(saved.undoCount, 2)
-        XCTAssertEqual(saved.undoPenaltySeconds, 1)
+        XCTAssertEqual(saved.undoPenaltySeconds, 0)
+        XCTAssertEqual(saved.backtrackCount, 1)
         XCTAssertEqual(saved.nextUndoPenaltySeconds, 0)
         XCTAssertNil(saved.entries[cell])
     }
